@@ -75,21 +75,29 @@ def _attr_kind(node):
     return None
 
 
+def _hvo_read_target(n):
+    """`x` for `x.Hvo` or `getattr(x, "Hvo", ...)`, else None."""
+    if isinstance(n, ast.Attribute) and n.attr == "Hvo":
+        return n.value
+    if (isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+            and n.func.id == "getattr" and len(n.args) >= 2
+            and isinstance(n.args[1], ast.Constant) and n.args[1].value == "Hvo"):
+        return n.args[0]
+    return None
+
+
 def _mentions_hvo(node):
-    return any(
-        isinstance(n, ast.Attribute) and n.attr == "Hvo"
-        for n in ast.walk(node)
-    )
+    return any(_hvo_read_target(n) is not None for n in ast.walk(node))
 
 
 def _hvo_owner_names(operands):
-    """Names `x` that appear as `x.Hvo` directly in the operands."""
+    """Names `x` that appear as `x.Hvo` (or getattr(x, "Hvo")) in the operands."""
     names = set()
     for o in operands:
         for n in ast.walk(o):
-            if isinstance(n, ast.Attribute) and n.attr == "Hvo" and \
-                    isinstance(n.value, ast.Name):
-                names.add(n.value.id)
+            target = _hvo_read_target(n)
+            if isinstance(target, ast.Name):
+                names.add(target.id)
     return names
 
 

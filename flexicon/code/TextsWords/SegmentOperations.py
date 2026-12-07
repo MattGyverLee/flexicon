@@ -842,15 +842,9 @@ class SegmentOperations(BaseOperations):
 
         # Membership by HVO (issue #528). AnalysesRS can yield interface views
         # while __GetAnalysisObject may return a different Python wrapper for
-        # the same token; ``in`` / list.index then false-negative. Elements
-        # without an HVO never match -- they are skipped, not dereferenced.
-        old_hvo = old_obj.Hvo
-        index = None
-        for i, token in enumerate(segment_obj.AnalysesRS):
-            if getattr(token, "Hvo", None) == old_hvo:
-                index = i
-                break
-        if index is None:
+        # the same token; ``in`` / list.index then false-negative.
+        index = self._Members(segment_obj, "AnalysesRS").index_of(old_obj)
+        if index < 0:
             raise FP_ParameterError(
                 "old_analysis_or_hvo was not found in the segment's AnalysesRS"
             )

@@ -16,10 +16,10 @@ Lexicon                0              9            1
 Grammar                0              2            0
 Notebook               0              6            0
 Lists                  0              3            0
-TextsWords             0              3            0
+TextsWords             0              4            0
 Discourse              0              3            0
 rest                   0              3            0
-TOTAL                  0             29            1
+TOTAL                  0             30            1
 ```
 
 ## Lexicon
@@ -68,7 +68,8 @@ TOTAL                  0             29            1
 | Site | Function | Spelling | Class | Kind | Collection / reason |
 |---|---|---|---|---|---|
 | `TextsWords/DiscourseOperations.py:331` | `DiscourseOperations.GetAllCharts` | hvo-compare | single object |  | `comparison of two single objects` |
-| `TextsWords/SegmentOperations.py:1130` | `SegmentOperations.MergeSegments` | hvo-compare | single object |  | `comparison of two single objects` |
+| `TextsWords/SegmentOperations.py:1124` | `SegmentOperations.MergeSegments` | hvo-compare | single object |  | `comparison of two single objects` |
+| `TextsWords/WfiAnalysisOperations.py:870` | `WfiAnalysisOperations.SetApprovalStatus` | hvo-compare | single object |  | `scan over human_agents` |
 | `TextsWords/WfiAnalysisOperations.py:1710` | `WfiAnalysisOperations.GetEvaluationsForAgent` | hvo-compare | single object |  | `comparison of two single objects` |
 
 ## Discourse
