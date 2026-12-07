@@ -17,9 +17,9 @@ Grammar                0              2            0
 Notebook               0              6            0
 Lists                  0              3            0
 TextsWords             0              3            0
-Discourse              1              3            0
+Discourse              0              3            0
 rest                  18              3            0
-TOTAL                 19             29            1
+TOTAL                 18             29            1
 ```
 
 ## Lexicon
@@ -76,8 +76,7 @@ TOTAL                 19             29            1
 | Site | Function | Spelling | Class | Kind | Collection / reason |
 |---|---|---|---|---|---|
 | `Discourse/ConstChartCellTagOperations.py:143` | `ConstChartCellTagOperations.Find` | hvo-compare | single object |  | `comparison of two single objects` |
-| `Discourse/ConstChartClauseMarkerOperations.py:408` | `ConstChartClauseMarkerOperations.AddDependentClause` | hvo-compare | collection | RS | `marker.DependentClausesRS` |
-| `Discourse/ConstChartClauseMarkerOperations.py:547` | `ConstChartClauseMarkerOperations.__WordGroupForClauseMarker` | hvo-compare | single object |  | `comparison of two single objects` |
+| `Discourse/ConstChartClauseMarkerOperations.py:546` | `ConstChartClauseMarkerOperations.__WordGroupForClauseMarker` | hvo-compare | single object |  | `comparison of two single objects` |
 | `Discourse/ConstChartMovedTextOperations.py:237` | `ConstChartMovedTextOperations.Find` | hvo-compare | single object |  | `comparison of two single objects` |
 
 ## rest
