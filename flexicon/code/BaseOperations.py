@@ -25,6 +25,7 @@ from .exceptions import (
 from .Shared.lcm_constants import OWNING_SEQUENCE_SUFFIX, FEATURE_STRUC_OWNER_TABLE
 from .Shared.wrapper_base import LCMObjectWrapper
 from .Shared.arg_checks import require_lcm_object
+from .Shared.collection_membership import Members, KINDS as COLLECTION_KINDS
 from .PythonicWrapper import PythonicWrapper, unwrap as _unwrap_pythonic
 
 # --- Constants ---------------------------------------------------------------
@@ -1834,6 +1835,44 @@ class BaseOperations:
         # fail later with a raw AttributeError.
         require_lcm_object(obj_or_hvo, "an LCM")
         return obj_or_hvo
+
+    def _Members(self, owner_or_hvo, property_name):
+        """
+        Membership by HVO over one of ``owner``'s collections.
+
+        The property-name suffix (``OS``, ``OC``, ``RS``, ``RC``) sets the
+        collection kind, and with it the not-found and duplicate rules; see
+        ``Shared.collection_membership``. The kind is never inferred from the
+        .NET type.
+
+        Args:
+            owner_or_hvo: The owning object, its HVO, or a flexicon wrapper.
+                It must expose ``property_name``: cast a base ``ICmObject``
+                owner with ``_GetTypedOwner`` first.
+            property_name: The collection property, e.g. ``"ExamplesOS"``.
+
+        Returns:
+            Members: Membership operations over that collection.
+
+        Raises:
+            FP_ParameterError: If ``property_name`` does not end in a
+                collection suffix.
+
+        Example:
+            >>> members = self._Members(sense, "ExamplesOS")
+            >>> member = members.require(example)      # before the bracket
+            >>> with self._TransactionCM("Delete example"):
+            ...     members.remove(member)
+        """
+        kind = property_name[-2:]
+        if kind not in COLLECTION_KINDS:
+            raise FP_ParameterError(
+                f"{property_name!r} is not an owning or reference collection "
+                f"(expected a name ending in one of {COLLECTION_KINDS})."
+            )
+        owner = self._GetObject(owner_or_hvo)
+        return Members(getattr(owner, property_name), kind=kind,
+                       name=property_name)
 
     def _GetTypedOwner(self, obj):
         """
