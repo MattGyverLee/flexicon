@@ -230,17 +230,17 @@ class EnvironmentOperations(BaseOperations):
         # Remove from the environments list
         phon_data = self.project.lp.PhonologicalDataOA
 
+        # Membership by HVO (issue #794). EnvironmentsOS can yield bare
+        # interface views while callers pass cast handles from Object(hvo);
+        # Remove with the wrong proxy is a silent no-op on live LCM.
+        target_hvo = int(env.Hvo)
+        members = self._Members(phon_data, "EnvironmentsOS")
+        member_to_remove = members.get(target_hvo)
+        if member_to_remove is None:
+            raise FP_ParameterError(
+                "Environment is not a member of EnvironmentsOS"
+            )
         with self._TransactionCM("Delete environment"):
-            # Membership by HVO (issue #794). EnvironmentsOS can yield bare
-            # interface views while callers pass cast handles from Object(hvo);
-            # Remove with the wrong proxy is a silent no-op on live LCM.
-            target_hvo = int(env.Hvo)
-            members = self._Members(phon_data, "EnvironmentsOS")
-            member_to_remove = members.get(target_hvo)
-            if member_to_remove is None:
-                raise FP_ParameterError(
-                    "Environment is not a member of EnvironmentsOS"
-                )
             members.remove(member_to_remove)
 
     @OperationsMethod

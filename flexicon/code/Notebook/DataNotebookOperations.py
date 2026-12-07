@@ -477,42 +477,34 @@ class DataNotebookOperations(BaseOperations):
 
         record = self.__GetRecordObject(record_or_hvo)
 
-        with self._TransactionCM("Delete notebook record"):
+        # SubRecordsOS lives on IRnGenericRec (the parent record's concrete
+        # interface), not on the base ICmObject that pythonnet returns from
+        # .Owner. The prior hasattr(owner, "SubRecordsOS") was therefore
+        # always False on a real sub-record -- execution fell through to
+        # the top-level RecordsOC.Remove(record), which removes from the
+        # top-level records collection (where the sub-record never lived).
+        # Sub-record deletes either silently no-op'd or removed the wrong
+        # row. Route through _GetTypedOwner to recover IRnGenericRec
+        # before checking the slot. (issue #133, same class as #98/#116)
+        parent = self._GetTypedOwner(record)
+        if parent is not None and hasattr(parent, "SubRecordsOS"):
+            # Membership by HVO (issue #818); SubRecordsOS can yield bare
+            # interface views while callers pass cast handles from Object(hvo);
+            # Remove with the wrong proxy is a silent no-op on live LCM.
+            slot = "SubRecordsOS"
+            members = self._Members(parent, slot)
+        else:
+            # Top-level record: RecordsOC is owned by the project's
+            # single ResearchNotebookOA, not by the repository, which
+            # has no RecordsOC member (ruling C1).
+            slot = "RecordsOC"
+            members = self._Members(self.project.lp.ResearchNotebookOA, slot)
+        member_to_remove = members.get(record)
+        if member_to_remove is None:
+            raise FP_ParameterError(f"Record is not a member of {slot}")
 
-            # SubRecordsOS lives on IRnGenericRec (the parent record's concrete
-            # interface), not on the base ICmObject that pythonnet returns from
-            # .Owner. The prior hasattr(owner, "SubRecordsOS") was therefore
-            # always False on a real sub-record -- execution fell through to
-            # the top-level RecordsOC.Remove(record), which removes from the
-            # top-level records collection (where the sub-record never lived).
-            # Sub-record deletes either silently no-op'd or removed the wrong
-            # row. Route through _GetTypedOwner to recover IRnGenericRec
-            # before checking the slot. (issue #133, same class as #98/#116)
-            parent = self._GetTypedOwner(record)
-            target_hvo = int(record.Hvo)
-            if parent is not None and hasattr(parent, "SubRecordsOS"):
-                # Membership by HVO (issue #818); SubRecordsOS can yield bare
-                # interface views while callers pass cast handles from Object(hvo);
-                # Remove with the wrong proxy is a silent no-op on live LCM.
-                members = self._Members(parent, "SubRecordsOS")
-                member_to_remove = members.get(target_hvo)
-                if member_to_remove is None:
-                    raise FP_ParameterError(
-                        "Record is not a member of SubRecordsOS"
-                    )
-                members.remove(member_to_remove)
-            else:
-                # Top-level record: RecordsOC is owned by the project's
-                # single ResearchNotebookOA, not by the repository, which
-                # has no RecordsOC member (ruling C1).
-                members = self._Members(
-                    self.project.lp.ResearchNotebookOA, "RecordsOC")
-                member_to_remove = members.get(target_hvo)
-                if member_to_remove is None:
-                    raise FP_ParameterError(
-                        "Record is not a member of RecordsOC"
-                    )
-                members.remove(member_to_remove)
+        with self._TransactionCM("Delete notebook record"):
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def Exists(self, title, wsHandle=None):

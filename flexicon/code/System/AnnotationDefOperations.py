@@ -270,19 +270,22 @@ class AnnotationDefOperations(BaseOperations):
 
         self._ValidateParam(anno_def, "anno_def")
 
+        # Remove from parent's collection. Membership by HVO (issue #678).
+        # PossibilitiesOS can yield bare interface views while callers pass
+        # cast handles from Object(hvo); Python ``in`` then false-negates.
+        owner = anno_def.Owner
+        members = member = None
+        for prop in ("PossibilitiesOS", "SubPossibilitiesOS"):
+            if owner is None or not hasattr(owner, prop):
+                continue
+            members = self._Members(owner, prop)
+            member = members.get(anno_def)
+            if member is not None:
+                break
+
         with self._TransactionCM("Delete annotation definition"):
-            # Remove from parent's collection. Membership by HVO (issue #678).
-            # PossibilitiesOS can yield bare interface views while callers pass
-            # cast handles from Object(hvo); Python ``in`` then false-negates.
-            owner = anno_def.Owner
-            for prop in ("PossibilitiesOS", "SubPossibilitiesOS"):
-                if owner is None or not hasattr(owner, prop):
-                    continue
-                members = self._Members(owner, prop)
-                member = members.get(anno_def)
-                if member is not None:
-                    members.remove(member)
-                    break
+            if member is not None:
+                members.remove(member)
 
             # Delete the object
             if hasattr(anno_def, "Delete"):

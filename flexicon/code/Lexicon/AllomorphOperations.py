@@ -401,6 +401,18 @@ class AllomorphOperations(BaseOperations):
         lexeme = owner.LexemeFormOA if hasattr(owner, "LexemeFormOA") else None
         is_lexeme = lexeme is not None and int(lexeme.Hvo) == target_hvo
 
+        members = member_to_remove = None
+        if not is_lexeme and hasattr(owner, "AlternateFormsOS"):
+            # Membership by HVO (issue #812). AlternateFormsOS can yield bare
+            # interface views while callers pass cast handles from Object(hvo);
+            # Remove with the wrong proxy is a silent no-op on live LCM (cf. #646).
+            members = self._Members(owner, "AlternateFormsOS")
+            member_to_remove = members.get(target_hvo)
+            if member_to_remove is None:
+                raise FP_ParameterError(
+                    "Allomorph is not a member of AlternateFormsOS"
+                )
+
         # Check if this is the lexeme form or an alternate
         with self._TransactionCM("Delete allomorph"):
             if is_lexeme:
@@ -413,16 +425,7 @@ class AllomorphOperations(BaseOperations):
                 else:
                     # No alternates, just clear the lexeme form
                     owner.LexemeFormOA = None
-            elif hasattr(owner, "AlternateFormsOS"):
-                # Membership by HVO (issue #812). AlternateFormsOS can yield bare
-                # interface views while callers pass cast handles from Object(hvo);
-                # Remove with the wrong proxy is a silent no-op on live LCM (cf. #646).
-                members = self._Members(owner, "AlternateFormsOS")
-                member_to_remove = members.get(target_hvo)
-                if member_to_remove is None:
-                    raise FP_ParameterError(
-                        "Allomorph is not a member of AlternateFormsOS"
-                    )
+            elif member_to_remove is not None:
                 members.remove(member_to_remove)
 
     @OperationsMethod

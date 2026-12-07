@@ -357,17 +357,17 @@ class NaturalClassOperations(BaseOperations):
         # Remove from the natural classes collection
         phon_data = self.project.lp.PhonologicalDataOA
 
+        # Membership by HVO (issue #796). NaturalClassesOS can yield bare
+        # interface views while callers pass cast handles from Object(hvo);
+        # Remove with the wrong proxy is a silent no-op on live LCM.
+        target_hvo = int(nc.Hvo)
+        members = self._Members(phon_data, "NaturalClassesOS")
+        member_to_remove = members.get(target_hvo)
+        if member_to_remove is None:
+            raise FP_ParameterError(
+                "Natural class is not a member of NaturalClassesOS"
+            )
         with self._TransactionCM("Delete natural class"):
-            # Membership by HVO (issue #796). NaturalClassesOS can yield bare
-            # interface views while callers pass cast handles from Object(hvo);
-            # Remove with the wrong proxy is a silent no-op on live LCM.
-            target_hvo = int(nc.Hvo)
-            members = self._Members(phon_data, "NaturalClassesOS")
-            member_to_remove = members.get(target_hvo)
-            if member_to_remove is None:
-                raise FP_ParameterError(
-                    "Natural class is not a member of NaturalClassesOS"
-                )
             members.remove(member_to_remove)
 
     @OperationsMethod

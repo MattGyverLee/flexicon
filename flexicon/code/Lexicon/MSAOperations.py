@@ -1896,9 +1896,9 @@ class MSAOperations(BaseOperations):
                 # yield bare interface views while the snapshot list holds
                 # cast handles from the source MSA iteration; an RC add of a
                 # present member is a no-op.
-                new_rc = self._Members(new_msa, "FromProdRestrictRC")
+                new_restrictions = self._Members(new_msa, "FromProdRestrictRC")
                 for feat in from_features:
-                    new_rc.add(feat)
+                    new_restrictions.add(feat)
 
         # --- Repoint all senses in the entry that reference the old MSA ---
         repointed = 0

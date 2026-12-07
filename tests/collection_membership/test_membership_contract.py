@@ -1,3 +1,13 @@
+#
+#   test_membership_contract.py
+#
+#   Offline contract for collection membership by HVO (decision record
+#   docs/decisions/01-collection-membership.md).
+#
+#   Platform: Python 3.8+
+#   Copyright 2026
+#
+
 """Contract: no hand-rolled collection membership outside Members.
 
 Decision record docs/decisions/01-collection-membership.md (contract step).

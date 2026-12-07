@@ -645,17 +645,17 @@ class PossibilityListOperations(BaseOperations):
         # Get the parent or owning list
         parent = self.GetParentItem(item)
 
-        with self._TransactionCM("Delete list item"):
-            if parent:
-                # Membership by HVO (issue #754). SubPossibilitiesOS can yield bare
-                # interface views while callers pass cast handles from Object(hvo);
-                # Remove on the wrong proxy can leave the item linked.
-                members = self._Members(parent, "SubPossibilitiesOS")
-            else:
-                owner = self.__GetListOwner(item)
-                members = self._Members(owner, "PossibilitiesOS")
-            member_to_remove = members.get(target_hvo)
-            if member_to_remove is not None:
+        if parent:
+            # Membership by HVO (issue #754). SubPossibilitiesOS can yield bare
+            # interface views while callers pass cast handles from Object(hvo);
+            # Remove on the wrong proxy can leave the item linked.
+            members = self._Members(parent, "SubPossibilitiesOS")
+        else:
+            owner = self.__GetListOwner(item)
+            members = self._Members(owner, "PossibilitiesOS")
+        member_to_remove = members.get(target_hvo)
+        if member_to_remove is not None:
+            with self._TransactionCM("Delete list item"):
                 members.remove(member_to_remove)
 
     @OperationsMethod

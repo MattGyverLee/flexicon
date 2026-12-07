@@ -326,21 +326,22 @@ class NoteOperations(BaseOperations):
         # Remove from owner's collection. note.Owner is typed as
         # ICmObject and does not expose AnnotationsOC / ResponsesOS; cast
         # to the concrete owner so the typed collection is reachable.
+        # Membership by HVO (issue #680). AnnotationsOC / ResponsesOS can
+        # yield bare interface views while callers pass cast handles from
+        # Object(hvo); Python ``in`` then false-negates.
+        owner = self._GetTypedOwner(note)
+        members = member = None
+        for prop in ("AnnotationsOC", "ResponsesOS"):
+            if owner is None or not hasattr(owner, prop):
+                continue
+            members = self._Members(owner, prop)
+            member = members.get(note)
+            if member is not None:
+                break
+
         with self._TransactionCM("Delete note"):
-            # Remove from owner's collection. Membership by HVO (issue #680).
-            # AnnotationsOC / ResponsesOS can yield bare interface views while
-            # callers pass cast handles from Object(hvo); Python ``in`` then
-            # false-negates.
-            owner = self._GetTypedOwner(note)
-            removed = False
-            for prop in ("AnnotationsOC", "ResponsesOS"):
-                if removed or owner is None or not hasattr(owner, prop):
-                    continue
-                members = self._Members(owner, prop)
-                member = members.get(note)
-                if member is not None:
-                    members.remove(member)
-                    removed = True
+            if member is not None:
+                members.remove(member)
 
             # Removing from an owning collection (AnnotationsOC/RepliesOS)
             # already deletes the underlying CmObject -- calling

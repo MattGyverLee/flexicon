@@ -457,23 +457,26 @@ class ScrSectionOperations(BaseOperations):
 
         current_book = section.Owner
 
-        with self._TransactionCM("Move section"):
-            if current_book == target_book:
-                # Index by HVO (issue #674). SectionsOS can yield bare interface
-                # views whose Python identity differs from section.
-                current_index = self._Members(target_book, "SectionsOS").index_of(section)
-                if current_index >= 0 and current_index != index:
-                    if current_index < index:
-                        target_book.SectionsOS.MoveTo(
-                            current_index, current_index, target_book.SectionsOS, index + 1
-                        )
-                    else:
-                        target_book.SectionsOS.MoveTo(
-                            current_index, current_index, target_book.SectionsOS, index
-                        )
-            else:
+        if not current_book == target_book:
+            with self._TransactionCM("Move section"):
                 # Re-parent via Insert only -- LcmOwningSequence.Remove deletes (#473).
                 target_book.SectionsOS.Insert(index, section)
+            return
+
+        # Index by HVO (issue #674). SectionsOS can yield bare interface
+        # views whose Python identity differs from section.
+        current_index = self._Members(target_book, "SectionsOS").index_of(section)
+        if current_index < 0 or current_index == index:
+            return
+        with self._TransactionCM("Move section"):
+            if current_index < index:
+                target_book.SectionsOS.MoveTo(
+                    current_index, current_index, target_book.SectionsOS, index + 1
+                )
+            else:
+                target_book.SectionsOS.MoveTo(
+                    current_index, current_index, target_book.SectionsOS, index
+                )
 
     # --- Private Helper Methods ---
 

@@ -27,8 +27,8 @@ TOTAL                  0             30            1
 | Site | Function | Spelling | Class | Kind | Collection / reason |
 |---|---|---|---|---|---|
 | `Lexicon/AllomorphOperations.py:402` | `AllomorphOperations.Delete` | hvo-compare | single object |  | `comparison of two single objects` |
-| `Lexicon/AllomorphOperations.py:614` | `AllomorphOperations.RemoveOrphaned` | Remove | allowlisted | OS | `removes a stale (IsValidObject False) member taken from the collection's own enumeration; it must not be resolved by HVO` |
-| `Lexicon/AllomorphOperations.py:626` | `AllomorphOperations.RemoveOrphaned` | hvo-compare | single object |  | `is this alternate the entry's lexeme form (decision: out of scope)` |
+| `Lexicon/AllomorphOperations.py:617` | `AllomorphOperations.RemoveOrphaned` | Remove | allowlisted | OS | `removes a stale (IsValidObject False) member taken from the collection's own enumeration; it must not be resolved by HVO` |
+| `Lexicon/AllomorphOperations.py:629` | `AllomorphOperations.RemoveOrphaned` | hvo-compare | single object |  | `is this alternate the entry's lexeme form (decision: out of scope)` |
 | `Lexicon/LexEntryOperations.py:3192` | `LexEntryOperations.MergeObject` | hvo-compare | single object |  | `comparison of two single objects` |
 | `Lexicon/LexReferenceOperations.py:1277` | `LexReferenceOperations.GetComplexFormEntries` | hvo-compare | single object |  | `dedupe of a Python result list` |
 | `Lexicon/LexReferenceOperations.py:1345` | `LexReferenceOperations.GetComponentEntries` | hvo-compare | single object |  | `dedupe of a Python result list` |
@@ -48,8 +48,8 @@ TOTAL                  0             30            1
 
 | Site | Function | Spelling | Class | Kind | Collection / reason |
 |---|---|---|---|---|---|
-| `Notebook/DataNotebookOperations.py:2121` | `DataNotebookOperations.LinkToText` | hvo-compare | single object |  | `comparison of two single objects` |
-| `Notebook/DataNotebookOperations.py:2169` | `DataNotebookOperations.UnlinkFromText` | hvo-compare | single object |  | `comparison of two single objects` |
+| `Notebook/DataNotebookOperations.py:2113` | `DataNotebookOperations.LinkToText` | hvo-compare | single object |  | `comparison of two single objects` |
+| `Notebook/DataNotebookOperations.py:2161` | `DataNotebookOperations.UnlinkFromText` | hvo-compare | single object |  | `comparison of two single objects` |
 | `Notebook/NoteOperations.py:150` | `NoteOperations.__IterDirectReplies` | hvo-compare | single object |  | `scan over repos.AllInstances()` |
 | `Notebook/NoteOperations.py:153` | `NoteOperations.__IterDirectReplies` | hvo-compare | single object |  | `comparison of two single objects` |
 | `Notebook/annotation.py:512` | `Annotation.replies` | hvo-compare | single object |  | `scan over repos.AllInstances()` |
@@ -85,6 +85,6 @@ TOTAL                  0             30            1
 | Site | Function | Spelling | Class | Kind | Collection / reason |
 |---|---|---|---|---|---|
 | `PythonicWrapper.py:197` | `PythonicWrapper.__contains__` | Contains | single object |  | `generic `in` protocol for any wrapped .NET object; the kind is unknowable here (decision 4), so it stays` |
-| `System/CheckOperations.py:1134` | `CheckOperations.GetIssuesForObject` | hvo-compare | single object |  | `scan over results.get('errors', [])` |
-| `System/CheckOperations.py:1139` | `CheckOperations.GetIssuesForObject` | hvo-compare | single object |  | `scan over results.get('warnings', [])` |
+| `System/CheckOperations.py:1133` | `CheckOperations.GetIssuesForObject` | hvo-compare | single object |  | `scan over results.get('errors', [])` |
+| `System/CheckOperations.py:1138` | `CheckOperations.GetIssuesForObject` | hvo-compare | single object |  | `scan over results.get('warnings', [])` |
 

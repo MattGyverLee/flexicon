@@ -874,7 +874,7 @@ class BaseOperations:
 
         # Find current index by HVO (issue #774). Owning sequences can yield
         # bare interface views whose Python identity differs from item.
-        current_index = Members(sequence, kind="OS").index_of(item)
+        current_index = self._IndexInSequence(Members(sequence, kind="OS"), item)
 
         if current_index == -1:
             raise ValueError("Item not found in sequence")
@@ -968,7 +968,7 @@ class BaseOperations:
         sequence = self._GetSequence(parent)
 
         # Find current index by HVO (issue #774).
-        current_index = Members(sequence, kind="OS").index_of(item)
+        current_index = self._IndexInSequence(Members(sequence, kind="OS"), item)
 
         if current_index == -1:
             raise ValueError("Item not found in sequence")
@@ -1051,7 +1051,7 @@ class BaseOperations:
         sequence = self._GetSequence(parent)
 
         # Find current index by HVO (issue #774).
-        current_index = Members(sequence, kind="OS").index_of(item)
+        current_index = self._IndexInSequence(Members(sequence, kind="OS"), item)
 
         if current_index == -1:
             raise ValueError("Item not found in sequence")
@@ -1130,8 +1130,8 @@ class BaseOperations:
 
         # Find indices of both items by HVO (issue #774).
         members = Members(sequence, kind="OS")
-        move_index = members.index_of(item_to_move)
-        target_index = members.index_of(target_item)
+        move_index = self._IndexInSequence(members, item_to_move)
+        target_index = self._IndexInSequence(members, target_item)
 
         # Move using FLEx's MoveTo method
         if move_index != -1 and target_index != -1 and move_index != target_index:
@@ -1202,8 +1202,8 @@ class BaseOperations:
 
         # Find indices of both items by HVO (issue #774).
         members = Members(sequence, kind="OS")
-        move_index = members.index_of(item_to_move)
-        target_index = members.index_of(target_item)
+        move_index = self._IndexInSequence(members, item_to_move)
+        target_index = self._IndexInSequence(members, target_item)
 
         # Move to position after target
         if move_index != -1 and target_index != -1 and move_index != target_index:
@@ -1274,8 +1274,8 @@ class BaseOperations:
 
         # Find indices by HVO (issue #774).
         members = Members(sequence, kind="OS")
-        idx1 = members.index_of(item1)
-        idx2 = members.index_of(item2)
+        idx1 = self._IndexInSequence(members, item1)
+        idx2 = self._IndexInSequence(members, item2)
 
         # Swap using MoveTo operations. Bracketed as ONE transaction: the swap
         # is a deliberate two-step MoveTo dance, and failing between the steps
@@ -1790,6 +1790,17 @@ class BaseOperations:
         # fail later with a raw AttributeError.
         require_lcm_object(obj_or_hvo, "an LCM")
         return obj_or_hvo
+
+    def _IndexInSequence(self, members, item):
+        """Index of ``item`` in an owning sequence by HVO, or -1.
+
+        The Move/Swap family looks up LCM objects and wrappers only: anything
+        without an ``Hvo`` (a bare int included) is "not found", so callers
+        keep raising ``ValueError`` for it as they did before Members.
+        """
+        if getattr(self._UnwrapLcm(item), "Hvo", None) is None:
+            return -1
+        return members.index_of(item)
 
     def _Members(self, owner_or_hvo, property_name):
         """
@@ -3252,7 +3263,8 @@ class BaseOperations:
 
                     # Check if both items are in this sequence, by HVO
                     members = Members(sequence, kind="OS")
-                    if members.contains(item1) and members.contains(item2):
+                    if (self._IndexInSequence(members, item1) >= 0
+                        and self._IndexInSequence(members, item2) >= 0):
                         return sequence
                 except Exception:
                     # Property might not be accessible or not a sequence

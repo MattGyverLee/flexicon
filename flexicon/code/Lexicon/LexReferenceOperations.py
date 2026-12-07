@@ -855,16 +855,16 @@ class LexReferenceOperations(BaseOperations):
 
         target_hvo = int(lex_ref.Hvo)
 
+        # Membership by HVO (issue #814). MembersOC can yield bare interface
+        # views while callers pass cast handles from Object(hvo); Remove with
+        # the wrong proxy is a silent no-op on live LCM (cf. #808/#812).
+        members = self._Members(owner, "MembersOC")
+        member_to_remove = members.get(target_hvo)
+        if member_to_remove is None:
+            raise FP_ParameterError(
+                "Lex reference is not a member of MembersOC"
+            )
         with self._TransactionCM("Delete lexical reference"):
-            # Membership by HVO (issue #814). MembersOC can yield bare interface
-            # views while callers pass cast handles from Object(hvo); Remove with
-            # the wrong proxy is a silent no-op on live LCM (cf. #808/#812).
-            members = self._Members(owner, "MembersOC")
-            member_to_remove = members.get(target_hvo)
-            if member_to_remove is None:
-                raise FP_ParameterError(
-                    "Lex reference is not a member of MembersOC"
-                )
             members.remove(member_to_remove)
 
     @OperationsMethod

@@ -10,6 +10,9 @@
 #
 #   Runs anywhere -- pure ``ast`` module, no FieldWorks/pythonnet required.
 #
+#   Platform: Python 3.8+
+#   Copyright 2026
+#
 
 """
 Find hand-rolled collection membership code under flexicon/code.

@@ -252,13 +252,13 @@ class StratumOperations(BaseOperations):
 
         stratum = self.__ResolveObject(stratum_or_hvo)
 
-        with self._TransactionCM("Delete stratum"):
-            # Membership by HVO (issue #800). StrataOS can yield bare
-            # interface views while callers pass cast handles from Object(hvo);
-            # Remove with the wrong proxy is a silent no-op on live LCM.
-            members = Members(self.__Container(), kind="OS")
-            member_to_remove = members.get(stratum)
-            if member_to_remove is not None:
+        # Membership by HVO (issue #800). StrataOS can yield bare
+        # interface views while callers pass cast handles from Object(hvo);
+        # Remove with the wrong proxy is a silent no-op on live LCM.
+        members = Members(self.__Container(), kind="OS")
+        member_to_remove = members.get(stratum)
+        if member_to_remove is not None:
+            with self._TransactionCM("Delete stratum"):
                 members.remove(member_to_remove)
 
     # ----- accessors -----

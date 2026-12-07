@@ -229,6 +229,30 @@ class TestOwningCollection:
             Members(coll, kind="OC").insert_after(10, FakeObject(99))
 
 
+@pytest.mark.parametrize("kind", ["OS", "OC", "RS", "RC"])
+class TestArgumentFormsPerKind:
+    """Object, wrapper and HVO arguments behave alike for every kind."""
+
+    @pytest.mark.parametrize("form", ["object", "wrapper", "hvo"])
+    def test_lookups_accept_each_form(self, kind, form):
+        coll = FakeCollection(kind, [10, 20, 30])
+        item = {"object": FakeObject(20), "wrapper": _wrapper(FakeObject(20)),
+                "hvo": 20}[form]
+        members = Members(coll, kind=kind)
+        assert members.index_of(item) == 1
+        assert members.contains(item)
+        assert members.get(item) is coll.items[1]
+        assert members.require(item) is coll.items[1]
+
+    @pytest.mark.parametrize("form", ["object", "wrapper", "hvo"])
+    def test_remove_accepts_each_form(self, kind, form):
+        coll = FakeCollection(kind, [10, 20, 30])
+        item = {"object": FakeObject(20), "wrapper": _wrapper(FakeObject(20)),
+                "hvo": 20}[form]
+        Members(coll, kind=kind).remove(item)
+        assert coll.hvos() == [10, 30]
+
+
 # ---------------------------------------------------------------- RS --------
 
 
@@ -375,6 +399,15 @@ class TestBaseOperationsReorderingByHvo:
         owner = self._owner([10, 20])
         with pytest.raises(ValueError, match="not found"):
             _ReorderOps().MoveUp(owner, FakeObject(99))
+
+    @pytest.mark.parametrize("item", [20, "not an LCM object"])
+    def test_an_item_without_an_hvo_is_not_found(self, item):
+        # Public behaviour kept from before Members: the Move family looks
+        # up LCM objects and wrappers only, so a bare int is "not found".
+        owner = self._owner([10, 20])
+        with pytest.raises(ValueError, match="not found"):
+            _ReorderOps().MoveUp(owner, item)
+        assert owner.ItemsOS.hvos() == [10, 20]
 
     def test_sort_reorders_by_key_when_the_key_sees_other_proxies(self):
         owner = self._owner([20, 30, 10])

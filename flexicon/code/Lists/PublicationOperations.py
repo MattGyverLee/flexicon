@@ -357,22 +357,24 @@ class PublicationOperations(PossibilityItemOperations):
         if not pub_list:
             return
 
+        # Index by HVO (issue #672). PossibilitiesOS can yield bare interface
+        # views whose Python identity differs from publication.
         members = self._Members(pub_list, "PossibilitiesOS")
-        with self._TransactionCM("Set default publication"):
-            # Index by HVO (issue #672). PossibilitiesOS can yield bare interface
-            # views whose Python identity differs from publication.
-            current_index = members.index_of(publication)
-            if current_index < 0:
+        current_index = members.index_of(publication)
+        if current_index < 0:
+            return
+        if is_default:
+            if current_index == 0:
                 return
-            if is_default:
-                if current_index == 0:
-                    return
-                members.move_to(publication, 0)
-            elif current_index == 0:
-                last_index = pub_list.PossibilitiesOS.Count - 1
-                if last_index <= 0:
-                    return
-                members.move_to(publication, last_index)
+            target_index = 0
+        else:
+            if current_index != 0:
+                return
+            target_index = pub_list.PossibilitiesOS.Count - 1
+            if target_index <= 0:
+                return
+        with self._TransactionCM("Set default publication"):
+            members.move_to(publication, target_index)
 
     # --- Formatting Properties ---
 

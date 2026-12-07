@@ -291,17 +291,17 @@ class PhonemeOperations(BaseOperations):
         phon_data = self.project.lp.PhonologicalDataOA
         if phon_data and phon_data.PhonemeSetsOS.Count > 0:
             phoneme_set = phon_data.PhonemeSetsOS[0]
+            # Membership by HVO (issue #798). PhonemesOC can yield bare
+            # interface views while callers pass cast handles from Object(hvo);
+            # Remove with the wrong proxy is a silent no-op on live LCM.
+            target_hvo = int(phoneme.Hvo)
+            members = self._Members(phoneme_set, "PhonemesOC")
+            member_to_remove = members.get(target_hvo)
+            if member_to_remove is None:
+                raise FP_ParameterError(
+                    "Phoneme is not a member of PhonemesOC"
+                )
             with self._TransactionCM("Delete phoneme"):
-                # Membership by HVO (issue #798). PhonemesOC can yield bare
-                # interface views while callers pass cast handles from Object(hvo);
-                # Remove with the wrong proxy is a silent no-op on live LCM.
-                target_hvo = int(phoneme.Hvo)
-                members = self._Members(phoneme_set, "PhonemesOC")
-                member_to_remove = members.get(target_hvo)
-                if member_to_remove is None:
-                    raise FP_ParameterError(
-                        "Phoneme is not a member of PhonemesOC"
-                    )
                 members.remove(member_to_remove)
 
     @OperationsMethod

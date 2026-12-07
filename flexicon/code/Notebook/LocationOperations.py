@@ -290,22 +290,21 @@ class LocationOperations(BaseOperations):
         # Get the parent or top-level list
         parent = self.GetRegion(location)
 
-        with self._TransactionCM("Delete location"):
-            if parent:
-                # Membership by HVO (issue #756). SubPossibilitiesOS can yield bare
-                # interface views while callers pass cast handles from Object(hvo);
-                # Remove on the wrong proxy can leave the location linked.
-                members = self._Members(parent, "SubPossibilitiesOS")
-                member_to_remove = members.get(target_hvo)
-                if member_to_remove is not None:
-                    members.remove(member_to_remove)
-            else:
-                location_list = self.project.lp.LocationsOA
-                if location_list and hasattr(location_list, "PossibilitiesOS"):
-                    members = self._Members(location_list, "PossibilitiesOS")
-                    member_to_remove = members.get(target_hvo)
-                    if member_to_remove is not None:
-                        members.remove(member_to_remove)
+        # Membership by HVO (issue #756). SubPossibilitiesOS can yield bare
+        # interface views while callers pass cast handles from Object(hvo);
+        # Remove on the wrong proxy can leave the location linked.
+        members = member_to_remove = None
+        if parent:
+            members = self._Members(parent, "SubPossibilitiesOS")
+        else:
+            location_list = self.project.lp.LocationsOA
+            if location_list and hasattr(location_list, "PossibilitiesOS"):
+                members = self._Members(location_list, "PossibilitiesOS")
+        if members is not None:
+            member_to_remove = members.get(target_hvo)
+        if member_to_remove is not None:
+            with self._TransactionCM("Delete location"):
+                members.remove(member_to_remove)
 
     @OperationsMethod
     def Find(self, name, wsHandle=None):

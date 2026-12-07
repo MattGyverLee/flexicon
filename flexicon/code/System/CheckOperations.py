@@ -305,21 +305,20 @@ class CheckOperations(BaseOperations):
         # Remove from check list
         check_list = self._GetCheckList()
         if check_list:
-            with self._TransactionCM("Delete check type"):
-                # Membership by HVO (issue #676). PossibilitiesOS can yield bare
-                # interface views while __GetCheckObject returns cast handles;
-                # Python ``in`` then false-negates for the same LCM check.
-                top_level = self._Members(check_list, "PossibilitiesOS")
-                member = top_level.get(check_obj)
-                if member is not None:
-                    top_level.remove(member)
-                else:
-                    for parent in check_list.PossibilitiesOS:
-                        subs = self._Members(parent, "SubPossibilitiesOS")
-                        member = subs.get(check_obj)
-                        if member is not None:
-                            subs.remove(member)
-                            break
+            # Membership by HVO (issue #676). PossibilitiesOS can yield bare
+            # interface views while __GetCheckObject returns cast handles;
+            # Python ``in`` then false-negates for the same LCM check.
+            members = self._Members(check_list, "PossibilitiesOS")
+            member = members.get(check_obj)
+            if member is None:
+                for parent in check_list.PossibilitiesOS:
+                    members = self._Members(parent, "SubPossibilitiesOS")
+                    member = members.get(check_obj)
+                    if member is not None:
+                        break
+            if member is not None:
+                with self._TransactionCM("Delete check type"):
+                    members.remove(member)
 
         # Clear cached data. Deliberately OUTSIDE the transaction: these are
         # plain Python dicts on this Operations instance, not LCM state, so a
