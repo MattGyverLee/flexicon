@@ -11,6 +11,28 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 ## [Unreleased]
 
+Targets 4.14.0.
+
+### Changed
+
+- **`VariantOperations.Delete` raises when the reference is not in
+  `EntryRefsOS`.** Passing an `ILexEntryRef` that is not a member of its
+  owning entry's `EntryRefsOS` used to return silently and delete nothing;
+  it now raises `FP_ParameterError` before opening a transaction. Not
+  breaking: the silent no-op was a bug (API rule 5).
+- **Collection membership is decided by HVO in one place.** Every find,
+  test, insert, move and remove of an owning or reference collection
+  member (`...OS` / `...OC` / `...RS` / `...RC`) now goes through
+  `flexicon/code/Shared/collection_membership.py` (`Members`, reached from
+  operations classes as `self._Members(owner, "PropertyName")`). It replaces
+  the per-method HVO loops added in 4.13.1, and it also covers the generic
+  fallback in `FLExProject.LexiconDeleteObject`, which still compared Python
+  proxies.
+  Apart from `VariantOperations.Delete`, public behaviour is unchanged. An
+  AST check in the offline suite
+  (`tests/collection_membership/test_membership_contract.py`) rejects new
+  hand-rolled membership code.
+
 ---
 
 ## [4.13.1] - 2026-11-02
