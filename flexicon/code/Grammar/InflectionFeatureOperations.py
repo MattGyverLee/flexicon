@@ -27,6 +27,7 @@ import logging
 
 # Import BaseOperations parent class
 from ..Shared.arg_checks import is_non_lcm_value, require_lcm_object
+from ..Shared.collection_membership import Members
 from ..BaseOperations import BaseOperations, OperationsMethod
 
 # Import FLEx LCM types
@@ -350,19 +351,15 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         # Membership by HVO (issue #840). SubclassesOC / InflectionClassesOC
         # can yield bare interface views while callers pass cast handles from
         # Object(hvo); Remove with the wrong proxy is a silent no-op on live LCM.
-        target_hvo = int(ic.Hvo)
-        member_to_remove = None
-        for slot in owning:
-            if int(slot.Hvo) == target_hvo:
-                member_to_remove = slot
-                break
+        members = Members(owning, kind="OC")
+        member_to_remove = members.get(ic)
         if member_to_remove is None:
             raise FP_ParameterError(
                 "Inflection class is not a member of its owning sequence"
             )
 
         with self._TransactionCM("Delete inflection class"):
-            owning.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def InflectionClassGetName(self, ic_or_hvo, wsHandle=None):
@@ -1058,17 +1055,14 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
             # Membership by HVO (issue #848). Same proxy gap as phonology
             # DeleteValue (#816); inflection lacked the public wrapper until now.
             target_hvo = int(val.Hvo)
-            member_to_remove = None
-            for slot in feat.ValuesOC:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
+            members = self._Members(feat, "ValuesOC")
+            member_to_remove = members.get(target_hvo)
             if member_to_remove is None:
                 raise FP_ParameterError(
                     "Value is not a member of ValuesOC"
                 )
             with self._TransactionCM("Delete inflection feature value"):
-                feat.ValuesOC.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     @OperationsMethod
     def CreateClosedFeatureWithValues(
@@ -1500,17 +1494,14 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
             # interface views while callers pass cast handles from Object(hvo);
             # Remove with the wrong proxy is a silent no-op on live LCM.
             target_hvo = int(feature.Hvo)
-            member_to_remove = None
-            for slot in feature_system.FeaturesOC:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
+            members = self._Members(feature_system, "FeaturesOC")
+            member_to_remove = members.get(target_hvo)
             if member_to_remove is None:
                 raise FP_ParameterError(
                     "Feature is not a member of FeaturesOC"
                 )
             with self._TransactionCM("Delete inflection feature"):
-                feature_system.FeaturesOC.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     @OperationsMethod
     def FeatureGetValues(self, feature_or_hvo):

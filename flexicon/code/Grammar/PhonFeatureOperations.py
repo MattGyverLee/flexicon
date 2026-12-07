@@ -468,17 +468,14 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
             # interface views while callers pass cast handles from Object(hvo);
             # Remove with the wrong proxy is a silent no-op on live LCM.
             target_hvo = int(feat.Hvo)
-            member_to_remove = None
-            for slot in feature_system.FeaturesOC:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
+            members = self._Members(feature_system, "FeaturesOC")
+            member_to_remove = members.get(target_hvo)
             if member_to_remove is None:
                 raise FP_ParameterError(
                     "Feature is not a member of FeaturesOC"
                 )
             with self._TransactionCM("Delete phonological feature"):
-                feature_system.FeaturesOC.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     # ========================================================================
     # WRITE METHODS - VALUE (IFsSymFeatVal under a feature)
@@ -575,17 +572,14 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
 
             # Membership by HVO (issue #816); same proxy gap as Delete().
             target_hvo = int(val.Hvo)
-            member_to_remove = None
-            for slot in feat.ValuesOC:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
+            members = self._Members(feat, "ValuesOC")
+            member_to_remove = members.get(target_hvo)
             if member_to_remove is None:
                 raise FP_ParameterError(
                     "Value is not a member of ValuesOC"
                 )
             with self._TransactionCM("Delete feature value"):
-                feat.ValuesOC.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     # ========================================================================
     # COMPOSE - FsFeatStruc

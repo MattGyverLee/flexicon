@@ -235,16 +235,13 @@ class EnvironmentOperations(BaseOperations):
             # interface views while callers pass cast handles from Object(hvo);
             # Remove with the wrong proxy is a silent no-op on live LCM.
             target_hvo = int(env.Hvo)
-            member_to_remove = None
-            for slot in phon_data.EnvironmentsOS:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
+            members = self._Members(phon_data, "EnvironmentsOS")
+            member_to_remove = members.get(target_hvo)
             if member_to_remove is None:
                 raise FP_ParameterError(
                     "Environment is not a member of EnvironmentsOS"
                 )
-            phon_data.EnvironmentsOS.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def GetName(self, env_or_hvo, wsHandle=None):
@@ -634,18 +631,7 @@ class EnvironmentOperations(BaseOperations):
             if insert_after:
                 # Index by HVO (issue #548). EnvironmentsOS can yield bare interface
                 # views whose Python identity differs from source.
-                env_list = list(phon_data.EnvironmentsOS)
-                target_hvo = source.Hvo
-                source_index = None
-                for i, env in enumerate(env_list):
-                    if env.Hvo == target_hvo:
-                        source_index = i
-                        break
-                if source_index is None:
-                    insert_index = len(env_list)
-                else:
-                    insert_index = source_index + 1
-                phon_data.EnvironmentsOS.Insert(insert_index, duplicate)
+                self._Members(phon_data, "EnvironmentsOS").insert_after(source, duplicate)
             else:
                 phon_data.EnvironmentsOS.Add(duplicate)
 

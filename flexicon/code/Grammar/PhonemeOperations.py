@@ -245,7 +245,7 @@ class PhonemeOperations(BaseOperations):
             # (issue #113 -- cleanup moved here from AddCode)
             existing_codes = list(new_phoneme.CodesOS)
             if len(existing_codes) == 1 and self.__is_placeholder_code(existing_codes[0]):
-                new_phoneme.CodesOS.Remove(existing_codes[0])
+                self._Members(new_phoneme, "CodesOS").remove(existing_codes[0])
 
             return new_phoneme
 
@@ -296,16 +296,13 @@ class PhonemeOperations(BaseOperations):
                 # interface views while callers pass cast handles from Object(hvo);
                 # Remove with the wrong proxy is a silent no-op on live LCM.
                 target_hvo = int(phoneme.Hvo)
-                member_to_remove = None
-                for slot in phoneme_set.PhonemesOC:
-                    if int(slot.Hvo) == target_hvo:
-                        member_to_remove = slot
-                        break
+                members = self._Members(phoneme_set, "PhonemesOC")
+                member_to_remove = members.get(target_hvo)
                 if member_to_remove is None:
                     raise FP_ParameterError(
                         "Phoneme is not a member of PhonemesOC"
                     )
-                phoneme_set.PhonemesOC.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     @OperationsMethod
     def Duplicate(self, item_or_hvo, insert_after=True, deep=True):
@@ -945,16 +942,13 @@ class PhonemeOperations(BaseOperations):
         # while callers pass cast handles from Object(hvo); Python ``in`` then
         # false-negates and RemoveCode raises even when the code is on the phoneme.
         target_hvo = int(code.Hvo)
-        member_to_remove = None
-        for slot in phoneme.CodesOS:
-            if int(slot.Hvo) == target_hvo:
-                member_to_remove = slot
-                break
+        members = self._Members(phoneme, "CodesOS")
+        member_to_remove = members.get(target_hvo)
         if member_to_remove is None:
             raise FP_ParameterError("Code not found in phoneme's code list")
 
         with self._TransactionCM("Remove phoneme code"):
-            phoneme.CodesOS.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def FindCode(self, phoneme_or_hvo, representation, wsHandle=None):

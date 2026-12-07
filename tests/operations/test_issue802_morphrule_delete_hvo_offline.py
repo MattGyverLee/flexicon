@@ -24,6 +24,9 @@ class _Obj:
 
 
 class _Seq(list):
+    def ToHvoArray(self):
+        return [member.Hvo for member in self]
+
     def Remove(self, item):
         list.remove(self, item)
 

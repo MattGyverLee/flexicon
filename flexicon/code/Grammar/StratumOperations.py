@@ -13,6 +13,7 @@
 
 # Import BaseOperations parent class
 from ..Shared.arg_checks import require_lcm_object
+from ..Shared.collection_membership import Members
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
@@ -255,15 +256,10 @@ class StratumOperations(BaseOperations):
             # Membership by HVO (issue #800). StrataOS can yield bare
             # interface views while callers pass cast handles from Object(hvo);
             # Remove with the wrong proxy is a silent no-op on live LCM.
-            container = self.__Container()
-            target_hvo = int(stratum.Hvo)
-            member_to_remove = None
-            for slot in container:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
+            members = Members(self.__Container(), kind="OS")
+            member_to_remove = members.get(stratum)
             if member_to_remove is not None:
-                container.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     # ----- accessors -----
 

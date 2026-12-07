@@ -306,24 +306,20 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
 
         # Resolve to POS object
         pos = self.__ResolveObject(pos_or_hvo)
-        target_hvo = int(pos.Hvo)
 
         # Remove from the POS list
         pos_list = self.project.lp.PartsOfSpeechOA
+        if pos_list is None or not hasattr(pos_list, "PossibilitiesOS"):
+            return
 
-        member_to_remove = None
-        if pos_list is not None and hasattr(pos_list, "PossibilitiesOS"):
-            for slot in pos_list.PossibilitiesOS:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
-
+        # Top-level membership by HVO (issue #762). PossibilitiesOS can
+        # yield bare interface views while callers pass cast handles from
+        # Object(hvo); Remove on the wrong proxy can leave the POS linked.
+        members = self._Members(pos_list, "PossibilitiesOS")
+        member_to_remove = members.get(pos)
         if member_to_remove is not None:
             with self._TransactionCM("Delete part of speech"):
-                # Top-level membership by HVO (issue #762). PossibilitiesOS can
-                # yield bare interface views while callers pass cast handles from
-                # Object(hvo); Remove on the wrong proxy can leave the POS linked.
-                pos_list.PossibilitiesOS.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     @OperationsMethod
     def Exists(self, name):
@@ -778,22 +774,18 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
 
         pos = self.__ResolveObject(pos_or_hvo)
         subcat = self.__ResolveObject(subcat_or_hvo)
-        target_hvo = int(subcat.Hvo)
+        if not hasattr(pos, "SubPossibilitiesOS"):
+            return
 
-        member_to_remove = None
-        if hasattr(pos, "SubPossibilitiesOS"):
-            for slot in pos.SubPossibilitiesOS:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
-
+        # Subcategory membership by HVO (issue #762). SubPossibilitiesOS can
+        # yield bare interface views while callers pass cast handles from
+        # Object(hvo); Remove on the wrong proxy can leave the subcategory
+        # linked.
+        members = self._Members(pos, "SubPossibilitiesOS")
+        member_to_remove = members.get(subcat)
         if member_to_remove is not None:
             with self._TransactionCM("Remove subcategory"):
-                # Subcategory membership by HVO (issue #762). SubPossibilitiesOS
-                # can yield bare interface views while callers pass cast handles
-                # from Object(hvo); Remove on the wrong proxy can leave the
-                # subcategory linked.
-                pos.SubPossibilitiesOS.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     @OperationsMethod
     def GetCatalogSourceId(self, pos_or_hvo):
@@ -1531,18 +1523,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
                 if insert_after:
                     # Index by HVO (issue #648). SubPossibilitiesOS can yield bare
                     # interface views whose Python identity differs from source.
-                    sub_list = list(parent_pos.SubPossibilitiesOS)
-                    target_hvo = source.Hvo
-                    source_index = None
-                    for i, sub_pos in enumerate(sub_list):
-                        if sub_pos.Hvo == target_hvo:
-                            source_index = i
-                            break
-                    if source_index is None:
-                        insert_index = len(sub_list)
-                    else:
-                        insert_index = source_index + 1
-                    parent_pos.SubPossibilitiesOS.Insert(insert_index, duplicate)
+                    self._Members(parent_pos, "SubPossibilitiesOS").insert_after(source, duplicate)
                 else:
                     parent_pos.SubPossibilitiesOS.Add(duplicate)
             else:
@@ -1551,18 +1532,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
                 if insert_after:
                     # Index by HVO (issue #648). PossibilitiesOS can yield bare
                     # interface views whose Python identity differs from source.
-                    top_list = list(pos_list.PossibilitiesOS)
-                    target_hvo = source.Hvo
-                    source_index = None
-                    for i, pos in enumerate(top_list):
-                        if pos.Hvo == target_hvo:
-                            source_index = i
-                            break
-                    if source_index is None:
-                        insert_index = len(top_list)
-                    else:
-                        insert_index = source_index + 1
-                    pos_list.PossibilitiesOS.Insert(insert_index, duplicate)
+                    self._Members(pos_list, "PossibilitiesOS").insert_after(source, duplicate)
                 else:
                     pos_list.PossibilitiesOS.Add(duplicate)
 

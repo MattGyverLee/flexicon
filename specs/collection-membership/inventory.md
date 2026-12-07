@@ -13,13 +13,13 @@ A loop counts as membership only when it compares the loop variable's own `.Hvo`
 ```
 folder        collection  single-object  allowlisted
 Lexicon                0              9            1
-Grammar               45              2            0
+Grammar                0              2            0
 Notebook              47              6            0
 Lists                 16              3            0
 TextsWords            23              3            0
 Discourse              1              3            0
 rest                  18              3            0
-TOTAL                150             29            1
+TOTAL                105             29            1
 ```
 
 ## Lexicon
@@ -41,53 +41,8 @@ TOTAL                150             29            1
 
 | Site | Function | Spelling | Class | Kind | Collection / reason |
 |---|---|---|---|---|---|
-| `Grammar/EnvironmentOperations.py:240` | `EnvironmentOperations.Delete` | hvo-compare | collection | OS | `phon_data.EnvironmentsOS` |
-| `Grammar/EnvironmentOperations.py:247` | `EnvironmentOperations.Delete` | Remove | collection | OS | `phon_data.EnvironmentsOS` |
-| `Grammar/EnvironmentOperations.py:641` | `EnvironmentOperations.Duplicate` | hvo-compare | collection | OS | `phon_data.EnvironmentsOS` |
-| `Grammar/InflectionFeatureOperations.py:270` | `InflectionFeatureOperations.InflectionClassCreate` | hvo-compare | single object |  | `comparison of two single objects` |
-| `Grammar/InflectionFeatureOperations.py:356` | `InflectionFeatureOperations.InflectionClassDelete` | hvo-compare | collection | OC | `getattr(owner, 'SubclassesOC', None)` |
-| `Grammar/InflectionFeatureOperations.py:365` | `InflectionFeatureOperations.InflectionClassDelete` | Remove | collection | OC | `getattr(owner, 'SubclassesOC', None)` |
-| `Grammar/InflectionFeatureOperations.py:638` | `InflectionFeatureOperations.FeatureStructureDelete` | hvo-compare | single object |  | `comparison of two single objects` |
-| `Grammar/InflectionFeatureOperations.py:1063` | `InflectionFeatureOperations.DeleteValue` | hvo-compare | collection | OC | `feat.ValuesOC` |
-| `Grammar/InflectionFeatureOperations.py:1071` | `InflectionFeatureOperations.DeleteValue` | Remove | collection | OC | `feat.ValuesOC` |
-| `Grammar/InflectionFeatureOperations.py:1505` | `InflectionFeatureOperations.FeatureDelete` | hvo-compare | collection | OC | `feature_system.FeaturesOC` |
-| `Grammar/InflectionFeatureOperations.py:1513` | `InflectionFeatureOperations.FeatureDelete` | Remove | collection | OC | `feature_system.FeaturesOC` |
-| `Grammar/MorphRuleOperations.py:618` | `MorphRuleOperations.MoveAffixTemplate` | hvo-compare | collection | OS | `getattr(pos, 'AffixTemplatesOS', None)` |
-| `Grammar/MorphRuleOperations.py:770` | `MorphRuleOperations.Delete` | helper | collection | OS | `__FindMemberByHvo` |
-| `Grammar/MorphRuleOperations.py:776` | `MorphRuleOperations.Delete` | Remove | collection | OS | `morph_data.CompoundRulesOS` |
-| `Grammar/MorphRuleOperations.py:1149` | `MorphRuleOperations.__FindMemberByHvo` | helper-def | collection | OS | `__FindMemberByHvo` |
-| `Grammar/MorphRuleOperations.py:1153` | `MorphRuleOperations.__FindMemberByHvo` | hvo-compare | collection | OS/RS | `private copy; `collection` is a parameter` |
-| `Grammar/MorphRuleOperations.py:1178` | `MorphRuleOperations.__DuplicateCompoundRule` | hvo-compare | collection | OS | `morph_data.CompoundRulesOS` |
-| `Grammar/MorphRuleOperations.py:1212` | `MorphRuleOperations.__DuplicateAffixTemplate` | hvo-compare | collection | OS | `owner.AffixTemplatesOS` |
-| `Grammar/NaturalClassOperations.py:367` | `NaturalClassOperations.Delete` | hvo-compare | collection | OS | `phon_data.NaturalClassesOS` |
-| `Grammar/NaturalClassOperations.py:374` | `NaturalClassOperations.Delete` | Remove | collection | OS | `phon_data.NaturalClassesOS` |
-| `Grammar/NaturalClassOperations.py:468` | `NaturalClassOperations.Duplicate` | hvo-compare | collection | OS | `phon_data.NaturalClassesOS` |
-| `Grammar/NaturalClassOperations.py:756` | `NaturalClassOperations.AddPhoneme` | hvo-compare | collection | RC | `nc.SegmentsRC` |
-| `Grammar/NaturalClassOperations.py:819` | `NaturalClassOperations.RemovePhoneme` | hvo-compare | collection | RC | `nc.SegmentsRC` |
-| `Grammar/NaturalClassOperations.py:826` | `NaturalClassOperations.RemovePhoneme` | Remove | collection | RC | `nc.SegmentsRC` |
-| `Grammar/POSOperations.py:317` | `POSOperations.Delete` | hvo-compare | collection | OS | `pos_list.PossibilitiesOS` |
-| `Grammar/POSOperations.py:326` | `POSOperations.Delete` | Remove | collection | OS | `pos_list.PossibilitiesOS` |
-| `Grammar/POSOperations.py:786` | `POSOperations.RemoveSubcategory` | hvo-compare | collection | OS | `pos.SubPossibilitiesOS` |
-| `Grammar/POSOperations.py:796` | `POSOperations.RemoveSubcategory` | Remove | collection | OS | `pos.SubPossibilitiesOS` |
-| `Grammar/POSOperations.py:1538` | `POSOperations.Duplicate` | hvo-compare | collection | OS | `parent_pos.SubPossibilitiesOS` |
-| `Grammar/POSOperations.py:1558` | `POSOperations.Duplicate` | hvo-compare | collection | OS | `pos_list.PossibilitiesOS` |
-| `Grammar/PhonFeatureOperations.py:473` | `PhonFeatureOperations.Delete` | hvo-compare | collection | OC | `feature_system.FeaturesOC` |
-| `Grammar/PhonFeatureOperations.py:481` | `PhonFeatureOperations.Delete` | Remove | collection | OC | `feature_system.FeaturesOC` |
-| `Grammar/PhonFeatureOperations.py:580` | `PhonFeatureOperations.DeleteValue` | hvo-compare | collection | OC | `feat.ValuesOC` |
-| `Grammar/PhonFeatureOperations.py:588` | `PhonFeatureOperations.DeleteValue` | Remove | collection | OC | `feat.ValuesOC` |
-| `Grammar/PhonemeOperations.py:248` | `PhonemeOperations.Create` | Remove | collection | OS | `new_phoneme.CodesOS` |
-| `Grammar/PhonemeOperations.py:301` | `PhonemeOperations.Delete` | hvo-compare | collection | OC | `phoneme_set.PhonemesOC` |
-| `Grammar/PhonemeOperations.py:308` | `PhonemeOperations.Delete` | Remove | collection | OC | `phoneme_set.PhonemesOC` |
-| `Grammar/PhonemeOperations.py:950` | `PhonemeOperations.RemoveCode` | hvo-compare | collection | OS | `phoneme.CodesOS` |
-| `Grammar/PhonemeOperations.py:957` | `PhonemeOperations.RemoveCode` | Remove | collection | OS | `phoneme.CodesOS` |
-| `Grammar/PhonologicalRuleOperations.py:279` | `PhonologicalRuleOperations.Delete` | hvo-compare | collection | OS | `phon_data.PhonRulesOS` |
-| `Grammar/PhonologicalRuleOperations.py:284` | `PhonologicalRuleOperations.Delete` | Remove | collection | OS | `phon_data.PhonRulesOS` |
-| `Grammar/PhonologicalRuleOperations.py:1351` | `PhonologicalRuleOperations.DeleteConstraint` | hvo-compare | collection | OS | `phon_data.FeatConstraintsOS` |
-| `Grammar/PhonologicalRuleOperations.py:1360` | `PhonologicalRuleOperations.DeleteConstraint` | Remove | collection | OS | `phon_data.FeatConstraintsOS` |
-| `Grammar/PhonologicalRuleOperations.py:1637` | `PhonologicalRuleOperations.__CleanupSequenceContextMembers` | Remove | collection | OS | `phon_data.ContextsOS` |
-| `Grammar/PhonologicalRuleOperations.py:1984` | `PhonologicalRuleOperations.Duplicate` | hvo-compare | collection | OS | `phon_data.PhonRulesOS` |
-| `Grammar/StratumOperations.py:262` | `StratumOperations.Delete` | hvo-compare | collection | OS | `self.__Container() is StrataOS; absent stays a no-op (decision 6)` |
-| `Grammar/StratumOperations.py:266` | `StratumOperations.Delete` | Remove | collection | OS | `self.__Container() is StrataOS; absent stays a no-op (decision 6)` |
+| `Grammar/InflectionFeatureOperations.py:271` | `InflectionFeatureOperations.InflectionClassCreate` | hvo-compare | single object |  | `comparison of two single objects` |
+| `Grammar/InflectionFeatureOperations.py:635` | `InflectionFeatureOperations.FeatureStructureDelete` | hvo-compare | single object |  | `comparison of two single objects` |
 
 ## Notebook
 
