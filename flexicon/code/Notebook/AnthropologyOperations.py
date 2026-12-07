@@ -499,13 +499,11 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
             # linked.
             member_to_remove = None
             if hasattr(anthro_list, "PossibilitiesOS"):
-                for slot in anthro_list.PossibilitiesOS:
-                    if int(slot.Hvo) == target_hvo:
-                        member_to_remove = slot
-                        break
+                top_level = self._Members(anthro_list, "PossibilitiesOS")
+                member_to_remove = top_level.get(target_hvo)
             if member_to_remove is not None:
                 with self._TransactionCM("Delete anthropology item"):
-                    anthro_list.PossibilitiesOS.Remove(member_to_remove)
+                    top_level.remove(member_to_remove)
             else:
                 # It's a subitem, remove from parent. item.Owner is
                 # typed as ICmObject; cast to the concrete possibility
@@ -522,14 +520,11 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
                         "Anthropology subitem has no resolvable owner"
                     )
                 if hasattr(parent, "SubPossibilitiesOS"):
-                    member_to_remove = None
-                    for slot in parent.SubPossibilitiesOS:
-                        if int(slot.Hvo) == target_hvo:
-                            member_to_remove = slot
-                            break
+                    members = self._Members(parent, "SubPossibilitiesOS")
+                    member_to_remove = members.get(target_hvo)
                     if member_to_remove is not None:
                         with self._TransactionCM("Delete anthropology item"):
-                            parent.SubPossibilitiesOS.Remove(member_to_remove)
+                            members.remove(member_to_remove)
 
     @OperationsMethod
     def Exists(self, name):
@@ -1668,9 +1663,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         # views while callers pass cast handles from Object(hvo); Contains then
         # false-negates and Add can duplicate-link.
         target_hvo = person_obj.Hvo
-        if hasattr(item, "ResearchersRC") and any(
-            p.Hvo == target_hvo for p in item.ResearchersRC
-        ):
+        if hasattr(item, "ResearchersRC") and self._Members(item, "ResearchersRC").contains(target_hvo):
             raise FP_ParameterError("Person is already linked to this item")
 
         # Add the person to the item's collection
@@ -1730,13 +1723,13 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         # Membership by HVO (issue #842). ResearchersRC can yield bare interface
         # views while callers pass cast handles from Object(hvo); Contains then
         # false-negates and Remove becomes a silent no-op.
-        target_hvo = person_obj.Hvo
         if hasattr(item, "ResearchersRC"):
-            for linked in item.ResearchersRC:
-                if linked.Hvo == target_hvo:
-                    with self._TransactionCM("Unlink researcher from anthropology item"):
-                        item.ResearchersRC.Remove(linked)
-                    return
+            researchers = self._Members(item, "ResearchersRC")
+            linked = researchers.get(person_obj)
+            if linked is not None:
+                with self._TransactionCM("Unlink researcher from anthropology item"):
+                    researchers.remove(linked)
+                return
         raise FP_ParameterError("Person is not linked to this item")
 
     @OperationsMethod
@@ -1808,18 +1801,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
                 if insert_after:
                     # Index by HVO (issue #660). SubPossibilitiesOS can yield bare
                     # interface views whose Python identity differs from source.
-                    sub_list = list(owner.SubPossibilitiesOS)
-                    target_hvo = source.Hvo
-                    source_index = None
-                    for i, sub_item in enumerate(sub_list):
-                        if sub_item.Hvo == target_hvo:
-                            source_index = i
-                            break
-                    if source_index is None:
-                        insert_index = len(sub_list)
-                    else:
-                        insert_index = source_index + 1
-                    owner.SubPossibilitiesOS.Insert(insert_index, duplicate)
+                    self._Members(owner, "SubPossibilitiesOS").insert_after(source, duplicate)
                 else:
                     owner.SubPossibilitiesOS.Add(duplicate)
             else:
@@ -1829,18 +1811,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
                     if insert_after:
                         # Index by HVO (issue #660). PossibilitiesOS can yield bare
                         # interface views whose Python identity differs from source.
-                        top_list = list(anthro_list.PossibilitiesOS)
-                        target_hvo = source.Hvo
-                        source_index = None
-                        for i, item in enumerate(top_list):
-                            if item.Hvo == target_hvo:
-                                source_index = i
-                                break
-                        if source_index is None:
-                            insert_index = len(top_list)
-                        else:
-                            insert_index = source_index + 1
-                        anthro_list.PossibilitiesOS.Insert(insert_index, duplicate)
+                        self._Members(anthro_list, "PossibilitiesOS").insert_after(source, duplicate)
                     else:
                         anthro_list.PossibilitiesOS.Add(duplicate)
 

@@ -60,6 +60,9 @@ class _MockReferenceCollection:
     """Stand-in for ILcmReferenceCollection (PossItemsRC). Add/Remove never
     affect the referenced object's lifetime -- purely link/unlink."""
 
+    def ToHvoArray(self):
+        return [member.Hvo for member in self]
+
     def __init__(self, items=None):
         self._items = list(items) if items else []
 

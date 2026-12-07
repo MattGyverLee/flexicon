@@ -270,25 +270,22 @@ class AnnotationDefOperations(BaseOperations):
 
         self._ValidateParam(anno_def, "anno_def")
 
+        # Remove from parent's collection. Membership by HVO (issue #678).
+        # PossibilitiesOS can yield bare interface views while callers pass
+        # cast handles from Object(hvo); Python ``in`` then false-negates.
+        owner = anno_def.Owner
+        members = member = None
+        for prop in ("PossibilitiesOS", "SubPossibilitiesOS"):
+            if owner is None or not hasattr(owner, prop):
+                continue
+            members = self._Members(owner, prop)
+            member = members.get(anno_def)
+            if member is not None:
+                break
+
         with self._TransactionCM("Delete annotation definition"):
-            # Remove from parent's collection. Membership by HVO (issue #678).
-            # PossibilitiesOS can yield bare interface views while callers pass
-            # cast handles from Object(hvo); Python ``in`` then false-negates.
-            target_hvo = anno_def.Hvo
-            owner = anno_def.Owner
-            removed = False
-            if owner is not None and hasattr(owner, "PossibilitiesOS"):
-                for poss in owner.PossibilitiesOS:
-                    if poss.Hvo == target_hvo:
-                        owner.PossibilitiesOS.Remove(poss)
-                        removed = True
-                        break
-            if not removed and owner is not None and hasattr(owner, "SubPossibilitiesOS"):
-                for sub in owner.SubPossibilitiesOS:
-                    if sub.Hvo == target_hvo:
-                        owner.SubPossibilitiesOS.Remove(sub)
-                        removed = True
-                        break
+            if member is not None:
+                members.remove(member)
 
             # Delete the object
             if hasattr(anno_def, "Delete"):
@@ -1130,33 +1127,14 @@ class AnnotationDefOperations(BaseOperations):
 
             # ADD TO PARENT FIRST
             if insert_after:
-                target_hvo = source.Hvo
                 if hasattr(parent, "PossibilitiesOS"):
                     # Index by HVO (issue #666). PossibilitiesOS can yield bare interface
                     # views whose Python identity differs from source.
-                    seq_list = list(parent.PossibilitiesOS)
-                    source_index = None
-                    for i, poss in enumerate(seq_list):
-                        if poss.Hvo == target_hvo:
-                            source_index = i
-                            break
-                    insert_index = (
-                        len(seq_list) if source_index is None else source_index + 1
-                    )
-                    parent.PossibilitiesOS.Insert(insert_index, duplicate)
+                    self._Members(parent, "PossibilitiesOS").insert_after(source, duplicate)
                 elif hasattr(parent, "SubPossibilitiesOS"):
                     # Index by HVO (issue #666). SubPossibilitiesOS can yield bare interface
                     # views whose Python identity differs from source.
-                    seq_list = list(parent.SubPossibilitiesOS)
-                    source_index = None
-                    for i, poss in enumerate(seq_list):
-                        if poss.Hvo == target_hvo:
-                            source_index = i
-                            break
-                    insert_index = (
-                        len(seq_list) if source_index is None else source_index + 1
-                    )
-                    parent.SubPossibilitiesOS.Insert(insert_index, duplicate)
+                    self._Members(parent, "SubPossibilitiesOS").insert_after(source, duplicate)
             else:
                 # Insert at end
                 if hasattr(parent, "PossibilitiesOS"):

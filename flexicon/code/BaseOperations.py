@@ -25,6 +25,7 @@ from .exceptions import (
 from .Shared.lcm_constants import OWNING_SEQUENCE_SUFFIX, FEATURE_STRUC_OWNER_TABLE
 from .Shared.wrapper_base import LCMObjectWrapper
 from .Shared.arg_checks import require_lcm_object
+from .Shared.collection_membership import Members, KINDS as COLLECTION_KINDS
 from .PythonicWrapper import PythonicWrapper, unwrap as _unwrap_pythonic
 
 # --- Constants ---------------------------------------------------------------
@@ -747,25 +748,15 @@ class BaseOperations:
         # leaves the sequence in a half-sorted order that is neither the old
         # nor the new one. This is exactly the multi-mutation case
         # _TransactionCM exists for.
+        # Members finds each item by HVO: members can be bare interface views
+        # while key_func/natural order hands back other proxies of the same
+        # object (issue #776, cf. #774).
+        members = Members(sequence, kind="OS")
         with self._TransactionCM("Sort sequence"):
-            # We need to move items from their current position to their target position
-            # Process from end to beginning to avoid index shifting issues
+            # Place items front to back; everything before target_index is
+            # already in its final position.
             for target_index in range(count):
-                # Find where the item that should be at target_index currently is
-                current_index = target_index
-                for j in range(target_index, count):
-                    # HVO compare, not ==: members can be bare interface
-                    # views while key_func/natural order hands back other
-                    # proxies of the same object (issue #776, cf. #774).
-                    if self._SameLcmObjectByHvo(
-                        sequence[j], items_with_indices[target_index][1]
-                    ):
-                        current_index = j
-                        break
-
-                # Move it to the target position if not already there
-                if current_index != target_index:
-                    sequence.MoveTo(current_index, current_index, sequence, target_index)
+                members.move_to(items_with_indices[target_index][1], target_index)
 
             return count
 
@@ -791,17 +782,13 @@ class BaseOperations:
                 f"sequence count {count}"
             )
 
-        current = [sequence[i] for i in range(count)]
         # Compare by HVO, not Python proxy identity (issue #776, cf. #774):
-        # set() of pythonnet proxies treats a bare interface view and a cast
-        # handle of the same object as distinct.
-        def _key(obj):
-            hvo = self._LcmObjectHvo(obj)
-            return hvo if hvo is not None else obj
-
-        if sorted(map(_key, current), key=repr) != sorted(
-            map(_key, desired_order), key=repr
-        ):
+        # a bare interface view and a cast handle of the same object are
+        # distinct proxies. desired_order is valid exactly when its members'
+        # positions are a permutation of the sequence's.
+        members = Members(sequence, kind="OS")
+        positions = [members.index_of(obj) for obj in desired_order]
+        if sorted(positions) != list(range(count)):
             raise FP_ParameterError(
                 "desired_order must contain exactly the same objects as the sequence"
             )
@@ -811,17 +798,7 @@ class BaseOperations:
         # anyway so the site is grep-auditable per D5.
         with self._TransactionCM("Apply sequence order"):
             for target_index in range(count):
-                current_index = target_index
-                target_item = desired_order[target_index]
-                for j in range(target_index, count):
-                    if self._SameLcmObjectByHvo(sequence[j], target_item):
-                        current_index = j
-                        break
-
-                if current_index != target_index:
-                    sequence.MoveTo(
-                        current_index, current_index, sequence, target_index
-                    )
+                members.move_to(desired_order[target_index], target_index)
 
     @OperationsMethod
     def MoveUp(self, parent_or_hvo, item, positions=1):
@@ -897,7 +874,7 @@ class BaseOperations:
 
         # Find current index by HVO (issue #774). Owning sequences can yield
         # bare interface views whose Python identity differs from item.
-        current_index = self._IndexInOwningSequenceByHvo(sequence, item)
+        current_index = self._IndexInSequence(Members(sequence, kind="OS"), item)
 
         if current_index == -1:
             raise ValueError("Item not found in sequence")
@@ -991,7 +968,7 @@ class BaseOperations:
         sequence = self._GetSequence(parent)
 
         # Find current index by HVO (issue #774).
-        current_index = self._IndexInOwningSequenceByHvo(sequence, item)
+        current_index = self._IndexInSequence(Members(sequence, kind="OS"), item)
 
         if current_index == -1:
             raise ValueError("Item not found in sequence")
@@ -1074,7 +1051,7 @@ class BaseOperations:
         sequence = self._GetSequence(parent)
 
         # Find current index by HVO (issue #774).
-        current_index = self._IndexInOwningSequenceByHvo(sequence, item)
+        current_index = self._IndexInSequence(Members(sequence, kind="OS"), item)
 
         if current_index == -1:
             raise ValueError("Item not found in sequence")
@@ -1151,17 +1128,10 @@ class BaseOperations:
         # Find which sequence contains both items
         sequence = self._FindCommonSequence(item_to_move, target_item)
 
-        # Find indices of both items
-        # Note: sequence from reflection may not support indexing, use enumeration
-        move_index = -1
-        target_index = -1
-        index = 0
-        for item in sequence:
-            if self._SameLcmObjectByHvo(item, item_to_move):
-                move_index = index
-            if self._SameLcmObjectByHvo(item, target_item):
-                target_index = index
-            index += 1
+        # Find indices of both items by HVO (issue #774).
+        members = Members(sequence, kind="OS")
+        move_index = self._IndexInSequence(members, item_to_move)
+        target_index = self._IndexInSequence(members, target_item)
 
         # Move using FLEx's MoveTo method
         if move_index != -1 and target_index != -1 and move_index != target_index:
@@ -1230,17 +1200,10 @@ class BaseOperations:
         # Find which sequence contains both items
         sequence = self._FindCommonSequence(item_to_move, target_item)
 
-        # Find indices of both items
-        # Note: sequence from reflection may not support indexing, use enumeration
-        move_index = -1
-        target_index = -1
-        index = 0
-        for item in sequence:
-            if self._SameLcmObjectByHvo(item, item_to_move):
-                move_index = index
-            if self._SameLcmObjectByHvo(item, target_item):
-                target_index = index
-            index += 1
+        # Find indices of both items by HVO (issue #774).
+        members = Members(sequence, kind="OS")
+        move_index = self._IndexInSequence(members, item_to_move)
+        target_index = self._IndexInSequence(members, target_item)
 
         # Move to position after target
         if move_index != -1 and target_index != -1 and move_index != target_index:
@@ -1309,17 +1272,10 @@ class BaseOperations:
         # Find which sequence contains both items
         sequence = self._FindCommonSequence(item1, item2)
 
-        # Find indices
-        # Note: sequence from reflection may not support indexing, use enumeration
-        idx1 = -1
-        idx2 = -1
-        index = 0
-        for item in sequence:
-            if self._SameLcmObjectByHvo(item, item1):
-                idx1 = index
-            if self._SameLcmObjectByHvo(item, item2):
-                idx2 = index
-            index += 1
+        # Find indices by HVO (issue #774).
+        members = Members(sequence, kind="OS")
+        idx1 = self._IndexInSequence(members, item1)
+        idx2 = self._IndexInSequence(members, item2)
 
         # Swap using MoveTo operations. Bracketed as ONE transaction: the swap
         # is a deliberate two-step MoveTo dance, and failing between the steps
@@ -1834,6 +1790,55 @@ class BaseOperations:
         # fail later with a raw AttributeError.
         require_lcm_object(obj_or_hvo, "an LCM")
         return obj_or_hvo
+
+    def _IndexInSequence(self, members, item):
+        """Index of ``item`` in an owning sequence by HVO, or -1.
+
+        The Move/Swap family looks up LCM objects and wrappers only: anything
+        without an ``Hvo`` (a bare int included) is "not found", so callers
+        keep raising ``ValueError`` for it as they did before Members.
+        """
+        if getattr(self._UnwrapLcm(item), "Hvo", None) is None:
+            return -1
+        return members.index_of(item)
+
+    def _Members(self, owner_or_hvo, property_name):
+        """
+        Membership by HVO over one of ``owner``'s collections.
+
+        The property-name suffix (``OS``, ``OC``, ``RS``, ``RC``) sets the
+        collection kind, and with it the not-found and duplicate rules; see
+        ``Shared.collection_membership``. The kind is never inferred from the
+        .NET type.
+
+        Args:
+            owner_or_hvo: The owning object, its HVO, or a flexicon wrapper.
+                It must expose ``property_name``: cast a base ``ICmObject``
+                owner with ``_GetTypedOwner`` first.
+            property_name: The collection property, e.g. ``"ExamplesOS"``.
+
+        Returns:
+            Members: Membership operations over that collection.
+
+        Raises:
+            FP_ParameterError: If ``property_name`` does not end in a
+                collection suffix.
+
+        Example:
+            >>> members = self._Members(sense, "ExamplesOS")
+            >>> member = members.require(example)      # before the bracket
+            >>> with self._TransactionCM("Delete example"):
+            ...     members.remove(member)
+        """
+        kind = property_name[-2:]
+        if kind not in COLLECTION_KINDS:
+            raise FP_ParameterError(
+                f"{property_name!r} is not an owning or reference collection "
+                f"(expected a name ending in one of {COLLECTION_KINDS})."
+            )
+        owner = self._GetObject(owner_or_hvo)
+        return Members(getattr(owner, property_name), kind=kind,
+                       name=property_name)
 
     def _GetTypedOwner(self, obj):
         """
@@ -3172,38 +3177,6 @@ class BaseOperations:
                 f"unexpected keyword argument(s) {unknown!r}"
             )
 
-    def _LcmObjectHvo(self, obj):
-        """Return int HVO for an LCM object, or None if unavailable."""
-        obj = self._UnwrapLcm(obj)
-        hvo = getattr(obj, "Hvo", None)
-        if hvo is None:
-            return None
-        return int(hvo)
-
-    def _SameLcmObjectByHvo(self, member, reference):
-        """True when member and reference denote the same LCM object (HVO)."""
-        ref_hvo = self._LcmObjectHvo(reference)
-        if ref_hvo is None:
-            return member == reference
-        try:
-            return int(member.Hvo) == ref_hvo
-        except Exception:
-            return False
-
-    def _IndexInOwningSequenceByHvo(self, sequence, item):
-        """Locate item in an owning sequence by HVO (issue #774)."""
-        target_hvo = self._LcmObjectHvo(item)
-        if target_hvo is None:
-            return -1
-        count = sequence.Count
-        for i in range(count):
-            try:
-                if int(sequence[i].Hvo) == target_hvo:
-                    return i
-            except Exception:
-                continue
-        return -1
-
     def _FindCommonSequence(self, item1, item2):
         """
         Find the sequence that contains both items.
@@ -3288,17 +3261,11 @@ class BaseOperations:
                     if sequence is None or not hasattr(sequence, "Count"):
                         continue
 
-                    # Check if both items are in this sequence
-                    # Note: sequence from reflection may not support indexing, use iteration
-                    found1 = False
-                    found2 = False
-                    for item in sequence:
-                        if self._SameLcmObjectByHvo(item, item1):
-                            found1 = True
-                        if self._SameLcmObjectByHvo(item, item2):
-                            found2 = True
-                        if found1 and found2:
-                            return sequence
+                    # Check if both items are in this sequence, by HVO
+                    members = Members(sequence, kind="OS")
+                    if (self._IndexInSequence(members, item1) >= 0
+                        and self._IndexInSequence(members, item2) >= 0):
+                        return sequence
                 except Exception:
                     # Property might not be accessible or not a sequence
                     continue

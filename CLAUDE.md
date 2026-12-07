@@ -333,6 +333,20 @@ architecture, read the relevant doc first:
 - `flexicon/code/PythonicWrapper.py` -- suffix-free property access
 - `README.rst` -- user-facing documentation
 
+## Agent skills
+
+### Issue tracker
+
+GitHub issues in `MattGyverLee/flexicon`; always pass `--repo MattGyverLee/flexicon`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: root `GLOSSARY.md` plus `docs/adr/` (and `docs/decisions/`). See `docs/agents/domain.md`.
+
 ## Don'ts
 
 - This is a Windows system; no emojis in console messages. Use `[OK]`,

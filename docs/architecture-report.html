@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture review for flexicon</title>
+<style>
+  :root {
+    --ink: #0f172a; --ink2: #334155; --mute: #64748b; --rule: #e2e8f0;
+    --paper: #fafaf9; --card: #ffffff; --accent: #047857; --accent-bg: #ecfdf5;
+    --amber: #b45309; --amber-bg: #fffbeb; --red: #dc2626; --slate-bg: #f1f5f9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 48px 24px 96px; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; letter-spacing: -0.01em; }
+  h1 { font-size: 34px; margin: 0 0 4px; }
+  h2 { font-size: 24px; margin: 56px 0 16px; }
+  h3 { font-size: 22px; margin: 0; }
+  .meta { color: var(--mute); font-size: 13px; }
+  .mono, code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+  code { background: var(--slate-bg); padding: 1px 4px; border-radius: 3px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 22px; margin: 18px 0 8px; font-size: 12px; color: var(--ink2);
+            text-transform: uppercase; letter-spacing: .08em; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .panel { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 18px 20px; }
+  .queue { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .queue th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--mute);
+              border-bottom: 1px solid var(--rule); padding: 6px 8px; }
+  .queue td { border-bottom: 1px solid var(--rule); padding: 8px; vertical-align: top; }
+  .queue a { color: var(--ink); }
+  article { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 26px 28px; margin: 28px 0; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+  .badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; padding: 3px 9px; border-radius: 999px; border: 1px solid; }
+  .b-strong { color: var(--accent); background: var(--accent-bg); border-color: #a7f3d0; }
+  .b-worth { color: var(--amber); background: var(--amber-bg); border-color: #fde68a; }
+  .b-spec { color: #475569; background: var(--slate-bg); border-color: #cbd5e1; }
+  .b-tag { color: var(--ink2); background: #fff; border-color: #cbd5e1; font-weight: 500; }
+  .b-pos { color: var(--ink); background: #fff; border-color: var(--ink); }
+  .files { margin: 0 0 16px; padding: 10px 14px; background: var(--slate-bg); border-radius: 8px; line-height: 1.7; }
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 6px 0 18px; }
+  .ba figure { margin: 0; border: 1px solid var(--rule); border-radius: 8px; padding: 10px 10px 6px; background: #fff; }
+  .ba figcaption { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--mute); margin: 0 0 6px 4px; }
+  .ba svg { width: 100%; height: auto; display: block; }
+  .ps { display: grid; grid-template-columns: 110px 1fr; gap: 6px 14px; margin: 0 0 12px; }
+  .ps dt { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--mute); padding-top: 3px; }
+  .ps dd { margin: 0; }
+  ul.wins { margin: 0; padding-left: 18px; columns: 2; column-gap: 28px; }
+  ul.wins li { margin: 0 0 4px; break-inside: avoid; }
+  .callout { margin-top: 14px; padding: 9px 13px; border-radius: 8px; font-size: 13.5px; }
+  .c-amber { background: var(--amber-bg); border: 1px solid #fde68a; color: #78350f; }
+  .c-red { background: #fef2f2; border: 1px solid #fecaca; color: #7f1d1d; }
+  .dropped li { margin-bottom: 8px; }
+  .top { background: var(--ink); color: #f8fafc; border-radius: 14px; padding: 30px 32px; }
+  .top h2 { margin: 0 0 10px; color: #fff; }
+  .top a { color: #6ee7b7; }
+  .top p { margin: 6px 0; max-width: 820px; }
+  .terms { columns: 2; column-gap: 32px; }
+  @media (max-width: 760px) { .ba { grid-template-columns: 1fr; } ul.wins, .terms { columns: 1; } }
+
+  /* SVG schematic layer */
+  svg text { font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+  .m   { fill: #fff; stroke: #334155; stroke-width: 1.2; }
+  .mf  { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1; }
+  .deep { fill: #0f172a; stroke: #0f172a; stroke-width: 3; }
+  .amb { fill: #fffbeb; stroke: #d97706; stroke-width: 1.2; }
+  .grn { fill: #ecfdf5; stroke: #047857; stroke-width: 1.2; }
+  .redbox { fill: #fef2f2; stroke: #dc2626; stroke-width: 1.2; }
+  .lbl { font-size: 9px; font-weight: 700; letter-spacing: .08em; fill: #334155; }
+  .lbls { font-size: 7.5px; font-weight: 700; letter-spacing: .03em; fill: #334155; }
+  .lblw { font-size: 10px; font-weight: 700; letter-spacing: .08em; fill: #f8fafc; }
+  .sm  { font-size: 8.5px; fill: #475569; }
+  .smw { font-size: 9px; fill: #94a3b8; }
+  .mono8 { font-family: ui-monospace, Consolas, monospace; font-size: 8px; fill: #475569; }
+  .mono8w { font-family: ui-monospace, Consolas, monospace; font-size: 8.5px; fill: #94a3b8; }
+  .redt { fill: #dc2626; font-size: 8.5px; font-weight: 600; }
+  .grnt { fill: #047857; font-size: 9px; font-weight: 600; }
+  .cap { font-size: 9.5px; fill: #64748b; font-style: italic; }
+  .seam { stroke: #64748b; stroke-width: 1.2; stroke-dasharray: 4 4; fill: none; }
+  .edge { stroke: #64748b; stroke-width: 1; fill: none; }
+  .edgel { stroke: #cbd5e1; stroke-width: 1; fill: none; }
+  .leak { stroke: #dc2626; stroke-width: 1.6; fill: none; }
+  .leakd { stroke: #dc2626; stroke-width: 1.2; fill: none; stroke-dasharray: 3 3; }
+</style>
+</head>
+<body>
+<!-- shared arrow markers; kept rendered (not display:none) so url(#..) refs resolve -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+    <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#047857"/></marker>
+  </defs>
+</svg>
+
+<main>
+<header>
+  <h1>Architecture review for flexicon</h1>
+  <div class="meta">2026-12-07 · branch <span class="mono">worktree/arch-survey-yimisqw41h0yb3cey8rgxnq9</span> · scope <span class="mono">flexicon/code</span>, <span class="mono">flexicon/sync</span> · weighted by churn since 2026-08-01 (682 non-merge commits) · no GLOSSARY.md, no docs/adr/</div>
+
+  <div class="legend">
+    <span><svg width="26" height="16"><rect x="1" y="2" width="24" height="12" class="m"/></svg>Module</span>
+    <span><svg width="30" height="16"><line x1="1" y1="8" x2="29" y2="8" class="seam"/></svg>Seam</span>
+    <span><svg width="34" height="16"><line x1="1" y1="8" x2="30" y2="8" class="leak" marker-end="url(#ahr)"/></svg>Leakage / bug class</span>
+    <span><svg width="26" height="16"><rect x="2" y="2" width="22" height="12" class="deep"/></svg>Deep module</span>
+    <span><svg width="26" height="16"><rect x="1" y="2" width="24" height="12" class="mf"/></svg>Faded = internal</span>
+  </div>
+
+  <div class="panel" style="margin-top:14px">
+    <svg viewBox="0 0 1000 170" width="100%" role="img" aria-label="Commit subjects since August by theme">
+      <text x="0" y="14" class="lbl">WHERE THE CHURN WENT · NON-MERGE COMMIT SUBJECTS SINCE 2026-08-01 (BY KEYWORD)</text>
+      <g transform="translate(0,30)">
+        <text x="0" y="13" class="sm" style="font-size:11px">HVO membership fixes</text>
+        <rect x="190" y="2" width="685" height="14" fill="#0f172a"/><text x="882" y="13" class="sm" style="font-size:11px">137</text>
+        <text x="0" y="35" class="sm" style="font-size:11px">resolver / cast fixes</text>
+        <rect x="190" y="24" width="350" height="14" fill="#334155"/><text x="547" y="35" class="sm" style="font-size:11px">70</text>
+        <text x="0" y="57" class="sm" style="font-size:11px">possibility-list classes</text>
+        <rect x="190" y="46" width="265" height="14" fill="#64748b"/><text x="462" y="57" class="sm" style="font-size:11px">53</text>
+        <text x="0" y="79" class="sm" style="font-size:11px">syncable-property emits</text>
+        <rect x="190" y="68" width="90" height="14" fill="#64748b"/><text x="287" y="79" class="sm" style="font-size:11px">18</text>
+        <text x="0" y="101" class="sm" style="font-size:11px">transaction brackets</text>
+        <rect x="190" y="90" width="75" height="14" fill="#94a3b8"/><text x="272" y="101" class="sm" style="font-size:11px">15</text>
+        <text x="0" y="123" class="sm" style="font-size:11px">IFsClosedFeature guards</text>
+        <rect x="190" y="112" width="50" height="14" fill="#dc2626"/><text x="247" y="123" class="sm" style="font-size:11px">10 (in 36 h)</text>
+      </g>
+    </svg>
+  </div>
+
+  <h2 style="margin-top:36px">Queue</h2>
+  <div class="panel">
+    <table class="queue">
+      <tr><th>#</th><th>Candidate</th><th>Strength</th><th>Why in this slot</th></tr>
+      <tr><td>1</td><td><a href="#c1">Collection membership by HVO</a></td><td><span class="badge b-strong">Strong</span></td><td>Most-repeated bug class. #3–#5 call it.</td></tr>
+      <tr><td>2</td><td><a href="#c2">Typed object resolution</a></td><td><span class="badge b-strong">Strong</span></td><td>108 hand-written resolvers. #3 and #5 need one resolver they can rely on.</td></tr>
+      <tr><td>3</td><td><a href="#c3">Feature system</a></td><td><span class="badge b-strong">Strong</span></td><td>Infl/Phon code is copied between two files. Moves the C4 format out of BaseOperations before #4 depends on it.</td></tr>
+      <tr><td>4</td><td><a href="#c4">Syncable properties</a></td><td><span class="badge b-strong">Strong</span></td><td>Forgotten-field PRs keep landing. Needs #3's codec.</td></tr>
+      <tr><td>5</td><td><a href="#c5">Possibility item hierarchy</a></td><td><span class="badge b-worth">Worth exploring</span></td><td>Active code. Duplicated CRUD plus name-mangled calls into the base class.</td></tr>
+    </table>
+    <p class="meta" style="margin:12px 0 0">Run every migration in sequence, because all of them touch <span class="mono">BaseOperations.py</span> and many <span class="mono">*Operations.py</span>. #3 and #5 can run in parallel only if #5 leaves <span class="mono">POSOperations.py</span> and <span class="mono">BaseOperations.py</span> alone.</p>
+  </div>
+</header>
+
+<section id="candidates">
+
+<!-- ===================================================== 1 -->
+<article id="c1">
+  <h3>1 · Deepen collection membership by HVO</h3>
+  <div class="badges"><span class="badge b-strong">Strong</span><span class="badge b-tag">in-process</span><span class="badge b-pos">Queue #1</span></div>
+  <div class="files mono">flexicon/code/BaseOperations.py (_LcmObjectHvo, _SameLcmObjectByHvo, _IndexInOwningSequenceByHvo, Move*/Sort/Swap)<br>
+  LexEntryOperations.__OwningSequenceContainsHvo · LexSenseOperations.__OwningSequenceContainsHvo · MorphRuleOperations.__FindMemberByHvo<br>
+  62 inline <code>int(x.Hvo) == target</code> loops in 34 *Operations.py files</div>
+
+  <div class="ba">
+    <figure><figcaption>Before: every class re-types the loop</figcaption>
+      <svg viewBox="0 0 440 300">
+        <g>
+          <rect x="12" y="12" width="96" height="40" class="m"/><text x="20" y="27" class="lbl">LEXSENSE</text><text x="20" y="44" class="mono8" style="fill:#dc2626">SensesOS loop</text>
+          <rect x="118" y="12" width="96" height="40" class="m"/><text x="126" y="27" class="lbl">EXAMPLE</text><text x="126" y="44" class="mono8" style="fill:#dc2626">ExamplesOS loop</text>
+          <rect x="224" y="12" width="96" height="40" class="m"/><text x="232" y="27" class="lbl">ALLOMORPH ×5</text><text x="232" y="44" class="mono8" style="fill:#dc2626">PhoneEnvRC: no-op</text>
+          <rect x="330" y="12" width="98" height="40" class="m"/><text x="338" y="27" class="lbl">MSA ×3</text><text x="338" y="44" class="mono8" style="fill:#dc2626">rc dedupe by hand</text>
+          <rect x="12" y="62" width="96" height="40" class="m"/><text x="20" y="77" class="lbl">VARIANT ×3</text><text x="20" y="94" class="mono8" style="fill:#dc2626">absent: no-op</text>
+          <rect x="118" y="62" width="96" height="40" class="m"/><text x="126" y="77" class="lbl">ETYMOLOGY</text><text x="126" y="94" class="mono8" style="fill:#dc2626">absent: raise</text>
+          <rect x="224" y="62" width="96" height="40" class="m"/><text x="232" y="77" class="lbl">SEGMENT</text><text x="232" y="94" class="mono8" style="fill:#dc2626">split/merge by hvo</text>
+          <rect x="330" y="62" width="98" height="40" class="m"/><text x="338" y="77" class="lbl">DATANOTEBOOK</text><text x="338" y="94" class="mono8" style="fill:#dc2626">5 attach/detach</text>
+          <rect x="12" y="112" width="96" height="40" class="m"/><text x="20" y="127" class="lbl">PERSON</text><text x="20" y="144" class="mono8" style="fill:#dc2626">#764</text>
+          <rect x="118" y="112" width="96" height="40" class="m"/><text x="126" y="127" class="lbl">POS</text><text x="126" y="144" class="mono8" style="fill:#dc2626">#762</text>
+          <rect x="224" y="112" width="96" height="40" class="m"/><text x="232" y="127" class="lbl">PARAGRAPH</text><text x="232" y="144" class="mono8" style="fill:#dc2626">#788</text>
+          <rect x="330" y="112" width="98" height="40" class="mf"/><text x="338" y="127" class="lbl" style="fill:#94a3b8">+22 MORE FILES</text><text x="338" y="144" class="mono8">same loop, again</text>
+        </g>
+        <line x1="12" y1="176" x2="428" y2="176" class="seam"/>
+        <text x="300" y="171" class="cap">seam nobody crosses</text>
+        <rect x="12" y="188" width="416" height="78" class="m"/>
+        <text x="22" y="204" class="lbl">BASEOPERATIONS</text>
+        <rect x="22" y="214" width="110" height="20" class="mf"/><text x="28" y="227" class="mono8">_LcmObjectHvo</text>
+        <rect x="140" y="214" width="122" height="20" class="mf"/><text x="146" y="227" class="mono8">_SameLcmObjectByHvo</text>
+        <rect x="270" y="214" width="148" height="20" class="mf"/><text x="276" y="227" class="mono8">_IndexInOwningSequenceByHvo</text>
+        <text x="22" y="254" class="sm">19 uses, all inside BaseOperations (Move/Sort only)</text>
+        <text x="12" y="290" class="redt">137 HVO-fix commits since Aug · ~30 Delete PRs in 2 days (#754–#820)</text>
+      </svg>
+    </figure>
+    <figure><figcaption>After: one deep module owns identity</figcaption>
+      <svg viewBox="0 0 440 300">
+        <g>
+          <rect x="12" y="12" width="64" height="26" class="m"/><text x="18" y="29" class="lbl">LEXSENSE</text>
+          <rect x="82" y="12" width="64" height="26" class="m"/><text x="87" y="29" class="lbls">ALLOMORPH</text>
+          <rect x="152" y="12" width="64" height="26" class="m"/><text x="158" y="29" class="lbl">MSA</text>
+          <rect x="222" y="12" width="64" height="26" class="m"/><text x="228" y="29" class="lbl">VARIANT</text>
+          <rect x="292" y="12" width="64" height="26" class="m"/><text x="298" y="29" class="lbl">POS</text>
+          <rect x="362" y="12" width="66" height="26" class="mf"/><text x="368" y="29" class="lbl" style="fill:#94a3b8">+29</text>
+        </g>
+        <g class="edge">
+          <line x1="44" y1="38" x2="150" y2="94" marker-end="url(#ah)"/><line x1="114" y1="38" x2="180" y2="94" marker-end="url(#ah)"/>
+          <line x1="184" y1="38" x2="205" y2="94" marker-end="url(#ah)"/><line x1="254" y1="38" x2="235" y2="94" marker-end="url(#ah)"/>
+          <line x1="324" y1="38" x2="262" y2="94" marker-end="url(#ah)"/><line x1="395" y1="38" x2="290" y2="94" marker-end="url(#ah)"/>
+        </g>
+        <line x1="12" y1="74" x2="428" y2="74" class="seam"/>
+        <text x="330" y="69" class="cap">one seam</text>
+        <rect x="60" y="96" width="320" height="124" class="deep" rx="2"/>
+        <text x="74" y="116" class="lblw">COLLECTION MEMBERSHIP BY HVO</text>
+        <text x="74" y="134" class="mono8w" style="fill:#e2e8f0">members = self._Members(owner, "SensesOS")</text>
+        <text x="74" y="152" class="mono8w">index_of · contains · get</text>
+        <text x="74" y="166" class="mono8w">remove(x, missing="raise"|"ignore")</text>
+        <text x="74" y="180" class="mono8w">add (idempotent RC/RS) · insert_after · move_to</text>
+        <text x="74" y="198" class="smw">inside: HVO identity · wrapper unwrap · proxy views</text>
+        <text x="74" y="211" class="smw">Move/Sort/Swap become callers</text>
+        <g class="edge">
+          <line x1="130" y1="220" x2="88" y2="246" marker-end="url(#ah)"/><line x1="190" y1="220" x2="178" y2="246" marker-end="url(#ah)"/>
+          <line x1="250" y1="220" x2="262" y2="246" marker-end="url(#ah)"/><line x1="310" y1="220" x2="352" y2="246" marker-end="url(#ah)"/>
+        </g>
+        <rect x="52" y="248" width="70" height="22" class="mf"/><text x="78" y="263" class="lbl">OS</text>
+        <rect x="142" y="248" width="70" height="22" class="mf"/><text x="168" y="263" class="lbl">OC</text>
+        <rect x="228" y="248" width="70" height="22" class="mf"/><text x="254" y="263" class="lbl">RS</text>
+        <rect x="318" y="248" width="70" height="22" class="mf"/><text x="344" y="263" class="lbl">RC</text>
+        <text x="12" y="292" class="grnt">offline tests on a fake collection · one live gate per collection kind</text>
+      </svg>
+    </figure>
+  </div>
+
+  <dl class="ps">
+    <dt>Problem</dt><dd>The same pythonnet identity bug gets fixed one collection at a time. The correct helpers sit private in BaseOperations, and each call site decides on its own whether a missing item raises or does nothing.</dd>
+    <dt>Solution</dt><dd>One module wraps any OS/OC/RS/RC collection and treats HVO as identity. Every Add/Remove/Delete/Duplicate/Move goes through it.</dd>
+  </dl>
+  <ul class="wins">
+    <li>Locality: identity bugs fixed once</li>
+    <li>Leverage: 6 methods, ~60 call sites</li>
+    <li>One missing-item policy, chosen per call</li>
+    <li>Interface is the test surface</li>
+    <li>Delete 3 private duplicates</li>
+    <li>Source-grep ratchets retire</li>
+  </ul>
+</article>
+
+<!-- ===================================================== 2 -->
+<article id="c2">
+  <h3>2 · Deepen typed object resolution</h3>
+  <div class="badges"><span class="badge b-strong">Strong</span><span class="badge b-tag">in-process + local-substitutable</span><span class="badge b-pos">Queue #2</span></div>
+  <div class="files mono">flexicon/code/BaseOperations.py (_UnwrapLcm, _GetObject, _GetTypedOwner, _GetTypedElements)<br>
+  flexicon/code/lcm_casting.py (_ensure_interfaces / _interface_cache, cast_to_concrete)<br>
+  108 private __Resolve* / __Get*Object(x_or_hvo) methods in 50 files</div>
+
+  <div class="ba">
+    <figure><figcaption>Before: 108 resolvers, each with its own rules</figcaption>
+      <svg viewBox="0 0 440 300">
+        <rect x="8" y="34" width="70" height="22" class="mf"/><text x="16" y="49" class="lbl">OBJECT</text>
+        <rect x="8" y="78" width="70" height="22" class="mf"/><text x="16" y="93" class="lbl">WRAPPER</text>
+        <rect x="8" y="122" width="70" height="22" class="mf"/><text x="16" y="137" class="lbl">HVO</text>
+        <rect x="8" y="166" width="70" height="22" class="mf"/><text x="16" y="181" class="lbl">GUID STR</text>
+        <g class="edgel">
+          <line x1="78" y1="45" x2="100" y2="60"/><line x1="78" y1="89" x2="100" y2="85"/><line x1="78" y1="133" x2="100" y2="110"/><line x1="78" y1="177" x2="100" y2="140"/>
+          <line x1="78" y1="45" x2="100" y2="120"/><line x1="78" y1="177" x2="100" y2="80"/>
+        </g>
+        <!-- 108 tiny resolvers: 9 x 12 -->
+        <g>
+          <g id="rrow">
+            <rect x="102" y="30" width="10" height="7" class="m" style="stroke-width:.8"/><rect x="115" y="30" width="10" height="7" class="m" style="stroke-width:.8"/><rect x="128" y="30" width="10" height="7" class="amb" style="stroke-width:.8"/>
+            <rect x="141" y="30" width="10" height="7" class="m" style="stroke-width:.8"/><rect x="154" y="30" width="10" height="7" class="redbox" style="stroke-width:.8"/><rect x="167" y="30" width="10" height="7" class="m" style="stroke-width:.8"/>
+            <rect x="180" y="30" width="10" height="7" class="m" style="stroke-width:.8"/><rect x="193" y="30" width="10" height="7" class="amb" style="stroke-width:.8"/><rect x="206" y="30" width="10" height="7" class="m" style="stroke-width:.8"/>
+          </g>
+          <use href="#rrow" y="11"/><use href="#rrow" x="0" y="22" transform="translate(0,0)"/><use href="#rrow" y="33"/>
+          <use href="#rrow" y="44"/><use href="#rrow" y="55"/><use href="#rrow" y="66"/><use href="#rrow" y="77"/>
+          <use href="#rrow" y="88"/><use href="#rrow" y="99"/><use href="#rrow" y="110"/><use href="#rrow" y="121"/>
+        </g>
+        <text x="100" y="176" class="lbl">108 __RESOLVE* · 50 FILES</text>
+        <text x="100" y="190" class="sm"><tspan fill="#b45309">■</tspan> no GUID   <tspan fill="#dc2626">■</tspan> cast that never casts</text>
+        <line x1="218" y1="95" x2="254" y2="95" class="edge" marker-end="url(#ah)"/>
+        <rect x="258" y="24" width="172" height="162" class="m"/>
+        <text x="266" y="40" class="lbl">LCM_CASTING · HAND TABLE</text>
+        <text x="266" y="60" class="mono8">MoStemMsa          ✓</text>
+        <text x="266" y="74" class="mono8">MoAffixAllomorph   ✓</text>
+        <text x="266" y="88" class="mono8">PhRegularRule      ✓</text>
+        <text x="266" y="102" class="mono8">FsClosedFeature    ✓</text>
+        <text x="266" y="116" class="mono8" style="fill:#dc2626">CmMedia   ✗ added #836</text>
+        <text x="266" y="130" class="mono8" style="fill:#dc2626">4 × #270   ✗ added later</text>
+        <text x="266" y="144" class="mono8" style="fill:#dc2626">Fs owners ✗ added later</text>
+        <text x="266" y="166" class="sm">grows after each live failure</text>
+        <rect x="8" y="214" width="422" height="52" class="redbox"/>
+        <text x="18" y="232" class="lbl" style="fill:#7f1d1d">WHAT A CALLER GETS BACK DEPENDS ON THE CLASS</text>
+        <text x="18" y="250" class="sm">concrete interface · raw ICmObject · unchecked object · FP_ParameterError · bare cast exception</text>
+        <text x="8" y="290" class="redt">70 resolver/cast commits since Aug · IFsClosedFeature sweep #850–#870</text>
+      </svg>
+    </figure>
+    <figure><figcaption>After: one module answers “what is this?”</figcaption>
+      <svg viewBox="0 0 440 300">
+        <rect x="8" y="34" width="70" height="22" class="mf"/><text x="16" y="49" class="lbl">OBJECT</text>
+        <rect x="8" y="78" width="70" height="22" class="mf"/><text x="16" y="93" class="lbl">WRAPPER</text>
+        <rect x="8" y="122" width="70" height="22" class="mf"/><text x="16" y="137" class="lbl">HVO</text>
+        <rect x="8" y="166" width="70" height="22" class="mf"/><text x="16" y="181" class="lbl">GUID STR</text>
+        <g class="edge">
+          <line x1="78" y1="45" x2="114" y2="96" marker-end="url(#ah)"/><line x1="78" y1="89" x2="114" y2="104" marker-end="url(#ah)"/>
+          <line x1="78" y1="133" x2="114" y2="112" marker-end="url(#ah)"/><line x1="78" y1="177" x2="114" y2="120" marker-end="url(#ah)"/>
+        </g>
+        <line x1="98" y1="20" x2="98" y2="200" class="seam"/>
+        <rect x="116" y="34" width="190" height="160" class="deep"/>
+        <text x="128" y="54" class="lblw">TYPED OBJECT RESOLUTION</text>
+        <text x="128" y="72" class="mono8w" style="fill:#e2e8f0">_Resolve(x, "MoInflClass")</text>
+        <text x="128" y="86" class="mono8w" style="fill:#e2e8f0">_Resolve(x, ("FsClosedFeature",),</text>
+        <text x="128" y="98" class="mono8w" style="fill:#e2e8f0">         allow_none=True)</text>
+        <text x="128" y="120" class="smw">unwrap → HVO/GUID lookup</text>
+        <text x="128" y="134" class="smw">→ cast_to_concrete → ClassName check</text>
+        <rect x="128" y="148" width="166" height="34" fill="#1e293b" stroke="#475569"/>
+        <text x="136" y="162" class="mono8w">"I" + ClassName  (reflection)</text>
+        <text x="136" y="175" class="smw">hand table only for exceptions</text>
+        <line x1="306" y1="90" x2="340" y2="70" class="edge" marker-end="url(#ahg)" style="stroke:#047857"/>
+        <line x1="306" y1="140" x2="340" y2="160" class="edge" marker-end="url(#ah)"/>
+        <rect x="342" y="52" width="90" height="36" class="grn"/><text x="350" y="68" class="lbl" style="fill:#047857">CONCRETE</text><text x="350" y="80" class="sm">typed LCM object</text>
+        <rect x="342" y="144" width="90" height="36" class="amb"/><text x="350" y="160" class="lbl" style="fill:#92400e">FP_PARAMETER</text><text x="350" y="172" class="sm">wrong type / absent</text>
+        <text x="8" y="236" class="sm">108 private resolvers → one-line calls or deleted</text>
+        <text x="8" y="252" class="sm">closed-vs-complex feature check = one branch, not 12 guards</text>
+        <text x="8" y="290" class="grnt">table-driven offline tests · one live sweep of every ClassName in Sena 3</text>
+      </svg>
+    </figure>
+  </div>
+
+  <dl class="ps">
+    <dt>Problem</dt><dd>Each Operations class hand-writes how to turn an argument into a typed LCM object, and the shared cast table is filled in only after each live failure.</dd>
+    <dt>Solution</dt><dd>One resolution module takes every argument shape and returns a concrete typed object or raises <code>FP_ParameterError</code>. The cast table is derived from <code>ClassName</code>.</dd>
+  </dl>
+  <ul class="wins">
+    <li>Leverage: one call, 50 files</li>
+    <li>Locality: one cast table</li>
+    <li>GUID accepted everywhere</li>
+    <li>Wrong-type errors become uniform</li>
+    <li>Interface shrinks by ~108 methods</li>
+    <li>Offline table-driven tests</li>
+  </ul>
+</article>
+
+<!-- ===================================================== 3 -->
+<article id="c3">
+  <h3>3 · Deepen the feature system</h3>
+  <div class="badges"><span class="badge b-strong">Strong</span><span class="badge b-tag">in-process + local-substitutable</span><span class="badge b-pos">Queue #3</span></div>
+  <div class="files mono">flexicon/code/Grammar/InflectionFeatureOperations.py (2,073) · flexicon/code/Grammar/PhonFeatureOperations.py (1,332)<br>
+  flexicon/code/BaseOperations.py L1920–3125 (feature-structure engine) · Shared/feature_struc_utils.py · Shared/catalog_backed.py · lcm_casting.py<br>
+  consumers: Phoneme · NaturalClass · MSA · POS · Allomorph · Variant</div>
+
+  <div class="ba">
+    <figure><figcaption>Before: mirrored files plus an engine everyone inherits</figcaption>
+      <svg viewBox="0 0 440 300">
+        <rect x="12" y="8" width="186" height="186" class="m"/>
+        <text x="20" y="24" class="lbl">INFLECTION FEATURES · 2,073</text>
+        <rect x="238" y="8" width="190" height="186" class="m"/>
+        <text x="246" y="24" class="lbl">PHON FEATURES · 1,332</text>
+        <g>
+          <rect x="20" y="32" width="170" height="17" class="mf"/><text x="26" y="44" class="mono8">__IsC4Envelope</text>
+          <rect x="20" y="53" width="170" height="17" class="mf"/><text x="26" y="65" class="mono8">__DescribeSpecLevel</text>
+          <rect x="20" y="74" width="170" height="17" class="mf"/><text x="26" y="86" class="mono8">__FeatStrucLabel</text>
+          <rect x="20" y="95" width="170" height="17" class="redbox"/><text x="26" y="107" class="mono8">CreateValue / DeleteValue</text>
+          <rect x="20" y="116" width="170" height="17" class="redbox"/><text x="26" y="128" class="mono8">_CreateValueFromEntry</text>
+          <rect x="20" y="137" width="170" height="17" class="redbox"/><text x="26" y="149" class="mono8">_handle_entry_children</text>
+          <rect x="20" y="158" width="170" height="17" class="mf"/><text x="26" y="170" class="mono8">__OverlayCanonicalLabels</text>
+        </g>
+        <g>
+          <rect x="246" y="32" width="174" height="17" class="mf"/><text x="252" y="44" class="mono8">__IsC4Envelope</text>
+          <rect x="246" y="53" width="174" height="17" class="mf"/><text x="252" y="65" class="mono8">__DescribeSpecLevel</text>
+          <rect x="246" y="74" width="174" height="17" class="mf"/><text x="252" y="86" class="mono8">__FeatStrucLabel</text>
+          <rect x="246" y="95" width="174" height="17" class="redbox"/><text x="252" y="107" class="mono8">CreateValue / DeleteValue</text>
+          <rect x="246" y="116" width="174" height="17" class="redbox"/><text x="252" y="128" class="mono8">_CreateValueFromEntry</text>
+          <rect x="246" y="137" width="174" height="17" class="redbox"/><text x="252" y="149" class="mono8">_handle_entry_children</text>
+          <rect x="246" y="158" width="174" height="17" class="mf"/><text x="252" y="170" class="mono8">__OverlayCanonicalLabels</text>
+        </g>
+        <g class="leakd">
+          <line x1="190" y1="40" x2="246" y2="40"/><line x1="190" y1="61" x2="246" y2="61"/><line x1="190" y1="82" x2="246" y2="82"/>
+          <line x1="190" y1="103" x2="246" y2="103"/><line x1="190" y1="124" x2="246" y2="124"/><line x1="190" y1="145" x2="246" y2="145"/><line x1="190" y1="166" x2="246" y2="166"/>
+        </g>
+        <text x="206" y="188" class="redt">≡ ×7</text>
+        <g class="edge"><line x1="105" y1="194" x2="105" y2="212" marker-end="url(#ah)"/><line x1="333" y1="194" x2="333" y2="212" marker-end="url(#ah)"/></g>
+        <rect x="12" y="214" width="416" height="56" class="m"/>
+        <text x="20" y="229" class="lbl">BASEOPERATIONS · INHERITED BY ALL 52 OPERATIONS CLASSES</text>
+        <rect x="20" y="236" width="268" height="26" class="amb"/>
+        <text x="28" y="253" class="sm" style="fill:#92400e">feature-structure engine ≈1,200 lines (used by 8)</text>
+        <rect x="294" y="236" width="126" height="26" class="mf"/>
+        <text x="300" y="253" class="mono8">C4 ⇄ spec converter</text>
+        <text x="12" y="292" class="redt">red rows = IFsClosedFeature guard fixed 12× Nov 2–3, alternating files</text>
+      </svg>
+    </figure>
+    <figure><figcaption>After: one feature system, two thin views</figcaption>
+      <svg viewBox="0 0 440 300">
+        <rect x="40" y="10" width="160" height="28" class="m"/><text x="48" y="28" class="lbl">INFLECTION FEATURES</text>
+        <rect x="240" y="10" width="160" height="28" class="m"/><text x="248" y="28" class="lbl">PHON FEATURES</text>
+        <text x="40" y="50" class="cap">public methods unchanged; bodies are one-line calls</text>
+        <g class="edge"><line x1="120" y1="38" x2="160" y2="70" marker-end="url(#ah)"/><line x1="320" y1="38" x2="280" y2="70" marker-end="url(#ah)"/></g>
+        <line x1="12" y1="58" x2="428" y2="58" class="seam"/>
+        <rect x="40" y="72" width="360" height="140" class="deep"/>
+        <text x="54" y="92" class="lblw">FEATURE SYSTEM  (MsFeatureSystemOA | PhFeatureSystemOA)</text>
+        <text x="54" y="114" class="smw">closed / complex features</text>
+        <text x="54" y="128" class="smw">symbolic feature values</text>
+        <text x="54" y="142" class="smw">catalog import + canonical labels</text>
+        <text x="54" y="156" class="smw">one closed-vs-complex check</text>
+        <text x="230" y="114" class="smw">feature structure: make · describe</text>
+        <text x="230" y="128" class="smw">C4 serialize · apply</text>
+        <text x="230" y="142" class="smw">owner resolution</text>
+        <text x="230" y="156" class="smw">accepts either dict shape</text>
+        <text x="54" y="182" class="mono8w" style="fill:#e2e8f0">fs = FeatureSystem(project, "Ms" | "Ph")</text>
+        <text x="54" y="200" class="smw">BaseOperations sheds ≈1,200 lines</text>
+        <g>
+          <rect x="12" y="246" width="64" height="24" class="mf"/><text x="17" y="262" class="lbl">PHONEME</text>
+          <rect x="82" y="246" width="64" height="24" class="mf"/><text x="86" y="262" class="lbls">NAT.CLASS</text>
+          <rect x="152" y="246" width="64" height="24" class="mf"/><text x="157" y="262" class="lbl">MSA</text>
+          <rect x="222" y="246" width="64" height="24" class="mf"/><text x="227" y="262" class="lbl">POS</text>
+          <rect x="292" y="246" width="64" height="24" class="mf"/><text x="296" y="262" class="lbls">ALLOMORPH</text>
+          <rect x="362" y="246" width="66" height="24" class="mf"/><text x="367" y="262" class="lbl">VARIANT</text>
+        </g>
+        <g class="edge">
+          <line x1="44" y1="246" x2="110" y2="214" marker-end="url(#ah)"/><line x1="114" y1="246" x2="160" y2="214" marker-end="url(#ah)"/>
+          <line x1="184" y1="246" x2="200" y2="214" marker-end="url(#ah)"/><line x1="254" y1="246" x2="240" y2="214" marker-end="url(#ah)"/>
+          <line x1="324" y1="246" x2="290" y2="214" marker-end="url(#ah)"/><line x1="395" y1="246" x2="340" y2="214" marker-end="url(#ah)"/>
+        </g>
+        <text x="12" y="292" class="grnt">pure spec/label/C4 logic tested offline through one interface</text>
+      </svg>
+    </figure>
+  </div>
+
+  <dl class="ps">
+    <dt>Problem</dt><dd>Inflection and phonological features are the same LCM feature-system concept, implemented twice. Every bug gets fixed twice, and the shared engine sits in the base class that all 52 classes inherit.</dd>
+    <dt>Solution</dt><dd>One feature-system module, parameterized by Ms or Ph feature system, owns features, values, catalog import, and feature structures. The two Operations classes become thin views over it.</dd>
+  </dl>
+  <ul class="wins">
+    <li>Locality: guard fixed once</li>
+    <li>Delete 7 mirrored helpers</li>
+    <li>BaseOperations sheds ≈1,200 lines</li>
+    <li>Callers stop converting dict shapes</li>
+    <li>Leverage: 6 consumers, one interface</li>
+    <li>C4 format owned in one place</li>
+  </ul>
+</article>
+
+<!-- ===================================================== 4 -->
+<article id="c4">
+  <h3>4 · Deepen syncable properties</h3>
+  <div class="badges"><span class="badge b-strong">Strong</span><span class="badge b-tag">in-process (multistring adapter)</span><span class="badge b-pos">Queue #4</span></div>
+  <div class="files mono">flexicon/code/BaseOperations.py (GetSyncableProperties, ApplySyncableProperties, CompareTo, _apply_props_loop, _resolve_ws_handle)<br>
+  ~43 overriding Operations classes, chiefly VariantOperations, LexSense, LexEntry, Etymology, TextOperations, Grammar/*, possibility_item_base<br>
+  flexicon/sync/merge_ops.py (MergeOperations.copy_properties) · flexicon/sync/diff.py</div>
+
+  <div class="ba">
+    <figure><figcaption>Before: hand-written emitters, and a caller that bypasses them</figcaption>
+      <svg viewBox="0 0 440 300">
+        <g>
+          <rect x="12" y="10" width="130" height="56" class="m"/><text x="20" y="26" class="lbl">LEXSENSE</text><text x="20" y="42" class="mono8">12 × WS loop</text><text x="20" y="56" class="redt">✗ AnthroNote (#826)</text>
+          <rect x="152" y="10" width="130" height="56" class="m"/><text x="160" y="26" class="lbl">VARIANT</text><text x="160" y="42" class="mono8">"RefType" + "…_rs"</text><text x="160" y="56" class="redt">✗ ×6 (#878–#888)</text>
+          <rect x="292" y="10" width="136" height="56" class="m"/><text x="300" y="26" class="lbl">ETYMOLOGY</text><text x="300" y="42" class="mono8">6 × WS loop</text><text x="300" y="56" class="redt">✗ Note, PrecComment</text>
+          <rect x="12" y="74" width="130" height="56" class="m"/><text x="20" y="90" class="lbl">PHON FEATURES</text><text x="20" y="106" class="mono8">__ReadMultiString</text><text x="20" y="120" class="redt">✗ gloss fields (#876)</text>
+          <rect x="152" y="74" width="130" height="56" class="m"/><text x="160" y="90" class="lbl">PHON RULES</text><text x="160" y="106" class="mono8">own emitter</text><text x="160" y="120" class="redt">✗ StrucChange (#872)</text>
+          <rect x="292" y="74" width="136" height="56" class="mf"/><text x="300" y="90" class="lbl" style="fill:#94a3b8">+37 CLASSES</text><text x="300" y="106" class="mono8">59 WS loops / 24 files</text><text x="300" y="120" class="sm">{} vs omitted · snake vs LCM</text>
+        </g>
+        <rect x="150" y="160" width="140" height="34" class="mf"/>
+        <text x="158" y="175" class="mono8">ApplySyncableProperties</text><text x="158" y="187" class="sm">base loop, honours ws_map</text>
+        <rect x="12" y="212" width="130" height="48" class="m"/>
+        <text x="20" y="228" class="lbl">FLEXICON.SYNC</text><text x="20" y="242" class="mono8">MergeOperations</text><text x="20" y="254" class="mono8">.copy_properties</text>
+        <path d="M142,236 C200,236 210,206 220,198" class="leakd"/>
+        <text x="186" y="216" class="redt">never calls it</text>
+        <path d="M142,248 C220,262 270,262 300,250" class="leak" marker-end="url(#ahr)"/>
+        <rect x="302" y="226" width="126" height="40" class="redbox"/>
+        <text x="308" y="241" class="mono8">SetGloss(obj, text)</text><text x="308" y="256" class="sm">every WS → one default WS</text>
+        <text x="12" y="290" class="redt">fields go missing one PR at a time: #826 → #872…#888 (Nov 3)</text>
+      </svg>
+    </figure>
+    <figure><figcaption>After: classes declare fields, one codec does the rest</figcaption>
+      <svg viewBox="0 0 440 300">
+        <g>
+          <rect x="12" y="10" width="64" height="34" class="m"/><text x="17" y="24" class="lbl">LEXSENSE</text><rect x="17" y="30" width="54" height="9" class="grn"/>
+          <rect x="82" y="10" width="64" height="34" class="m"/><text x="87" y="24" class="lbl">VARIANT</text><rect x="87" y="30" width="54" height="9" class="grn"/>
+          <rect x="152" y="10" width="64" height="34" class="m"/><text x="156" y="24" class="lbls">ETYMOLOGY</text><rect x="157" y="30" width="54" height="9" class="grn"/>
+          <rect x="222" y="10" width="64" height="34" class="m"/><text x="227" y="24" class="lbl">PHONFEAT</text><rect x="227" y="30" width="54" height="9" class="grn"/>
+          <rect x="292" y="10" width="64" height="34" class="m"/><text x="297" y="24" class="lbl">PHONRULE</text><rect x="297" y="30" width="54" height="9" class="grn"/>
+          <rect x="362" y="10" width="66" height="34" class="mf"/><text x="367" y="24" class="lbl" style="fill:#94a3b8">+37</text><rect x="367" y="30" width="56" height="9" class="grn"/>
+        </g>
+        <text x="12" y="56" class="grnt">■ field table: name + kind (MultiString · String · Bool · Int · RA/RC/RS · FeatStruc)</text>
+        <line x1="12" y1="66" x2="428" y2="66" class="seam"/>
+        <rect x="40" y="78" width="360" height="118" class="deep"/>
+        <text x="54" y="98" class="lblw">SYNCABLE PROPERTIES CODEC</text>
+        <text x="54" y="118" class="mono8w" style="fill:#e2e8f0">read(item) → dict</text>
+        <text x="54" y="132" class="mono8w" style="fill:#e2e8f0">apply(item, props, ws_map, fill_gaps)</text>
+        <text x="54" y="146" class="mono8w" style="fill:#e2e8f0">diff(a, b)</text>
+        <text x="54" y="168" class="smw">one WS loop · one key convention · one empty-value rule</text>
+        <text x="54" y="182" class="smw">FeatStruc kind delegates to the feature system (#3)</text>
+        <g class="edge"><line x1="110" y1="236" x2="150" y2="198" marker-end="url(#ah)"/><line x1="220" y1="236" x2="220" y2="198" marker-end="url(#ah)"/><line x1="340" y1="236" x2="300" y2="198" marker-end="url(#ah)"/></g>
+        <rect x="40" y="238" width="120" height="30" class="m"/><text x="48" y="257" class="lbl">GRAMTRANS</text>
+        <rect x="170" y="238" width="110" height="30" class="m"/><text x="178" y="257" class="lbl">MERGEOPERATIONS</text>
+        <rect x="290" y="238" width="128" height="30" class="amb"/><text x="296" y="251" class="lbl" style="fill:#92400e">COMPLETENESS</text><text x="296" y="262" class="sm">table vs LCM field metadata</text>
+        <text x="12" y="292" class="grnt">a forgotten field fails a test instead of becoming an issue</text>
+      </svg>
+    </figure>
+  </div>
+
+  <dl class="ps">
+    <dt>Problem</dt><dd>Every Operations class hand-rolls how its fields become the sync dict, so fields get forgotten and the shape varies by class. <code>flexicon.sync</code> ignores the apply path entirely.</dd>
+    <dt>Solution</dt><dd>Each class declares a table of syncable fields. One codec reads, applies, and diffs it, and GramTrans transfer and <code>MergeOperations</code> both call that codec.</dd>
+  </dl>
+  <ul class="wins">
+    <li>Locality: one WS loop, not 59</li>
+    <li>Leverage: 43 classes, 3 methods</li>
+    <li>Wire format becomes uniform</li>
+    <li>Completeness becomes testable</li>
+    <li>Round-trip tests offline</li>
+    <li>MergeOperations stops dropping WS</li>
+  </ul>
+  <div class="callout c-red">Found during the survey: <code>merge_ops.py:343–347</code> calls a single-WS setter once per WS alternative and ignores the tag. Separately, <code>hierarchical_importer.py:50</code> calls <code>MergeOperations(source_project, target_project)</code>, but the constructor takes only one argument, so <code>HierarchicalImporter</code> would raise <code>TypeError</code> when constructed. No test constructs it.</div>
+  <div class="callout c-amber">Before grilling this one, run a short glossary pass. "Sync" currently means three different things, and the wire-format key convention (LCM name or snake_case) is the decision this candidate has to make.</div>
+</article>
+
+<!-- ===================================================== 5 -->
+<article id="c5">
+  <h3>5 · Deepen the possibility item hierarchy</h3>
+  <div class="badges"><span class="badge b-worth">Worth exploring</span><span class="badge b-tag">in-process + LCM</span><span class="badge b-pos">Queue #5</span></div>
+  <div class="files mono">flexicon/code/Lists/possibility_item_base.py (PossibilityItemOperations) + Agent · Confidence · Overlay · Publication · TranslationType<br>
+  reimplementers: Notebook/Person · Location · Anthropology · Lexicon/SemanticDomain · Grammar/POS · System/AnnotationDef · Check · Lists/PossibilityListOperations<br>
+  docs/internal/LISTS_CONSOLIDATION_TEMPLATE.md</div>
+
+  <div class="ba">
+    <figure><figcaption>Before: flat-only base, name-mangled leaks, 7 copies</figcaption>
+      <svg viewBox="0 0 440 300">
+        <rect x="110" y="8" width="220" height="38" class="m"/>
+        <text x="118" y="24" class="lbl">POSSIBILITYITEMOPERATIONS</text><text x="118" y="38" class="sm">flat lists only · private __ResolveObject</text>
+        <g>
+          <rect x="12" y="84" width="76" height="28" class="m"/><text x="17" y="102" class="lbl">AGENT</text>
+          <rect x="96" y="84" width="76" height="28" class="m"/><text x="101" y="102" class="lbl">CONFIDENCE</text>
+          <rect x="180" y="84" width="76" height="28" class="m"/><text x="185" y="102" class="lbl">OVERLAY</text>
+          <rect x="264" y="84" width="76" height="28" class="m"/><text x="269" y="102" class="lbl">PUBLICATION</text>
+          <rect x="348" y="84" width="80" height="28" class="m"/><text x="353" y="102" class="lbl">TRANSL.TYPE</text>
+        </g>
+        <g class="edge">
+          <line x1="50" y1="84" x2="150" y2="48" marker-end="url(#ah)"/><line x1="134" y1="84" x2="190" y2="48" marker-end="url(#ah)"/>
+          <line x1="218" y1="84" x2="220" y2="48" marker-end="url(#ah)"/><line x1="302" y1="84" x2="250" y2="48" marker-end="url(#ah)"/><line x1="388" y1="84" x2="290" y2="48" marker-end="url(#ah)"/>
+        </g>
+        <path d="M30,84 C20,50 60,30 108,27" class="leak" marker-end="url(#ahr)"/>
+        <path d="M410,84 C430,50 380,30 332,27" class="leak" marker-end="url(#ahr)"/>
+        <text x="12" y="127" class="redt">red: _PossibilityItemOperations__ResolveObject ×49 (name-mangled)</text>
+        <line x1="12" y1="134" x2="428" y2="134" class="seam"/>
+        <text x="12" y="150" class="cap">hierarchical lists (SubPossibilitiesOS) can’t use the base: each writes its own CRUD</text>
+        <g>
+          <rect x="12" y="160" width="56" height="58" class="m"/><text x="16" y="176" class="lbl">PERSON</text><circle cx="22" cy="200" r="4" fill="#dc2626"/><text x="30" y="203" class="mono8">#764</text>
+          <rect x="72" y="160" width="56" height="58" class="m"/><text x="76" y="176" class="lbl">LOCATION</text><circle cx="82" cy="200" r="4" fill="#dc2626"/><text x="90" y="203" class="mono8">#756</text>
+          <rect x="132" y="160" width="56" height="58" class="m"/><text x="136" y="176" class="lbl">ANTHRO</text><circle cx="142" cy="200" r="4" fill="#dc2626"/><text x="150" y="203" class="mono8">#758</text>
+          <rect x="192" y="160" width="56" height="58" class="m"/><text x="196" y="176" class="lbl">SEM.DOM</text><circle cx="202" cy="200" r="4" fill="#dc2626"/><text x="210" y="203" class="mono8">#760</text>
+          <rect x="252" y="160" width="56" height="58" class="m"/><text x="256" y="176" class="lbl">POS</text><circle cx="262" cy="200" r="4" fill="#dc2626"/><text x="270" y="203" class="mono8">#762</text>
+          <rect x="312" y="160" width="56" height="58" class="m"/><text x="316" y="176" class="lbl">POSS.LIST</text><circle cx="322" cy="200" r="4" fill="#dc2626"/><text x="330" y="203" class="mono8">#754</text>
+          <rect x="372" y="160" width="56" height="58" class="m"/><text x="376" y="176" class="lbl">ANN.DEF</text><text x="376" y="203" class="mono8">own CRUD</text>
+        </g>
+        <text x="12" y="240" class="sm">each: GetAll · Create · Delete · Find · Exists · GetName · SetName · Duplicate</text>
+        <text x="12" y="290" class="redt">same HVO Delete bug fixed 6× (#754–#764)</text>
+      </svg>
+    </figure>
+    <figure><figcaption>After: one module for flat and hierarchical lists</figcaption>
+      <svg viewBox="0 0 440 300">
+        <rect x="40" y="10" width="360" height="112" class="deep"/>
+        <text x="54" y="30" class="lblw">POSSIBILITY ITEM  (FLAT + HIERARCHICAL)</text>
+        <text x="54" y="52" class="smw">GetAll · Create · Delete · Find · Exists</text>
+        <text x="54" y="66" class="smw">Name · Description · Duplicate · sub-items · parent</text>
+        <text x="54" y="80" class="smw">membership via #1 · resolution via #2 · sync via #4</text>
+        <text x="54" y="104" class="mono8w" style="fill:#e2e8f0">protected hooks: _list_object() · _item_class() · _extras()</text>
+        <line x1="12" y1="138" x2="428" y2="138" class="seam"/>
+        <g>
+          <rect x="12" y="160" width="64" height="26" class="m"/><text x="17" y="177" class="lbl">AGENT</text>
+          <rect x="82" y="160" width="64" height="26" class="m"/><text x="87" y="177" class="lbls">CONFIDENCE</text>
+          <rect x="152" y="160" width="64" height="26" class="m"/><text x="157" y="177" class="lbl">OVERLAY</text>
+          <rect x="222" y="160" width="64" height="26" class="m"/><text x="227" y="177" class="lbls">PUBLICATION</text>
+          <rect x="292" y="160" width="64" height="26" class="m"/><text x="297" y="177" class="lbls">TRANSL.TYPE</text>
+          <rect x="362" y="160" width="66" height="26" class="m"/><text x="367" y="177" class="lbl">CHECK</text>
+          <rect x="12" y="200" width="64" height="26" class="m"/><text x="17" y="217" class="lbl">PERSON</text>
+          <rect x="82" y="200" width="64" height="26" class="m"/><text x="87" y="217" class="lbls">LOCATION</text>
+          <rect x="152" y="200" width="64" height="26" class="m"/><text x="157" y="217" class="lbls">ANTHRO</text>
+          <rect x="222" y="200" width="64" height="26" class="m"/><text x="227" y="217" class="lbls">SEM.DOM</text>
+          <rect x="292" y="200" width="64" height="26" class="m"/><text x="297" y="217" class="lbl">POS</text>
+          <rect x="362" y="200" width="66" height="26" class="m"/><text x="367" y="217" class="lbls">ANN.DEF</text>
+        </g>
+        <g class="edgel">
+          <line x1="44" y1="160" x2="120" y2="124"/><line x1="114" y1="160" x2="160" y2="124"/><line x1="184" y1="160" x2="200" y2="124"/>
+          <line x1="254" y1="160" x2="240" y2="124"/><line x1="324" y1="160" x2="280" y2="124"/><line x1="395" y1="160" x2="320" y2="124"/>
+        </g>
+        <text x="12" y="248" class="sm">each subclass: list object + ClassName + domain extras (codes, catalog, dates)</text>
+        <text x="12" y="292" class="grnt">no name-mangled calls · one Delete · one Duplicate</text>
+      </svg>
+    </figure>
+  </div>
+
+  <dl class="ps">
+    <dt>Problem</dt><dd>The possibility-item base class handles only flat lists, so 7 hierarchical-list classes copy its CRUD. Its own subclasses reach into its private methods through name mangling.</dd>
+    <dt>Solution</dt><dd>One possibility-item module handles flat and hierarchical lists. Subclasses supply only the list, the item class, and their domain extras, through protected hooks.</dd>
+  </dl>
+  <ul class="wins">
+    <li>Remove 49 mangled calls</li>
+    <li>Locality: one Delete, one Duplicate</li>
+    <li>Leverage: 12 list classes</li>
+    <li>Base becomes the real interface</li>
+  </ul>
+  <div class="callout c-amber">Only Worth exploring: once #1 and #2 land, most of the per-class bug duplication is gone. The POS and Anthropology catalog mixins may not fit one base class cleanly.</div>
+</article>
+</section>
+
+<section id="dropped">
+  <h2>Dropped</h2>
+  <div class="panel">
+    <ul class="dropped">
+      <li><span class="badge b-spec">Speculative</span> <b>Write-path bracket at the <code>@OperationsMethod</code> dispatch layer</b>. This is an open decision in <code>docs/FLEXTOOLSMCP_WRITE_CONTRACT.md</code> §"Open disagreements" 2. Its probe found a central bracket inverts validate-then-mutate in 12 of 12 sampled domains and loses argument-derived undo labels, and the <code>scan_unbracketed_mutations</code> ratchet already holds the line.</li>
+      <li><span class="badge b-spec">Speculative</span> <b>FLExProject <code>Lexicon*</code> compatibility surface</b>. Its ~70 methods mostly delegate to Operations already, and FLExProject churn is session/write-path work, not this surface.</li>
+      <li><span class="badge b-spec">Speculative</span> <b>Offline LCM adapter to replace source-grep ratchets</b>. LCM is a true-external .NET dependency, and a fake would be one adapter, so the seam would be hypothetical. Candidates 1–4 make the same code testable offline without it.</li>
+      <li><span class="badge b-spec">Speculative</span> <b>Hand-maintained <code>.pyi</code> stubs (49)</b>. This is a sync chore, not a depth problem, and the parity test already enforces it.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Glossary check</h2>
+  <div class="panel">
+    <p style="margin-top:0"><b>3 of 13</b> candidate names and concepts had to be invented: "syncable field table", "offline LCM adapter", and "<code>Lexicon*</code> compatibility surface". Every other name comes from the code, commits, or docs. <b>Verdict:</b> no glossary pass is needed before grilling #1–#3. Run a short, targeted pass before #4.</p>
+    <div class="terms">
+      <p style="margin:0"><b>Key terms</b>: Operations class · LCM · HVO · GUID · owning sequence/collection (OS/OC/OA) vs reference collection (RS/RC/RA) · typed owner · concrete interface · writing system (Id vs handle) · multistring vs ITsString · syncable properties · C4 envelope · feature system · closed feature / symbolic value / feature structure · possibility list / possibility item · catalog-backed · bracket · write-enabled · live gate vs offline ratchet</p>
+      <p style="margin:0"><b>Conflicts</b>: <i>sync</i> means GramTrans transfer, the flexicon.sync engine, and <code>SyncForeignChanges</code> · <i>wrapper</i> means both <code>LCMObjectWrapper</code> and "missing wrapper" (an Operations method) · <i>overlay</i> means both CmOverlay and the catalog label overlay · <code>Features</code> is an alias for inflection features only · GramCat / POS / PartOfSpeech name one list · transaction / bracket / UoW / undo task overlap · sync keys mix LCM names and snake_case</p>
+    </div>
+  </div>
+</section>
+
+<section id="top-recommendation" style="margin-top:56px">
+  <div class="top">
+    <h2>Top recommendation: <a href="#c1">Collection membership by HVO</a></h2>
+    <p>It is the most-repeated bug class in the history: 137 commits since August, with the same fix applied to one collection at a time. The interface is six methods with no external dependency, so it can be tested offline against a fake collection. The correct helpers already exist privately in BaseOperations, and #3–#5 will all call this module.</p>
+  </div>
+</section>
+</main>
+</body>
+</html>

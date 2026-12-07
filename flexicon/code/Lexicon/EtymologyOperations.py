@@ -293,16 +293,13 @@ class EtymologyOperations(BaseOperations):
         # views while callers pass cast handles from Object(hvo); Remove with
         # the wrong proxy is a silent no-op on live LCM (cf. #642 Duplicate).
         target_hvo = int(etymology.Hvo)
-        member_to_remove = None
-        for slot in owner.EtymologyOS:
-            if int(slot.Hvo) == target_hvo:
-                member_to_remove = slot
-                break
+        members = self._Members(owner, "EtymologyOS")
+        member_to_remove = members.get(target_hvo)
         if member_to_remove is None:
             raise FP_ParameterError("Etymology is not a member of EtymologyOS")
 
         with self._TransactionCM("Delete etymology"):
-            owner.EtymologyOS.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def Duplicate(self, item_or_hvo, insert_after=True, deep=False):
@@ -373,18 +370,7 @@ class EtymologyOperations(BaseOperations):
             if insert_after:
                 # Index by HVO (issue #642). EtymologyOS can yield bare interface
                 # views whose Python identity differs from source.
-                etym_list = list(parent.EtymologyOS)
-                target_hvo = source.Hvo
-                source_index = None
-                for i, etym in enumerate(etym_list):
-                    if etym.Hvo == target_hvo:
-                        source_index = i
-                        break
-                if source_index is None:
-                    insert_index = len(etym_list)
-                else:
-                    insert_index = source_index + 1
-                parent.EtymologyOS.Insert(insert_index, duplicate)
+                self._Members(parent, "EtymologyOS").insert_after(source, duplicate)
             else:
                 # Insert at end
                 parent.EtymologyOS.Add(duplicate)

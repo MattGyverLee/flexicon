@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 # Import BaseOperations parent class
 from ..Shared.arg_checks import require_lcm_object
+from ..Shared.collection_membership import Members
 from ..BaseOperations import BaseOperations, OperationsMethod
 
 # Import FLEx LCM types
@@ -1215,8 +1216,7 @@ class MSAOperations(BaseOperations):
 
         # Membership by HVO (issue #770). ProdRestrictRC and siblings can yield
         # bare interface views; Python ``in`` false-negates against cast handles.
-        target_hvo = int(poss.Hvo)
-        if not any(int(item.Hvo) == target_hvo for item in rc):
+        if not Members(rc, kind="RC").contains(poss):
             with self._TransactionCM("Add exception feature"):
                 rc.Add(poss)
 
@@ -1274,15 +1274,11 @@ class MSAOperations(BaseOperations):
         poss = self.__ResolveExceptionFeature(feature_or_hvo)
 
         # Membership by HVO (issue #770). Locate the RC member to pass to Remove.
-        target_hvo = int(poss.Hvo)
-        member_to_remove = None
-        for linked in rc:
-            if int(linked.Hvo) == target_hvo:
-                member_to_remove = linked
-                break
+        members = Members(rc, kind="RC")
+        member_to_remove = members.get(poss)
         if member_to_remove is not None:
             with self._TransactionCM("Remove exception feature"):
-                rc.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     # ------------------------------------------------------------------
     # MSA feature-structure getters (issue #544 -- reverse of MakeFeatStruc)
@@ -1896,14 +1892,13 @@ class MSAOperations(BaseOperations):
         # old MSA's deletion. Snapshot was taken before creation.
         if from_features and target_kind in ("infl", "deriv"):
             with self._TransactionCM("Copy exception features"):
-                new_rc = new_msa.FromProdRestrictRC
+                # Membership by HVO (issue #778). FromProdRestrictRC can
+                # yield bare interface views while the snapshot list holds
+                # cast handles from the source MSA iteration; an RC add of a
+                # present member is a no-op.
+                new_restrictions = self._Members(new_msa, "FromProdRestrictRC")
                 for feat in from_features:
-                    # Membership by HVO (issue #778). FromProdRestrictRC can
-                    # yield bare interface views while the snapshot list holds
-                    # cast handles from the source MSA iteration.
-                    target_hvo = int(feat.Hvo)
-                    if not any(int(item.Hvo) == target_hvo for item in new_rc):
-                        new_rc.Add(feat)
+                    new_restrictions.add(feat)
 
         # --- Repoint all senses in the entry that reference the old MSA ---
         repointed = 0
@@ -1940,7 +1935,7 @@ class MSAOperations(BaseOperations):
             # Mirror LCM's own guard: only Remove() when still valid.
             if msa.IsValidObject:
                 with self._TransactionCM("Remove superseded MSA"):
-                    entry.MorphoSyntaxAnalysesOC.Remove(msa)
+                    self._Members(entry, "MorphoSyntaxAnalysesOC").remove(msa)
                 logger.debug(
                     "ChangeAffixVariant: old MSA Hvo=%s removed from "
                     "MorphoSyntaxAnalysesOC (no senses remaining).",
@@ -2075,7 +2070,7 @@ class MSAOperations(BaseOperations):
                         # remove and nothing to count as kept.
                         continue
                     class_name = msa.ClassName
-                    entry_obj.MorphoSyntaxAnalysesOC.Remove(msa)
+                    self._Members(entry_obj, "MorphoSyntaxAnalysesOC").remove(msa)
                     removed.append(
                         RemovedMSA(entry_obj.Hvo, msa.Hvo, class_name)
                     )

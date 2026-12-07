@@ -57,6 +57,9 @@ class _FakeProject:
 class _FakeRC(list):
     """List with the LCM reference-collection Add() that AddPhoneme calls."""
 
+    def ToHvoArray(self):
+        return [member.Hvo for member in self]
+
     def Add(self, item):
         self.append(item)
 

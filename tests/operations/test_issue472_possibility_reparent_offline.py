@@ -87,6 +87,12 @@ def _stub_flexicon_packages():
             cm.__exit__ = Mock(return_value=False)
             return cm
 
+        def _Members(self, owner, property_name):
+            # The real membership module, loaded by _load_real_members().
+            from flexicon.code.Shared.collection_membership import Members
+            return Members(getattr(owner, property_name),
+                           kind=property_name[-2:], name=property_name)
+
     def _operations_method(fn):
         return fn
 
@@ -127,10 +133,30 @@ def _stub_flexicon_packages():
         (),
         {"Now": datetime.now()},
     )
+    _load_real_members()
     return flexicon_flex
 
 
+def _load_real_members():
+    """Load Members and its pure-Python imports, for real."""
+    for modname, relpath in (
+        ("flexicon.code.exceptions", "flexicon/code/exceptions.py"),
+        ("flexicon.code.Shared.lcm_constants", "flexicon/code/Shared/lcm_constants.py"),
+        ("flexicon.code.PythonicWrapper", "flexicon/code/PythonicWrapper.py"),
+        ("flexicon.code.Shared.wrapper_base", "flexicon/code/Shared/wrapper_base.py"),
+        ("flexicon.code.Shared.collection_membership",
+         "flexicon/code/Shared/collection_membership.py"),
+    ):
+        spec = importlib.util.spec_from_file_location(modname, _repo_root() / relpath)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[modname] = module
+        spec.loader.exec_module(module)
+
+
 class _MockOwningSequence:
+    def ToHvoArray(self):
+        return [member.Hvo for member in self]
+
     def __init__(self, items=None):
         self._items = list(items or [])
         self.remove_calls = []

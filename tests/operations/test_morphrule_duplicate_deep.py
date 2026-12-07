@@ -48,6 +48,9 @@ class _FakeAffixTemplatesOS(list):
     calls as Mocks so existing assertions on call_count/args keep working.
     """
 
+    def ToHvoArray(self):
+        return [member.Hvo for member in self]
+
     def __init__(self, *args):
         super().__init__(*args)
         self.Insert = Mock(side_effect=lambda idx, item: list.insert(self, idx, item))

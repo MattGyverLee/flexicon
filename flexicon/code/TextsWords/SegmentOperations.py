@@ -751,17 +751,13 @@ class SegmentOperations(BaseOperations):
         # Membership by HVO (issue #790). SegmentsOS can yield bare interface
         # views while callers pass cast handles from Object(hvo); Remove with
         # a non-member proxy can no-op and Delete retains the segment.
-        target_hvo = int(segment_obj.Hvo)
-        member_to_remove = None
-        for seg in owner.SegmentsOS:
-            if int(seg.Hvo) == target_hvo:
-                member_to_remove = seg
-                break
+        members = self._Members(owner, "SegmentsOS")
+        member_to_remove = members.get(segment_obj)
         if member_to_remove is None:
             raise FP_ParameterError("Segment does not exist on the owning paragraph")
 
         with self._TransactionCM("Delete segment"):
-            owner.SegmentsOS.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def SetAnalysis(self, segment_or_hvo, index, analysis_or_hvo):
@@ -846,15 +842,9 @@ class SegmentOperations(BaseOperations):
 
         # Membership by HVO (issue #528). AnalysesRS can yield interface views
         # while __GetAnalysisObject may return a different Python wrapper for
-        # the same token; ``in`` / list.index then false-negative. Elements
-        # without an HVO never match -- they are skipped, not dereferenced.
-        old_hvo = old_obj.Hvo
-        index = None
-        for i, token in enumerate(segment_obj.AnalysesRS):
-            if getattr(token, "Hvo", None) == old_hvo:
-                index = i
-                break
-        if index is None:
+        # the same token; ``in`` / list.index then false-negative.
+        index = self._Members(segment_obj, "AnalysesRS").index_of(old_obj)
+        if index < 0:
             raise FP_ParameterError(
                 "old_analysis_or_hvo was not found in the segment's AnalysesRS"
             )
@@ -1046,13 +1036,8 @@ class SegmentOperations(BaseOperations):
             # empty segment and a wrong seg1/seg2 order (live-verified,
             # 4.13.1 release gate). Index by HVO (issue #670): SegmentsOS can
             # yield bare interface views whose Python identity differs from seg.
-            seg_hvo = seg.Hvo
-            idx = None
-            for i, member in enumerate(para.SegmentsOS):
-                if member.Hvo == seg_hvo:
-                    idx = i
-                    break
-            if idx is None:
+            idx = self._Members(para, "SegmentsOS").index_of(seg)
+            if idx < 0:
                 raise FP_ParameterError(
                     "Segment is not in the paragraph SegmentsOS"
                 )
@@ -1143,15 +1128,10 @@ class SegmentOperations(BaseOperations):
 
         # Adjacent indices by HVO (issue #525). SegmentsOS can yield bare
         # interface views while __GetSegmentObject returns cast handles.
-        seg1_hvo = seg1.Hvo
-        seg2_hvo = seg2.Hvo
-        idx1 = idx2 = None
-        for i, seg in enumerate(para.SegmentsOS):
-            if seg.Hvo == seg1_hvo:
-                idx1 = i
-            if seg.Hvo == seg2_hvo:
-                idx2 = i
-        if idx1 is None or idx2 is None:
+        segments = self._Members(para, "SegmentsOS")
+        idx1 = segments.index_of(seg1)
+        idx2 = segments.index_of(seg2)
+        if idx1 < 0 or idx2 < 0:
             raise FP_ParameterError(
                 "One or both segments are not in the paragraph SegmentsOS"
             )
@@ -1215,10 +1195,9 @@ class SegmentOperations(BaseOperations):
 
             # --- Step 2: remove seg2 from SegmentsOS if it still exists ---
             # Membership by HVO (issue #525); same gap as Exists (#523).
-            for seg in para.SegmentsOS:
-                if seg.Hvo == seg2.Hvo:
-                    para.SegmentsOS.Remove(seg)
-                    break
+            member = segments.get(seg2)
+            if member is not None:
+                segments.remove(member)
 
             return seg1
 
@@ -1407,11 +1386,7 @@ class SegmentOperations(BaseOperations):
         # Membership by HVO (issue #523). SegmentsOS yields bare interface
         # views while __GetSegmentObject may return cast_to_concrete handles;
         # Python ``in`` then false-negates for the same LCM segment.
-        target_hvo = segment_obj.Hvo
-        for seg in para_obj.SegmentsOS:
-            if seg.Hvo == target_hvo:
-                return True
-        return False
+        return self._Members(para_obj, "SegmentsOS").contains(segment_obj)
 
     @OperationsMethod
     def GetBeginOffset(self, segment_or_hvo):

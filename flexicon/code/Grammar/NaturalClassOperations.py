@@ -357,21 +357,18 @@ class NaturalClassOperations(BaseOperations):
         # Remove from the natural classes collection
         phon_data = self.project.lp.PhonologicalDataOA
 
+        # Membership by HVO (issue #796). NaturalClassesOS can yield bare
+        # interface views while callers pass cast handles from Object(hvo);
+        # Remove with the wrong proxy is a silent no-op on live LCM.
+        target_hvo = int(nc.Hvo)
+        members = self._Members(phon_data, "NaturalClassesOS")
+        member_to_remove = members.get(target_hvo)
+        if member_to_remove is None:
+            raise FP_ParameterError(
+                "Natural class is not a member of NaturalClassesOS"
+            )
         with self._TransactionCM("Delete natural class"):
-            # Membership by HVO (issue #796). NaturalClassesOS can yield bare
-            # interface views while callers pass cast handles from Object(hvo);
-            # Remove with the wrong proxy is a silent no-op on live LCM.
-            target_hvo = int(nc.Hvo)
-            member_to_remove = None
-            for slot in phon_data.NaturalClassesOS:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
-            if member_to_remove is None:
-                raise FP_ParameterError(
-                    "Natural class is not a member of NaturalClassesOS"
-                )
-            phon_data.NaturalClassesOS.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def Duplicate(self, item_or_hvo, insert_after=True, deep=False):
@@ -461,18 +458,7 @@ class NaturalClassOperations(BaseOperations):
             if insert_after:
                 # Index by HVO (issue #535). NaturalClassesOS can yield bare interface
                 # views whose Python identity differs from source.
-                nc_list = list(phon_data.NaturalClassesOS)
-                target_hvo = source.Hvo
-                source_index = None
-                for i, nc in enumerate(nc_list):
-                    if nc.Hvo == target_hvo:
-                        source_index = i
-                        break
-                if source_index is None:
-                    insert_index = len(nc_list)
-                else:
-                    insert_index = source_index + 1
-                phon_data.NaturalClassesOS.Insert(insert_index, duplicate)
+                self._Members(phon_data, "NaturalClassesOS").insert_after(source, duplicate)
             else:
                 phon_data.NaturalClassesOS.Add(duplicate)
 
@@ -752,9 +738,7 @@ class NaturalClassOperations(BaseOperations):
         # views while callers pass cast handles from Object(hvo); Python ``in``
         # then false-negates and AddPhoneme inserts duplicates.
         target_hvo = int(phoneme.Hvo)
-        already_present = any(
-            int(seg.Hvo) == target_hvo for seg in nc.SegmentsRC
-        )
+        already_present = self._Members(nc, "SegmentsRC").contains(target_hvo)
         if not already_present:
             with self._TransactionCM("Add phoneme to natural class"):
                 nc.SegmentsRC.Add(phoneme)
@@ -814,16 +798,13 @@ class NaturalClassOperations(BaseOperations):
         # Membership by HVO (issue #706). Locate the SegmentsRC member to pass
         # to Remove -- the caller's handle identity may differ from the RC slot.
         target_hvo = int(phoneme.Hvo)
-        member_to_remove = None
-        for seg in nc.SegmentsRC:
-            if int(seg.Hvo) == target_hvo:
-                member_to_remove = seg
-                break
+        members = self._Members(nc, "SegmentsRC")
+        member_to_remove = members.get(target_hvo)
         if member_to_remove is None:
             raise FP_ParameterError("Phoneme not found in natural class")
 
         with self._TransactionCM("Remove phoneme from natural class"):
-            nc.SegmentsRC.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     # ========== FEATURE-BASED NATURAL CLASSES ==========
 

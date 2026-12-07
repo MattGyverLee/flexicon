@@ -486,17 +486,13 @@ class DiscourseOperations(BaseOperations):
         # Membership by HVO (issue #792). ChartsOC can yield bare interface
         # views while callers pass cast handles from Object(hvo); Remove with
         # a non-member proxy can no-op and DeleteChart retains the chart.
-        target_hvo = int(chart_obj.Hvo)
-        member_to_remove = None
-        for chart in owner.ChartsOC:
-            if int(chart.Hvo) == target_hvo:
-                member_to_remove = chart
-                break
+        members = self._Members(owner, "ChartsOC")
+        member_to_remove = members.get(chart_obj)
         if member_to_remove is None:
             raise FP_ParameterError("Chart does not exist on the owning text")
 
         with self._TransactionCM("Delete chart"):
-            owner.ChartsOC.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def GetChartName(self, chart_or_hvo, wsHandle=None):
@@ -857,17 +853,13 @@ class DiscourseOperations(BaseOperations):
         # Membership by HVO (issue #792). RowsOS can yield bare interface
         # views while callers pass cast handles from Object(hvo); Remove with
         # a non-member proxy can no-op and DeleteRow retains the row.
-        target_hvo = int(row_obj.Hvo)
-        member_to_remove = None
-        for row in owner.RowsOS:
-            if int(row.Hvo) == target_hvo:
-                member_to_remove = row
-                break
+        members = self._Members(owner, "RowsOS")
+        member_to_remove = members.get(row_obj)
         if member_to_remove is None:
             raise FP_ParameterError("Row does not exist on the owning chart")
 
         with self._TransactionCM("Delete chart row"):
-            owner.RowsOS.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     # --- Chart Content Operations ---
 

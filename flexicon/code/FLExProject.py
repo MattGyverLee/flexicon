@@ -37,6 +37,7 @@ from .exceptions import (
     FP_ExclusiveAccessRequiredError,
 )
 from .lcm_casting import cast_to_concrete
+from .Shared.collection_membership import Members
 
 import logging
 import os
@@ -5552,13 +5553,20 @@ class FLExProject(object):
             with self._TransactionCM(f"Delete {class_name}"):
                 if hasattr(obj, "Owner") and obj.Owner:
                     owner = obj.Owner
-                    # Try to find and remove from owning collection
+                    # Try to find and remove from owning collection, by HVO:
+                    # Python ``in`` compares proxies and false-negates when
+                    # the collection yields a different view of obj.
                     for prop_name in dir(owner):
                         if prop_name.endswith("OS") or prop_name.endswith("OC"):
                             try:
                                 collection = getattr(owner, prop_name)
-                                if hasattr(collection, "Remove") and obj in collection:
-                                    collection.Remove(obj)
+                                if not hasattr(collection, "Remove"):
+                                    continue
+                                members = Members(collection, kind=prop_name[-2:],
+                                                  name=prop_name)
+                                member = members.get(obj)
+                                if member is not None:
+                                    members.remove(member)
                                     return
                             except Exception:
                                 pass

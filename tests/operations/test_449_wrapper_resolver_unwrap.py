@@ -132,11 +132,15 @@ class TestUnwrapLcmHelper:
 
 
 class _FakeSequence(list):
-    """Stand-in for an ILcmOwningSequence: list plus a .Count and .MoveTo."""
+    """Stand-in for an ILcmOwningSequence: list plus .Count, .ToHvoArray
+    and .MoveTo."""
 
     @property
     def Count(self):
         return len(self)
+
+    def ToHvoArray(self):
+        return [item.Hvo for item in self]
 
     def MoveTo(self, ihvoStart, ihvoEnd, dest, ihvoDstStart):
         # Minimal single-item MoveTo emulation sufficient for these tests.

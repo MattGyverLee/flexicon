@@ -94,6 +94,9 @@ class _FakeSeq(list):
     def Count(self):
         return len(self)
 
+    def ToHvoArray(self):
+        return [item.Hvo for item in self]
+
     def Add(self, item):
         self.append(item)
 

@@ -239,3 +239,42 @@ class TestUnbracketedMutationRatchet:
             f"Baseline 'total' ({baseline['total']}) does not match its "
             f"'entries' length ({len(baseline['entries'])}) -- {BASELINE_PATH}"
         )
+
+
+class TestMembersCallSites:
+    """Members never brackets (collection-membership decision 5), so a
+    Members mutator outside ``self._TransactionCM`` is flagged at the call
+    site."""
+
+    @staticmethod
+    def _kinds(source):
+        func = ast.parse(source).body[0]
+        return _scan_method(func)
+
+    def test_unbracketed_members_remove_is_flagged(self):
+        assert self._kinds(
+            "def Delete(self, x):\n"
+            "    members = self._Members(owner, 'SensesOS')\n"
+            "    members.remove(x)\n"
+        ) == {"Members.remove"}
+
+    def test_direct_members_add_is_flagged(self):
+        assert self._kinds(
+            "def Add(self, x):\n"
+            "    self._Members(owner, 'DomainTypesRC').add(x)\n"
+        ) == {"Members.add"}
+
+    def test_bracketed_members_remove_is_not_flagged(self):
+        assert self._kinds(
+            "def Delete(self, x):\n"
+            "    members = self._Members(owner, 'SensesOS')\n"
+            "    member = members.require(x)\n"
+            "    with self._TransactionCM('Delete sense'):\n"
+            "        members.remove(member)\n"
+        ) == set()
+
+    def test_python_list_remove_is_not_flagged(self):
+        assert self._kinds(
+            "def F(self, items, x):\n"
+            "    items.remove(x)\n"
+        ) == set()

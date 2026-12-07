@@ -35,6 +35,9 @@ class FakeAllomorph:
 
 
 class FakeAlternateCollection(list):
+    def ToHvoArray(self):
+        return [member.Hvo for member in self]
+
     def Remove(self, item):
         self.remove(item)
 

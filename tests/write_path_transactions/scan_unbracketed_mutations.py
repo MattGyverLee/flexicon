@@ -145,6 +145,17 @@ TRANSACTION_CM_ATTR = "_TransactionCM"
 # CreateUnclassifiedAffix in the cycle-1 "Ambiguous cases" section.
 NON_LCM_VALUE_CONSTRUCTORS = {"SandboxGenericMSA"}
 
+# Members (Shared/collection_membership.py) never opens a bracket: per the
+# collection-membership decision (docs/decisions/01-collection-membership.md,
+# decision 5) its callers validate first and bracket the mutation under their
+# own undo label. So the module itself is not scanned, and instead its
+# mutators count as mutations at the call site: ``members.remove(x)`` where
+# ``members`` is bound to ``Members(...)`` / ``self._Members(...)`` in the
+# same method, or the direct ``self._Members(...).remove(x)`` shape.
+MEMBERS_MODULE = "Shared/collection_membership.py"
+MEMBERS_CONSTRUCTORS = {"Members", "_Members"}
+MEMBERS_MUTATORS = {"remove", "add", "insert_after", "move_to"}
+
 
 @dataclass(frozen=True)
 class Finding:
@@ -278,13 +289,35 @@ def _is_sandbox_value_construction(node):
     return None
 
 
+def _is_members_construction(node):
+    """True for ``Members(...)`` or ``<anything>._Members(...)``."""
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    name = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else None
+    return name in MEMBERS_CONSTRUCTORS
+
+
+def _members_vars(func_node):
+    """Local names bound to a Members handle anywhere in the method."""
+    names = set()
+    for node in ast.walk(func_node):
+        if (
+            isinstance(node, ast.Assign)
+            and _is_members_construction(node.value)
+        ):
+            names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+    return names
+
+
 class _MethodScanner:
     """Walks a single method body, tracking with-self._TransactionCM(...)
     protection, and collects distinct mutation-kind labels found outside
     any such block."""
 
-    def __init__(self):
+    def __init__(self, members_vars=frozenset()):
         self.kinds = set()
+        self.members_vars = members_vars
         # Local variable names bound to a non-LCM value-object constructor
         # (e.g. ``sandbox = SandboxGenericMSA()``). Forward-tracked in
         # source order since the binding assignment always precedes the
@@ -309,6 +342,12 @@ class _MethodScanner:
                 else:
                     label = "factory.Create" if _is_create_call(node) else _kind_label(attr)
                     self.kinds.add(label)
+            elif attr in MEMBERS_MUTATORS and not protected:
+                base = node.func.value
+                if _is_members_construction(base) or (
+                    isinstance(base, ast.Name) and base.id in self.members_vars
+                ):
+                    self.kinds.add(f"Members.{attr}")
 
         elif isinstance(node, (ast.Assign, ast.AugAssign)):
             sandbox_var = _is_sandbox_value_construction(node)
@@ -351,7 +390,7 @@ class _MethodScanner:
 
 
 def _scan_method(func_node):
-    scanner = _MethodScanner()
+    scanner = _MethodScanner(_members_vars(func_node))
     for stmt in func_node.body:
         scanner.scan(stmt, protected=False)
     return scanner.kinds
@@ -370,6 +409,8 @@ def _scan_file(filepath):
         return
 
     relpath = _relative_path(filepath)
+    if relpath == MEMBERS_MODULE:
+        return
 
     for node in ast.walk(tree):
         if not isinstance(node, ast.ClassDef):

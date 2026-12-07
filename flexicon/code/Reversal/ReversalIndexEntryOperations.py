@@ -510,8 +510,7 @@ class ReversalIndexEntryOperations(BaseOperations):
         # Membership by HVO (issue #716). SensesRS can yield bare interface views
         # while callers pass cast handles from Object(hvo); Python ``in`` then
         # false-negates and Add can duplicate-link.
-        target_hvo = sense.Hvo
-        already_linked = any(linked.Hvo == target_hvo for linked in entry.SensesRS)
+        already_linked = self._Members(entry, "SensesRS").contains(sense)
         if not already_linked:
             with self._TransactionCM("Link sense to reversal entry"):
                 entry.SensesRS.Add(sense)
@@ -555,12 +554,11 @@ class ReversalIndexEntryOperations(BaseOperations):
         # Membership by HVO (issue #716). SensesRS can yield bare interface views
         # while callers pass cast handles from Object(hvo); Python ``in`` then
         # false-negates and Remove becomes a silent no-op.
-        target_hvo = sense.Hvo
-        for linked in entry.SensesRS:
-            if linked.Hvo == target_hvo:
-                with self._TransactionCM("Unlink sense from reversal entry"):
-                    entry.SensesRS.Remove(linked)
-                break
+        members = self._Members(entry, "SensesRS")
+        linked = members.get(sense)
+        if linked is not None:
+            with self._TransactionCM("Unlink sense from reversal entry"):
+                members.remove(linked)
 
     # --- Hierarchical Structure ---
 

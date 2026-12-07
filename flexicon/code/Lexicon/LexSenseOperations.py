@@ -297,16 +297,13 @@ class LexSenseOperations(BaseOperations):
         # views while callers pass cast handles from Object(hvo); Remove with
         # the wrong proxy is a silent no-op on live LCM (cf. #550 Duplicate).
         target_hvo = int(sense.Hvo)
-        member_to_remove = None
-        for slot in owner.SensesOS:
-            if int(slot.Hvo) == target_hvo:
-                member_to_remove = slot
-                break
+        members = self._Members(owner, "SensesOS")
+        member_to_remove = members.get(target_hvo)
         if member_to_remove is None:
             raise FP_ParameterError("Sense is not a member of SensesOS")
 
         with self._TransactionCM("Delete sense"):
-            owner.SensesOS.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def Duplicate(self, item_or_hvo, insert_after=True, deep=True):
@@ -390,18 +387,7 @@ class LexSenseOperations(BaseOperations):
                 if hasattr(parent, "SensesOS"):
                     # Index by HVO (issue #550). SensesOS can yield bare interface
                     # views whose Python identity differs from source.
-                    sense_list = list(parent.SensesOS)
-                    target_hvo = source.Hvo
-                    source_index = None
-                    for i, sense in enumerate(sense_list):
-                        if sense.Hvo == target_hvo:
-                            source_index = i
-                            break
-                    if source_index is None:
-                        insert_index = len(sense_list)
-                    else:
-                        insert_index = source_index + 1
-                    parent.SensesOS.Insert(insert_index, duplicate)
+                    self._Members(parent, "SensesOS").insert_after(source, duplicate)
             else:
                 # Insert at end
                 if hasattr(parent, "SensesOS"):
@@ -1856,7 +1842,7 @@ class LexSenseOperations(BaseOperations):
         # Membership by HVO (issue #718). SemanticDomainsRC can yield bare
         # interface views while callers pass cast handles from Object(hvo);
         # Python ``in`` then false-negates and Add can duplicate-link.
-        if not any(d.Hvo == target_hvo for d in sense.SemanticDomainsRC):
+        if not self._Members(sense, "SemanticDomainsRC").contains(target_hvo):
             with self._TransactionCM("Add semantic domain"):
                 sense.SemanticDomainsRC.Add(domain)
 
@@ -1901,11 +1887,11 @@ class LexSenseOperations(BaseOperations):
         # interface views while callers pass cast handles from Object(hvo);
         # Python ``in`` then false-negates and Remove becomes a silent no-op.
         target_hvo = domain.Hvo
-        for linked in sense.SemanticDomainsRC:
-            if linked.Hvo == target_hvo:
-                with self._TransactionCM("Remove semantic domain"):
-                    sense.SemanticDomainsRC.Remove(linked)
-                break
+        members = self._Members(sense, "SemanticDomainsRC")
+        linked = members.get(target_hvo)
+        if linked is not None:
+            with self._TransactionCM("Remove semantic domain"):
+                members.remove(linked)
 
     # --- Example Sentence Operations ---
 
@@ -2663,11 +2649,8 @@ class LexSenseOperations(BaseOperations):
         # views while callers pass cast handles from Object(hvo); Python ``in``
         # then false-negates and RemovePicture raises spuriously.
         target_hvo = picture.Hvo
-        linked_picture = None
-        for linked in sense.PicturesOS:
-            if linked.Hvo == target_hvo:
-                linked_picture = linked
-                break
+        members = self._Members(sense, "PicturesOS")
+        linked_picture = members.get(target_hvo)
         if linked_picture is None:
             raise FP_ParameterError("Picture not found in sense's picture collection")
 
@@ -2681,7 +2664,7 @@ class LexSenseOperations(BaseOperations):
         # outside the bracket rather than inside a unit of work that
         # implies it is reversible.
         with self._TransactionCM("Remove picture from sense"):
-            sense.PicturesOS.Remove(linked_picture)
+            members.remove(linked_picture)
 
         # Delete physical file if requested
         if delete_file and file_path and os.path.exists(file_path):
@@ -2772,7 +2755,7 @@ class LexSenseOperations(BaseOperations):
         # views while callers pass cast handles from Object(hvo); Python ``in``
         # then false-negates and MovePicture raises spuriously.
         target_hvo = picture.Hvo
-        if not any(p.Hvo == target_hvo for p in from_sense.PicturesOS):
+        if not self._Members(from_sense, "PicturesOS").contains(target_hvo):
             raise FP_ParameterError("Picture not found in source sense's picture collection")
 
         with self._TransactionCM("Move picture"):
@@ -3511,7 +3494,7 @@ class LexSenseOperations(BaseOperations):
         # Membership by HVO (issue #720). UsageTypesRC can yield bare interface
         # views while callers pass cast handles from Object(hvo); Python ``in``
         # then false-negates and Add can duplicate-link.
-        if not any(item.Hvo == target_hvo for item in sense.UsageTypesRC):
+        if not self._Members(sense, "UsageTypesRC").contains(target_hvo):
             with self._TransactionCM("Add usage type"):
                 sense.UsageTypesRC.Add(usage_type)
 
@@ -3527,11 +3510,11 @@ class LexSenseOperations(BaseOperations):
         # views while callers pass cast handles from Object(hvo); Python ``in``
         # then false-negates and Remove becomes a silent no-op.
         target_hvo = usage_type.Hvo
-        for linked in sense.UsageTypesRC:
-            if linked.Hvo == target_hvo:
-                with self._TransactionCM("Remove usage type"):
-                    sense.UsageTypesRC.Remove(linked)
-                break
+        members = self._Members(sense, "UsageTypesRC")
+        linked = members.get(target_hvo)
+        if linked is not None:
+            with self._TransactionCM("Remove usage type"):
+                members.remove(linked)
 
     @OperationsMethod
     def GetDomainTypes(self, sense_or_hvo):
@@ -3563,7 +3546,7 @@ class LexSenseOperations(BaseOperations):
         # Membership by HVO (issue #722). DomainTypesRC can yield bare interface
         # views while callers pass cast handles from Object(hvo); Python ``in``
         # then false-negates and Add can duplicate-link.
-        if not any(item.Hvo == target_hvo for item in sense.DomainTypesRC):
+        if not self._Members(sense, "DomainTypesRC").contains(target_hvo):
             with self._TransactionCM("Add domain type"):
                 sense.DomainTypesRC.Add(domain_type)
 
@@ -3579,11 +3562,11 @@ class LexSenseOperations(BaseOperations):
         # views while callers pass cast handles from Object(hvo); Python ``in``
         # then false-negates and Remove becomes a silent no-op.
         target_hvo = domain_type.Hvo
-        for linked in sense.DomainTypesRC:
-            if linked.Hvo == target_hvo:
-                with self._TransactionCM("Remove domain type"):
-                    sense.DomainTypesRC.Remove(linked)
-                break
+        members = self._Members(sense, "DomainTypesRC")
+        linked = members.get(target_hvo)
+        if linked is not None:
+            with self._TransactionCM("Remove domain type"):
+                members.remove(linked)
 
     @OperationsMethod
     def GetAnthroCodes(self, sense_or_hvo):
@@ -3614,7 +3597,7 @@ class LexSenseOperations(BaseOperations):
         target_hvo = anthro_code.Hvo
         # Membership by HVO (issue #724). AnthroCodesRC can yield bare interface
         # views whose Python identity differs from the caller's object.
-        if not any(code.Hvo == target_hvo for code in sense.AnthroCodesRC):
+        if not self._Members(sense, "AnthroCodesRC").contains(target_hvo):
             with self._TransactionCM("Add anthropology code"):
                 sense.AnthroCodesRC.Add(anthro_code)
 
@@ -3628,11 +3611,11 @@ class LexSenseOperations(BaseOperations):
         # Membership by HVO (issue #724). AnthroCodesRC can yield bare interface
         # views whose Python identity differs from the caller's object.
         target_hvo = anthro_code.Hvo
-        for linked in sense.AnthroCodesRC:
-            if linked.Hvo == target_hvo:
-                with self._TransactionCM("Remove anthropology code"):
-                    sense.AnthroCodesRC.Remove(linked)
-                break
+        members = self._Members(sense, "AnthroCodesRC")
+        linked = members.get(target_hvo)
+        if linked is not None:
+            with self._TransactionCM("Remove anthropology code"):
+                members.remove(linked)
 
     @OperationsMethod
     def GetDoNotPublishIn(self, sense_or_hvo):
@@ -3692,7 +3675,7 @@ class LexSenseOperations(BaseOperations):
         target_hvo = publication.Hvo
         # Membership by HVO (issue #726). DoNotPublishInRC can yield bare interface
         # views whose Python identity differs from the caller's object.
-        if not any(pub.Hvo == target_hvo for pub in sense.DoNotPublishInRC):
+        if not self._Members(sense, "DoNotPublishInRC").contains(target_hvo):
             with self._TransactionCM("Add sense publication exclusion"):
                 sense.DoNotPublishInRC.Add(publication)
 
@@ -3724,11 +3707,11 @@ class LexSenseOperations(BaseOperations):
         # Membership by HVO (issue #726). DoNotPublishInRC can yield bare interface
         # views whose Python identity differs from the caller's object.
         target_hvo = publication.Hvo
-        for linked in sense.DoNotPublishInRC:
-            if linked.Hvo == target_hvo:
-                with self._TransactionCM("Remove sense publication exclusion"):
-                    sense.DoNotPublishInRC.Remove(linked)
-                break
+        members = self._Members(sense, "DoNotPublishInRC")
+        linked = members.get(target_hvo)
+        if linked is not None:
+            with self._TransactionCM("Remove sense publication exclusion"):
+                members.remove(linked)
 
     def __ResolvePublication(self, publication):
         """Resolve a publication name or object to an ICmPossibility."""
@@ -3837,7 +3820,7 @@ class LexSenseOperations(BaseOperations):
 
         for lex_ref in all_complex_forms:
             try:
-                is_subentry = any(item.Hvo == owner_entry.Hvo for item in lex_ref.PrimaryLexemesRS)
+                is_subentry = self._Members(lex_ref, "PrimaryLexemesRS").contains(owner_entry.Hvo)
                 if not is_subentry:
                     result.append(lex_ref)
             except (AttributeError, System.NullReferenceException) as e:
@@ -4186,16 +4169,6 @@ class LexSenseOperations(BaseOperations):
 
         return duplicates
 
-    def __OwningSequenceContainsHvo(self, sequence, hvo):
-        """Return True if ``sequence`` has a member with the given HVO (issue #702)."""
-        if hvo is None:
-            return False
-        target = int(hvo)
-        for member in sequence:
-            if int(member.Hvo) == target:
-                return True
-        return False
-
     def __DeduplicateExamplesInSense(self, sense):
         """
         Detect and merge duplicate examples within a sense.
@@ -4241,13 +4214,13 @@ class LexSenseOperations(BaseOperations):
                 )
                 # Simply remove the duplicate (don't merge content since they're identical)
                 with self._TransactionCM("Remove duplicate example"):
-                    sense.ExamplesOS.Remove(dupe)
+                    self._Members(sense, "ExamplesOS").remove(dupe)
                 # Verify the removal actually took effect rather than
                 # assuming success just because .Remove() didn't raise
                 # (issue #291's collapse: "0 removed because 0 duplicates
                 # existed" and "0 removed because removal failed" must be
                 # distinguishable). Membership by HVO (issue #702).
-                if not self.__OwningSequenceContainsHvo(sense.ExamplesOS, dupe.Hvo):
+                if not self._Members(sense, "ExamplesOS").contains(dupe):
                     merged_count += 1
 
         if found_count > 0:

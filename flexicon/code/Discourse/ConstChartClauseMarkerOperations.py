@@ -401,11 +401,10 @@ class ConstChartClauseMarkerOperations(BaseOperations):
         # membership test stay OUTSIDE the transaction so an already-dependent
         # row is a true no-op and does not open an empty undo task.
         if hasattr(marker, "DependentClausesRS"):
-            target_hvo = row.Hvo
             # Membership by HVO (issue #752). DependentClausesRS can yield bare
             # interface views while callers pass cast handles from Object(hvo);
             # Python ``in`` then false-negates and Add can duplicate-link.
-            if not any(dep.Hvo == target_hvo for dep in marker.DependentClausesRS):
+            if not self._Members(marker, "DependentClausesRS").contains(row):
                 self.__WarnIfNormalRow(row)
                 with self._TransactionCM("Add dependent clause"):
                     marker.DependentClausesRS.Add(row)

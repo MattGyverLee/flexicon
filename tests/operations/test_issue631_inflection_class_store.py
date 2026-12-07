@@ -19,6 +19,9 @@ MOD = "flexicon.code.Grammar.InflectionFeatureOperations"
 class _OC(list):
     """List with the LCM collection Add/Remove surface."""
 
+    def ToHvoArray(self):
+        return [member.Hvo for member in self]
+
     def Add(self, x):
         self.append(x)
 

@@ -111,6 +111,10 @@ class MockOwningSequence:
         """Iterate over items."""
         return iter(self._items)
 
+    def ToHvoArray(self):
+        """Member HVOs in order, matching the real ILcmOwningSequence."""
+        return [item.Hvo for item in self._items]
+
     def MoveTo(self, start_index, end_index, dest_sequence, dest_index):
         """
         Mock MoveTo operation.

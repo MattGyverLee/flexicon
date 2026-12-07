@@ -282,18 +282,15 @@ class ExampleOperations(BaseOperations):
         # views while callers pass cast handles from Object(hvo); Remove with
         # the wrong proxy is a silent no-op on live LCM (cf. #552 Duplicate).
         target_hvo = int(example.Hvo)
-        member_to_remove = None
-        for slot in sense.ExamplesOS:
-            if int(slot.Hvo) == target_hvo:
-                member_to_remove = slot
-                break
+        members = self._Members(sense, "ExamplesOS")
+        member_to_remove = members.get(target_hvo)
         if member_to_remove is None:
             raise FP_ParameterError(
                 "Example is not a member of ExamplesOS"
             )
 
         with self._TransactionCM("Delete example"):
-            sense.ExamplesOS.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def Duplicate(self, item_or_hvo, insert_after=True, deep=False):
@@ -366,18 +363,7 @@ class ExampleOperations(BaseOperations):
             if insert_after:
                 # Index by HVO (issue #552). ExamplesOS can yield bare interface
                 # views whose Python identity differs from source.
-                example_list = list(parent.ExamplesOS)
-                target_hvo = source.Hvo
-                source_index = None
-                for i, ex in enumerate(example_list):
-                    if ex.Hvo == target_hvo:
-                        source_index = i
-                        break
-                if source_index is None:
-                    insert_index = len(example_list)
-                else:
-                    insert_index = source_index + 1
-                parent.ExamplesOS.Insert(insert_index, duplicate)
+                self._Members(parent, "ExamplesOS").insert_after(source, duplicate)
             else:
                 # Insert at end
                 parent.ExamplesOS.Add(duplicate)
@@ -1587,7 +1573,7 @@ class ExampleOperations(BaseOperations):
         target_hvo = publication.Hvo
         # Membership by HVO (issue #732). DoNotPublishInRC can yield bare interface
         # views whose Python identity differs from the caller's object.
-        if not any(pub.Hvo == target_hvo for pub in example.DoNotPublishInRC):
+        if not self._Members(example, "DoNotPublishInRC").contains(target_hvo):
             with self._TransactionCM("Add example publication exclusion"):
                 example.DoNotPublishInRC.Add(publication)
 
@@ -1615,11 +1601,11 @@ class ExampleOperations(BaseOperations):
         # Membership by HVO (issue #732). DoNotPublishInRC can yield bare interface
         # views whose Python identity differs from the caller's object.
         target_hvo = publication.Hvo
-        for linked in example.DoNotPublishInRC:
-            if linked.Hvo == target_hvo:
-                with self._TransactionCM("Remove example publication exclusion"):
-                    example.DoNotPublishInRC.Remove(linked)
-                break
+        members = self._Members(example, "DoNotPublishInRC")
+        linked = members.get(target_hvo)
+        if linked is not None:
+            with self._TransactionCM("Remove example publication exclusion"):
+                members.remove(linked)
 
     # --- Private Helper Methods ---
 

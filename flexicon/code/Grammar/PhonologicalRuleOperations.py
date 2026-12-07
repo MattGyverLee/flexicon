@@ -274,14 +274,11 @@ class PhonologicalRuleOperations(BaseOperations):
         phon_data = self.project.lp.PhonologicalDataOA
         if phon_data and hasattr(phon_data, "PhonRulesOS"):
             target_hvo = int(rule.Hvo)
-            member_to_remove = None
-            for slot in phon_data.PhonRulesOS:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
+            members = self._Members(phon_data, "PhonRulesOS")
+            member_to_remove = members.get(target_hvo)
             if member_to_remove is not None:
                 with self._TransactionCM("Delete phonological rule"):
-                    phon_data.PhonRulesOS.Remove(member_to_remove)
+                    members.remove(member_to_remove)
 
     @OperationsMethod
     def Exists(self, name):
@@ -1346,18 +1343,15 @@ class PhonologicalRuleOperations(BaseOperations):
         # Membership by HVO (issue #748). FeatConstraintsOS can yield bare interface
         # views while callers pass cast handles; Python ``in`` false-negates.
         target_hvo = int(constraint.Hvo)
-        member_to_remove = None
-        for slot in phon_data.FeatConstraintsOS:
-            if int(slot.Hvo) == target_hvo:
-                member_to_remove = slot
-                break
+        members = self._Members(phon_data, "FeatConstraintsOS")
+        member_to_remove = members.get(target_hvo)
         if member_to_remove is None:
             raise FP_ParameterError(
                 "constraint is not present in "
                 "PhonologicalDataOA.FeatConstraintsOS"
             )
         with self._TransactionCM("Delete feature constraint"):
-            phon_data.FeatConstraintsOS.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def GetConstraints(self):
@@ -1624,7 +1618,9 @@ class PhonologicalRuleOperations(BaseOperations):
         # and MembersRS may stop being readable once the sequence is
         # detached. Copy refs out, then remove from ContextsOS.
         members_to_remove = list(seq_typed.MembersRS)
-        contexts_pool = phon_data.ContextsOS
+        # MembersRS hands back its own proxies, not ContextsOS's: remove each
+        # by HVO, and leave one that is no longer in ContextsOS alone.
+        contexts_pool = self._Members(phon_data, "ContextsOS")
         if not members_to_remove:
             return
 
@@ -1633,8 +1629,8 @@ class PhonologicalRuleOperations(BaseOperations):
         # anyway so the site is grep-auditable per D5.
         with self._TransactionCM("Clean up sequence context members"):
             for member in members_to_remove:
-                if member is not None:
-                    contexts_pool.Remove(member)
+                if member is not None and contexts_pool.contains(member):
+                    contexts_pool.remove(member)
 
     def __AddSequenceMembers(self, seq, members):
         """Add ``members`` to an OWNED IPhSequenceContext's MembersRS.
@@ -1977,18 +1973,7 @@ class PhonologicalRuleOperations(BaseOperations):
             if insert_after:
                 # Index by HVO (issue #540). PhonRulesOS can yield bare interface
                 # views whose Python identity differs from source.
-                rule_list = list(phon_data.PhonRulesOS)
-                target_hvo = source.Hvo
-                source_index = None
-                for i, rule in enumerate(rule_list):
-                    if rule.Hvo == target_hvo:
-                        source_index = i
-                        break
-                if source_index is None:
-                    insert_index = len(rule_list)
-                else:
-                    insert_index = source_index + 1
-                phon_data.PhonRulesOS.Insert(insert_index, duplicate)
+                self._Members(phon_data, "PhonRulesOS").insert_after(source, duplicate)
             else:
                 phon_data.PhonRulesOS.Add(duplicate)
 

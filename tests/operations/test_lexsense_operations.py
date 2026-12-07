@@ -455,6 +455,13 @@ class TestLexSenseSetPartOfSpeechRegression:
                 pass
 
 
+class _ReferenceSequence(list):
+    """List stand-in for an ILcmReferenceSequence (adds ToHvoArray)."""
+
+    def ToHvoArray(self):
+        return [item.Hvo for item in self]
+
+
 class TestGetComplexFormsNotSubentries:
     """
     Regression tests for LexSenseOperations.GetComplexFormsNotSubentries.
@@ -543,12 +550,12 @@ class TestGetComplexFormsNotSubentries:
         subentry_ref = Mock()
         primary_item = Mock()
         primary_item.Hvo = 100  # matches owner_entry.Hvo
-        subentry_ref.PrimaryLexemesRS = [primary_item]
+        subentry_ref.PrimaryLexemesRS = _ReferenceSequence([primary_item])
 
         complex_ref = Mock()
         other_item = Mock()
         other_item.Hvo = 999
-        complex_ref.PrimaryLexemesRS = [other_item]
+        complex_ref.PrimaryLexemesRS = _ReferenceSequence([other_item])
 
         # Patch GetVisibleComplexFormBackRefs to return both refs
         with patch.object(

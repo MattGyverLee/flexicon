@@ -30,6 +30,7 @@
 
 # Import BaseOperations parent class
 from ..Shared.arg_checks import require_lcm_object
+from ..Shared.collection_membership import Members
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import wrapper classes
@@ -610,15 +611,10 @@ class MorphRuleOperations(BaseOperations):
                 f"AffixTemplatesOS of length {count}"
             )
 
-        template_hvo = getattr(template, "Hvo", None)
-        cur_index = None
-        if template_hvo is not None:
-            template_hvo = int(template_hvo)
-            for i in range(count):
-                if int(templates[i].Hvo) == template_hvo:
-                    cur_index = i
-                    break
-        if cur_index is None:
+        cur_index = -1
+        if getattr(template, "Hvo", None) is not None:
+            cur_index = Members(templates, kind="OS").index_of(template)
+        if cur_index < 0:
             raise FP_ParameterError(
                 "template is not in the POS's AffixTemplatesOS"
             )
@@ -745,35 +741,35 @@ class MorphRuleOperations(BaseOperations):
         # open an empty named undo entry. Membership is by HVO (issue #802):
         # collections can yield bare interface views while callers pass cast
         # handles.
-        collection = None
+        members = None
         label = None
         if class_name in ("MoEndoCompound", "MoExoCompound"):
             if morph_data is not None:
-                collection = morph_data.CompoundRulesOS
+                members = self._Members(morph_data, "CompoundRulesOS")
                 label = "Delete compound rule"
         elif class_name == "MoInflAffixTemplate":
             # AffixTemplatesOS lives on IPartOfSpeech, not on the base
             # ICmObject returned from .Owner / _GetObject(Hvo). (issue #467)
             owner = self._GetTypedOwner(rule)
             if owner is not None and hasattr(owner, "AffixTemplatesOS"):
-                collection = owner.AffixTemplatesOS
+                members = self._Members(owner, "AffixTemplatesOS")
                 label = "Delete affix template"
         elif class_name in ("MoAdhocProhibGr", "MoAdhocProhibMorph", "MoAdhocProhibAllomorph"):
             if morph_data is not None:
-                collection = morph_data.AdhocCoProhibitionsOC
+                members = self._Members(morph_data, "AdhocCoProhibitionsOC")
                 label = "Delete ad hoc prohibition"
 
-        if collection is None:
+        if members is None:
             logger.warning("MorphRule.Delete: no owning collection for %s (hvo %s)", class_name, rule.Hvo)
             return
 
-        member = self.__FindMemberByHvo(collection, rule)
+        member = members.get(rule)
         if member is None:
             logger.warning("MorphRule.Delete: %s hvo %s not found in its collection", class_name, rule.Hvo)
             return
 
         with self._TransactionCM(label):
-            collection.Remove(member)
+            members.remove(member)
 
     # ========== PROPERTIES ==========
 
@@ -1146,14 +1142,6 @@ class MorphRuleOperations(BaseOperations):
 
             return duplicate
 
-    def __FindMemberByHvo(self, collection, item):
-        """Return the member of ``collection`` matching ``item`` by HVO, or None (issue #802)."""
-        target_hvo = int(item.Hvo)
-        for member in collection:
-            if int(member.Hvo) == target_hvo:
-                return member
-        return None
-
     def __DuplicateCompoundRule(self, source, class_name, insert_after):
         """Create and insert a duplicate compound rule."""
         if class_name == "MoEndoCompound":
@@ -1171,18 +1159,7 @@ class MorphRuleOperations(BaseOperations):
             if insert_after:
                 # Index by HVO (issue #537). CompoundRulesOS can yield bare interface
                 # views whose Python identity differs from source.
-                rule_list = list(morph_data.CompoundRulesOS)
-                target_hvo = source.Hvo
-                source_index = None
-                for i, rule in enumerate(rule_list):
-                    if rule.Hvo == target_hvo:
-                        source_index = i
-                        break
-                if source_index is None:
-                    insert_index = len(rule_list)
-                else:
-                    insert_index = source_index + 1
-                morph_data.CompoundRulesOS.Insert(insert_index, duplicate)
+                self._Members(morph_data, "CompoundRulesOS").insert_after(source, duplicate)
             else:
                 morph_data.CompoundRulesOS.Add(duplicate)
 
@@ -1205,18 +1182,7 @@ class MorphRuleOperations(BaseOperations):
             if insert_after:
                 # Index by HVO (issue #537). AffixTemplatesOS can yield bare interface
                 # views whose Python identity differs from source.
-                template_list = list(owner.AffixTemplatesOS)
-                target_hvo = source.Hvo
-                source_index = None
-                for i, tmpl in enumerate(template_list):
-                    if tmpl.Hvo == target_hvo:
-                        source_index = i
-                        break
-                if source_index is None:
-                    insert_index = len(template_list)
-                else:
-                    insert_index = source_index + 1
-                owner.AffixTemplatesOS.Insert(insert_index, duplicate)
+                self._Members(owner, "AffixTemplatesOS").insert_after(source, duplicate)
             else:
                 owner.AffixTemplatesOS.Add(duplicate)
 

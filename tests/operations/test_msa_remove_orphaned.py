@@ -50,6 +50,9 @@ class FakeMSA:
 
 class FakeMSAOwningCollection(list):
     """list-backed stand-in for ILexEntry.MorphoSyntaxAnalysesOC."""
+    def ToHvoArray(self):
+        return [member.Hvo for member in self]
+
 
     def Remove(self, item):
         self.remove(item)
