@@ -19,6 +19,9 @@ from flexicon.code.FLExProject import FP_ParameterError
 
 class _RC(list):
     """Reference-collection stand-in (Add/Remove, HVO-based removal)."""
+    def ToHvoArray(self):
+        return [member.Hvo for member in self]
+
 
     def Add(self, item):
         self.append(item)

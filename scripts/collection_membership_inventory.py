@@ -384,6 +384,15 @@ OVERRIDES = {
         ("single object", "",
          "generic `in` protocol for any wrapped .NET object; the kind is "
          "unknowable here (decision 4), so it stays"),
+    ("Lexicon/AllomorphOperations.py", "AllomorphOperations.RemoveOrphaned",
+     "hvo-compare", "allo.Hvo == lexeme_hvo"):
+        ("single object", "",
+         "is this alternate the entry's lexeme form (decision: out of scope)"),
+    ("Lexicon/AllomorphOperations.py", "AllomorphOperations.RemoveOrphaned",
+     "Remove", "entry_obj.AlternateFormsOS.Remove(allo)"):
+        ("allowlisted", "OS",
+         "removes a stale (IsValidObject False) member taken from the "
+         "collection's own enumeration; it must not be resolved by HVO"),
     ("Lexicon/LexReferenceOperations.py",
      "LexReferenceOperations.GetComplexFormEntries", "hvo-compare",
      "cf.Hvo"):
@@ -418,13 +427,15 @@ def _summary(sites):
     for s in sites:
         key = (s.folder, s.classification)
         rows[key] = rows.get(key, 0) + 1
-    out = ["folder        collection  single-object"]
+    classes = ("collection", "single object", "allowlisted")
+    out = ["folder        collection  single-object  allowlisted"]
     for folder in FOLDERS + ("rest",):
-        out.append(f"{folder:<13} {rows.get((folder, 'collection'), 0):>10}"
-                   f"  {rows.get((folder, 'single object'), 0):>13}")
-    total_c = sum(v for (f, c), v in rows.items() if c == "collection")
-    total_s = sum(v for (f, c), v in rows.items() if c == "single object")
-    out.append(f"{'TOTAL':<13} {total_c:>10}  {total_s:>13}")
+        out.append(f"{folder:<13} " + "  ".join(
+            f"{rows.get((folder, c), 0):>{w}}"
+            for c, w in zip(classes, (10, 13, 11))))
+    out.append(f"{'TOTAL':<13} " + "  ".join(
+        f"{sum(v for (f, k), v in rows.items() if k == c):>{w}}"
+        for c, w in zip(classes, (10, 13, 11))))
     return "\n".join(out)
 
 
@@ -441,8 +452,9 @@ def _markdown(sites):
         "marked **collection** (an identity check on an owning or reference "
         "collection, moving onto `Members`) or **single object** (a "
         "comparison between single objects, or a scan over something that "
-        "is not an OS/OC/RS/RC collection; out of scope). `Kind` is the "
-        "collection's suffix.",
+        "is not an OS/OC/RS/RC collection; out of scope). **allowlisted** "
+        "sites are collection checks kept on purpose, one reason each. "
+        "`Kind` is the collection's suffix.",
         "",
         "A loop counts as membership only when it compares the loop "
         "variable's own `.Hvo`; comparing an attribute of each member "

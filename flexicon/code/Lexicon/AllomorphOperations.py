@@ -417,16 +417,13 @@ class AllomorphOperations(BaseOperations):
                 # Membership by HVO (issue #812). AlternateFormsOS can yield bare
                 # interface views while callers pass cast handles from Object(hvo);
                 # Remove with the wrong proxy is a silent no-op on live LCM (cf. #646).
-                member_to_remove = None
-                for slot in owner.AlternateFormsOS:
-                    if int(slot.Hvo) == target_hvo:
-                        member_to_remove = slot
-                        break
+                members = self._Members(owner, "AlternateFormsOS")
+                member_to_remove = members.get(target_hvo)
                 if member_to_remove is None:
                     raise FP_ParameterError(
                         "Allomorph is not a member of AlternateFormsOS"
                     )
-                owner.AlternateFormsOS.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     @OperationsMethod
     def Duplicate(self, item_or_hvo, insert_after=True, deep=False):
@@ -527,18 +524,7 @@ class AllomorphOperations(BaseOperations):
                 if insert_after:
                     # Index by HVO (issue #646). AlternateFormsOS can yield bare
                     # interface views whose Python identity differs from source.
-                    alt_list = list(parent.AlternateFormsOS)
-                    target_hvo = source.Hvo
-                    source_index = None
-                    for i, allo in enumerate(alt_list):
-                        if allo.Hvo == target_hvo:
-                            source_index = i
-                            break
-                    if source_index is None:
-                        insert_index = len(alt_list)
-                    else:
-                        insert_index = source_index + 1
-                    parent.AlternateFormsOS.Insert(insert_index, duplicate)
+                    self._Members(parent, "AlternateFormsOS").insert_after(source, duplicate)
                 else:
                     parent.AlternateFormsOS.Add(duplicate)
 
@@ -638,7 +624,7 @@ class AllomorphOperations(BaseOperations):
                         continue
 
                     if lexeme_hvo is not None and allo.Hvo == lexeme_hvo:
-                        entry_obj.AlternateFormsOS.Remove(allo)
+                        self._Members(entry_obj, "AlternateFormsOS").remove(allo)
                         removed.append(
                             RemovedAlternateAllomorph(
                                 entry_obj.Hvo,
@@ -1580,15 +1566,12 @@ class AllomorphOperations(BaseOperations):
         # issue #740: PhoneEnvRC iteration can yield bare interface views;
         # locate the RC member by Hvo rather than Python ``in`` / identity.
         target_hvo = int(env.Hvo)
-        member_to_remove = None
-        for linked in allomorph.PhoneEnvRC:
-            if int(linked.Hvo) == target_hvo:
-                member_to_remove = linked
-                break
+        members = self._Members(allomorph, "PhoneEnvRC")
+        member_to_remove = members.get(target_hvo)
 
         if member_to_remove is not None:
             with self._TransactionCM("Remove phonological environment"):
-                allomorph.PhoneEnvRC.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     # --- Inflection class membership (issue #581, corrected by #830) ---
     #
@@ -1736,7 +1719,7 @@ class AllomorphOperations(BaseOperations):
         # issue #740: InflectionClassesRC can yield bare interface views; compare
         # Hvo rather than Python ``in`` on Add (D5 no-op stays outside bracket).
         target_hvo = int(infl_class.Hvo)
-        if not any(int(linked.Hvo) == target_hvo for linked in affix_form.InflectionClassesRC):
+        if not self._Members(affix_form, "InflectionClassesRC").contains(target_hvo):
             with self._TransactionCM("Add inflection class"):
                 affix_form.InflectionClassesRC.Add(infl_class)
 
@@ -1795,15 +1778,12 @@ class AllomorphOperations(BaseOperations):
 
         # issue #740: locate InflectionClassesRC member by Hvo, then Remove(linked).
         target_hvo = int(infl_class.Hvo)
-        member_to_remove = None
-        for linked in affix_form.InflectionClassesRC:
-            if int(linked.Hvo) == target_hvo:
-                member_to_remove = linked
-                break
+        members = self._Members(affix_form, "InflectionClassesRC")
+        member_to_remove = members.get(target_hvo)
 
         if member_to_remove is not None:
             with self._TransactionCM("Remove inflection class"):
-                affix_form.InflectionClassesRC.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     # --- Required features (MsEnvFeaturesOA, issue #581) ---
 

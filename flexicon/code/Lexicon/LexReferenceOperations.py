@@ -327,11 +327,8 @@ class LexReferenceOperations(BaseOperations):
         # Remove from the references list
         ref_types_list = self.project.lexDB.ReferencesOA
         if ref_types_list and hasattr(ref_types_list, "PossibilitiesOS"):
-            member_to_remove = None
-            for slot in ref_types_list.PossibilitiesOS:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
+            members = self._Members(ref_types_list, "PossibilitiesOS")
+            member_to_remove = members.get(target_hvo)
 
             if member_to_remove is not None:
                 with self._TransactionCM("Delete lexical reference type"):
@@ -339,7 +336,7 @@ class LexReferenceOperations(BaseOperations):
                     # PossibilitiesOS can yield bare interface views while callers
                     # pass cast handles from Object(hvo); Remove on the wrong proxy
                     # can leave the relation type linked.
-                    ref_types_list.PossibilitiesOS.Remove(member_to_remove)
+                    members.remove(member_to_remove)
 
     @OperationsMethod
     def FindType(self, name, wsHandle=None):
@@ -862,16 +859,13 @@ class LexReferenceOperations(BaseOperations):
             # Membership by HVO (issue #814). MembersOC can yield bare interface
             # views while callers pass cast handles from Object(hvo); Remove with
             # the wrong proxy is a silent no-op on live LCM (cf. #808/#812).
-            member_to_remove = None
-            for slot in owner.MembersOC:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
+            members = self._Members(owner, "MembersOC")
+            member_to_remove = members.get(target_hvo)
             if member_to_remove is None:
                 raise FP_ParameterError(
                     "Lex reference is not a member of MembersOC"
                 )
-            owner.MembersOC.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def GetTargets(self, lex_ref_or_hvo):
@@ -1043,11 +1037,11 @@ class LexReferenceOperations(BaseOperations):
         # handles from Object(hvo); Python ``in`` then false-negates and
         # Remove becomes a silent no-op.
         target_hvo = target.Hvo
-        for linked in lex_ref.TargetsRS:
-            if linked.Hvo == target_hvo:
-                with self._TransactionCM("Remove reference target"):
-                    lex_ref.TargetsRS.Remove(linked)
-                break
+        members = self._Members(lex_ref, "TargetsRS")
+        linked = members.get(target_hvo)
+        if linked is not None:
+            with self._TransactionCM("Remove reference target"):
+                members.remove(linked)
 
     @OperationsMethod
     def GetType(self, lex_ref_or_hvo):
@@ -1269,19 +1263,20 @@ class LexReferenceOperations(BaseOperations):
         # Get all references of this type
         for ref in complex_type.MembersOC:
             targets = list(ref.TargetsRS)
-            # Check if our entry is in the targets
-            for i, target in enumerate(targets):
-                if target.Hvo == component.Hvo:
-                    # For tree relations, other targets are related complex forms
-                    for j, other_target in enumerate(targets):
-                        if i != j and other_target.ClassName == "LexEntry":
-                            # Dedupe by HVO (issue #744). TargetsRS members can
-                            # be distinct pythonnet proxies for the same entry.
-                            other_hvo = other_target.Hvo
-                            if not any(
-                                cf.Hvo == other_hvo for cf in complex_forms
-                            ):
-                                complex_forms.append(other_target)
+            # Is our entry among the targets? By HVO (issue #744).
+            i = self._Members(ref, "TargetsRS").index_of(component)
+            if i < 0:
+                continue
+            # For tree relations, other targets are related complex forms
+            for j, other_target in enumerate(targets):
+                if i != j and other_target.ClassName == "LexEntry":
+                    # Dedupe by HVO (issue #744). TargetsRS members can
+                    # be distinct pythonnet proxies for the same entry.
+                    other_hvo = other_target.Hvo
+                    if not any(
+                        cf.Hvo == other_hvo for cf in complex_forms
+                    ):
+                        complex_forms.append(other_target)
 
         return complex_forms
 
@@ -1336,19 +1331,20 @@ class LexReferenceOperations(BaseOperations):
         # Get all references of this type
         for ref in complex_type.MembersOC:
             targets = list(ref.TargetsRS)
-            # Check if our entry is in the targets
-            for i, target in enumerate(targets):
-                if target.Hvo == complex_form.Hvo:
-                    # For tree relations, other targets are components
-                    for j, other_target in enumerate(targets):
-                        if i != j and other_target.ClassName == "LexEntry":
-                            # Dedupe by HVO (issue #744). TargetsRS members can
-                            # be distinct pythonnet proxies for the same entry.
-                            other_hvo = other_target.Hvo
-                            if not any(
-                                comp.Hvo == other_hvo for comp in components
-                            ):
-                                components.append(other_target)
+            # Is our entry among the targets? By HVO (issue #744).
+            i = self._Members(ref, "TargetsRS").index_of(complex_form)
+            if i < 0:
+                continue
+            # For tree relations, other targets are components
+            for j, other_target in enumerate(targets):
+                if i != j and other_target.ClassName == "LexEntry":
+                    # Dedupe by HVO (issue #744). TargetsRS members can
+                    # be distinct pythonnet proxies for the same entry.
+                    other_hvo = other_target.Hvo
+                    if not any(
+                        comp.Hvo == other_hvo for comp in components
+                    ):
+                        components.append(other_target)
 
         return components
 
@@ -1538,7 +1534,7 @@ class LexReferenceOperations(BaseOperations):
                             dropped = False
                             for t in list(item.TargetsRS):
                                 if str(t.Guid) not in desired_set:
-                                    item.TargetsRS.Remove(t)
+                                    self._Members(item, "TargetsRS").remove(t)
                                     dropped = True
                                     break
                             if not dropped:
@@ -1559,7 +1555,7 @@ class LexReferenceOperations(BaseOperations):
                             if mismatch is None:
                                 break
                             victim = list(item.TargetsRS)[mismatch]
-                            item.TargetsRS.Remove(victim)
+                            self._Members(item, "TargetsRS").remove(victim)
                             item.TargetsRS.Add(victim)
 
     @OperationsMethod

@@ -261,18 +261,15 @@ class PronunciationOperations(BaseOperations):
         # interface views while callers pass cast handles from Object(hvo);
         # Remove with the wrong proxy is a silent no-op on live LCM (cf. #644).
         target_hvo = int(pronunciation.Hvo)
-        member_to_remove = None
-        for slot in entry.PronunciationsOS:
-            if int(slot.Hvo) == target_hvo:
-                member_to_remove = slot
-                break
+        members = self._Members(entry, "PronunciationsOS")
+        member_to_remove = members.get(target_hvo)
         if member_to_remove is None:
             raise FP_ParameterError(
                 "Pronunciation is not a member of PronunciationsOS"
             )
 
         with self._TransactionCM("Delete pronunciation"):
-            entry.PronunciationsOS.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def Duplicate(self, item_or_hvo, insert_after=True, deep=False):
@@ -344,18 +341,7 @@ class PronunciationOperations(BaseOperations):
             if insert_after:
                 # Index by HVO (issue #644). PronunciationsOS can yield bare
                 # interface views whose Python identity differs from source.
-                pron_list = list(parent.PronunciationsOS)
-                target_hvo = source.Hvo
-                source_index = None
-                for i, pron in enumerate(pron_list):
-                    if pron.Hvo == target_hvo:
-                        source_index = i
-                        break
-                if source_index is None:
-                    insert_index = len(pron_list)
-                else:
-                    insert_index = source_index + 1
-                parent.PronunciationsOS.Insert(insert_index, duplicate)
+                self._Members(parent, "PronunciationsOS").insert_after(source, duplicate)
             else:
                 # Insert at end
                 parent.PronunciationsOS.Add(duplicate)
@@ -802,9 +788,9 @@ class PronunciationOperations(BaseOperations):
         ).Hvo
         # Membership by HVO (issue #686): MediaFilesOS can yield bare interface
         # views while callers pass cast handles.
-        for f in pronunciation.MediaFilesOS:
-            if f.Hvo == target_hvo:
-                return f
+        media = self._Members(pronunciation, "MediaFilesOS").get(target_hvo)
+        if media is not None:
+            return media
         for f in pronunciation.MediaFilesOS:
             ref = f.MediaFileRA
             if ref is not None and ref.Hvo == target_hvo:
@@ -855,7 +841,7 @@ class PronunciationOperations(BaseOperations):
 
         media = self.__FindOwnedMedia(pronunciation, media_or_hvo)
         with self._TransactionCM("Remove pronunciation media file"):
-            pronunciation.MediaFilesOS.Remove(media)
+            self._Members(pronunciation, "MediaFilesOS").remove(media)
 
     @OperationsMethod
     def MoveMediaFile(self, media, from_pronunciation_or_hvo, to_pronunciation_or_hvo):

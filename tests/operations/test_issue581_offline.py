@@ -67,6 +67,9 @@ class FakeRC(list):
     def Count(self):
         return len(self)
 
+    def ToHvoArray(self):
+        return [member.Hvo for member in self]
+
     def __contains__(self, item):
         return any(
             member is item or getattr(member, "Hvo", None) == getattr(item, "Hvo", None)
@@ -114,6 +117,12 @@ class FakeBaseOperations:
 
     def _UnwrapLcm(self, x):
         return x
+
+    def _Members(self, owner, property_name):
+        # The real membership module, loaded inside _isolated().
+        from flexicon.code.Shared.collection_membership import Members
+        return Members(getattr(owner, property_name),
+                       kind=property_name[-2:], name=property_name)
 
     def _UnwrapLcmObject(self, x):
         return x
@@ -296,6 +305,19 @@ def _isolated():
     saved = dict(sys.modules)
     try:
         _install_stubs()
+        # Members and its pure-Python imports, for real.
+        for modname, relpath in (
+            ("flexicon.code.exceptions", "flexicon/code/exceptions.py"),
+            ("flexicon.code.Shared.lcm_constants",
+             "flexicon/code/Shared/lcm_constants.py"),
+            ("flexicon.code.PythonicWrapper",
+             "flexicon/code/PythonicWrapper.py"),
+            ("flexicon.code.Shared.wrapper_base",
+             "flexicon/code/Shared/wrapper_base.py"),
+            ("flexicon.code.Shared.collection_membership",
+             "flexicon/code/Shared/collection_membership.py"),
+        ):
+            _load_real(modname, relpath)
         utils = _load_real(
             "flexicon.code.Shared.feature_struc_utils",
             "flexicon/code/Shared/feature_struc_utils.py",

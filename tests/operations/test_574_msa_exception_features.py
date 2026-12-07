@@ -31,6 +31,9 @@ from flexicon.code.FLExProject import (
 
 class _FakeRC(list):
     """Stand-in for an LCM reference collection (ProdRestrictRC)."""
+    def ToHvoArray(self):
+        return [member.Hvo for member in self]
+
 
     @property
     def Count(self):

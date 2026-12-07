@@ -2432,7 +2432,7 @@ class LexEntryOperations(BaseOperations):
         target_hvo = publication.Hvo
         # Membership by HVO (issue #728). DoNotPublishInRC can yield bare interface
         # views whose Python identity differs from the caller's object.
-        if not any(pub.Hvo == target_hvo for pub in entry.DoNotPublishInRC):
+        if not self._Members(entry, "DoNotPublishInRC").contains(target_hvo):
             with self._TransactionCM("Add entry publication exclusion"):
                 entry.DoNotPublishInRC.Add(publication)
 
@@ -2461,11 +2461,11 @@ class LexEntryOperations(BaseOperations):
         # Membership by HVO (issue #728). DoNotPublishInRC can yield bare interface
         # views whose Python identity differs from the caller's object.
         target_hvo = publication.Hvo
-        for linked in entry.DoNotPublishInRC:
-            if linked.Hvo == target_hvo:
-                with self._TransactionCM("Remove entry publication exclusion"):
-                    entry.DoNotPublishInRC.Remove(linked)
-                break
+        members = self._Members(entry, "DoNotPublishInRC")
+        linked = members.get(target_hvo)
+        if linked is not None:
+            with self._TransactionCM("Remove entry publication exclusion"):
+                members.remove(linked)
 
     @OperationsMethod
     def GetDoNotShowMainEntryIn(self, entry_or_hvo):
@@ -2513,7 +2513,7 @@ class LexEntryOperations(BaseOperations):
         target_hvo = publication.Hvo
         # Membership by HVO (issue #730). DoNotShowMainEntryInRC can yield bare interface
         # views whose Python identity differs from the caller's object.
-        if not any(pub.Hvo == target_hvo for pub in entry.DoNotShowMainEntryInRC):
+        if not self._Members(entry, "DoNotShowMainEntryInRC").contains(target_hvo):
             with self._TransactionCM("Add main-entry display exclusion"):
                 entry.DoNotShowMainEntryInRC.Add(publication)
 
@@ -2542,11 +2542,11 @@ class LexEntryOperations(BaseOperations):
         # Membership by HVO (issue #730). DoNotShowMainEntryInRC can yield bare interface
         # views whose Python identity differs from the caller's object.
         target_hvo = publication.Hvo
-        for linked in entry.DoNotShowMainEntryInRC:
-            if linked.Hvo == target_hvo:
-                with self._TransactionCM("Remove main-entry display exclusion"):
-                    entry.DoNotShowMainEntryInRC.Remove(linked)
-                break
+        members = self._Members(entry, "DoNotShowMainEntryInRC")
+        linked = members.get(target_hvo)
+        if linked is not None:
+            with self._TransactionCM("Remove main-entry display exclusion"):
+                members.remove(linked)
 
     # --- Private Helper Methods ---
 
@@ -2717,7 +2717,7 @@ class LexEntryOperations(BaseOperations):
         for lex_ref in all_complex_forms:
             try:
                 # Check entry-level subentry (PrimaryLexemesRS)
-                is_subentry = any(item.Hvo == entry.Hvo for item in lex_ref.PrimaryLexemesRS)
+                is_subentry = self._Members(lex_ref, "PrimaryLexemesRS").contains(entry.Hvo)
 
                 # Check sense-level subentry (SensesRS) if not already excluded
                 if not is_subentry and entry_sense_hvos:
@@ -3004,7 +3004,7 @@ class LexEntryOperations(BaseOperations):
                 entry_ref.HideMinorEntry = 0  # Show the complex form
 
             # Add to ComponentLexemesRS if not already present
-            if not any(item.Hvo == component.Hvo for item in entry_ref.ComponentLexemesRS):
+            if not self._Members(entry_ref, "ComponentLexemesRS").contains(component.Hvo):
                 entry_ref.ComponentLexemesRS.Add(component)
 
             # Add to PrimaryLexemesRS if empty (first component = primary)
@@ -3012,7 +3012,7 @@ class LexEntryOperations(BaseOperations):
                 entry_ref.PrimaryLexemesRS.Add(component)
 
             # Add to ShowComplexFormsInRS for visibility
-            if not any(item.Hvo == component.Hvo for item in entry_ref.ShowComplexFormsInRS):
+            if not self._Members(entry_ref, "ShowComplexFormsInRS").contains(component.Hvo):
                 entry_ref.ShowComplexFormsInRS.Add(component)
 
     @OperationsMethod
@@ -3052,18 +3052,13 @@ class LexEntryOperations(BaseOperations):
             # Find complex form EntryRef
             for entry_ref in complex_entry.EntryRefsOS:
                 if entry_ref.RefType == LexEntryRefTags.krtComplexForm:
-                    # Remove from all collections
-                    to_remove = [item for item in entry_ref.ComponentLexemesRS if item.Hvo == component.Hvo]
-                    for item in to_remove:
-                        entry_ref.ComponentLexemesRS.Remove(item)
-
-                    to_remove = [item for item in entry_ref.PrimaryLexemesRS if item.Hvo == component.Hvo]
-                    for item in to_remove:
-                        entry_ref.PrimaryLexemesRS.Remove(item)
-
-                    to_remove = [item for item in entry_ref.ShowComplexFormsInRS if item.Hvo == component.Hvo]
-                    for item in to_remove:
-                        entry_ref.ShowComplexFormsInRS.Remove(item)
+                    # Remove every occurrence from all collections (a
+                    # reference sequence may hold the component twice).
+                    for prop in ("ComponentLexemesRS", "PrimaryLexemesRS",
+                                 "ShowComplexFormsInRS"):
+                        members = self._Members(entry_ref, prop)
+                        while members.contains(component):
+                            members.remove(component)
                     break
 
     @OperationsMethod
@@ -3278,16 +3273,6 @@ class LexEntryOperations(BaseOperations):
             logger.warning(f"Error during sense deduplication: {e}")
             # Don't fail the whole merge operation if deduplication fails
 
-    def __OwningSequenceContainsHvo(self, sequence, hvo):
-        """Return True if ``sequence`` has a member with the given HVO (issue #702)."""
-        if hvo is None:
-            return False
-        target = int(hvo)
-        for member in sequence:
-            if int(member.Hvo) == target:
-                return True
-        return False
-
     def __DeduplicatePronunciationsInEntry(self, entry):
         """
         Detect and remove duplicate pronunciations within an entry.
@@ -3351,7 +3336,7 @@ class LexEntryOperations(BaseOperations):
                         f"keeping master (HVO: {prons[0].Hvo})"
                     )
                     with self._TransactionCM("Remove duplicate pronunciation"):
-                        entry.PronunciationsOS.Remove(dupe)
+                        self._Members(entry, "PronunciationsOS").remove(dupe)
                     # Verify the removal actually took effect rather than
                     # assuming success just because .Remove() didn't raise
                     # -- a benign LCM-side "can't remove, still referenced"
@@ -3360,9 +3345,7 @@ class LexEntryOperations(BaseOperations):
                     # real removal (issue #291's collapse). Membership by HVO
                     # (issue #702): Python ``in`` false-negates when the dupe
                     # handle identity differs from sequence members.
-                    if not self.__OwningSequenceContainsHvo(
-                        entry.PronunciationsOS, dupe.Hvo
-                    ):
+                    if not self._Members(entry, "PronunciationsOS").contains(dupe):
                         removed_count += 1
 
         if found_count > 0:
@@ -3438,14 +3421,12 @@ class LexEntryOperations(BaseOperations):
                         f"keeping master (HVO: {allomorphs[0].Hvo})"
                     )
                     with self._TransactionCM("Remove duplicate allomorph"):
-                        entry.AlternateFormsOS.Remove(dupe)
+                        self._Members(entry, "AlternateFormsOS").remove(dupe)
                     # See __DeduplicatePronunciationsInEntry above: verify
                     # the removal actually took effect rather than
                     # assuming success just because .Remove() didn't
                     # raise (issue #291's collapse). Membership by HVO (issue #702).
-                    if not self.__OwningSequenceContainsHvo(
-                        entry.AlternateFormsOS, dupe.Hvo
-                    ):
+                    if not self._Members(entry, "AlternateFormsOS").contains(dupe):
                         removed_count += 1
 
         if found_count > 0:

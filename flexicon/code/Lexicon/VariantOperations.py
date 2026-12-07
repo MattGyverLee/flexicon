@@ -483,6 +483,8 @@ class VariantOperations(BaseOperations):
         Raises:
             FP_ReadOnlyError: If project is not opened with write enabled.
             FP_NullParameterError: If variant_or_hvo is None.
+            FP_ParameterError: If the reference is not in its owning entry's
+                EntryRefsOS (before 4.14.0 this was a silent no-op).
 
         Example:
             >>> entry = project.LexEntry.Find("colour")
@@ -517,20 +519,17 @@ class VariantOperations(BaseOperations):
         if owner is None:
             raise FP_ParameterError("Variant ref has no owning entry")
 
-        target_hvo = int(variant.Hvo)
-        member_to_remove = None
-        for ref in owner.EntryRefsOS:
-            if int(ref.Hvo) == target_hvo:
-                member_to_remove = ref
-                break
+        # EntryRefsOS membership by HVO (issue #768). The collection can yield
+        # bare interface views while callers pass cast handles from
+        # Object(hvo); Remove on the wrong proxy can leave the variant
+        # reference linked. A reference that is not in EntryRefsOS raises,
+        # like every other owning-sequence Delete (collection-membership
+        # decision 6; it used to be a silent no-op).
+        members = self._Members(owner, "EntryRefsOS")
+        member_to_remove = members.require(variant)
 
-        if member_to_remove is not None:
-            with self._TransactionCM("Delete variant reference"):
-                # EntryRefsOS membership by HVO (issue #768). The collection
-                # can yield bare interface views while callers pass cast handles
-                # from Object(hvo); Remove on the wrong proxy can leave the
-                # variant reference linked.
-                owner.EntryRefsOS.Remove(member_to_remove)
+        with self._TransactionCM("Delete variant reference"):
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def Duplicate(self, item_or_hvo, insert_after=True, deep=False):
@@ -598,18 +597,7 @@ class VariantOperations(BaseOperations):
             if insert_after:
                 # Index by HVO (issue #597). EntryRefsOS can yield bare interface
                 # views whose Python identity differs from source.
-                ref_list = list(parent.EntryRefsOS)
-                target_hvo = source.Hvo
-                source_index = None
-                for i, ref in enumerate(ref_list):
-                    if ref.Hvo == target_hvo:
-                        source_index = i
-                        break
-                if source_index is None:
-                    insert_index = len(ref_list)
-                else:
-                    insert_index = source_index + 1
-                parent.EntryRefsOS.Insert(insert_index, duplicate)
+                self._Members(parent, "EntryRefsOS").insert_after(source, duplicate)
             else:
                 # Insert at end
                 parent.EntryRefsOS.Add(duplicate)
@@ -1229,7 +1217,7 @@ class VariantOperations(BaseOperations):
         # issue #738: ComponentLexemesRS iteration can yield bare interface
         # views; compare Hvo rather than Python ``in`` / identity on Add.
         target_hvo = int(entry.Hvo)
-        if any(int(item.Hvo) == target_hvo for item in variant.ComponentLexemesRS):
+        if self._Members(variant, "ComponentLexemesRS").contains(target_hvo):
             return
 
         with self._TransactionCM("Add component lexeme"):
@@ -1279,15 +1267,12 @@ class VariantOperations(BaseOperations):
 
         # issue #738: locate the RS member by Hvo, then Remove that reference.
         target_hvo = int(entry.Hvo)
-        member_to_remove = None
-        for item in variant.ComponentLexemesRS:
-            if int(item.Hvo) == target_hvo:
-                member_to_remove = item
-                break
+        members = self._Members(variant, "ComponentLexemesRS")
+        member_to_remove = members.get(target_hvo)
 
         if member_to_remove is not None:
             with self._TransactionCM("Remove component lexeme"):
-                variant.ComponentLexemesRS.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     # --- Utilities ---
 
