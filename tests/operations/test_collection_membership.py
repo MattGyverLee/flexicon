@@ -329,3 +329,67 @@ class TestBaseOperationsAccessor:
         owner = FakeOwner(MorphoSyntaxAnalysisRA=FakeObject(5))
         with pytest.raises(FP_ParameterError):
             self._ops()._Members(owner, "MorphoSyntaxAnalysisRA")
+
+
+# ------------------------------------------ BaseOperations reordering -------
+
+
+class _ReorderOps(BaseOperations):
+    """BaseOperations over a fake owner's ItemsOS. The transaction bracket is
+    the LCM boundary, so it is a no-op here."""
+
+    class _Project:
+        writeEnabled = True
+
+    def __init__(self):
+        super().__init__(self._Project())
+
+    def _GetSequence(self, parent):
+        return parent.ItemsOS
+
+    def _TransactionCM(self, label):
+        import contextlib
+        return contextlib.nullcontext()
+
+
+class TestBaseOperationsReorderingByHvo:
+    def _owner(self, hvos):
+        return FakeOwner(ItemsOS=FakeCollection("OS", hvos))
+
+    def test_move_up_finds_the_item_through_another_proxy(self):
+        owner = self._owner([10, 20, 30])
+        assert _ReorderOps().MoveUp(owner, FakeObject(30)) == 1
+        assert owner.ItemsOS.hvos() == [10, 30, 20]
+
+    def test_move_down_clamps_at_the_end(self):
+        owner = self._owner([10, 20, 30])
+        assert _ReorderOps().MoveDown(owner, FakeObject(10), positions=5) == 2
+        assert owner.ItemsOS.hvos() == [20, 30, 10]
+
+    def test_move_to_index_through_a_wrapper(self):
+        owner = self._owner([10, 20, 30])
+        _ReorderOps().MoveToIndex(owner, _wrapper(FakeObject(10)), 1)
+        assert owner.ItemsOS.hvos() == [20, 10, 30]
+
+    def test_moving_an_absent_item_raises_value_error(self):
+        owner = self._owner([10, 20])
+        with pytest.raises(ValueError, match="not found"):
+            _ReorderOps().MoveUp(owner, FakeObject(99))
+
+    def test_sort_reorders_by_key_when_the_key_sees_other_proxies(self):
+        owner = self._owner([20, 30, 10])
+        assert _ReorderOps().Sort(owner, key_func=lambda o: o.Hvo) == 3
+        assert owner.ItemsOS.hvos() == [10, 20, 30]
+
+    def test_apply_sequence_order_accepts_other_proxies(self):
+        owner = self._owner([10, 20, 30])
+        _ReorderOps()._ApplySequenceOrder(
+            owner.ItemsOS, [FakeObject(30), FakeObject(10), FakeObject(20)])
+        assert owner.ItemsOS.hvos() == [30, 10, 20]
+
+    def test_apply_sequence_order_refuses_a_foreign_object(self):
+        owner = self._owner([10, 20])
+        with pytest.raises(FP_ParameterError):
+            _ReorderOps()._ApplySequenceOrder(
+                owner.ItemsOS, [FakeObject(10), FakeObject(99)])
+        assert owner.ItemsOS.hvos() == [10, 20]
