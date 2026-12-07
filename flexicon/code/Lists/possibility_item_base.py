@@ -246,15 +246,11 @@ class PossibilityItemOperations(BaseOperations):
         # is a silent no-op.
         list_obj = self._get_list_object()
         if list_obj and hasattr(list_obj, "PossibilitiesOS"):
-            target_hvo = int(item.Hvo)
-            member_to_remove = None
-            for slot in list_obj.PossibilitiesOS:
-                if int(slot.Hvo) == target_hvo:
-                    member_to_remove = slot
-                    break
+            members = self._Members(list_obj, "PossibilitiesOS")
+            member_to_remove = members.get(item)
             if member_to_remove is not None:
                 with self._TransactionCM(f"Delete {self._get_item_class_name()}"):
-                    list_obj.PossibilitiesOS.Remove(member_to_remove)
+                    members.remove(member_to_remove)
 
     @OperationsMethod
     def Duplicate(self, item_or_hvo, insert_after=True, deep=False):
@@ -296,18 +292,7 @@ class PossibilityItemOperations(BaseOperations):
             if insert_after:
                 # Index by HVO (issue #668). PossibilitiesOS can yield bare
                 # interface views whose Python identity differs from source.
-                pos_list = list(list_obj.PossibilitiesOS)
-                target_hvo = source.Hvo
-                source_index = None
-                for i, item in enumerate(pos_list):
-                    if item.Hvo == target_hvo:
-                        source_index = i
-                        break
-                if source_index is None:
-                    insert_index = len(pos_list)
-                else:
-                    insert_index = source_index + 1
-                list_obj.PossibilitiesOS.Insert(insert_index, duplicate)
+                self._Members(list_obj, "PossibilitiesOS").insert_after(source, duplicate)
             else:
                 # Insert at end
                 list_obj.PossibilitiesOS.Add(duplicate)

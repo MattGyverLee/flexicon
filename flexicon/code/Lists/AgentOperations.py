@@ -27,6 +27,7 @@ import System
 from ..FLExProject import FP_ParameterError, FP_NullParameterError
 from ..BaseOperations import OperationsMethod
 from .possibility_item_base import PossibilityItemOperations
+from ..Shared.collection_membership import Members
 from ..Shared.string_utils import normalize_match_key
 from ..Shared.ws_text import read_text, name_matches
 
@@ -209,15 +210,11 @@ class AgentOperations(PossibilityItemOperations):
         # Membership by HVO (issue #780). AnalyzingAgentsOC can yield bare
         # interface views while callers pass cast handles from Object(hvo);
         # Python ``in`` then false-negates and Delete becomes a silent no-op.
-        target_hvo = int(agent.Hvo)
-        member_to_remove = None
-        for item in agents_oc:
-            if int(item.Hvo) == target_hvo:
-                member_to_remove = item
-                break
+        members = Members(agents_oc, kind="OC", name="AnalyzingAgentsOC")
+        member_to_remove = members.get(agent)
         if member_to_remove is not None:
             with self._TransactionCM("Delete agent"):
-                agents_oc.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     @OperationsMethod
     def Duplicate(self, agent_or_hvo, insert_after=True, deep=False):

@@ -15,11 +15,11 @@ folder        collection  single-object  allowlisted
 Lexicon                0              9            1
 Grammar                0              2            0
 Notebook               0              6            0
-Lists                 16              3            0
+Lists                  0              3            0
 TextsWords            23              3            0
 Discourse              1              3            0
 rest                  18              3            0
-TOTAL                 58             29            1
+TOTAL                 42             29            1
 ```
 
 ## Lexicon
@@ -59,25 +59,9 @@ TOTAL                 58             29            1
 
 | Site | Function | Spelling | Class | Kind | Collection / reason |
 |---|---|---|---|---|---|
-| `Lists/AgentOperations.py:215` | `AgentOperations.Delete` | hvo-compare | collection | OC | `self._get_list_object() is AnalyzingAgentsOC; absent stays a no-op (decision 6)` |
-| `Lists/AgentOperations.py:220` | `AgentOperations.Delete` | Remove | collection | OC | `self._get_list_object() is AnalyzingAgentsOC; absent stays a no-op (decision 6)` |
 | `Lists/ConfidenceOperations.py:155` | `ConfidenceOperations.GetAnalysesWithConfidence` | hvo-compare | single object |  | `comparison of two single objects` |
-| `Lists/OverlayOperations.py:247` | `OverlayOperations.Delete` | hvo-compare | collection | OC | `self.project.lp.OverlaysOC` |
-| `Lists/OverlayOperations.py:252` | `OverlayOperations.Delete` | Remove | collection | OC | `self.project.lp.OverlaysOC` |
-| `Lists/OverlayOperations.py:609` | `OverlayOperations.AddElement` | hvo-compare | single object |  | `comparison of two single objects` |
-| `Lists/OverlayOperations.py:629` | `OverlayOperations.AddElement` | hvo-compare | collection | RC | `overlay.PossItemsRC` |
-| `Lists/OverlayOperations.py:674` | `OverlayOperations.RemoveElement` | hvo-compare | collection | RC | `overlay.PossItemsRC` |
-| `Lists/OverlayOperations.py:679` | `OverlayOperations.RemoveElement` | Remove | collection | RC | `overlay.PossItemsRC` |
-| `Lists/PossibilityListOperations.py:655` | `PossibilityListOperations.DeleteItem` | hvo-compare | collection | OS | `parent.SubPossibilitiesOS` |
-| `Lists/PossibilityListOperations.py:659` | `PossibilityListOperations.DeleteItem` | Remove | collection | OS | `parent.SubPossibilitiesOS` |
-| `Lists/PossibilityListOperations.py:664` | `PossibilityListOperations.DeleteItem` | hvo-compare | collection | OS | `owner.PossibilitiesOS` |
-| `Lists/PossibilityListOperations.py:668` | `PossibilityListOperations.DeleteItem` | Remove | collection | OS | `owner.PossibilitiesOS` |
-| `Lists/PossibilityListOperations.py:743` | `PossibilityListOperations.Duplicate._insert_after` | hvo-compare | collection | OS | `SubPossibilitiesOS / PossibilitiesOS passed in (insert_after)` |
+| `Lists/OverlayOperations.py:605` | `OverlayOperations.AddElement` | hvo-compare | single object |  | `comparison of two single objects` |
 | `Lists/PublicationOperations.py:315` | `PublicationOperations.GetIsDefault` | hvo-compare | single object |  | `comparison of two single objects` |
-| `Lists/PublicationOperations.py:367` | `PublicationOperations.SetIsDefault` | hvo-compare | collection | OS | `pub_list.PossibilitiesOS` |
-| `Lists/possibility_item_base.py:252` | `PossibilityItemOperations.Delete` | hvo-compare | collection | OS | `list_obj.PossibilitiesOS` |
-| `Lists/possibility_item_base.py:257` | `PossibilityItemOperations.Delete` | Remove | collection | OS | `list_obj.PossibilitiesOS` |
-| `Lists/possibility_item_base.py:303` | `PossibilityItemOperations.Duplicate` | hvo-compare | collection | OS | `list_obj.PossibilitiesOS` |
 
 ## TextsWords
 

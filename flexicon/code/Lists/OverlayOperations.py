@@ -241,15 +241,11 @@ class OverlayOperations(PossibilityItemOperations):
         # Membership by HVO (issue #772). OverlaysOC can yield bare interface
         # views while callers pass cast handles from Object(hvo); Python ``in``
         # then false-negates and Delete becomes a silent no-op.
-        target_hvo = int(overlay.Hvo)
-        member_to_remove = None
-        for item in self.project.lp.OverlaysOC:
-            if int(item.Hvo) == target_hvo:
-                member_to_remove = item
-                break
+        members = self._Members(self.project.lp, "OverlaysOC")
+        member_to_remove = members.get(overlay)
         if member_to_remove is not None:
             with self._TransactionCM("Delete Overlay"):
-                self.project.lp.OverlaysOC.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     @OperationsMethod
     def Find(self, name):
@@ -624,10 +620,7 @@ class OverlayOperations(PossibilityItemOperations):
         # Membership by HVO (issue #736). PossItemsRC can yield bare interface
         # views while element is a cast handle; Python ``in`` then false-negates
         # and AddElement inserts duplicates.
-        target_hvo = int(element.Hvo)
-        already_present = any(
-            int(item.Hvo) == target_hvo for item in overlay.PossItemsRC
-        )
+        already_present = self._Members(overlay, "PossItemsRC").contains(element)
         if not already_present:
             with self._TransactionCM("Add overlay element"):
                 overlay.PossItemsRC.Add(element)
@@ -668,15 +661,11 @@ class OverlayOperations(PossibilityItemOperations):
         # transaction so an absent element is a true no-op.
         # Membership by HVO (issue #736). Locate the PossItemsRC member to pass
         # to Remove -- the caller's handle identity may differ from the RC slot.
-        target_hvo = int(element.Hvo)
-        member_to_remove = None
-        for item in overlay.PossItemsRC:
-            if int(item.Hvo) == target_hvo:
-                member_to_remove = item
-                break
+        members = self._Members(overlay, "PossItemsRC")
+        member_to_remove = members.get(element)
         if member_to_remove is not None:
             with self._TransactionCM("Remove overlay element"):
-                overlay.PossItemsRC.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     # --- Chart Association Operations ---
 
