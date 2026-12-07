@@ -255,17 +255,13 @@ class WfiMorphBundleOperations(BaseOperations):
         # Membership by HVO (issue #786). MorphBundlesOS can yield bare interface
         # views while callers pass cast handles from Object(hvo); Remove with
         # a non-member proxy can no-op and Delete retains the bundle.
-        target_hvo = int(bundle.Hvo)
-        member_to_remove = None
-        for mb in owner.MorphBundlesOS:
-            if int(mb.Hvo) == target_hvo:
-                member_to_remove = mb
-                break
+        members = self._Members(owner, "MorphBundlesOS")
+        member_to_remove = members.get(bundle)
         if member_to_remove is None:
             raise FP_ParameterError("Morph bundle does not exist on the analysis")
 
         with self._TransactionCM("Delete morph bundle"):
-            owner.MorphBundlesOS.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def Duplicate(self, item_or_hvo, insert_after=True, deep=False):
@@ -334,18 +330,7 @@ class WfiMorphBundleOperations(BaseOperations):
             if insert_after:
                 # Index by HVO (issue #533). MorphBundlesOS can yield bare interface
                 # views whose Python identity differs from source.
-                bundle_list = list(parent.MorphBundlesOS)
-                target_hvo = source.Hvo
-                source_index = None
-                for i, b in enumerate(bundle_list):
-                    if b.Hvo == target_hvo:
-                        source_index = i
-                        break
-                if source_index is None:
-                    insert_index = len(bundle_list)
-                else:
-                    insert_index = source_index + 1
-                parent.MorphBundlesOS.Insert(insert_index, duplicate)
+                self._Members(parent, "MorphBundlesOS").insert_after(source, duplicate)
             else:
                 # Insert at end
                 parent.MorphBundlesOS.Add(duplicate)

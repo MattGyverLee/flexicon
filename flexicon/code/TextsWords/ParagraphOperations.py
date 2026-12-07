@@ -282,17 +282,13 @@ class ParagraphOperations(BaseOperations):
         # Membership by HVO (issue #788). ParagraphsOS can yield bare interface
         # views while callers pass cast handles from Object(hvo); Remove with
         # a non-member proxy can no-op and Delete retains the paragraph.
-        target_hvo = int(para_obj.Hvo)
-        member_to_remove = None
-        for para in owner.ParagraphsOS:
-            if int(para.Hvo) == target_hvo:
-                member_to_remove = para
-                break
+        members = self._Members(owner, "ParagraphsOS")
+        member_to_remove = members.get(para_obj)
         if member_to_remove is None:
             raise FP_ParameterError("Paragraph does not exist on the owning text")
 
         with self._TransactionCM("Delete paragraph"):
-            owner.ParagraphsOS.Remove(member_to_remove)
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def Duplicate(self, item_or_hvo, insert_after=True, deep=True):
@@ -367,15 +363,9 @@ class ParagraphOperations(BaseOperations):
             if insert_after:
                 # Index by HVO (issue #531). ParagraphsOS can yield bare interface
                 # views whose Python identity differs from para_obj.
-                para_list = list(owner.ParagraphsOS)
-                target_hvo = para_obj.Hvo
-                current_index = None
-                for i, p in enumerate(para_list):
-                    if p.Hvo == target_hvo:
-                        current_index = i
-                        break
-                if current_index is None:
-                    insert_index = len(para_list)
+                current_index = self._Members(owner, "ParagraphsOS").index_of(para_obj)
+                if current_index < 0:
+                    insert_index = owner.ParagraphsOS.Count
                 else:
                     insert_index = current_index + 1
 

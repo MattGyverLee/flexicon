@@ -16,10 +16,10 @@ Lexicon                0              9            1
 Grammar                0              2            0
 Notebook               0              6            0
 Lists                  0              3            0
-TextsWords            23              3            0
+TextsWords             0              3            0
 Discourse              1              3            0
 rest                  18              3            0
-TOTAL                 42             29            1
+TOTAL                 19             29            1
 ```
 
 ## Lexicon
@@ -68,31 +68,8 @@ TOTAL                 42             29            1
 | Site | Function | Spelling | Class | Kind | Collection / reason |
 |---|---|---|---|---|---|
 | `TextsWords/DiscourseOperations.py:331` | `DiscourseOperations.GetAllCharts` | hvo-compare | single object |  | `comparison of two single objects` |
-| `TextsWords/DiscourseOperations.py:492` | `DiscourseOperations.DeleteChart` | hvo-compare | collection | OC | `owner.ChartsOC` |
-| `TextsWords/DiscourseOperations.py:499` | `DiscourseOperations.DeleteChart` | Remove | collection | OC | `owner.ChartsOC` |
-| `TextsWords/DiscourseOperations.py:863` | `DiscourseOperations.DeleteRow` | hvo-compare | collection | OS | `owner.RowsOS` |
-| `TextsWords/DiscourseOperations.py:870` | `DiscourseOperations.DeleteRow` | Remove | collection | OS | `owner.RowsOS` |
-| `TextsWords/ParagraphOperations.py:288` | `ParagraphOperations.Delete` | hvo-compare | collection | OS | `owner.ParagraphsOS` |
-| `TextsWords/ParagraphOperations.py:295` | `ParagraphOperations.Delete` | Remove | collection | OS | `owner.ParagraphsOS` |
-| `TextsWords/ParagraphOperations.py:374` | `ParagraphOperations.Duplicate` | hvo-compare | collection | OS | `owner.ParagraphsOS` |
-| `TextsWords/SegmentOperations.py:757` | `SegmentOperations.Delete` | hvo-compare | collection | OS | `owner.SegmentsOS` |
-| `TextsWords/SegmentOperations.py:764` | `SegmentOperations.Delete` | Remove | collection | OS | `owner.SegmentsOS` |
-| `TextsWords/SegmentOperations.py:1052` | `SegmentOperations.SplitSegment` | hvo-compare | collection | OS | `para.SegmentsOS` |
-| `TextsWords/SegmentOperations.py:1139` | `SegmentOperations.MergeSegments` | hvo-compare | single object |  | `comparison of two single objects` |
-| `TextsWords/SegmentOperations.py:1150` | `SegmentOperations.MergeSegments` | hvo-compare | collection | OS | `para.SegmentsOS` |
-| `TextsWords/SegmentOperations.py:1152` | `SegmentOperations.MergeSegments` | hvo-compare | collection | OS | `para.SegmentsOS` |
-| `TextsWords/SegmentOperations.py:1219` | `SegmentOperations.MergeSegments` | hvo-compare | collection | OS | `para.SegmentsOS` |
-| `TextsWords/SegmentOperations.py:1220` | `SegmentOperations.MergeSegments` | Remove | collection | OS | `para.SegmentsOS` |
-| `TextsWords/SegmentOperations.py:1412` | `SegmentOperations.Exists` | hvo-compare | collection | OS | `para_obj.SegmentsOS` |
-| `TextsWords/WfiAnalysisOperations.py:543` | `WfiAnalysisOperations.Delete` | hvo-compare | collection | OC | `wordform.AnalysesOC` |
-| `TextsWords/WfiAnalysisOperations.py:550` | `WfiAnalysisOperations.Delete` | Remove | collection | OC | `wordform.AnalysesOC` |
-| `TextsWords/WfiAnalysisOperations.py:718` | `WfiAnalysisOperations.Exists` | hvo-compare | collection | OC | `wordform.AnalysesOC` |
-| `TextsWords/WfiAnalysisOperations.py:1718` | `WfiAnalysisOperations.GetEvaluationsForAgent` | hvo-compare | single object |  | `comparison of two single objects` |
-| `TextsWords/WfiGlossOperations.py:419` | `WfiGlossOperations.Delete` | hvo-compare | collection | OC | `analysis.MeaningsOC` |
-| `TextsWords/WfiGlossOperations.py:427` | `WfiGlossOperations.Delete` | Remove | collection | OC | `analysis.MeaningsOC` |
-| `TextsWords/WfiMorphBundleOperations.py:261` | `WfiMorphBundleOperations.Delete` | hvo-compare | collection | OS | `owner.MorphBundlesOS` |
-| `TextsWords/WfiMorphBundleOperations.py:268` | `WfiMorphBundleOperations.Delete` | Remove | collection | OS | `owner.MorphBundlesOS` |
-| `TextsWords/WfiMorphBundleOperations.py:341` | `WfiMorphBundleOperations.Duplicate` | hvo-compare | collection | OS | `parent.MorphBundlesOS` |
+| `TextsWords/SegmentOperations.py:1130` | `SegmentOperations.MergeSegments` | hvo-compare | single object |  | `comparison of two single objects` |
+| `TextsWords/WfiAnalysisOperations.py:1710` | `WfiAnalysisOperations.GetEvaluationsForAgent` | hvo-compare | single object |  | `comparison of two single objects` |
 
 ## Discourse
 
