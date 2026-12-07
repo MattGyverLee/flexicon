@@ -14,12 +14,12 @@ A loop counts as membership only when it compares the loop variable's own `.Hvo`
 folder        collection  single-object  allowlisted
 Lexicon                0              9            1
 Grammar                0              2            0
-Notebook              47              6            0
+Notebook               0              6            0
 Lists                 16              3            0
 TextsWords            23              3            0
 Discourse              1              3            0
 rest                  18              3            0
-TOTAL                105             29            1
+TOTAL                 58             29            1
 ```
 
 ## Lexicon
@@ -48,57 +48,10 @@ TOTAL                105             29            1
 
 | Site | Function | Spelling | Class | Kind | Collection / reason |
 |---|---|---|---|---|---|
-| `Notebook/AnthropologyOperations.py:503` | `AnthropologyOperations.Delete` | hvo-compare | collection | OS | `anthro_list.PossibilitiesOS` |
-| `Notebook/AnthropologyOperations.py:508` | `AnthropologyOperations.Delete` | Remove | collection | OS | `anthro_list.PossibilitiesOS` |
-| `Notebook/AnthropologyOperations.py:527` | `AnthropologyOperations.Delete` | hvo-compare | collection | OS | `parent.SubPossibilitiesOS` |
-| `Notebook/AnthropologyOperations.py:532` | `AnthropologyOperations.Delete` | Remove | collection | OS | `parent.SubPossibilitiesOS` |
-| `Notebook/AnthropologyOperations.py:1672` | `AnthropologyOperations.AddResearcher` | hvo-compare | collection | RC | `item.ResearchersRC` |
-| `Notebook/AnthropologyOperations.py:1736` | `AnthropologyOperations.RemoveResearcher` | hvo-compare | collection | RC | `item.ResearchersRC` |
-| `Notebook/AnthropologyOperations.py:1738` | `AnthropologyOperations.RemoveResearcher` | Remove | collection | RC | `item.ResearchersRC` |
-| `Notebook/AnthropologyOperations.py:1815` | `AnthropologyOperations.Duplicate` | hvo-compare | collection | OS | `owner.SubPossibilitiesOS` |
-| `Notebook/AnthropologyOperations.py:1836` | `AnthropologyOperations.Duplicate` | hvo-compare | collection | OS | `anthro_list.PossibilitiesOS` |
-| `Notebook/DataNotebookOperations.py:241` | `DataNotebookOperations._SetRecordContent` | Remove | collection | OS | `sttext.ParagraphsOS` |
-| `Notebook/DataNotebookOperations.py:498` | `DataNotebookOperations.Delete` | hvo-compare | collection | OS | `parent.SubRecordsOS` |
-| `Notebook/DataNotebookOperations.py:505` | `DataNotebookOperations.Delete` | Remove | collection | OS | `parent.SubRecordsOS` |
-| `Notebook/DataNotebookOperations.py:513` | `DataNotebookOperations.Delete` | hvo-compare | collection | OC | `self.project.lp.ResearchNotebookOA.RecordsOC` |
-| `Notebook/DataNotebookOperations.py:520` | `DataNotebookOperations.Delete` | Remove | collection | OC | `self.project.lp.ResearchNotebookOA.RecordsOC` |
-| `Notebook/DataNotebookOperations.py:1449` | `DataNotebookOperations.AddResearcher` | hvo-compare | collection | RC | `record.ResearchersRC` |
-| `Notebook/DataNotebookOperations.py:1494` | `DataNotebookOperations.RemoveResearcher` | hvo-compare | collection | RC | `record.ResearchersRC` |
-| `Notebook/DataNotebookOperations.py:1496` | `DataNotebookOperations.RemoveResearcher` | Remove | collection | RC | `record.ResearchersRC` |
-| `Notebook/DataNotebookOperations.py:1628` | `DataNotebookOperations.AddParticipant` | hvo-compare | collection | RC | `group.ParticipantsRC` |
-| `Notebook/DataNotebookOperations.py:1643` | `DataNotebookOperations.AddParticipant` | hvo-compare | collection | RC | `group.ParticipantsRC` |
-| `Notebook/DataNotebookOperations.py:1703` | `DataNotebookOperations.RemoveParticipant` | hvo-compare | collection | RC | `group.ParticipantsRC` |
-| `Notebook/DataNotebookOperations.py:1717` | `DataNotebookOperations.RemoveParticipant` | hvo-compare | collection | RC | `group.ParticipantsRC` |
-| `Notebook/DataNotebookOperations.py:1718` | `DataNotebookOperations.RemoveParticipant` | Remove | collection | RC | `group.ParticipantsRC` |
-| `Notebook/DataNotebookOperations.py:1825` | `DataNotebookOperations.AddLocation` | hvo-compare | collection | RC | `record.LocationsRC` |
-| `Notebook/DataNotebookOperations.py:1871` | `DataNotebookOperations.RemoveLocation` | hvo-compare | collection | RC | `record.LocationsRC` |
-| `Notebook/DataNotebookOperations.py:1873` | `DataNotebookOperations.RemoveLocation` | Remove | collection | RC | `record.LocationsRC` |
-| `Notebook/DataNotebookOperations.py:1979` | `DataNotebookOperations.AddSource` | hvo-compare | collection | RC | `record.SourcesRC` |
-| `Notebook/DataNotebookOperations.py:2026` | `DataNotebookOperations.RemoveSource` | hvo-compare | collection | RC | `record.SourcesRC` |
-| `Notebook/DataNotebookOperations.py:2028` | `DataNotebookOperations.RemoveSource` | Remove | collection | RC | `record.SourcesRC` |
-| `Notebook/DataNotebookOperations.py:2130` | `DataNotebookOperations.LinkToText` | hvo-compare | single object |  | `comparison of two single objects` |
-| `Notebook/DataNotebookOperations.py:2178` | `DataNotebookOperations.UnlinkFromText` | hvo-compare | single object |  | `comparison of two single objects` |
-| `Notebook/DataNotebookOperations.py:2283` | `DataNotebookOperations.AddMediaFile` | hvo-compare | collection | OS | `record.MediaFilesOS` |
-| `Notebook/DataNotebookOperations.py:2330` | `DataNotebookOperations.RemoveMediaFile` | hvo-compare | collection | OS | `record.MediaFilesOS` |
-| `Notebook/DataNotebookOperations.py:2332` | `DataNotebookOperations.RemoveMediaFile` | Remove | collection | OS | `record.MediaFilesOS` |
-| `Notebook/DataNotebookOperations.py:2772` | `DataNotebookOperations.Duplicate` | hvo-compare | collection | OS | `parent_record.SubRecordsOS` |
-| `Notebook/LocationOperations.py:300` | `LocationOperations.Delete` | hvo-compare | collection | OS | `parent.SubPossibilitiesOS` |
-| `Notebook/LocationOperations.py:304` | `LocationOperations.Delete` | Remove | collection | OS | `parent.SubPossibilitiesOS` |
-| `Notebook/LocationOperations.py:310` | `LocationOperations.Delete` | hvo-compare | collection | OS | `location_list.PossibilitiesOS` |
-| `Notebook/LocationOperations.py:314` | `LocationOperations.Delete` | Remove | collection | OS | `location_list.PossibilitiesOS` |
-| `Notebook/LocationOperations.py:1202` | `LocationOperations.Duplicate` | hvo-compare | collection | OS | `parent.SubPossibilitiesOS` |
-| `Notebook/LocationOperations.py:1223` | `LocationOperations.Duplicate` | hvo-compare | collection | OS | `location_list.PossibilitiesOS` |
-| `Notebook/NoteOperations.py:121` | `NoteOperations.__AttachReply` | hvo-compare | collection | OS | `scr_parent.ResponsesOS` |
-| `Notebook/NoteOperations.py:161` | `NoteOperations.__IterDirectReplies` | hvo-compare | single object |  | `scan over repos.AllInstances()` |
-| `Notebook/NoteOperations.py:164` | `NoteOperations.__IterDirectReplies` | hvo-compare | single object |  | `comparison of two single objects` |
-| `Notebook/NoteOperations.py:350` | `NoteOperations.Delete` | hvo-compare | collection | OC | `owner.AnnotationsOC` |
-| `Notebook/NoteOperations.py:351` | `NoteOperations.Delete` | Remove | collection | OC | `owner.AnnotationsOC` |
-| `Notebook/NoteOperations.py:356` | `NoteOperations.Delete` | hvo-compare | collection | OS | `owner.ResponsesOS` |
-| `Notebook/NoteOperations.py:357` | `NoteOperations.Delete` | Remove | collection | OS | `owner.ResponsesOS` |
-| `Notebook/NoteOperations.py:458` | `NoteOperations.Duplicate` | hvo-compare | collection | OS | `owner.ResponsesOS` |
-| `Notebook/PersonOperations.py:228` | `PersonOperations.Delete` | hvo-compare | collection | OS | `people_oa.PossibilitiesOS` |
-| `Notebook/PersonOperations.py:238` | `PersonOperations.Delete` | Remove | collection | OS | `people_oa.PossibilitiesOS` |
-| `Notebook/PersonOperations.py:1049` | `PersonOperations.Duplicate` | hvo-compare | collection | OS | `self.project.lp.PeopleOA.PossibilitiesOS` |
+| `Notebook/DataNotebookOperations.py:2121` | `DataNotebookOperations.LinkToText` | hvo-compare | single object |  | `comparison of two single objects` |
+| `Notebook/DataNotebookOperations.py:2169` | `DataNotebookOperations.UnlinkFromText` | hvo-compare | single object |  | `comparison of two single objects` |
+| `Notebook/NoteOperations.py:150` | `NoteOperations.__IterDirectReplies` | hvo-compare | single object |  | `scan over repos.AllInstances()` |
+| `Notebook/NoteOperations.py:153` | `NoteOperations.__IterDirectReplies` | hvo-compare | single object |  | `comparison of two single objects` |
 | `Notebook/annotation.py:512` | `Annotation.replies` | hvo-compare | single object |  | `scan over repos.AllInstances()` |
 | `Notebook/annotation.py:515` | `Annotation.replies` | hvo-compare | single object |  | `comparison of two single objects` |
 

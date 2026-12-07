@@ -114,18 +114,7 @@ class NoteOperations(BaseOperations):
                 if insert_after and after_source is not None:
                     # Index by HVO (issue #658). ResponsesOS can yield bare interface
                     # views whose Python identity differs from after_source.
-                    resp_list = list(scr_parent.ResponsesOS)
-                    target_hvo = after_source.Hvo
-                    source_index = None
-                    for i, resp in enumerate(resp_list):
-                        if resp.Hvo == target_hvo:
-                            source_index = i
-                            break
-                    if source_index is None:
-                        insert_index = len(resp_list)
-                    else:
-                        insert_index = source_index + 1
-                    scr_parent.ResponsesOS.Insert(insert_index, reply)
+                    self._Members(scr_parent, "ResponsesOS").insert_after(after_source, reply)
                 else:
                     scr_parent.ResponsesOS.Add(reply)
                 return
@@ -342,21 +331,16 @@ class NoteOperations(BaseOperations):
             # AnnotationsOC / ResponsesOS can yield bare interface views while
             # callers pass cast handles from Object(hvo); Python ``in`` then
             # false-negates.
-            target_hvo = note.Hvo
             owner = self._GetTypedOwner(note)
             removed = False
-            if owner is not None and hasattr(owner, "AnnotationsOC"):
-                for ann in owner.AnnotationsOC:
-                    if ann.Hvo == target_hvo:
-                        owner.AnnotationsOC.Remove(ann)
-                        removed = True
-                        break
-            if not removed and owner is not None and hasattr(owner, "ResponsesOS"):
-                for resp in owner.ResponsesOS:
-                    if resp.Hvo == target_hvo:
-                        owner.ResponsesOS.Remove(resp)
-                        removed = True
-                        break
+            for prop in ("AnnotationsOC", "ResponsesOS"):
+                if removed or owner is None or not hasattr(owner, prop):
+                    continue
+                members = self._Members(owner, prop)
+                member = members.get(note)
+                if member is not None:
+                    members.remove(member)
+                    removed = True
 
             # Removing from an owning collection (AnnotationsOC/RepliesOS)
             # already deletes the underlying CmObject -- calling
@@ -451,18 +435,7 @@ class NoteOperations(BaseOperations):
                 if insert_after:
                     # Index by HVO (issue #658). ResponsesOS can yield bare interface
                     # views whose Python identity differs from source.
-                    resp_list = list(owner.ResponsesOS)
-                    target_hvo = source.Hvo
-                    source_index = None
-                    for i, resp in enumerate(resp_list):
-                        if resp.Hvo == target_hvo:
-                            source_index = i
-                            break
-                    if source_index is None:
-                        insert_index = len(resp_list)
-                    else:
-                        insert_index = source_index + 1
-                    owner.ResponsesOS.Insert(insert_index, duplicate)
+                    self._Members(owner, "ResponsesOS").insert_after(source, duplicate)
                 else:
                     owner.ResponsesOS.Add(duplicate)
             elif owner is not None and hasattr(owner, "AnnotationsOC"):

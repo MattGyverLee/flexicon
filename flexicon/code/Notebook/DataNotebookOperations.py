@@ -237,8 +237,9 @@ class DataNotebookOperations(BaseOperations):
                 )
                 record.DescriptionOA = text_factory.Create()
             sttext = record.DescriptionOA
+            paragraphs = self._Members(sttext, "ParagraphsOS")
             while sttext.ParagraphsOS.Count > 0:
-                sttext.ParagraphsOS.Remove(sttext.ParagraphsOS[0])
+                paragraphs.remove(sttext.ParagraphsOS[0])
             if content:
                 para_factory = self.project.project.ServiceLocator.GetService(
                     IStTxtParaFactory
@@ -493,31 +494,25 @@ class DataNotebookOperations(BaseOperations):
                 # Membership by HVO (issue #818); SubRecordsOS can yield bare
                 # interface views while callers pass cast handles from Object(hvo);
                 # Remove with the wrong proxy is a silent no-op on live LCM.
-                member_to_remove = None
-                for slot in parent.SubRecordsOS:
-                    if int(slot.Hvo) == target_hvo:
-                        member_to_remove = slot
-                        break
+                members = self._Members(parent, "SubRecordsOS")
+                member_to_remove = members.get(target_hvo)
                 if member_to_remove is None:
                     raise FP_ParameterError(
                         "Record is not a member of SubRecordsOS"
                     )
-                parent.SubRecordsOS.Remove(member_to_remove)
+                members.remove(member_to_remove)
             else:
                 # Top-level record: RecordsOC is owned by the project's
                 # single ResearchNotebookOA, not by the repository, which
                 # has no RecordsOC member (ruling C1).
-                records_oc = self.project.lp.ResearchNotebookOA.RecordsOC
-                member_to_remove = None
-                for slot in records_oc:
-                    if int(slot.Hvo) == target_hvo:
-                        member_to_remove = slot
-                        break
+                members = self._Members(
+                    self.project.lp.ResearchNotebookOA, "RecordsOC")
+                member_to_remove = members.get(target_hvo)
                 if member_to_remove is None:
                     raise FP_ParameterError(
                         "Record is not a member of RecordsOC"
                     )
-                records_oc.Remove(member_to_remove)
+                members.remove(member_to_remove)
 
     @OperationsMethod
     def Exists(self, title, wsHandle=None):
@@ -1446,7 +1441,7 @@ class DataNotebookOperations(BaseOperations):
         # views while callers pass cast handles from Object(hvo); Python ``in``
         # then false-negates and Add can duplicate-link.
         target_hvo = person.Hvo
-        already_linked = any(p.Hvo == target_hvo for p in record.ResearchersRC)
+        already_linked = self._Members(record, "ResearchersRC").contains(target_hvo)
         if not already_linked:
             with self._TransactionCM("Add researcher to notebook record"):
                 record.ResearchersRC.Add(person)
@@ -1490,11 +1485,11 @@ class DataNotebookOperations(BaseOperations):
         # views while callers pass cast handles from Object(hvo); Python ``in``
         # then false-negates and Remove becomes a silent no-op.
         target_hvo = person.Hvo
-        for linked in record.ResearchersRC:
-            if linked.Hvo == target_hvo:
-                with self._TransactionCM("Remove researcher from notebook record"):
-                    record.ResearchersRC.Remove(linked)
-                break
+        members = self._Members(record, "ResearchersRC")
+        linked = members.get(target_hvo)
+        if linked is not None:
+            with self._TransactionCM("Remove researcher from notebook record"):
+                members.remove(linked)
 
     # --- Linking Operations: Participants ---
 
@@ -1623,10 +1618,9 @@ class DataNotebookOperations(BaseOperations):
         record = self.__GetRecordObject(record_or_hvo)
 
         group = record.DefaultRoledParticipants
-        target_hvo = person.Hvo
-        if group is not None and any(
-            p.Hvo == target_hvo for p in group.ParticipantsRC
-        ):
+        if group is not None and self._Members(
+            group, "ParticipantsRC"
+        ).contains(person):
             return
 
         with self._TransactionCM("Add participant to notebook record"):
@@ -1639,9 +1633,9 @@ class DataNotebookOperations(BaseOperations):
 
             # Membership by HVO (issue #714). ParticipantsRC can yield bare
             # interface views while callers pass cast handles from Object(hvo);
-            # Python ``in`` then false-negates and Add can duplicate-link.
-            if not any(p.Hvo == target_hvo for p in group.ParticipantsRC):
-                group.ParticipantsRC.Add(person)
+            # Python ``in`` then false-negates and Add can duplicate-link;
+            # Members.add on an RC is a no-op for an existing member.
+            self._Members(group, "ParticipantsRC").add(person)
 
     @OperationsMethod
     def RemoveParticipant(self, record_or_hvo, person):
@@ -1700,7 +1694,7 @@ class DataNotebookOperations(BaseOperations):
         groups_with_person = [
             group
             for group in record.ParticipantsOC
-            if any(p.Hvo == target_hvo for p in group.ParticipantsRC)
+            if self._Members(group, "ParticipantsRC").contains(target_hvo)
         ]
 
         if not groups_with_person:
@@ -1713,10 +1707,7 @@ class DataNotebookOperations(BaseOperations):
                 # and removing a group from it would delete the group
                 # (and orphan/destroy its participant links), not just
                 # unlink this one person.
-                for linked in group.ParticipantsRC:
-                    if linked.Hvo == target_hvo:
-                        group.ParticipantsRC.Remove(linked)
-                        break
+                self._Members(group, "ParticipantsRC").remove(target_hvo)
 
     # --- Linking Operations: Locations ---
 
@@ -1822,7 +1813,7 @@ class DataNotebookOperations(BaseOperations):
             # views while callers pass cast handles from Object(hvo); Python ``in``
             # then false-negates and Add can duplicate-link.
             target_hvo = location.Hvo
-            already_linked = any(loc.Hvo == target_hvo for loc in record.LocationsRC)
+            already_linked = self._Members(record, "LocationsRC").contains(target_hvo)
             if not already_linked:
                 with self._TransactionCM("Add location to notebook record"):
                     record.LocationsRC.Add(location)
@@ -1867,11 +1858,11 @@ class DataNotebookOperations(BaseOperations):
             # views while callers pass cast handles from Object(hvo); Python ``in``
             # then false-negates and Remove becomes a silent no-op.
             target_hvo = location.Hvo
-            for linked in record.LocationsRC:
-                if linked.Hvo == target_hvo:
-                    with self._TransactionCM("Remove location from notebook record"):
-                        record.LocationsRC.Remove(linked)
-                    break
+            members = self._Members(record, "LocationsRC")
+            linked = members.get(target_hvo)
+            if linked is not None:
+                with self._TransactionCM("Remove location from notebook record"):
+                    members.remove(linked)
 
     # --- Linking Operations: Sources ---
 
@@ -1976,7 +1967,7 @@ class DataNotebookOperations(BaseOperations):
             # views while callers pass cast handles from Object(hvo); Python ``in``
             # then false-negates and Add can duplicate-link.
             target_hvo = source.Hvo
-            already_linked = any(src.Hvo == target_hvo for src in record.SourcesRC)
+            already_linked = self._Members(record, "SourcesRC").contains(target_hvo)
             if not already_linked:
                 with self._TransactionCM("Add source to notebook record"):
                     record.SourcesRC.Add(source)
@@ -2022,11 +2013,11 @@ class DataNotebookOperations(BaseOperations):
             # views while callers pass cast handles from Object(hvo); Python ``in``
             # then false-negates and Remove becomes a silent no-op.
             target_hvo = source.Hvo
-            for linked in record.SourcesRC:
-                if linked.Hvo == target_hvo:
-                    with self._TransactionCM("Remove source from notebook record"):
-                        record.SourcesRC.Remove(linked)
-                    break
+            members = self._Members(record, "SourcesRC")
+            linked = members.get(target_hvo)
+            if linked is not None:
+                with self._TransactionCM("Remove source from notebook record"):
+                    members.remove(linked)
 
     # --- Text Linking Operations ---
 
@@ -2280,7 +2271,7 @@ class DataNotebookOperations(BaseOperations):
             # views while callers pass cast handles from Object(hvo); Python ``in``
             # then false-negates and Add can duplicate-link.
             target_hvo = media_file.Hvo
-            already_linked = any(f.Hvo == target_hvo for f in record.MediaFilesOS)
+            already_linked = self._Members(record, "MediaFilesOS").contains(target_hvo)
             if not already_linked:
                 with self._TransactionCM("Add media file to notebook record"):
                     record.MediaFilesOS.Add(media_file)
@@ -2326,11 +2317,11 @@ class DataNotebookOperations(BaseOperations):
             # views while callers pass cast handles from Object(hvo); Python ``in``
             # then false-negates and Remove becomes a silent no-op.
             target_hvo = media_file.Hvo
-            for linked in record.MediaFilesOS:
-                if linked.Hvo == target_hvo:
-                    with self._TransactionCM("Remove media file from notebook record"):
-                        record.MediaFilesOS.Remove(linked)
-                    break
+            members = self._Members(record, "MediaFilesOS")
+            linked = members.get(target_hvo)
+            if linked is not None:
+                with self._TransactionCM("Remove media file from notebook record"):
+                    members.remove(linked)
 
     # --- Status Operations ---
 
@@ -2765,18 +2756,7 @@ class DataNotebookOperations(BaseOperations):
                 if insert_after:
                     # Index by HVO (issue #650). SubRecordsOS can yield bare
                     # interface views whose Python identity differs from source.
-                    sub_list = list(parent_record.SubRecordsOS)
-                    target_hvo = source.Hvo
-                    source_index = None
-                    for i, sub in enumerate(sub_list):
-                        if sub.Hvo == target_hvo:
-                            source_index = i
-                            break
-                    if source_index is None:
-                        insert_index = len(sub_list)
-                    else:
-                        insert_index = source_index + 1
-                    parent_record.SubRecordsOS.Insert(insert_index, duplicate)
+                    self._Members(parent_record, "SubRecordsOS").insert_after(source, duplicate)
                 else:
                     parent_record.SubRecordsOS.Add(duplicate)
             else:
