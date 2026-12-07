@@ -702,6 +702,11 @@ class _FakeAnalysesRS:
     def __iter__(self):
         return iter(self._items)
 
+    def ToHvoArray(self):
+        # Real AnalysesRS members always have an HVO; the plain-string filler
+        # tokens these tests use map to 0, which is never a valid HVO.
+        return [getattr(item, "Hvo", 0) for item in self._items]
+
     def __getitem__(self, index):
         return self._items[index]
 
