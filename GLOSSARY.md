@@ -19,6 +19,31 @@ Deciding whether an object belongs to an **owning collection** or
 themselves.
 _Avoid_: identity check, proxy equality
 
+**Resolve / resolver**:
+To turn whatever a caller passed for an object (an LCM object, a **wrapper**,
+an **HVO**, or a GUID) into the live LCM object, checked to be of an expected
+class ("is a", so a `PartOfSpeech` satisfies `CmPossibility`) and **cast** to
+its **concrete interface**. A resolver is code that does this; flexicon has
+one, `resolve()` in `Shared/object_resolution.py`.
+_Avoid_: lookup, fetch, get-object
+
+**Concrete interface**:
+The `SIL.LCModel` interface named after an object's own `ClassName`
+(`"I" + ClassName`, e.g. `IPartOfSpeech` for a `PartOfSpeech`). Only through
+it does pythonnet expose every property the object has.
+_Avoid_: concrete type, derived type
+
+**Cast**:
+Re-viewing an LCM object through another interface (`IPartOfSpeech(obj)`),
+usually its **concrete interface**. A cast changes what pythonnet exposes,
+never the object; a cast alone is not a type check.
+_Avoid_: convert, coerce
+
+**Wrapper**:
+A flexicon `LCMObjectWrapper` or `PythonicWrapper` object holding a raw LCM
+object. Only that object: never "a missing Operations method".
+_Avoid_: proxy (the pythonnet object is the proxy)
+
 ### Collections
 
 **Owning sequence**:
