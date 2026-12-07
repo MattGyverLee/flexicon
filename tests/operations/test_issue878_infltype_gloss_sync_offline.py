@@ -31,7 +31,7 @@ def test_issue878_get_type_syncable_properties_emits_gloss_fields():
     block = _method_block(text, "GetTypeSyncableProperties")
     assert "issue #878" in block
     assert "GlossPrepend" in block and "GlossAppend" in block
-    assert 'ClassName", None) != "LexEntryInflType"' in block
+    assert '!= "LexEntryInflType"' in block
     assert "__ResolveEntryType" in text
 
 

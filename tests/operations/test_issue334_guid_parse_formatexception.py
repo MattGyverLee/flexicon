@@ -207,6 +207,14 @@ class TestPhonFeatureCreateValueWithGuid:
 
 
 class TestPhonFeatureCreateValueFromEntry:
+    @pytest.fixture(autouse=True)
+    def _closed_feature_cast(self, monkeypatch):
+        # The IFsClosedFeature guard (issue #856) casts the parent before the
+        # Guid parse; the stand-in parent here is not a CLR object.
+        from flexicon.code.Grammar import PhonFeatureOperations as mod
+
+        monkeypatch.setattr(mod, "IFsClosedFeature", lambda obj: obj)
+
     def _ops(self):
         from flexicon.code.Grammar import PhonFeatureOperations as mod
 
@@ -294,6 +302,14 @@ class TestPhonFeatureCreateValueFromEntry:
 
 
 class TestInflectionFeatureCreateValueFromEntry:
+    @pytest.fixture(autouse=True)
+    def _closed_feature_cast(self, monkeypatch):
+        # The IFsClosedFeature guard (issue #858) casts the parent before the
+        # Guid parse; the stand-in parent here is not a CLR object.
+        from flexicon.code.Grammar import InflectionFeatureOperations as mod
+
+        monkeypatch.setattr(mod, "IFsClosedFeature", lambda obj: obj)
+
     def _ops(self):
         from flexicon.code.Grammar import InflectionFeatureOperations as mod
 
