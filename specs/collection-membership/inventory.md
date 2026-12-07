@@ -18,8 +18,8 @@ Notebook               0              6            0
 Lists                  0              3            0
 TextsWords             0              3            0
 Discourse              0              3            0
-rest                  18              3            0
-TOTAL                 18             29            1
+rest                   0              3            0
+TOTAL                  0             29            1
 ```
 
 ## Lexicon
@@ -83,25 +83,7 @@ TOTAL                 18             29            1
 
 | Site | Function | Spelling | Class | Kind | Collection / reason |
 |---|---|---|---|---|---|
-| `FLExProject.py:5560` | `FLExProject.LexiconDeleteObject` | in | collection | OS/OC | `getattr(owner, prop_name), prop_name ends OS or OC` |
-| `FLExProject.py:5561` | `FLExProject.LexiconDeleteObject` | Remove | collection | OS/OC | `getattr(owner, prop_name), prop_name ends OS or OC` |
 | `PythonicWrapper.py:197` | `PythonicWrapper.__contains__` | Contains | single object |  | `generic `in` protocol for any wrapped .NET object; the kind is unknowable here (decision 4), so it stays` |
-| `Reversal/ReversalIndexEntryOperations.py:514` | `ReversalIndexEntryOperations.AddSense` | hvo-compare | collection | RS | `entry.SensesRS` |
-| `Reversal/ReversalIndexEntryOperations.py:560` | `ReversalIndexEntryOperations.RemoveSense` | hvo-compare | collection | RS | `entry.SensesRS` |
-| `Reversal/ReversalIndexEntryOperations.py:562` | `ReversalIndexEntryOperations.RemoveSense` | Remove | collection | RS | `entry.SensesRS` |
-| `Scripture/ScrSectionOperations.py:467` | `ScrSectionOperations.MoveTo` | hvo-compare | collection | OS | `target_book.SectionsOS` |
-| `System/AnnotationDefOperations.py:282` | `AnnotationDefOperations.Delete` | hvo-compare | collection | OS | `owner.PossibilitiesOS` |
-| `System/AnnotationDefOperations.py:283` | `AnnotationDefOperations.Delete` | Remove | collection | OS | `owner.PossibilitiesOS` |
-| `System/AnnotationDefOperations.py:288` | `AnnotationDefOperations.Delete` | hvo-compare | collection | OS | `owner.SubPossibilitiesOS` |
-| `System/AnnotationDefOperations.py:289` | `AnnotationDefOperations.Delete` | Remove | collection | OS | `owner.SubPossibilitiesOS` |
-| `System/AnnotationDefOperations.py:1140` | `AnnotationDefOperations.Duplicate` | hvo-compare | collection | OS | `parent.PossibilitiesOS` |
-| `System/AnnotationDefOperations.py:1153` | `AnnotationDefOperations.Duplicate` | hvo-compare | collection | OS | `parent.PossibilitiesOS` |
-| `System/CheckOperations.py:315` | `CheckOperations.DeleteCheckType` | hvo-compare | collection | OS | `check_list.PossibilitiesOS` |
-| `System/CheckOperations.py:316` | `CheckOperations.DeleteCheckType` | Remove | collection | OS | `check_list.PossibilitiesOS` |
-| `System/CheckOperations.py:322` | `CheckOperations.DeleteCheckType` | hvo-compare | collection | OS | `parent.SubPossibilitiesOS` |
-| `System/CheckOperations.py:323` | `CheckOperations.DeleteCheckType` | Remove | collection | OS | `parent.SubPossibilitiesOS` |
-| `System/CheckOperations.py:1139` | `CheckOperations.GetIssuesForObject` | hvo-compare | single object |  | `scan over results.get('errors', [])` |
-| `System/CheckOperations.py:1144` | `CheckOperations.GetIssuesForObject` | hvo-compare | single object |  | `scan over results.get('warnings', [])` |
-| `System/CheckOperations.py:1475` | `CheckOperations.Duplicate` | hvo-compare | collection | OS | `parent.PossibilitiesOS` |
-| `System/CheckOperations.py:1488` | `CheckOperations.Duplicate` | hvo-compare | collection | OS | `parent.PossibilitiesOS` |
+| `System/CheckOperations.py:1134` | `CheckOperations.GetIssuesForObject` | hvo-compare | single object |  | `scan over results.get('errors', [])` |
+| `System/CheckOperations.py:1139` | `CheckOperations.GetIssuesForObject` | hvo-compare | single object |  | `scan over results.get('warnings', [])` |
 

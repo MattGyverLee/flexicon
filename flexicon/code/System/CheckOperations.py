@@ -309,21 +309,16 @@ class CheckOperations(BaseOperations):
                 # Membership by HVO (issue #676). PossibilitiesOS can yield bare
                 # interface views while __GetCheckObject returns cast handles;
                 # Python ``in`` then false-negates for the same LCM check.
-                target_hvo = check_obj.Hvo
-                removed = False
-                for poss in check_list.PossibilitiesOS:
-                    if poss.Hvo == target_hvo:
-                        check_list.PossibilitiesOS.Remove(poss)
-                        removed = True
-                        break
-                if not removed:
+                top_level = self._Members(check_list, "PossibilitiesOS")
+                member = top_level.get(check_obj)
+                if member is not None:
+                    top_level.remove(member)
+                else:
                     for parent in check_list.PossibilitiesOS:
-                        for sub in parent.SubPossibilitiesOS:
-                            if sub.Hvo == target_hvo:
-                                parent.SubPossibilitiesOS.Remove(sub)
-                                removed = True
-                                break
-                        if removed:
+                        subs = self._Members(parent, "SubPossibilitiesOS")
+                        member = subs.get(check_obj)
+                        if member is not None:
+                            subs.remove(member)
                             break
 
         # Clear cached data. Deliberately OUTSIDE the transaction: these are
@@ -1465,33 +1460,14 @@ class CheckOperations(BaseOperations):
 
             # ADD TO PARENT FIRST
             if insert_after:
-                target_hvo = check_obj.Hvo
                 if hasattr(parent, "PossibilitiesOS"):
                     # Index by HVO (issue #664). PossibilitiesOS can yield bare interface
                     # views whose Python identity differs from check_obj.
-                    seq_list = list(parent.PossibilitiesOS)
-                    source_index = None
-                    for i, poss in enumerate(seq_list):
-                        if poss.Hvo == target_hvo:
-                            source_index = i
-                            break
-                    insert_index = (
-                        len(seq_list) if source_index is None else source_index + 1
-                    )
-                    parent.PossibilitiesOS.Insert(insert_index, duplicate)
+                    self._Members(parent, "PossibilitiesOS").insert_after(check_obj, duplicate)
                 elif hasattr(parent, "SubPossibilitiesOS"):
                     # Index by HVO (issue #664). SubPossibilitiesOS can yield bare interface
                     # views whose Python identity differs from check_obj.
-                    seq_list = list(parent.SubPossibilitiesOS)
-                    source_index = None
-                    for i, poss in enumerate(seq_list):
-                        if poss.Hvo == target_hvo:
-                            source_index = i
-                            break
-                    insert_index = (
-                        len(seq_list) if source_index is None else source_index + 1
-                    )
-                    parent.SubPossibilitiesOS.Insert(insert_index, duplicate)
+                    self._Members(parent, "SubPossibilitiesOS").insert_after(check_obj, duplicate)
             else:
                 # Insert at end
                 if hasattr(parent, "PossibilitiesOS"):
