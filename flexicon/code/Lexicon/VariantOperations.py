@@ -1465,9 +1465,12 @@ class VariantOperations(BaseOperations):
                 )
 
         self._EnsureWriteEnabled()
-        rs.Clear()
-        for obj in resolved:
-            rs.Add(obj)
+        # Own bracket so the helper is safe on its own; it joins the caller's
+        # ApplySyncableProperties bracket when nested (decision D5).
+        with self._TransactionCM(f"Apply {rs_attr}"):
+            rs.Clear()
+            for obj in resolved:
+                rs.Add(obj)
 
     def __ApplyInflTypeSlotsRC(self, infl_type, slot_guids):
         """Replace SlotsRC on LexEntryInflType from ordered slot GUIDs."""
