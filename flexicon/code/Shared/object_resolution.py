@@ -56,7 +56,8 @@ class LcmInterfaces:
 
     Calling it with a class name returns the ``SIL.LCModel`` interface type,
     or ``None`` when there is none (or ``SIL.LCModel`` cannot be imported).
-    Results are cached per name.
+    Results are cached per name and per ``SIL.LCModel`` module object, so
+    a test that swaps in a stub module never leaves its answers behind.
     """
 
     def __init__(self):
@@ -64,25 +65,26 @@ class LcmInterfaces:
 
     def __call__(self, class_name):
         try:
-            return self._cache[class_name]
+            import SIL.LCModel as lcm
+        except ImportError:
+            return None
+        key = (lcm, class_name)
+        try:
+            return self._cache[key]
         except KeyError:
             pass
-        interface = self._load(class_name)
-        self._cache[class_name] = interface
+        interface = self._load(lcm, class_name)
+        self._cache[key] = interface
         return interface
 
     @staticmethod
-    def _load(class_name):
+    def _load(lcm, class_name):
         if class_name in INTERFACE_EXCEPTIONS:
             name = INTERFACE_EXCEPTIONS[class_name][0]
             if name is None:
                 return None
         else:
             name = "I" + class_name
-        try:
-            import SIL.LCModel as lcm
-        except ImportError:
-            return None
         interface = getattr(lcm, name, None)
         # Only a real CLR type counts: offline, SIL.LCModel may be a mock
         # whose every attribute exists.
