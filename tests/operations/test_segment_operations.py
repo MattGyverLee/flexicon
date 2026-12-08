@@ -732,7 +732,18 @@ class TestSegmentAnalysesRSWriteMethods:
     fake AnalysesRS collection standing in for the real LCM reference
     sequence, mirroring the pattern used by TestReadOnlyGuard and
     TestMergeSegmentsNullAndPolicy elsewhere in this module.
+
+    The tokens are plain stand-ins, so resolution is a pass-through here;
+    typed resolution itself is covered by test_object_resolution.
     """
+
+    @pytest.fixture(autouse=True)
+    def _passthrough_resolve(self, monkeypatch):
+        from flexicon.code.TextsWords.SegmentOperations import SegmentOperations
+
+        monkeypatch.setattr(
+            SegmentOperations, "_Resolve",
+            lambda self, x, *_a, **_k: x, raising=False)
 
     @pytest.fixture
     def writable_ops(self):

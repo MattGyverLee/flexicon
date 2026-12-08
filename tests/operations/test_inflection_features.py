@@ -941,6 +941,7 @@ class TestInflectionFeaturesMock:
         # Build a mock closed feature with ValuesOC
         feature_mock = Mock()
         feature_mock.Hvo = 50
+        feature_mock.ClassName = "FsClosedFeature"
         values_oc = Mock()
         added_values = []
         values_oc.Add = Mock(side_effect=lambda v: added_values.append(v))

@@ -1331,7 +1331,7 @@ class PhonologicalRuleOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(constraint_or_hvo, "constraint_or_hvo")
 
-        constraint = self._Resolve(constraint_or_hvo, "PhSegmentRule")
+        constraint = self._Resolve(constraint_or_hvo, "PhFeatureConstraint")
 
         phon_data = self.project.lp.PhonologicalDataOA
         if not phon_data or not hasattr(phon_data, "FeatConstraintsOS"):
