@@ -33,10 +33,3 @@ def test_issue494_scrnote_paragraph_docstring():
     assert "issue #494" in block
 
 
-def test_issue494_segment_analysis_docstring():
-    text = _read("flexicon/code/TextsWords/SegmentOperations.py")
-    start = text.index("def __GetAnalysisObject(")
-    block = text[start : text.index("def GetAll(", start)]
-    assert "without ``cast_to_concrete``" in block
-    assert "issue #212" in block
-    assert "issue #494" in block

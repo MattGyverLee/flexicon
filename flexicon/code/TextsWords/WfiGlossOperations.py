@@ -16,21 +16,20 @@ import clr
 clr.AddReference("System")
 
 from SIL.LCModel import (
-    IWfiGloss,
+    IWfiGloss,  # kept for liblcm contract scan
     IWfiGlossFactory,
-    IWfiAnalysis,
+    IWfiAnalysis,  # kept for liblcm contract scan
 )
 
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
     FP_ParameterError,
 )
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key
-from ..lcm_casting import cast_to_concrete
+from ..Shared.object_resolution import concrete
 
 # --- WfiGlossOperations Class ---
 
@@ -87,89 +86,6 @@ class WfiGlossOperations(BaseOperations):
             return self.project.project.DefaultAnalWs
         return self.project._FLExProject__WSHandle(wsHandle, self.project.project.DefaultAnalWs)
 
-    def __ResolveGloss(self, gloss_or_hvo):
-        """
-        Resolve an HVO or object to a concrete IWfiGloss proxy.
-
-        Segment analyses (SegmentOperations.GetAnalyses) come back as
-        polymorphic IAnalysis references. Reading ``.Form`` off an
-        IAnalysis-typed proxy silently yields '' even when the underlying
-        object *is* a gloss -- the classic issue #212 trap. Casting with
-        ``IWfiGloss(obj)`` surfaces the real Form regardless of the proxy's
-        static type. A genuinely non-gloss token raises a clear, actionable
-        error instead of silently returning ''.
-
-        Args:
-            gloss_or_hvo: An IWfiGloss / IAnalysis object, or an HVO (int).
-
-        Returns:
-            IWfiGloss: The object cast to the concrete gloss interface.
-
-        Raises:
-            FP_ParameterError: If the object is not an IWfiGloss.
-        """
-        if isinstance(gloss_or_hvo, int):
-            gloss = self.project.Object(gloss_or_hvo)
-        else:
-            gloss = gloss_or_hvo
-
-        # pythonnet isinstance() against the concrete IWfiGloss interface
-        # returns False for a base IAnalysis-typed reference even when the
-        # object IS a gloss -- exactly what SegmentOperations.GetAnalyses hands
-        # back. Dispatch on ClassName (the cast_to_concrete idiom) instead of
-        # isinstance so the guard fires only on genuinely non-gloss tokens.
-        if getattr(gloss, "ClassName", None) != "WfiGloss":
-            raise FP_ParameterError(
-                "Expected an IWfiGloss but got {0}. Segment analyses are "
-                "polymorphic IAnalysis objects; only IWfiGloss tokens carry a "
-                "gloss form, and reading .Form off another subtype silently "
-                "returns ''. Cast with IWfiGloss(obj) or use "
-                "SegmentOperations.GetGloss(analysis, ws).".format(
-                    getattr(gloss, "ClassName", type(gloss).__name__)
-                )
-            )
-
-        # Explicit cast so pythonnet surfaces IWfiGloss.Form even when the
-        # caller passed an IAnalysis-typed reference (issue #212).
-        return IWfiGloss(gloss)
-
-    def __ResolveAnalysis(self, analysis_or_hvo):
-        """
-        Resolve HVO or object to IWfiAnalysis.
-
-        Casts by ``ClassName`` before returning (issue #502, generalising
-        #275 / #269). ``self.project.Object(hvo)`` returns a bare
-        ``ICmObject``; ``isinstance(obj, IWfiAnalysis)`` is False even for
-        a genuine analysis, so the old inline HVO guards rejected every real
-        HVO. ``cast_to_concrete`` widens to the concrete interface.
-
-        Args:
-            analysis_or_hvo: Either an IWfiAnalysis object or an HVO (int).
-
-        Returns:
-            IWfiAnalysis: The resolved analysis object.
-
-        Raises:
-            FP_ParameterError: If HVO does not refer to a wordform analysis.
-        """
-        if isinstance(analysis_or_hvo, int):
-            obj = self.project.Object(analysis_or_hvo)
-            if getattr(obj, "ClassName", None) == "WfiAnalysis":
-                try:
-                    return cast_to_concrete(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IWfiAnalysis):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a wordform analysis")
-        if getattr(analysis_or_hvo, "ClassName", None) == "WfiAnalysis":
-            try:
-                return cast_to_concrete(analysis_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(analysis_or_hvo, "IWfiAnalysis")
-        return analysis_or_hvo
-
     # --- Core CRUD Operations ---
 
     @wrap_enumerable
@@ -211,7 +127,7 @@ class WfiGlossOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__ResolveAnalysis(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Yield all glosses from the Meanings collection
         for gloss in analysis.MeaningsOC:
@@ -266,7 +182,7 @@ class WfiGlossOperations(BaseOperations):
         if not form or not form.strip():
             raise FP_ParameterError("Gloss form cannot be empty")
 
-        analysis = self.__ResolveAnalysis(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -404,11 +320,11 @@ class WfiGlossOperations(BaseOperations):
 
         # Resolve to a concrete IWfiGloss (casts IAnalysis-typed refs; raises
         # on non-gloss subtypes instead of silently returning '' -- issue #212)
-        gloss = self.__ResolveGloss(gloss_or_hvo)
+        gloss = self._Resolve(gloss_or_hvo, "WfiGloss")
 
         # Get the owning analysis; MeaningsOC is declared on IWfiAnalysis so
         # cast unconditionally to surface the typed collection accessor.
-        analysis = IWfiAnalysis(gloss.Owner)
+        analysis = concrete(gloss.Owner)
 
         # Membership by HVO (issue #784). MeaningsOC can yield bare interface
         # views while callers pass cast handles from Object(hvo); Remove with
@@ -472,13 +388,13 @@ class WfiGlossOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Resolve to a concrete IWfiGloss (issue #212)
-        source = self.__ResolveGloss(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "WfiGloss")
 
         # MeaningsOC is declared on IWfiAnalysis; the untyped _GetObject()
         # round-trip previously returned a bare ICmObject here, silently
         # failing on `.MeaningsOC`. Cast directly like Delete() already
         # does above (same fix pattern, sibling site).
-        parent = IWfiAnalysis(source.Owner)
+        parent = concrete(source.Owner)
 
         with self._TransactionCM("Duplicate gloss"):
             # Create new gloss using factory (auto-generates new GUID)
@@ -533,7 +449,7 @@ class WfiGlossOperations(BaseOperations):
 
         # Resolve to a concrete IWfiGloss (casts IAnalysis-typed refs; raises
         # on non-gloss subtypes instead of silently returning '' -- issue #212)
-        gloss = self.__ResolveGloss(gloss_or_hvo)
+        gloss = self._Resolve(gloss_or_hvo, "WfiGloss")
 
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -584,7 +500,7 @@ class WfiGlossOperations(BaseOperations):
 
         # Resolve to a concrete IWfiGloss (casts IAnalysis-typed refs; raises
         # on non-gloss subtypes instead of silently returning '' -- issue #212)
-        gloss = self.__ResolveGloss(gloss_or_hvo)
+        gloss = self._Resolve(gloss_or_hvo, "WfiGloss")
 
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -631,7 +547,7 @@ class WfiGlossOperations(BaseOperations):
 
         # Resolve to a concrete IWfiGloss (casts IAnalysis-typed refs; raises
         # on non-gloss subtypes instead of silently returning '' -- issue #212)
-        gloss = self.__ResolveGloss(gloss_or_hvo)
+        gloss = self._Resolve(gloss_or_hvo, "WfiGloss")
 
         forms = {}
         # Iterate through available writing systems
@@ -681,12 +597,12 @@ class WfiGlossOperations(BaseOperations):
 
         # Resolve to a concrete IWfiGloss (casts IAnalysis-typed refs; raises
         # on non-gloss subtypes instead of silently returning '' -- issue #212)
-        gloss = self.__ResolveGloss(gloss_or_hvo)
+        gloss = self._Resolve(gloss_or_hvo, "WfiGloss")
 
         # Cast to declared return type IWfiAnalysis. Raw gloss.Owner is typed
         # as ICmObject in LCM; pythonnet only surfaces IWfiAnalysis properties
         # (e.g. MorphBundlesOS) after the explicit interface cast.
-        return IWfiAnalysis(gloss.Owner)
+        return concrete(gloss.Owner)
 
     @OperationsMethod
     def GetGuid(self, gloss_or_hvo):
@@ -725,7 +641,7 @@ class WfiGlossOperations(BaseOperations):
 
         # Resolve to a concrete IWfiGloss (casts IAnalysis-typed refs; raises
         # on non-gloss subtypes instead of silently returning '' -- issue #212)
-        gloss = self.__ResolveGloss(gloss_or_hvo)
+        gloss = self._Resolve(gloss_or_hvo, "WfiGloss")
 
         return gloss.Guid
 
@@ -772,7 +688,7 @@ class WfiGlossOperations(BaseOperations):
         if not form or not form.strip():
             return None
 
-        analysis = self.__ResolveAnalysis(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -860,7 +776,7 @@ class WfiGlossOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__ResolveAnalysis(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         return analysis.MeaningsOC.Count
 
@@ -903,7 +819,7 @@ class WfiGlossOperations(BaseOperations):
 
         # Resolve to a concrete IWfiGloss (casts IAnalysis-typed refs; raises
         # on non-gloss subtypes instead of silently returning '' -- issue #212)
-        gloss = self.__ResolveGloss(gloss_or_hvo)
+        gloss = self._Resolve(gloss_or_hvo, "WfiGloss")
 
         # Try default analysis WS first
         default_ws = self.project.project.DefaultAnalWs
@@ -962,9 +878,9 @@ class WfiGlossOperations(BaseOperations):
         self._ValidateParam(target_analysis_or_hvo, "target_analysis_or_hvo")
 
         # Resolve to a concrete IWfiGloss (issue #212)
-        source_gloss = self.__ResolveGloss(gloss_or_hvo)
+        source_gloss = self._Resolve(gloss_or_hvo, "WfiGloss")
 
-        target_analysis = self.__ResolveAnalysis(target_analysis_or_hvo)
+        target_analysis = self._Resolve(target_analysis_or_hvo, "WfiAnalysis")
 
         with self._TransactionCM("Copy gloss"):
             # Create new gloss

@@ -11,22 +11,21 @@
 import clr
 
 clr.AddReference("System")
-import System
 
 from SIL.LCModel import (
-    IText,
-    IStTxtPara,
+    IText,  # kept for liblcm contract scan
+    IStTxtPara,  # kept for liblcm contract scan
     IStTxtParaFactory,
 )
 
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
     FP_ParameterError,
 )
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
+from ..Shared.object_resolution import concrete
 
 
 class ParagraphOperations(BaseOperations):
@@ -61,7 +60,7 @@ class ParagraphOperations(BaseOperations):
         """Specify which sequence to reorder: a text's paragraphs.
 
         ``parent`` must be an IText -- the same type Create()/GetAll()/
-        InsertAt() already require via __GetTextObject(). IStText is not
+        InsertAt() already require via _Resolve(). IStText is not
         accepted here even though it owns ParagraphsOS directly, because no
         sibling method on this class accepts it either.
         """
@@ -80,80 +79,6 @@ class ParagraphOperations(BaseOperations):
         if wsHandle is None:
             return self.project.project.DefaultVernWs
         return self.project._FLExProject__WSHandle(wsHandle, self.project.project.DefaultVernWs)
-
-    def __GetTextObject(self, text_or_hvo):
-        """
-        Resolve text_or_hvo to IText object.
-
-        Args:
-            text_or_hvo: Either an IText object or its HVO (integer).
-
-        Returns:
-            IText: The text object.
-
-        Raises:
-            FP_NullParameterError: If text_or_hvo is None.
-            FP_ParameterError: If the object doesn't exist or isn't a valid text.
-        """
-        self._ValidateParam(text_or_hvo, "text_or_hvo")
-
-        # Casts by ClassName BEFORE returning (issue #508, generalising
-        # #275 / TextOperations.__GetTextObject): self.project.Object()
-        # returns a bare ICmObject, so isinstance(obj, IText) is False even
-        # for a genuine text and the pass-through branch must not return an
-        # uncast view (Defect 1 from #275).
-        if isinstance(text_or_hvo, int):
-            obj = self.project.Object(text_or_hvo)
-            if getattr(obj, "ClassName", None) == "Text":
-                try:
-                    return IText(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IText):
-                return obj
-            raise FP_ParameterError(
-                f"HVO {text_or_hvo} does not refer to a text object"
-            )
-        if getattr(text_or_hvo, "ClassName", None) == "Text":
-            try:
-                return IText(text_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(text_or_hvo, "IText")
-        return text_or_hvo
-
-    def __GetParagraphObject(self, para_or_hvo):
-        """
-        Resolve para_or_hvo to IStTxtPara object.
-
-        Args:
-            para_or_hvo: Either an IStTxtPara object or its HVO (integer).
-
-        Returns:
-            IStTxtPara: The paragraph object.
-
-        Raises:
-            FP_NullParameterError: If para_or_hvo is None.
-            FP_ParameterError: If the object doesn't exist or isn't a valid paragraph.
-        """
-        self._ValidateParam(para_or_hvo, "para_or_hvo")
-
-        if isinstance(para_or_hvo, int):
-            try:
-                obj = self.project.Object(para_or_hvo)
-                return IStTxtPara(obj)
-            except (AttributeError, System.InvalidCastException) as e:
-                raise FP_ParameterError(f"Invalid paragraph HVO: {para_or_hvo}") from e
-        # Objects yielded from ParagraphsOS (an ILcmOwningSequence<IStPara>)
-        # come back typed as the base IStPara interface, which has neither
-        # Contents nor SegmentsOS -- only the concrete IStTxtPara does. The
-        # int branch above already cast; this branch silently returned the
-        # untyped object, so every caller that received a paragraph object
-        # directly (instead of an HVO) crashed with
-        # "'IStPara' object has no attribute 'Contents'". Cast here too so
-        # both branches return the same concrete type (matches the cast
-        # GetAll() already applies at `yield IStTxtPara(para)`).
-        return IStTxtPara(require_lcm_object(para_or_hvo, "IStTxtPara"))
 
     # --- Core CRUD Operations ---
 
@@ -212,7 +137,7 @@ class ParagraphOperations(BaseOperations):
         if not content_str.strip():
             raise FP_ParameterError("Content cannot be empty")
 
-        text_obj = self.__GetTextObject(text_or_hvo)
+        text_obj = self._Resolve(text_or_hvo, "Text")
 
         # Validate text has ContentsOA
         if not text_obj.ContentsOA:
@@ -269,7 +194,7 @@ class ParagraphOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        para_obj = self.__GetParagraphObject(paragraph_or_hvo)
+        para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
 
         # Cast owner to its concrete IStText so ParagraphsOS is reachable.
         # Raw para.Owner is typed as ICmObject and
@@ -343,7 +268,7 @@ class ParagraphOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        para_obj = self.__GetParagraphObject(item_or_hvo)
+        para_obj = self._Resolve(item_or_hvo, "StTxtPara")
 
         # Cast owner to its concrete IStText so ParagraphsOS is reachable.
         # Raw para_obj.Owner is typed as ICmObject; hasattr(..., "ParagraphsOS")
@@ -530,7 +455,7 @@ class ParagraphOperations(BaseOperations):
         See Also:
             Create, Delete, GetSegmentCount
         """
-        text_obj = self.__GetTextObject(text_or_hvo)
+        text_obj = self._Resolve(text_or_hvo, "Text")
 
         # If text has no contents, return empty
         if not text_obj.ContentsOA:
@@ -538,7 +463,7 @@ class ParagraphOperations(BaseOperations):
 
         # Yield each paragraph, cast to IStTxtPara to ensure SegmentsOS is accessible
         for para in text_obj.ContentsOA.ParagraphsOS:
-            yield IStTxtPara(para)
+            yield concrete(para)
 
     @OperationsMethod
     def GetText(self, paragraph_or_hvo, wsHandle=None):
@@ -576,7 +501,7 @@ class ParagraphOperations(BaseOperations):
         See Also:
             SetText, Create, GetSegments
         """
-        para_obj = self.__GetParagraphObject(paragraph_or_hvo)
+        para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Get the text content
@@ -635,7 +560,7 @@ class ParagraphOperations(BaseOperations):
         if not content_str.strip():
             raise FP_ParameterError("Content cannot be empty")
 
-        para_obj = self.__GetParagraphObject(paragraph_or_hvo)
+        para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Set the content
@@ -679,7 +604,7 @@ class ParagraphOperations(BaseOperations):
         See Also:
             GetSegmentCount, GetText, Create
         """
-        para_obj = self.__GetParagraphObject(paragraph_or_hvo)
+        para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
 
         # Return list of segments
         return list(para_obj.SegmentsOS)
@@ -716,7 +641,7 @@ class ParagraphOperations(BaseOperations):
         See Also:
             GetSegments, GetText
         """
-        para_obj = self.__GetParagraphObject(paragraph_or_hvo)
+        para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
 
         # Return segment count
         return para_obj.SegmentsOS.Count
@@ -752,14 +677,14 @@ class ParagraphOperations(BaseOperations):
         See Also:
             GetAll, Duplicate, Create
         """
-        para_obj = self.__GetParagraphObject(paragraph_or_hvo)
+        para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
 
         # Paragraph -> StText -> IText (issue #519). Raw .Owner returns ICmObject;
         # cast StText before reading .Owner for the text (#515 / #517 pattern).
         st_text = self._GetTypedOwner(para_obj)
         if st_text is None or st_text.Owner is None:
             raise FP_ParameterError("Paragraph has no valid owning text")
-        return self.__GetTextObject(st_text.Owner)
+        return self._Resolve(st_text.Owner, "Text")
 
     @OperationsMethod
     def InsertAt(self, text_or_hvo, index, content, wsHandle=None):
@@ -823,7 +748,7 @@ class ParagraphOperations(BaseOperations):
         if not content_str.strip():
             raise FP_ParameterError("Content cannot be empty")
 
-        text_obj = self.__GetTextObject(text_or_hvo)
+        text_obj = self._Resolve(text_or_hvo, "Text")
 
         # Validate text has ContentsOA
         if not text_obj.ContentsOA:

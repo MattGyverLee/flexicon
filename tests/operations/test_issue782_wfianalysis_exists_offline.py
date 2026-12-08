@@ -29,7 +29,7 @@ def _make_ops(project, wordform):
     ops = object.__new__(WfiAnalysisOperations)
     ops.project = project
     # Bypass wordform casting (needs a real LCM object); not under test.
-    ops._WfiAnalysisOperations__GetWordformObject = lambda wf: wordform
+    ops._Resolve = lambda wf, *_a, **_k: wordform
     return ops
 
 

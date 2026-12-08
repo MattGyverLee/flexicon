@@ -51,7 +51,6 @@ from flexicon.code.Grammar.MorphRuleOperations import MorphRuleOperations
 from flexicon.code.Grammar import PhonologicalRuleOperations as phon_rule_module
 from flexicon.code.Grammar.PhonologicalRuleOperations import PhonologicalRuleOperations
 
-from flexicon.code.TextsWords import WfiMorphBundleOperations as morph_bundle_module
 from flexicon.code.TextsWords.WfiMorphBundleOperations import WfiMorphBundleOperations
 
 
@@ -366,14 +365,7 @@ class TestPhonologicalRuleOperationsResolverUnwraps:
 
 @pytest.fixture
 def morph_bundle_cast_recorder(monkeypatch):
-    calls = []
-
-    def _record(obj):
-        calls.append(obj)
-        return obj
-
-    monkeypatch.setattr(morph_bundle_module, "cast_to_concrete", _record)
-    return calls
+    return record_casts(monkeypatch)
 
 
 class TestWfiMorphBundleOperationsResolversUnwrap:
@@ -382,20 +374,22 @@ class TestWfiMorphBundleOperationsResolversUnwrap:
         wrapped = LCMObjectWrapper(raw)
 
         ops = WfiMorphBundleOperations(_FakeProject())
-        result = ops._WfiMorphBundleOperations__GetMorphObject(wrapped)
+        morph_bundle_cast_recorder.clear()  # the wrapper casts on construction
+        result = ops._Resolve(wrapped, "MoForm")
 
         assert result is raw
-        assert morph_bundle_cast_recorder == [raw]
+        assert morph_bundle_cast_recorder == [("IMoStemAllomorph", raw)]
 
     def test_get_msa_object_unwraps_before_cast_to_concrete(self, morph_bundle_cast_recorder):
         raw = _FakeLcmObject("MoDerivAffMsa", hvo=12)
         wrapped = LCMObjectWrapper(raw)
 
         ops = WfiMorphBundleOperations(_FakeProject())
-        result = ops._WfiMorphBundleOperations__GetMSAObject(wrapped)
+        morph_bundle_cast_recorder.clear()  # the wrapper casts on construction
+        result = ops._Resolve(wrapped, "MoMorphSynAnalysis")
 
         assert result is raw
-        assert morph_bundle_cast_recorder == [raw]
+        assert morph_bundle_cast_recorder == [("IMoDerivAffMsa", raw)]
 
 
 class TestLexSenseSetGrammaticalInfoUnwraps:

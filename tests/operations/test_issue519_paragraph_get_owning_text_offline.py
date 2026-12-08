@@ -40,7 +40,7 @@ def test_issue519_get_owning_text_uses_typed_owner_and_gettext():
     source = PARAGRAPH_OPS.read_text(encoding="utf-8")
     block = _get_owning_text_block(source)
     assert "_GetTypedOwner(para_obj)" in block
-    assert "__GetTextObject(st_text.Owner)" in block
+    assert '_Resolve(st_text.Owner, "Text")' in block
     assert "IText(st_text.Owner)" not in block
     assert "issue #519" in block
 

@@ -82,7 +82,8 @@ class TestResolversAcceptRealObjectsSena3:
         assert text is not None, "Sena 3 sandbox has no texts"
 
         assert texts.GetName(text) == texts.GetName(text.Hvo)
-        resolve = texts._TextOperations__GetTextObject
+        def resolve(x):
+            return texts._Resolve(x, "Text")
         assert resolve(text.Hvo).Hvo == text.Hvo
         for bad in WRONG_TYPES:
             with pytest.raises(FP_ParameterError, match="got "):
@@ -112,8 +113,11 @@ class TestResolversAcceptRealObjectsSena3:
         assert wordform is not None, "Sena 3 sandbox has no analysed wordform"
         analysis = _first(wordform.AnalysesOC)
 
-        get_wf = analyses._WfiAnalysisOperations__GetWordformObject
-        get_an = analyses._WfiAnalysisOperations__GetAnalysisObject
+        def get_wf(x):
+            return analyses._Resolve(x, "WfiWordform")
+
+        def get_an(x):
+            return analyses._Resolve(x, "WfiAnalysis")
         assert get_wf(wordform.Hvo).Hvo == wordform.Hvo
         assert get_wf(wordform).ClassName == "WfiWordform"
         assert get_an(analysis.Hvo).Hvo == analysis.Hvo

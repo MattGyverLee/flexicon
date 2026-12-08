@@ -58,7 +58,7 @@ def _install_offline_stubs():
 
 _install_offline_stubs()
 
-import flexicon.code.TextsWords.WordformOperations as wf_ops_module  # noqa: E402
+from tests.operations import stub_interfaces  # noqa: E402
 from flexicon.code.TextsWords.WordformOperations import WordformOperations  # noqa: E402
 from flexicon.code.exceptions import FP_NullParameterError  # noqa: E402
 
@@ -75,12 +75,12 @@ def _make_wordform(parser_count=0, user_count=0):
 def offline_ops(monkeypatch):
     """WordformOperations with the HVO-cast helper pinned to identity.
 
-    Offline, SIL.LCModel is a MagicMock, so the real cast_to_concrete would
-    return a mock-of-a-mock instead of the wordform under test. Pinning it
+    Offline, SIL.LCModel is a MagicMock, so a real cast would return a
+    mock-of-a-mock instead of the wordform under test. Pinning every cast
     to identity keeps the resolver behavior (ClassName gate, HVO lookup)
     while making property values deterministic.
     """
-    monkeypatch.setattr(wf_ops_module, "cast_to_concrete", lambda obj: obj)
+    stub_interfaces(monkeypatch)
     wf = _make_wordform(parser_count=7, user_count=3)
     project = MagicMock()
     project.Object = MagicMock(return_value=wf)

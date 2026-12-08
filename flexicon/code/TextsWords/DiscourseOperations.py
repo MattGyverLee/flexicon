@@ -14,12 +14,12 @@ clr.AddReference("System")
 import System
 
 from SIL.LCModel import (
-    IDsConstChart,  # Fixed: was IConstChart
+    IDsConstChart,  # Fixed: was IConstChart; kept for liblcm contract scan
     IDsConstChartFactory,  # Fixed: was IConstChartFactory
-    IDsChart,
+    IDsChart,  # kept for liblcm contract scan
     IDsDiscourseData,  # Fixed: was IDiscourseData
     IDsDiscourseDataFactory,
-    IConstChartRow,
+    IConstChartRow,  # kept for liblcm contract scan
     IConstChartRowFactory,
     IConstChartWordGroup,
     IConstChartWordGroupFactory,
@@ -28,17 +28,17 @@ from SIL.LCModel import (
     IConstChartClauseMarker,
     IConstChartClauseMarkerFactory,
     IConstChartTag,
-    IText,
+    IText,  # kept for liblcm contract scan
     ICmPossibility,
 )
 
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
     FP_ParameterError,
 )
+from ..Shared.object_resolution import concrete, is_a
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 
@@ -119,156 +119,6 @@ class DiscourseOperations(BaseOperations):
             return self.project.project.DefaultAnalWs
         return self.project._FLExProject__WSHandle(wsHandle, self.project.project.DefaultAnalWs)
 
-    def __GetTextObject(self, text_or_hvo):
-        """
-        Resolve text_or_hvo to IText object.
-
-        Args:
-            text_or_hvo: Either an IText object or its HVO (integer).
-
-        Returns:
-            IText: The text object.
-
-        Raises:
-            FP_NullParameterError: If text_or_hvo is None.
-            FP_ParameterError: If the object doesn't exist or isn't a valid text.
-        """
-        self._ValidateParam(text_or_hvo, "text_or_hvo")
-
-        # Casts by ClassName BEFORE returning (issue #508, generalising
-        # #275 / TextOperations.__GetTextObject): self.project.Object()
-        # returns a bare ICmObject, so isinstance(obj, IText) is False even
-        # for a genuine text and the pass-through branch must not return an
-        # uncast view (Defect 1 from #275).
-        if isinstance(text_or_hvo, int):
-            obj = self.project.Object(text_or_hvo)
-            if getattr(obj, "ClassName", None) == "Text":
-                try:
-                    return IText(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IText):
-                return obj
-            raise FP_ParameterError(
-                f"HVO {text_or_hvo} does not refer to a text object"
-            )
-        if getattr(text_or_hvo, "ClassName", None) == "Text":
-            try:
-                return IText(text_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(text_or_hvo, "IText")
-        return text_or_hvo
-
-    def __CastChartView(self, obj):
-        """
-        Cast a chart LCM object to IDsConstChart or IDsChart when possible.
-
-        ``project.Object(hvo)`` returns a bare ``ICmObject``; ClassName dispatch
-        is required before pythonnet will expose chart-specific members (#275).
-        """
-        class_name = getattr(obj, "ClassName", None)
-        if class_name == "DsConstChart":
-            try:
-                return IDsConstChart(obj)
-            except Exception:
-                pass
-        if class_name == "DsChart":
-            try:
-                return IDsChart(obj)
-            except Exception:
-                pass
-        if isinstance(obj, IDsConstChart):
-            return obj
-        try:
-            return IDsConstChart(obj)
-        except (
-            TypeError,
-            System.InvalidCastException,
-            KeyError,
-            AttributeError,
-            System.Collections.Generic.KeyNotFoundException,
-        ):
-            pass
-        try:
-            return IDsChart(obj)
-        except (
-            TypeError,
-            System.InvalidCastException,
-            KeyError,
-            AttributeError,
-            System.Collections.Generic.KeyNotFoundException,
-        ):
-            pass
-        return obj
-
-    def __GetChartObject(self, chart_or_hvo):
-        """
-        Resolve chart_or_hvo to chart object (IConstChart or IDsChart).
-
-        Args:
-            chart_or_hvo: Either a chart object or its HVO (integer).
-
-        Returns:
-            Chart object (IConstChart or IDsChart).
-
-        Raises:
-            FP_NullParameterError: If chart_or_hvo is None.
-            FP_ParameterError: If the object doesn't exist or isn't a valid chart.
-        """
-        self._ValidateParam(chart_or_hvo, "chart_or_hvo")
-
-        # Casts by ClassName BEFORE returning (issue #510, generalising #275 /
-        # ConstChartOperations.__ResolveObject): pass-through must not return an
-        # uncast ``project.Object(hvo)`` view (Defect 1 from #275).
-        if isinstance(chart_or_hvo, int):
-            obj = self.project.Object(chart_or_hvo)
-            class_name = getattr(obj, "ClassName", None)
-            if class_name not in ("DsConstChart", "DsChart"):
-                raise FP_ParameterError(f"Invalid chart HVO: {chart_or_hvo}")
-            return self.__CastChartView(obj)
-        class_name = getattr(chart_or_hvo, "ClassName", None)
-        if class_name in ("DsConstChart", "DsChart"):
-            return self.__CastChartView(chart_or_hvo)
-        require_lcm_object(chart_or_hvo, "IDsConstChart or IDsChart")
-        return chart_or_hvo
-
-    def __GetRowObject(self, row_or_hvo):
-        """
-        Resolve row_or_hvo to IConstChartRow object.
-
-        Args:
-            row_or_hvo: Either an IConstChartRow object or its HVO (integer).
-
-        Returns:
-            IConstChartRow: The row object.
-
-        Raises:
-            FP_NullParameterError: If row_or_hvo is None.
-            FP_ParameterError: If the object doesn't exist or isn't a valid row.
-        """
-        self._ValidateParam(row_or_hvo, "row_or_hvo")
-
-        # Casts by ClassName BEFORE returning (issue #510, generalising
-        # ConstChartRowOperations.__ResolveObject / #275 Defect 1).
-        if isinstance(row_or_hvo, int):
-            obj = self.project.Object(row_or_hvo)
-            if getattr(obj, "ClassName", None) == "ConstChartRow":
-                try:
-                    return IConstChartRow(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IConstChartRow):
-                return obj
-            raise FP_ParameterError(f"Invalid row HVO: {row_or_hvo}")
-        if getattr(row_or_hvo, "ClassName", None) == "ConstChartRow":
-            try:
-                return IConstChartRow(row_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(row_or_hvo, "IConstChartRow")
-        return row_or_hvo
-
     # --- Chart Management Operations ---
 
     @wrap_enumerable
@@ -309,7 +159,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             CreateChart, DeleteChart, GetChartName
         """
-        text_obj = self.__GetTextObject(text_or_hvo)
+        text_obj = self._Resolve(text_or_hvo, "Text")
 
         # Charts are owned project-level by lp.DiscourseDataOA.ChartsOC --
         # never by the text -- and link back to their text through the
@@ -324,9 +174,9 @@ class DiscourseOperations(BaseOperations):
         contents_hvo = text_obj.ContentsOA.Hvo
         for chart in discourse.ChartsOC:
             # ChartsOC yields a limited view on which BasedOnRA is not
-            # projected -- cast by ClassName first (same #275 pattern as
-            # __GetChartObject); without it every chart reads as unlinked.
-            typed = self.__CastChartView(chart)
+            # projected -- cast to the concrete interface first (#275);
+            # without it every chart reads as unlinked.
+            typed = concrete(chart)
             based_on = getattr(typed, "BasedOnRA", None)
             if based_on is not None and based_on.Hvo == contents_hvo:
                 yield typed
@@ -412,7 +262,7 @@ class DiscourseOperations(BaseOperations):
                 f"chart_type must be 'constituent', got '{chart_type}'"
             )
 
-        text_obj = self.__GetTextObject(text_or_hvo)
+        text_obj = self._Resolve(text_or_hvo, "Text")
 
         # Ensure text has contents -- the chart's BasedOnRA points at it.
         if not text_obj.ContentsOA:
@@ -475,7 +325,7 @@ class DiscourseOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        chart_obj = self.__GetChartObject(chart_or_hvo)
+        chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         # Get the owner and remove the chart. The ownership capability check
         # stays OUTSIDE the transaction so an unremovable chart raises without
@@ -527,7 +377,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             SetChartName, CreateChart
         """
-        chart_obj = self.__GetChartObject(chart_or_hvo)
+        chart_obj = self._Resolve(chart_or_hvo, "DsChart")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Get the chart name
@@ -573,7 +423,7 @@ class DiscourseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateStringNotEmpty(name, "chart name")
 
-        chart_obj = self.__GetChartObject(chart_or_hvo)
+        chart_obj = self._Resolve(chart_or_hvo, "DsChart")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Set the chart name. The capability check stays OUTSIDE the
@@ -625,7 +475,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             CreateChart, GetAllCharts
         """
-        chart_obj = self.__GetChartObject(chart_or_hvo)
+        chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         # Determine chart type by class
         class_name = chart_obj.GetType().Name
@@ -635,17 +485,12 @@ class DiscourseOperations(BaseOperations):
         elif "DsChart" in class_name:
             return "discourse"
         else:
-            # Try to determine by checking for specific interfaces
-            # Catch TypeError (pythonnet casting) and any .NET exceptions
-            try:
-                IDsConstChart(chart_obj)
+            # Fall back to the model's class hierarchy.
+            if is_a(chart_obj.ClassName, "DsConstChart"):
                 return "constituent"
-            except (TypeError, AttributeError, SystemError):
-                try:
-                    IDsChart(chart_obj)
-                    return "discourse"
-                except (TypeError, AttributeError, SystemError):
-                    return "unknown"
+            if is_a(chart_obj.ClassName, "DsChart"):
+                return "discourse"
+            return "unknown"
 
     # --- Chart Row/Structure Operations ---
 
@@ -694,7 +539,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             GetRowCount, AddRow, DeleteRow
         """
-        chart_obj = self.__GetChartObject(chart_or_hvo)
+        chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         # Get rows from the chart
         if hasattr(chart_obj, "RowsOS"):
@@ -737,7 +582,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             GetRows, AddRow, DeleteRow
         """
-        chart_obj = self.__GetChartObject(chart_or_hvo)
+        chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         # Get row count
         if hasattr(chart_obj, "RowsOS"):
@@ -786,7 +631,7 @@ class DiscourseOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        chart_obj = self.__GetChartObject(chart_or_hvo)
+        chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         with self._TransactionCM("Add chart row"):
             # Create the new row using the factory
@@ -842,7 +687,7 @@ class DiscourseOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        row_obj = self.__GetRowObject(row_or_hvo)
+        row_obj = self._Resolve(row_or_hvo, "ConstChartRow")
 
         # Get the owner (chart) and remove the row. The ownership capability
         # check stays OUTSIDE the transaction so an unremovable row raises
@@ -904,7 +749,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             GetCellContent, SetCellContent, GetRows
         """
-        row_obj = self.__GetRowObject(row_or_hvo)
+        row_obj = self._Resolve(row_or_hvo, "ConstChartRow")
 
         # Get cells from the row. Cast row_obj first: an object that
         # arrived as a bare ICmObject answers False to
@@ -913,8 +758,7 @@ class DiscourseOperations(BaseOperations):
         # declared over IConstituentChartCellPart, so cast them too --
         # this method deliberately returns every cell-part subtype, and
         # callers need each one's concrete surface (issue #270).
-        from ..lcm_casting import cast_to_concrete
-        row_obj = cast_to_concrete(row_obj)
+        row_obj = concrete(row_obj)
         if hasattr(row_obj, "CellsOS"):
             return self._GetTypedElements(row_obj.CellsOS)
         return []
@@ -1121,7 +965,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             GetAllCharts, CreateChart
         """
-        chart_obj = self.__GetChartObject(chart_or_hvo)
+        chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         # Navigate Chart -> StText -> IText (issue #515). Charts are owned
         # project-level by lp.DiscourseDataOA, so the owner chain cannot
@@ -1131,7 +975,7 @@ class DiscourseOperations(BaseOperations):
         st_text = getattr(chart_obj, "BasedOnRA", None)
         if st_text is None or st_text.Owner is None:
             raise FP_ParameterError("Chart has no valid owning text")
-        return self.__GetTextObject(st_text.Owner)
+        return self._Resolve(st_text.Owner, "Text")
 
     @OperationsMethod
     def GetGuid(self, chart_or_hvo):
@@ -1168,7 +1012,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             GetOwningText, GetChartName
         """
-        chart_obj = self.__GetChartObject(chart_or_hvo)
+        chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         if hasattr(chart_obj, "Guid"):
             return chart_obj.Guid
@@ -1224,7 +1068,7 @@ class DiscourseOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source chart and parent
-        source = self.__GetChartObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "DsChart")
         parent = self._GetTypedOwner(source)
 
         with self._TransactionCM("Duplicate chart"):

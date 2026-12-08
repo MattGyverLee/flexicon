@@ -32,7 +32,6 @@ from ..FLExProject import (
     FP_ReadOnlyError,
 )
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
-from ..lcm_casting import cast_to_concrete
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +49,11 @@ _VALID_TRANSLATION_POLICIES = {
     TRANSLATION_POLICY_DISCARD,
     TRANSLATION_POLICY_REJECT,
 }
+
+
+# The LCM classes that implement IAnalysis, the element type of a
+# segment's AnalysesRS.
+_ANALYSIS_CLASSES = ("WfiWordform", "WfiAnalysis", "WfiGloss", "PunctuationForm")
 
 
 class SegmentOperations(BaseOperations):
@@ -112,7 +116,7 @@ class SegmentOperations(BaseOperations):
         """Specify which sequence to reorder: a paragraph's segments.
 
         ``parent`` must be an IStTxtPara -- the same type GetAll()/
-        AppendSentence() already require via __GetParagraphObject().
+        AppendSentence() already require via _Resolve().
         AnalysesRS has its own dedicated API (SetAnalysis/ReplaceAnalysis/
         InsertAnalysis/AppendAnalysis/RemoveAnalysis, issue #215) and must
         not be targeted by Sort/MoveUp/MoveDown/MoveToIndex.
@@ -147,60 +151,9 @@ class SegmentOperations(BaseOperations):
             return self.project.project.DefaultVernWs
         return self.project._FLExProject__WSHandle(wsHandle, self.project.project.DefaultVernWs)
 
-    def __GetParagraphObject(self, para_or_hvo):
-        """
-        Internal helper to get paragraph object from HVO or object.
-
-        Args:
-            para_or_hvo: IStTxtPara object or HVO integer.
-
-        Returns:
-            IStTxtPara: The paragraph object.
-        """
-        if isinstance(para_or_hvo, int):
-            return cast_to_concrete(self.project.Object(para_or_hvo))
-        require_lcm_object(para_or_hvo, "IStTxtPara")
-        return cast_to_concrete(para_or_hvo)
-
-    def __GetSegmentObject(self, segment_or_hvo):
-        """
-        Internal helper to get segment object from HVO or object.
-
-        Args:
-            segment_or_hvo: ISegment object or HVO integer.
-
-        Returns:
-            ISegment: The segment object.
-        """
-        if isinstance(segment_or_hvo, int):
-            return cast_to_concrete(self.project.Object(segment_or_hvo))
-        require_lcm_object(segment_or_hvo, "ISegment")
-        return cast_to_concrete(segment_or_hvo)
-
     def __GetSegmentFactory(self):
         """Return the ISegmentFactory from the service locator."""
         return self.project.project.ServiceLocator.GetService(ISegmentFactory)
-
-    def __GetAnalysisObject(self, analysis_or_hvo):
-        """
-        Internal helper to get an IAnalysis object from HVO or object.
-
-        Args:
-            analysis_or_hvo: An IAnalysis object (IWfiWordform, IWfiAnalysis,
-                IWfiGloss, or IPunctuationForm) or its HVO integer.
-
-        Returns:
-            ``IAnalysis``: The analysis object. The HVO path returns
-            ``project.Object(hvo)`` without ``cast_to_concrete`` (polymorphic
-            wordform / analysis / gloss / punctuation types). Callers that
-            need concrete analysis interfaces must cast per issue #212; this
-            helper stays deliberately generic (issue #494).
-
-        """
-        if isinstance(analysis_or_hvo, int):
-            return self.project.Object(analysis_or_hvo)
-        require_lcm_object(analysis_or_hvo, "IAnalysis")
-        return analysis_or_hvo
 
     # ========== READ METHODS ==========
 
@@ -232,7 +185,7 @@ class SegmentOperations(BaseOperations):
         """
         self._ValidateParam(paragraph_or_hvo, "paragraph_or_hvo")
 
-        para_obj = self.__GetParagraphObject(paragraph_or_hvo)
+        para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
         segments = list(para_obj.SegmentsOS)
 
         for segment in segments:
@@ -270,7 +223,7 @@ class SegmentOperations(BaseOperations):
         """
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
         analyses = list(segment_obj.AnalysesRS)
         return analyses
 
@@ -347,7 +300,7 @@ class SegmentOperations(BaseOperations):
         """
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
         # ISegment.BaselineText is ITsString (WS already resolved by LCM),
         # not ITsMultiString.  Calling .get_String(ws) on it raises
         # AttributeError at runtime.  See issue #170.
@@ -382,7 +335,7 @@ class SegmentOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
         ws = self.__WSHandleVern(wsHandle)
 
         para = self.GetOwningParagraph(segment_obj)
@@ -425,7 +378,7 @@ class SegmentOperations(BaseOperations):
         """
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
         ws = self.__WSHandle(wsHandle)
 
         if segment_obj.FreeTranslation:
@@ -457,7 +410,7 @@ class SegmentOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
         ws = self.__WSHandle(wsHandle)
 
         with self._TransactionCM("Set free translation"):
@@ -490,7 +443,7 @@ class SegmentOperations(BaseOperations):
         """
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
         ws = self.__WSHandle(wsHandle)
 
         if segment_obj.LiteralTranslation:
@@ -522,7 +475,7 @@ class SegmentOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
         ws = self.__WSHandle(wsHandle)
 
         with self._TransactionCM("Set literal translation"):
@@ -554,7 +507,7 @@ class SegmentOperations(BaseOperations):
         """
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
 
         if hasattr(segment_obj, "NotesOS"):
             notes = list(segment_obj.NotesOS)
@@ -633,7 +586,7 @@ class SegmentOperations(BaseOperations):
         if not text_str.strip():
             raise FP_ParameterError("text cannot be empty")
 
-        para = self.__GetParagraphObject(paragraph_or_hvo)
+        para = self._Resolve(paragraph_or_hvo, "StTxtPara")
         ws = self.__WSHandleVern(wsHandle)
 
         with self._TransactionCM("Append sentence"):
@@ -743,7 +696,7 @@ class SegmentOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
 
         owner = self._GetTypedOwner(segment_obj)
         if owner is None:
@@ -790,8 +743,8 @@ class SegmentOperations(BaseOperations):
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
-        analysis_obj = self.__GetAnalysisObject(analysis_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
+        analysis_obj = self._Resolve(analysis_or_hvo, _ANALYSIS_CLASSES)
 
         count = segment_obj.AnalysesRS.Count
         if not isinstance(index, int) or index < 0 or index >= count:
@@ -836,12 +789,12 @@ class SegmentOperations(BaseOperations):
         self._ValidateParam(old_analysis_or_hvo, "old_analysis_or_hvo")
         self._ValidateParam(new_analysis_or_hvo, "new_analysis_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
-        old_obj = self.__GetAnalysisObject(old_analysis_or_hvo)
-        new_obj = self.__GetAnalysisObject(new_analysis_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
+        old_obj = self._Resolve(old_analysis_or_hvo, _ANALYSIS_CLASSES)
+        new_obj = self._Resolve(new_analysis_or_hvo, _ANALYSIS_CLASSES)
 
         # Membership by HVO (issue #528). AnalysesRS can yield interface views
-        # while __GetAnalysisObject may return a different Python wrapper for
+        # while _Resolve may return a different Python wrapper for
         # the same token; ``in`` / list.index then false-negative.
         index = self._Members(segment_obj, "AnalysesRS").index_of(old_obj)
         if index < 0:
@@ -882,8 +835,8 @@ class SegmentOperations(BaseOperations):
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
-        analysis_obj = self.__GetAnalysisObject(analysis_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
+        analysis_obj = self._Resolve(analysis_or_hvo, _ANALYSIS_CLASSES)
 
         count = segment_obj.AnalysesRS.Count
         if not isinstance(index, int) or index < 0 or index > count:
@@ -921,8 +874,8 @@ class SegmentOperations(BaseOperations):
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
-        analysis_obj = self.__GetAnalysisObject(analysis_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
+        analysis_obj = self._Resolve(analysis_or_hvo, _ANALYSIS_CLASSES)
 
         with self._TransactionCM("Append segment analysis"):
             segment_obj.AnalysesRS.Add(analysis_obj)
@@ -951,7 +904,7 @@ class SegmentOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
 
         count = segment_obj.AnalysesRS.Count
         if not isinstance(index, int) or index < 0 or index >= count:
@@ -1005,7 +958,7 @@ class SegmentOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        seg = self.__GetSegmentObject(segment_or_hvo)
+        seg = self._Resolve(segment_or_hvo, "Segment")
 
         seg_len = seg.EndOffset - seg.BeginOffset
         if offset_within_segment is None or not (0 < offset_within_segment < seg_len):
@@ -1103,8 +1056,8 @@ class SegmentOperations(BaseOperations):
         self._ValidateParam(seg1_or_hvo, "seg1_or_hvo")
         self._ValidateParam(seg2_or_hvo, "seg2_or_hvo")
 
-        seg1 = self.__GetSegmentObject(seg1_or_hvo)
-        seg2 = self.__GetSegmentObject(seg2_or_hvo)
+        seg1 = self._Resolve(seg1_or_hvo, "Segment")
+        seg2 = self._Resolve(seg2_or_hvo, "Segment")
 
         # Validate translation_policy early — before any LCM calls — so a
         # typo like 'Migrate' raises immediately on a plain mock without needing
@@ -1127,7 +1080,7 @@ class SegmentOperations(BaseOperations):
         para = para1
 
         # Adjacent indices by HVO (issue #525). SegmentsOS can yield bare
-        # interface views while __GetSegmentObject returns cast handles.
+        # interface views while _Resolve returns cast handles.
         segments = self._Members(para, "SegmentsOS")
         idx1 = segments.index_of(seg1)
         idx2 = segments.index_of(seg2)
@@ -1302,7 +1255,7 @@ class SegmentOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(paragraph_or_hvo, "paragraph_or_hvo")
 
-        para = self.__GetParagraphObject(paragraph_or_hvo)
+        para = self._Resolve(paragraph_or_hvo, "StTxtPara")
 
         # Snapshot the current Contents and reassign. The setter fires
         # ContentsSideEffects -> AnalysisAdjuster which re-derives SegmentsOS
@@ -1344,7 +1297,7 @@ class SegmentOperations(BaseOperations):
         See Also:
             MergeSegments, SplitSegment, SetBaselineText, Delete
         """
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
         para = self._GetTypedOwner(segment_obj)
         if para is None:
             raise FP_ParameterError("Segment has no valid owning paragraph")
@@ -1380,11 +1333,11 @@ class SegmentOperations(BaseOperations):
         self._ValidateParam(paragraph_or_hvo, "paragraph_or_hvo")
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        para_obj = self.__GetParagraphObject(paragraph_or_hvo)
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
 
         # Membership by HVO (issue #523). SegmentsOS yields bare interface
-        # views while __GetSegmentObject may return cast_to_concrete handles;
+        # views while _Resolve may return cast_to_concrete handles;
         # Python ``in`` then false-negates for the same LCM segment.
         return self._Members(para_obj, "SegmentsOS").contains(segment_obj)
 
@@ -1413,7 +1366,7 @@ class SegmentOperations(BaseOperations):
         """
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
 
         if hasattr(segment_obj, "BeginOffset"):
             return segment_obj.BeginOffset
@@ -1444,7 +1397,7 @@ class SegmentOperations(BaseOperations):
         """
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
 
         if hasattr(segment_obj, "EndOffset"):
             return segment_obj.EndOffset
@@ -1475,7 +1428,7 @@ class SegmentOperations(BaseOperations):
         """
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
 
         if hasattr(segment_obj, "IsLabel"):
             return segment_obj.IsLabel
@@ -1504,7 +1457,7 @@ class SegmentOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
-        segment_obj = self.__GetSegmentObject(segment_or_hvo)
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
 
         # hasattr guard outside the bracket -- its absence is a true no-op.
         if hasattr(segment_obj, "IsLabel"):
@@ -1546,7 +1499,7 @@ class SegmentOperations(BaseOperations):
         """
         self._ValidateParam(paragraph_or_hvo, "paragraph_or_hvo")
 
-        para_obj = self.__GetParagraphObject(paragraph_or_hvo)
+        para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
         segments_list = list(para_obj.SegmentsOS)
 
         errors = []

@@ -688,8 +688,8 @@ class TestChartCellSubtypeFilters:
         ops = _ops(DiscourseOperations)
         monkeypatch.setattr(
             ops,
-            "_DiscourseOperations__GetRowObject",
-            lambda row_or_hvo: row_or_hvo,
+            "_Resolve",
+            lambda row_or_hvo, *_a, **_k: row_or_hvo,
             raising=False,
         )
         result = ops.GetCells(self._row())

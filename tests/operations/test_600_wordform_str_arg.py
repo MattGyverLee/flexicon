@@ -25,15 +25,25 @@ class TestResolveWordformRejectsWrongTypes:
     @pytest.mark.parametrize("bad", ["running", "", None, 1.5, ["x"], b"x"])
     def test_resolver_wrong_type_raises_fp_parameter_error(self, bad):
         with pytest.raises(FP_ParameterError) as exc:
-            _ops()._WordformOperations__ResolveWordform(bad)
-        assert "IWfiWordform" in str(exc.value)
-        assert "Wordforms.Find" in str(exc.value)
+            _ops()._Resolve(bad, "WfiWordform")
+        assert "WfiWordform" in str(exc.value)
+
+    @pytest.mark.parametrize("form", ["running", ""])
+    def test_str_that_is_not_a_guid_points_at_find(self, form):
+        # A str is read as a GUID (typed object resolution); a word form
+        # is not one, and the message says how to look it up instead.
+        with pytest.raises(FP_ParameterError) as exc:
+            _ops()._Resolve(form, "WfiWordform")
+        assert "not a GUID" in str(exc.value)
+        assert "Find" in str(exc.value)
 
     def test_get_form_str_raises_fp_parameter_error(self):
         with pytest.raises(FP_ParameterError):
             _ops().GetForm("running")
 
-    def test_resolver_accepts_wordform_like_object(self):
+    def test_resolver_rejects_object_of_another_class(self):
+        # Before typed object resolution any object with a Form passed.
         wf = MagicMock()
         wf.ClassName = "Other"
-        assert _ops()._WordformOperations__ResolveWordform(wf) is wf
+        with pytest.raises(FP_ParameterError):
+            _ops()._Resolve(wf, "WfiWordform")

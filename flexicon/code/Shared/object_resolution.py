@@ -244,7 +244,8 @@ def _guid_key(text, expected):
     except (ValueError, AttributeError):
         raise FP_ParameterError(
             f"Expected a {_describe(expected)} (object, HVO or GUID); got "
-            f"str {text!r}, which is not a GUID."
+            f"str {text!r}, which is not a GUID. To look an object up by "
+            f"its name or form, use the matching Find method first."
         ) from None
     try:
         from System import Guid

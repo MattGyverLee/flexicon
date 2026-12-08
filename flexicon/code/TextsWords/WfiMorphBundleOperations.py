@@ -17,9 +17,9 @@ import logging
 from SIL.LCModel import (
     IWfiMorphBundle,
     IWfiMorphBundleFactory,
-    IWfiAnalysis,
+    IWfiAnalysis,  # kept for liblcm contract scan
     ILexSense,
-    IMoForm,
+    IMoForm,  # kept for liblcm contract scan
     IMoMorphSynAnalysis,
     IMoInflClass,
 )
@@ -27,18 +27,16 @@ from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
     FP_ParameterError,
 )
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..lcm_casting import (
-    cast_to_concrete,
     get_inflection_class_from_msa,
     set_inflection_class_on_msa,
     INFLECTION_CLASS_BEARING_MSA_CLASSES,
 )
-from ..Shared.object_resolution import unwrap
+from ..Shared.object_resolution import concrete
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +141,7 @@ class WfiMorphBundleOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Yield all morph bundles in sequence
         for bundle in analysis.MorphBundlesOS:
@@ -194,7 +192,7 @@ class WfiMorphBundleOperations(BaseOperations):
 
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         with self._TransactionCM("Create morph bundle"):
             # Create the new morph bundle using the factory
@@ -244,7 +242,7 @@ class WfiMorphBundleOperations(BaseOperations):
 
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
 
         # Cast owner to its concrete IWfiAnalysis so MorphBundlesOS is
         # reachable. Raw bundle.Owner is typed as ICmObject and
@@ -319,8 +317,8 @@ class WfiMorphBundleOperations(BaseOperations):
 
         # Get source bundle and parent; MorphBundlesOS is declared on IWfiAnalysis
         # so cast directly instead of doing a wasteful Hvo round-trip.
-        source = self.__GetBundleObject(item_or_hvo)
-        parent = IWfiAnalysis(source.Owner)
+        source = self._Resolve(item_or_hvo, "WfiMorphBundle")
+        parent = concrete(source.Owner)
 
         with self._TransactionCM("Duplicate morph bundle"):
             # Create new bundle using factory (auto-generates new GUID)
@@ -530,7 +528,7 @@ class WfiMorphBundleOperations(BaseOperations):
 
         self._ValidateParam(bundle_list, "bundle_list")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         bundle_list = list(bundle_list)
 
@@ -538,7 +536,7 @@ class WfiMorphBundleOperations(BaseOperations):
         ordered_hvos = []
         seen_hvo = set()
         for bundle in bundle_list:
-            bundle_obj = self.__GetBundleObject(bundle)
+            bundle_obj = self._Resolve(bundle, "WfiMorphBundle")
             hvo = bundle_obj.Hvo
             if hvo in seen_hvo:
                 raise FP_ParameterError("Duplicate morph bundle in bundle_list")
@@ -602,7 +600,7 @@ class WfiMorphBundleOperations(BaseOperations):
         """
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
         wsHandle = self.__WSHandleVern(wsHandle)
 
         form = ITsString(bundle.Form.get_String(wsHandle)).Text
@@ -649,7 +647,7 @@ class WfiMorphBundleOperations(BaseOperations):
 
         self._ValidateParam(text, "text")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
         wsHandle = self.__WSHandleVern(wsHandle)
 
         with self._TransactionCM(f"Set morph bundle form '{text}'"):
@@ -702,7 +700,7 @@ class WfiMorphBundleOperations(BaseOperations):
         """
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
         wsHandle = self.__WSHandleAnal(wsHandle)
 
         # IWfiMorphBundle has no Gloss field; the displayed gloss comes
@@ -799,7 +797,7 @@ class WfiMorphBundleOperations(BaseOperations):
         """
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
         return bundle.SenseRA if bundle.SenseRA else None
 
     @OperationsMethod
@@ -842,14 +840,14 @@ class WfiMorphBundleOperations(BaseOperations):
 
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
 
         # Resolution stays OUTSIDE the transaction so an unresolvable
         # reference raises without opening an empty undo task.
         if sense_or_hvo is None:
             sense = None
         else:
-            sense = self.__GetSenseObject(sense_or_hvo)
+            sense = self._Resolve(sense_or_hvo, "LexSense")
 
         with self._TransactionCM("Set morph bundle sense"):
             bundle.SenseRA = sense
@@ -904,7 +902,7 @@ class WfiMorphBundleOperations(BaseOperations):
         """
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
 
         morph = bundle.MorphRA
         if morph is None:
@@ -1024,7 +1022,7 @@ class WfiMorphBundleOperations(BaseOperations):
         """
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
         return bundle.MorphRA if bundle.MorphRA else None
 
     @OperationsMethod
@@ -1067,21 +1065,11 @@ class WfiMorphBundleOperations(BaseOperations):
 
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
 
         # Resolution stays OUTSIDE the transaction so an unresolvable
         # reference raises without opening an empty undo task.
-        if morph_or_hvo is None:
-            morph = None
-        else:
-            morph = self.__GetMorphObject(morph_or_hvo)
-            class_name = getattr(morph, "ClassName", None)
-            if not isinstance(morph, IMoForm):
-                raise FP_ParameterError(
-                    "SetMorph: morph_or_hvo must resolve to an IMoForm "
-                    f"(e.g. MoStemAllomorph, MoAffixAllomorph); received "
-                    f"an object with ClassName={class_name!r}"
-                )
+        morph = self._Resolve(morph_or_hvo, "MoForm", allow_none=True)
 
         with self._TransactionCM("Set morph bundle morph"):
             bundle.MorphRA = morph
@@ -1124,7 +1112,7 @@ class WfiMorphBundleOperations(BaseOperations):
         """
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
         return bundle.MsaRA if bundle.MsaRA else None
 
     @OperationsMethod
@@ -1169,14 +1157,14 @@ class WfiMorphBundleOperations(BaseOperations):
 
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
 
         # Resolution stays OUTSIDE the transaction so an unresolvable
         # reference raises without opening an empty undo task.
         if msa_or_hvo is None:
             msa = None
         else:
-            msa = self.__GetMSAObject(msa_or_hvo)
+            msa = self._Resolve(msa_or_hvo, "MoMorphSynAnalysis")
 
         with self._TransactionCM("Set morph bundle MSA"):
             bundle.MsaRA = msa
@@ -1221,7 +1209,7 @@ class WfiMorphBundleOperations(BaseOperations):
         """
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
         return bundle.InflTypeRA if bundle.InflTypeRA else None
 
     @OperationsMethod
@@ -1266,20 +1254,12 @@ class WfiMorphBundleOperations(BaseOperations):
 
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
 
         # Resolution stays OUTSIDE the transaction so an unresolvable
         # reference raises without opening an empty undo task.
-        if infl_type_or_hvo is None:
-            infl_type = None
-        else:
-            # Resolve to ICmPossibility object
-            if isinstance(infl_type_or_hvo, int):
-                infl_type = cast_to_concrete(
-                    self.project.Object(infl_type_or_hvo)
-                )
-            else:
-                infl_type = cast_to_concrete(infl_type_or_hvo)
+        infl_type = self._Resolve(
+            infl_type_or_hvo, "LexEntryInflType", allow_none=True)
 
         with self._TransactionCM("Set morph bundle inflection type"):
             bundle.InflTypeRA = infl_type
@@ -1331,7 +1311,7 @@ class WfiMorphBundleOperations(BaseOperations):
         """
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
         # IWfiMorphBundle has no InflClassRA member of its own (issue #259
         # / lcm-member-truth-sweep C10). The inflection class lives on the
         # bundle's MSA (IMoStemMsa.InflectionClassRA); get_inflection_class_from_msa()
@@ -1410,14 +1390,14 @@ class WfiMorphBundleOperations(BaseOperations):
 
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
 
         # Resolution stays OUTSIDE the transaction so an unresolvable
         # reference raises without opening an empty undo task.
         if infl_class_or_hvo is None:
             infl_class = None
         else:
-            infl_class = self.__GetInflectionClassObject(infl_class_or_hvo)
+            infl_class = self._Resolve(infl_class_or_hvo, "MoInflClass")
 
         # IWfiMorphBundle has no InflClassRA member of its own (issue #259
         # / lcm-member-truth-sweep C10/C11). Validate the write target
@@ -1489,11 +1469,11 @@ class WfiMorphBundleOperations(BaseOperations):
         """
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
         # Cast to declared return type IWfiAnalysis. Raw bundle.Owner is typed
         # as ICmObject in LCM; pythonnet only surfaces IWfiAnalysis properties
         # (e.g. MorphBundlesOS) after the explicit interface cast.
-        return IWfiAnalysis(bundle.Owner)
+        return concrete(bundle.Owner)
 
     @OperationsMethod
     def GetGuid(self, bundle_or_hvo):
@@ -1529,114 +1509,10 @@ class WfiMorphBundleOperations(BaseOperations):
         """
         self._ValidateParam(bundle_or_hvo, "bundle_or_hvo")
 
-        bundle = self.__GetBundleObject(bundle_or_hvo)
+        bundle = self._Resolve(bundle_or_hvo, "WfiMorphBundle")
         return str(bundle.Guid)
 
     # ==================== PRIVATE HELPER METHODS ====================
-
-    def __GetBundleObject(self, bundle_or_hvo):
-        """
-        Resolve HVO or object to IWfiMorphBundle.
-
-        Args:
-            bundle_or_hvo: Either an IWfiMorphBundle object or an HVO (int).
-
-        Returns:
-            IWfiMorphBundle: The resolved bundle object.
-        """
-        if isinstance(bundle_or_hvo, int):
-            return cast_to_concrete(self.project.Object(bundle_or_hvo))
-        require_lcm_object(bundle_or_hvo, "IWfiMorphBundle")
-        return cast_to_concrete(bundle_or_hvo)
-
-    def __GetAnalysisObject(self, analysis_or_hvo):
-        """
-        Resolve HVO or object to IWfiAnalysis.
-
-        Args:
-            analysis_or_hvo: Either an IWfiAnalysis object or an HVO (int).
-
-        Returns:
-            IWfiAnalysis: The resolved analysis object.
-        """
-        if isinstance(analysis_or_hvo, int):
-            return cast_to_concrete(self.project.Object(analysis_or_hvo))
-        require_lcm_object(analysis_or_hvo, "IWfiAnalysis")
-        return cast_to_concrete(analysis_or_hvo)
-
-    def __GetSenseObject(self, sense_or_hvo):
-        """
-        Resolve HVO or object to ILexSense.
-
-        Args:
-            sense_or_hvo: Either an ILexSense object or an HVO (int).
-
-        Returns:
-            ILexSense: The resolved sense object.
-        """
-        if isinstance(sense_or_hvo, int):
-            return cast_to_concrete(self.project.Object(sense_or_hvo))
-        require_lcm_object(sense_or_hvo, "ILexSense")
-        return cast_to_concrete(sense_or_hvo)
-
-    def __GetMorphObject(self, morph_or_hvo):
-        """
-        Resolve HVO or object to IMoForm.
-
-        This resolves the bundle's linked allomorph (IMoForm) for
-        SetMorph. Resolving a morph type here instead -- conflating the
-        bundle's allomorph field with its morph-type field -- is exactly
-        the field-confusion bug issue #254 exists to eliminate.
-
-        Args:
-            morph_or_hvo: Either an IMoForm object, an HVO (int), or an
-                ``Allomorph`` wrapper item from ``GetAll()`` (unwrapped
-                internally before casting, issue #449 -- pythonnet cannot
-                cast a Python wrapper instance, and ``cast_to_concrete``
-                returns a wrapper unchanged rather than casting it).
-
-        Returns:
-            IMoForm: The resolved allomorph object (not type-checked here;
-                SetMorph performs the IMoForm guard after calling this).
-        """
-        morph_or_hvo = unwrap(morph_or_hvo)
-        if isinstance(morph_or_hvo, int):
-            return cast_to_concrete(self.project.Object(morph_or_hvo))
-        require_lcm_object(morph_or_hvo, "IMoForm")
-        return cast_to_concrete(morph_or_hvo)
-
-    def __GetMSAObject(self, msa_or_hvo):
-        """
-        Resolve HVO or object to IMoMorphSynAnalysis.
-
-        Args:
-            msa_or_hvo: Either an IMoMorphSynAnalysis object, an HVO (int),
-                or a ``MorphosyntaxAnalysis`` wrapper item from ``GetAll()``
-                (unwrapped internally before casting, issue #449).
-
-        Returns:
-            IMoMorphSynAnalysis: The resolved MSA object.
-        """
-        msa_or_hvo = unwrap(msa_or_hvo)
-        if isinstance(msa_or_hvo, int):
-            return cast_to_concrete(self.project.Object(msa_or_hvo))
-        require_lcm_object(msa_or_hvo, "IMoMorphSynAnalysis")
-        return cast_to_concrete(msa_or_hvo)
-
-    def __GetInflectionClassObject(self, infl_class_or_hvo):
-        """
-        Resolve HVO or object to IMoInflClass.
-
-        Args:
-            infl_class_or_hvo: Either an IMoInflClass object or an HVO (int).
-
-        Returns:
-            IMoInflClass: The resolved inflection class object.
-        """
-        if isinstance(infl_class_or_hvo, int):
-            return cast_to_concrete(self.project.Object(infl_class_or_hvo))
-        require_lcm_object(infl_class_or_hvo, "IMoInflClass")
-        return cast_to_concrete(infl_class_or_hvo)
 
     def __WSHandleVern(self, wsHandle):
         """
