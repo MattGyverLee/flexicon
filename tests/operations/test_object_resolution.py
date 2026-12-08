@@ -237,6 +237,15 @@ def test_resolve_unknown_hvo_message_names_the_hvo():
         _resolve(999, "LexEntry")
 
 
+def test_resolve_lets_an_attribute_error_from_the_lookup_propagate():
+    class BrokenRepo:
+        def GetObject(self, key):
+            raise AttributeError("genuine coding mistake")
+
+    with pytest.raises(AttributeError, match="genuine coding mistake"):
+        resolve(101, "LexEntry", BrokenRepo(), interfaces=INTERFACES)
+
+
 # ---- unwrap -------------------------------------------------------------
 
 

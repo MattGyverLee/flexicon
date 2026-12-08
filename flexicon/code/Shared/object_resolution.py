@@ -257,6 +257,10 @@ def _guid_key(text, expected):
 def _lookup(repo, key, expected):
     try:
         obj = repo.GetObject(key)
+    except AttributeError:
+        # A coding mistake behind the lookup, not a missing object: never
+        # relabel it as a bad argument (#261).
+        raise
     except Exception as exc:
         raise FP_ParameterError(
             f"No {_describe(expected)} with "

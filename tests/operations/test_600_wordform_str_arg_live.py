@@ -23,7 +23,8 @@ class TestIssue600WordformStrArg:
         try:
             with pytest.raises(FP_ParameterError) as exc:
                 wfs.GetForm("TEST_issue600_wordform")
-            assert "IWfiWordform" in str(exc.value)
+            assert "Expected a WfiWordform" in str(exc.value)
+            assert "Find" in str(exc.value)
             with pytest.raises(FP_ParameterError):
                 wfs.SetForm("TEST_issue600_wordform", "x")
 

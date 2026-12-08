@@ -277,6 +277,10 @@ class TestAllomorphSyncResolveObjectStringOutOfScope:
         class _FakeProj:
             writeEnabled = True
 
+            def Object(self, key):
+                # FLExProject.Object raises when nothing has this GUID.
+                raise KeyError(key)
+
         allo_ops = AllomorphOperations(_FakeProj())
         guid_str = "11111111-1111-1111-1111-111111111111"
         with pytest.raises(FP_ParameterError):

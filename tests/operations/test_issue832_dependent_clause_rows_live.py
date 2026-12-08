@@ -127,9 +127,9 @@ class TestIssue832DependentClauseRowsLive:
             assert all(d.ClassName == "ConstChartRow" for d in deps)
 
             # 7. Passing a clause marker is rejected, RS unchanged.
-            with pytest.raises(FP_ParameterError, match="IConstChartRow"):
+            with pytest.raises(FP_ParameterError, match="Expected a ConstChartRow"):
                 clause_markers.AddDependentClause(marker, marker)
-            with pytest.raises(FP_ParameterError, match="IConstChartRow"):
+            with pytest.raises(FP_ParameterError, match="Expected a ConstChartRow"):
                 clause_markers.InsertDependentClause(marker, 0, marker_hvo)
             after, _ = _rs_hvos(project, marker_hvo)
             assert after == got

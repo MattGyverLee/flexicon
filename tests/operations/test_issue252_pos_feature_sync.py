@@ -283,6 +283,10 @@ class TestPOSSyncResolveObjectGuidStringOutOfScope:
         class _FakeProject:
             writeEnabled = True
 
+            def Object(self, key):
+                # FLExProject.Object raises when nothing has this GUID.
+                raise KeyError(key)
+
         pos_ops = POSOperations(_FakeProject())
         guid_str = "11111111-1111-1111-1111-111111111111"
         with pytest.raises(FP_ParameterError):
