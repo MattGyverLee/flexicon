@@ -80,6 +80,7 @@ from ..Shared.morph_type_utils import find_morph_type, is_stem_morph_type, morph
 # MakeFeatStruc spec), shared with MSAOperations -- see issue #581.
 from ..Shared.feature_struc_utils import c4_to_feat_struc_spec, feat_struc_spec_to_c4
 from ..lcm_casting import cast_to_concrete, get_pos_from_msa
+from ..Shared.object_resolution import unwrap
 
 # Import wrapper classes
 from .allomorph import Allomorph
@@ -2230,12 +2231,12 @@ class AllomorphOperations(BaseOperations):
             interface when its ``ClassName`` is one of the two
             recognised allomorph subtypes; returned unchanged otherwise.
         """
-        allomorph_or_hvo = self._UnwrapLcm(allomorph_or_hvo)
+        allomorph_or_hvo = unwrap(allomorph_or_hvo)
         if isinstance(allomorph_or_hvo, int):
             obj = self.project.Object(allomorph_or_hvo)
         else:
             require_lcm_object(allomorph_or_hvo, "IMoForm")
-            obj = self._UnwrapLcmObject(allomorph_or_hvo)
+            obj = unwrap(allomorph_or_hvo)
 
         class_name = getattr(obj, "ClassName", None)
         if class_name == "MoStemAllomorph":
@@ -2253,12 +2254,12 @@ class AllomorphOperations(BaseOperations):
         never-raising shape. Callers that need a guarantee (``SetStemName``)
         validate ``ClassName`` themselves and raise ``FP_ParameterError``.
         """
-        stem_name_or_hvo = self._UnwrapLcm(stem_name_or_hvo)
+        stem_name_or_hvo = unwrap(stem_name_or_hvo)
         if isinstance(stem_name_or_hvo, int):
             obj = self.project.Object(stem_name_or_hvo)
         else:
             require_lcm_object(stem_name_or_hvo, "IMoStemName")
-            obj = self._UnwrapLcmObject(stem_name_or_hvo)
+            obj = unwrap(stem_name_or_hvo)
 
         return cast_to_concrete(obj)
 
@@ -2272,12 +2273,12 @@ class AllomorphOperations(BaseOperations):
         (``AddInflectionClass``/``RemoveInflectionClass``) validate
         ``ClassName`` themselves and raise ``FP_ParameterError``.
         """
-        infl_class_or_hvo = self._UnwrapLcm(infl_class_or_hvo)
+        infl_class_or_hvo = unwrap(infl_class_or_hvo)
         if isinstance(infl_class_or_hvo, int):
             obj = self.project.Object(infl_class_or_hvo)
         else:
             require_lcm_object(infl_class_or_hvo, "IMoInflClass")
-            obj = self._UnwrapLcmObject(infl_class_or_hvo)
+            obj = unwrap(infl_class_or_hvo)
 
         return cast_to_concrete(obj)
 

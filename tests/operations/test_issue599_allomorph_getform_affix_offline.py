@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from flexicon.code.Lexicon import AllomorphOperations as mod
+from flexicon.code.Shared.wrapper_base import LCMObjectWrapper
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 LIVE_GATE = REPO_ROOT / "tests" / "operations" / "test_issue599_allomorph_getform_affix_live.py"
@@ -64,8 +65,7 @@ class TestIssue599ResolverDispatch:
     def test_wrapper_is_unwrapped_before_cast(self, monkeypatch):
         ops, _, stem_cast, affix_cast = _make_ops(monkeypatch)
         raw = _FakeLcm("MoAffixAllomorph")
-        wrapper = MagicMock()
-        wrapper.lcm_object = raw
+        wrapper = LCMObjectWrapper(raw)
         ops._AllomorphOperations__GetAllomorphObject(wrapper)
         affix_cast.assert_called_once_with(raw)
         stem_cast.assert_not_called()

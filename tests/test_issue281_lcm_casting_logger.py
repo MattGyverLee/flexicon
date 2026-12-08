@@ -43,29 +43,24 @@ def test_issue281_module_logger_defined():
 
 
 def test_issue281_cast_to_concrete_logs_unregistered_classname(monkeypatch):
-    """Unregistered ClassName no-op emits debug (issue #281)."""
-    import importlib.util
+    """Unregistered ClassName no-op emits debug (issue #281).
 
-    spec = importlib.util.spec_from_file_location(
-        "lcm_casting_issue281",
-        _lcm_casting_path(),
-    )
-    lcm_casting = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(lcm_casting)
+    The ClassName lookup now lives in Shared.object_resolution (decision
+    record docs/decisions/02-typed-object-resolution.md), which logs it.
+    """
+    from flexicon.code import lcm_casting
+    from flexicon.code.Shared import object_resolution
 
     messages = []
 
     def _capture(msg, *args):
         messages.append(msg % args if args else msg)
 
-    monkeypatch.setattr(lcm_casting.logger, "debug", _capture)
-    lcm_casting._interface_cache.clear()
-    lcm_casting._interfaces_loaded = True
+    monkeypatch.setattr(object_resolution.logger, "debug", _capture)
 
     class _Obj:
         ClassName = "TotallyUnregisteredClassNameFor281"
 
     result = lcm_casting.cast_to_concrete(_Obj())
     assert result.ClassName == "TotallyUnregisteredClassNameFor281"
-    assert any("interface cache" in m for m in messages)
+    assert any("has no interface" in m for m in messages)

@@ -38,6 +38,7 @@ from ..lcm_casting import (
     set_inflection_class_on_msa,
     INFLECTION_CLASS_BEARING_MSA_CLASSES,
 )
+from ..Shared.object_resolution import unwrap
 
 logger = logging.getLogger(__name__)
 
@@ -1598,7 +1599,7 @@ class WfiMorphBundleOperations(BaseOperations):
             IMoForm: The resolved allomorph object (not type-checked here;
                 SetMorph performs the IMoForm guard after calling this).
         """
-        morph_or_hvo = self._UnwrapLcm(morph_or_hvo)
+        morph_or_hvo = unwrap(morph_or_hvo)
         if isinstance(morph_or_hvo, int):
             return cast_to_concrete(self.project.Object(morph_or_hvo))
         require_lcm_object(morph_or_hvo, "IMoForm")
@@ -1616,7 +1617,7 @@ class WfiMorphBundleOperations(BaseOperations):
         Returns:
             IMoMorphSynAnalysis: The resolved MSA object.
         """
-        msa_or_hvo = self._UnwrapLcm(msa_or_hvo)
+        msa_or_hvo = unwrap(msa_or_hvo)
         if isinstance(msa_or_hvo, int):
             return cast_to_concrete(self.project.Object(msa_or_hvo))
         require_lcm_object(msa_or_hvo, "IMoMorphSynAnalysis")

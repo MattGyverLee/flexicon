@@ -33,6 +33,7 @@ class MockLCMObject:
     - Owner (parent object)
     - OwningFlid (field ID of owning property)
     """
+    ClassName = "CmObject"
 
     def __init__(self, hvo=1, guid=None, owner=None):
         self.Hvo = hvo

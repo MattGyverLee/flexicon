@@ -63,6 +63,7 @@ import pathlib
 import pytest
 
 from flexicon.code import lcm_casting
+from flexicon.code.Shared import object_resolution
 from flexicon.code.BaseOperations import BaseOperations
 
 
@@ -140,9 +141,9 @@ def stub_cast(monkeypatch):
         "ConstChartRow",
     )
     monkeypatch.setattr(
-        lcm_casting, "_interface_cache", {name: _Concrete for name in classes}
+        object_resolution, "INTERFACES",
+        lambda name: _Concrete if name in classes else None,
     )
-    monkeypatch.setattr(lcm_casting, "_interfaces_loaded", True)
     return classes
 
 
@@ -224,13 +225,6 @@ class TestCastAllHelper:
             "un-fixes every collection getter listed in #270."
         )
 
-    def test_base_operations_helper_delegates_to_cast_all(self):
-        src = inspect.getsource(BaseOperations._GetTypedElements)
-        assert "cast_all" in src, (
-            "_GetTypedElements must route through lcm_casting so the "
-            "ClassName->interface map stays the single source of truth."
-        )
-
     def test_base_operations_helper_returns_a_real_list(self, stub_cast):
         ops = _ops(BaseOperations)
         result = ops._GetTypedElements(_FakeSeq([_Raw("LexEntry", 1)]))
@@ -298,6 +292,8 @@ def _fake_complex_entry(components):
     from SIL.LCModel import LexEntryRefTags
 
     class _EntryRef:
+        ClassName = "LexEntryRef"
+
         def __init__(self):
             self.RefType = LexEntryRefTags.krtComplexForm
             self.ComponentLexemesRS = _FakeSeq(components)
@@ -880,36 +876,6 @@ class TestCollectionCastSites:
             "(issue #270 Tier 2). It is a wrapper property, not an "
             "Operations method, so it calls cast_to_concrete directly."
         )
-
-    def test_cast_registry_covers_the_new_subtypes(self):
-        """
-        The cast is only as good as the ClassName -> interface map.
-
-        Tier 3/4 needed possibility subtypes and the four chart cell-part
-        subtypes registered in lcm_casting; without them cast_to_concrete
-        is a no-op at exactly the sites #270 reports.
-        """
-        src = inspect.getsource(lcm_casting._ensure_interfaces)
-        for class_name in (
-            "CmSemanticDomain",
-            "CmLocation",
-            "CmPerson",
-            "MoMorphType",
-            "CmAnnotationDefn",
-            "LexEntryType",
-            "ConstChartRow",
-            "ConstChartTag",
-            "ConstChartWordGroup",
-            "ConstChartMovedTextMarker",
-            "ConstChartClauseMarker",
-        ):
-            assert f'"{class_name}"' in src, (
-                f"lcm_casting no longer registers {class_name}. "
-                f"cast_to_concrete() silently degrades to a no-op for that "
-                f"ClassName, which re-breaks the issue #270 sites that "
-                f"depend on it."
-            )
-
 
 # ---------------------------------------------------------------------------
 # 6. The one #270 claim that was never a casting bug:

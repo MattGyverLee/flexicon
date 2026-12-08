@@ -23,10 +23,33 @@ from .exceptions import (
     FP_ExclusiveAccessRequiredError,
 )
 from .Shared.lcm_constants import OWNING_SEQUENCE_SUFFIX, FEATURE_STRUC_OWNER_TABLE
-from .Shared.wrapper_base import LCMObjectWrapper
-from .Shared.arg_checks import require_lcm_object
+from .Shared.object_resolution import (
+    resolve,
+    typed_elements,
+    typed_owner,
+    unwrap,
+)
 from .Shared.collection_membership import Members, KINDS as COLLECTION_KINDS
-from .PythonicWrapper import PythonicWrapper, unwrap as _unwrap_pythonic
+
+
+class _ProjectObjects:
+    """
+    The object repository ``resolve`` looks HVOs and GUIDs up in.
+
+    ``FLExProject.Object`` is ``ServiceLocator.GetObject`` (it only adds
+    GUID-string parsing and turns lookup failures into
+    ``FP_ParameterError``), so live this is the project's ServiceLocator.
+    Going through ``Object`` keeps ``object_resolution`` free of
+    ``FLExProject`` while the offline fakes that stub ``project.Object``
+    keep working.
+    """
+
+    def __init__(self, project):
+        self._project = project
+
+    def GetObject(self, hvo_or_guid):
+        return self._project.Object(hvo_or_guid)
+
 
 # --- Constants ---------------------------------------------------------------
 
@@ -727,7 +750,7 @@ class BaseOperations:
         See Also:
             MoveToIndex, MoveUp, MoveDown
         """
-        parent = self._GetObject(parent_or_hvo)
+        parent = self._Resolve(parent_or_hvo, "CmObject")
         sequence = self._GetSequence(parent)
 
         # Get all items with their indices
@@ -868,8 +891,8 @@ class BaseOperations:
         if positions <= 0:
             raise ValueError("positions must be positive integer")
 
-        item = self._UnwrapLcm(item)
-        parent = self._GetObject(parent_or_hvo)
+        item = unwrap(item)
+        parent = self._Resolve(parent_or_hvo, "CmObject")
         sequence = self._GetSequence(parent)
 
         # Find current index by HVO (issue #774). Owning sequences can yield
@@ -963,8 +986,8 @@ class BaseOperations:
         if positions <= 0:
             raise ValueError("positions must be positive integer")
 
-        item = self._UnwrapLcm(item)
-        parent = self._GetObject(parent_or_hvo)
+        item = unwrap(item)
+        parent = self._Resolve(parent_or_hvo, "CmObject")
         sequence = self._GetSequence(parent)
 
         # Find current index by HVO (issue #774).
@@ -1046,8 +1069,8 @@ class BaseOperations:
         """
         self._EnsureWriteEnabled()
 
-        item = self._UnwrapLcm(item)
-        parent = self._GetObject(parent_or_hvo)
+        item = unwrap(item)
+        parent = self._Resolve(parent_or_hvo, "CmObject")
         sequence = self._GetSequence(parent)
 
         # Find current index by HVO (issue #774).
@@ -1122,8 +1145,8 @@ class BaseOperations:
         """
         self._EnsureWriteEnabled()
 
-        item_to_move = self._UnwrapLcm(item_to_move)
-        target_item = self._UnwrapLcm(target_item)
+        item_to_move = unwrap(item_to_move)
+        target_item = unwrap(target_item)
 
         # Find which sequence contains both items
         sequence = self._FindCommonSequence(item_to_move, target_item)
@@ -1194,8 +1217,8 @@ class BaseOperations:
         """
         self._EnsureWriteEnabled()
 
-        item_to_move = self._UnwrapLcm(item_to_move)
-        target_item = self._UnwrapLcm(target_item)
+        item_to_move = unwrap(item_to_move)
+        target_item = unwrap(target_item)
 
         # Find which sequence contains both items
         sequence = self._FindCommonSequence(item_to_move, target_item)
@@ -1266,8 +1289,8 @@ class BaseOperations:
         See Also:
             MoveBefore, MoveAfter, MoveToIndex
         """
-        item1 = self._UnwrapLcm(item1)
-        item2 = self._UnwrapLcm(item2)
+        item1 = unwrap(item1)
+        item2 = unwrap(item2)
 
         # Find which sequence contains both items
         sequence = self._FindCommonSequence(item1, item2)
@@ -1691,105 +1714,38 @@ class BaseOperations:
             "Example: return parent.SensesOS"
         )
 
-    def _UnwrapLcm(self, obj):
+    def _Resolve(self, obj_or_key, expected, allow_none=False):
         """
-        Unwrap a flexicon wrapper object to the raw LCM object it holds.
+        Resolve an object argument to a live LCM object of class ``expected``,
+        cast to its concrete interface.
 
-        `GetAll()` on several Operations classes (Allomorph, MSA, MorphRule,
-        PhonologicalRule) returns `LCMObjectWrapper` instances instead of raw
-        LCM objects, so users can iterate results and then pass an item
-        straight back into another Operations method (e.g.
-        `project.Allomorphs.GetForm(item)` for `item` in
-        `project.Allomorphs.GetAll(entry)`). Internal resolvers that later
-        perform a pythonnet interface cast (`IMoStemAllomorph(obj)`, etc.) or
-        an equality/`IndexOf`/`Remove` check against a raw LCM sequence need
-        the raw object, not the wrapper -- pythonnet cannot cast a plain
-        Python wrapper object, and wrapper instances don't define `__eq__`
-        against raw LCM objects.
-
-        This helper centralizes that unwrap step so every resolver applies
-        it the same way, using `isinstance` checks against the two known
-        wrapper types rather than `hasattr()` probes. `hasattr()` is unsafe
-        here: both wrapper types proxy unknown attribute access to the
-        wrapped LCM object via `__getattr__`, and raw pythonnet objects can
-        raise on some attribute probes rather than returning False.
+        The one resolver for Operations classes (decision record
+        docs/decisions/02-typed-object-resolution.md); see
+        ``Shared.object_resolution.resolve`` for the full rules.
 
         Args:
-            obj: An `LCMObjectWrapper`, a `PythonicWrapper`, a raw LCM
-                object, an HVO (int), a string, or None.
+            obj_or_key: An LCM object, a flexicon wrapper, an HVO (int), or a
+                GUID (str or System.Guid).
+            expected: The LCM class name it must be ("is a": subclasses
+                match), or a tuple of names, e.g. ``"LexEntry"`` or
+                ``("LexEntry", "LexSense")``. ``"CmObject"`` accepts any LCM
+                object.
+            allow_none: Return None for None instead of raising.
 
         Returns:
-            object: `obj.lcm_object` if obj is an `LCMObjectWrapper`;
-                the underlying LCM object if obj is a `PythonicWrapper`;
-                otherwise `obj` unchanged (including None, int, str, and
-                raw LCM objects, which all pass through untouched).
-
-        Example:
-            >>> allo_wrapper = project.Allomorphs.GetAll(entry)[0]
-            >>> raw = self._UnwrapLcm(allo_wrapper)
-            >>> IMoAffixAllomorph(raw)  # works; would TypeError on the wrapper
-
-        Notes:
-            - Never raises -- safe to call unconditionally on any value.
-            - Idempotent: unwrapping an already-raw object is a no-op.
-
-        See Also:
-            LCMObjectWrapper.lcm_object, PythonicWrapper.unwrap()
-        """
-        if isinstance(obj, LCMObjectWrapper):
-            return obj.lcm_object
-        if isinstance(obj, PythonicWrapper):
-            return _unwrap_pythonic(obj)
-        return obj
-
-    def _GetObject(self, obj_or_hvo):
-        """
-        Get object from HVO or return object directly.
-
-        Handles the common pattern where methods accept either an object
-        or its HVO (Handle Value Object = integer ID).
-
-        Args:
-            obj_or_hvo: Either an object or an HVO (int). May also be a
-                flexicon wrapper object (e.g. an item from a wrapper-
-                returning `GetAll()`), which is unwrapped to its raw LCM
-                object before being returned.
-
-        Returns:
-            object: The resolved object.
-
-        Example:
-            >>> # Using object directly
-            >>> sense = entry.SensesOS[0]
-            >>> resolved = self._GetObject(sense)
-            >>> assert resolved is sense
-
-            >>> # Using HVO
-            >>> hvo = sense.Hvo
-            >>> resolved = self._GetObject(hvo)
-            >>> assert resolved.Hvo == hvo
-
-        Notes:
-            - If obj_or_hvo is int, retrieves object by HVO
-            - If obj_or_hvo is a wrapper, unwraps to the raw LCM object
-            - If obj_or_hvo is a raw object, returns it unchanged
-            - Uses FLExProject.Object() for HVO resolution
+            The object, cast to its concrete interface.
 
         Raises:
-            FP_ParameterError: If obj_or_hvo is neither an int HVO nor an
-                LCM object (None or a builtin scalar/container such as
-                str, list, float) -- issue #618.
+            FP_ParameterError: None (unless ``allow_none``), a value that is
+                not an object/HVO/GUID, an unknown HVO or GUID, a deleted
+                object, or an object of the wrong class.
 
-        See Also:
-            All methods that accept parent_or_hvo use this.
+        Example:
+            >>> entry = self._Resolve(entry_or_hvo, "LexEntry")
+            >>> pos = self._Resolve(pos_or_hvo, "PartOfSpeech", allow_none=True)
         """
-        obj_or_hvo = self._UnwrapLcm(obj_or_hvo)
-        if isinstance(obj_or_hvo, int):
-            return self.project.Object(obj_or_hvo)
-        # Issue #618: a str/None/list/etc. used to pass straight through and
-        # fail later with a raw AttributeError.
-        require_lcm_object(obj_or_hvo, "an LCM")
-        return obj_or_hvo
+        return resolve(obj_or_key, expected, _ProjectObjects(self.project),
+                       allow_none)
 
     def _IndexInSequence(self, members, item):
         """Index of ``item`` in an owning sequence by HVO, or -1.
@@ -1798,7 +1754,7 @@ class BaseOperations:
         without an ``Hvo`` (a bare int included) is "not found", so callers
         keep raising ``ValueError`` for it as they did before Members.
         """
-        if getattr(self._UnwrapLcm(item), "Hvo", None) is None:
+        if getattr(unwrap(item), "Hvo", None) is None:
             return -1
         return members.index_of(item)
 
@@ -1836,7 +1792,7 @@ class BaseOperations:
                 f"{property_name!r} is not an owning or reference collection "
                 f"(expected a name ending in one of {COLLECTION_KINDS})."
             )
-        owner = self._GetObject(owner_or_hvo)
+        owner = self._Resolve(owner_or_hvo, "CmObject")
         return Members(getattr(owner, property_name), kind=kind,
                        name=property_name)
 
@@ -1863,8 +1819,8 @@ class BaseOperations:
         Returns:
             The owner cast to its concrete interface (e.g. ILexEntry,
             ICmAnthroItem, IDsConstChart, IRnGenericRec). Returns the raw
-            owner unchanged if cast_to_concrete() does not recognise its
-            ClassName, or None if obj has no .Owner.
+            owner unchanged if its ClassName has no interface, or None if
+            obj (or a wrapper around it) has no .Owner.
 
         Notes:
             - Use the return value to access typed properties like
@@ -1872,13 +1828,7 @@ class BaseOperations:
             - Caller still owns existence checks (e.g. whether the owner
               actually has the expected collection for that path).
         """
-        if obj is None or not hasattr(obj, "Owner"):
-            return None
-        owner = obj.Owner
-        if owner is None:
-            return None
-        from .lcm_casting import cast_to_concrete
-        return cast_to_concrete(owner)
+        return typed_owner(obj)
 
     def _GetTypedElements(self, collection):
         """
@@ -1919,8 +1869,7 @@ class BaseOperations:
         See Also:
             _GetTypedOwner, flexicon.code.lcm_casting.cast_all
         """
-        from .lcm_casting import cast_all
-        return cast_all(collection)
+        return typed_elements(collection)
 
     def _ResolveFeatureStrucOwner(self, owner, slot=None):
         """
@@ -3225,8 +3174,8 @@ class BaseOperations:
         See Also:
             MoveBefore, MoveAfter, Swap
         """
-        item1 = self._UnwrapLcm(item1)
-        item2 = self._UnwrapLcm(item2)
+        item1 = unwrap(item1)
+        item2 = unwrap(item2)
 
         # Verify items have Owner property
         if not hasattr(item1, "Owner") or not hasattr(item2, "Owner"):
@@ -3249,7 +3198,7 @@ class BaseOperations:
         # Get the parent object
         # Note: item1.Owner returns ICmObject, which doesn't expose properties like SensesOS
         # We need to use reflection to access properties
-        parent = self._GetObject(item1.Owner.Hvo)
+        parent = self._Resolve(item1.Owner.Hvo, "CmObject")
 
         # Use reflection to find the sequence property that contains both items
         # Iterate through all properties ending in 'OS' (Owning Sequence)
@@ -3500,25 +3449,6 @@ class BaseOperations:
                     "identity. The requested GUID was NOT preserved.",
                     kind or type(factory).__name__, guid, type(exc).__name__, exc)
                 return factory.Create()
-
-    @staticmethod
-    def _UnwrapLcmObject(obj):
-        """
-        Peel LCMObjectWrapper-style wrappers before pythonnet interface casts.
-
-        Plain LCM objects pass through unchanged. Shared resolvers call this
-        so items from wrapper-returning ``GetAll()`` round-trip back into
-        Operations methods (issue #449).
-        """
-        if obj is None:
-            return obj
-        if hasattr(obj, "lcm_object"):
-            return obj.lcm_object
-        if hasattr(obj, "_obj") and not hasattr(obj, "Hvo"):
-            return obj._obj
-        if hasattr(obj, "_obj") and hasattr(obj._obj, "Hvo"):
-            return obj._obj
-        return obj
 
     def _ValidateParam(self, param: Any, param_name: str = "parameter") -> None:
         """

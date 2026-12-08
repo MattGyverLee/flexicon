@@ -45,6 +45,7 @@ from .affix_slot import AffixSlot
 # Catalog (GOLDEtic) parsing helpers
 from ..Shared.catalog import parse_etic_catalog
 from ..Shared.catalog_backed import CatalogBackedMixin
+from ..Shared.object_resolution import unwrap
 
 
 class POSOperations(BaseOperations, CatalogBackedMixin):
@@ -1070,7 +1071,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
             obj = self.project.Object(stem_name_or_hvo)
         else:
             require_lcm_object(stem_name_or_hvo, "IMoStemName")
-            obj = self._UnwrapLcmObject(stem_name_or_hvo)
+            obj = unwrap(stem_name_or_hvo)
 
         return cast_to_concrete(obj)
 
@@ -1729,7 +1730,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
             obj = self.project.Object(pos_or_hvo)
         else:
             require_lcm_object(pos_or_hvo, "IPartOfSpeech")
-            obj = self._UnwrapLcmObject(pos_or_hvo)
+            obj = unwrap(pos_or_hvo)
 
         if getattr(obj, "ClassName", None) == "PartOfSpeech":
             return IPartOfSpeech(obj)
@@ -1764,7 +1765,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         if isinstance(slot_or_hvo, int):
             obj = self.project.Object(slot_or_hvo)
         else:
-            obj = self._UnwrapLcmObject(slot_or_hvo)
+            obj = unwrap(slot_or_hvo)
 
         try:
             return IMoInflAffixSlot(obj)

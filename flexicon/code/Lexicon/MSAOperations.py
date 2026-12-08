@@ -78,6 +78,7 @@ from ..Shared.feature_struc_utils import c4_to_feat_struc_spec
 # (issue #573): project.Object(hvo) returns a bare ICmObject; InflectionClassRA
 # membership checks and the ClassName gate need the MoInflClass view.
 from ..lcm_casting import cast_to_concrete
+from ..Shared.object_resolution import unwrap
 
 
 # --- Structured result for RemoveOrphaned (issue #206) ----------------------
@@ -901,7 +902,7 @@ class MSAOperations(BaseOperations):
         if isinstance(infl_class_or_hvo_or_None, (int, str)):
             obj = self.project.Object(infl_class_or_hvo_or_None)
         else:
-            obj = self._UnwrapLcm(infl_class_or_hvo_or_None)
+            obj = unwrap(infl_class_or_hvo_or_None)
         obj = cast_to_concrete(obj)
         if getattr(obj, "ClassName", None) != "MoInflClass":
             raise FP_ParameterError(
@@ -1057,7 +1058,7 @@ class MSAOperations(BaseOperations):
             FP_ParameterError: If the resolved object is not a
             ``CmPossibility``.
         """
-        obj = self._UnwrapLcm(feature_or_hvo)
+        obj = unwrap(feature_or_hvo)
         if isinstance(obj, (int, str)):
             obj = self.project.Object(obj)
         try:
@@ -1724,7 +1725,7 @@ class MSAOperations(BaseOperations):
               field).
         """
         self._EnsureWriteEnabled()
-        msa = self._UnwrapLcm(msa)
+        msa = unwrap(msa)
         self._ValidateParam(msa, "msa")
 
         _VALID_KINDS = {"infl", "deriv", "unclassified"}
@@ -2441,7 +2442,7 @@ class MSAOperations(BaseOperations):
             dispatching callers above treat an unrecognised ClassName as
             a no-op, never a cast attempt.
         """
-        msa_or_hvo = self._UnwrapLcm(msa_or_hvo)
+        msa_or_hvo = unwrap(msa_or_hvo)
         if isinstance(msa_or_hvo, (int, str)):
             obj = self.project.Object(msa_or_hvo)
         else:

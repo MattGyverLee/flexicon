@@ -188,7 +188,13 @@ def test_resolve_rejects_a_wrong_type_given_by_hvo():
 
 def test_resolve_rejects_a_class_with_no_interface():
     with pytest.raises(FP_ParameterError):
-        _resolve(FakeObj("NoSuchClass", 1), "CmObject")
+        _resolve(FakeObj("NoSuchClass", 1), "LexEntry")
+
+
+def test_every_lcm_class_is_a_cmobject():
+    unknown = FakeObj("NoSuchClass", 1)
+    assert _resolve(unknown, "CmObject") is unknown
+    assert _resolve(SENSE, "CmObject").obj is SENSE
 
 
 # ---- resolve: errors ----------------------------------------------------

@@ -548,11 +548,13 @@ class TestGetComplexFormsNotSubentries:
         # Two complex-form back-refs: one subentry (owner in PrimaryLexemesRS),
         # one genuine complex form (owner absent from PrimaryLexemesRS).
         subentry_ref = Mock()
+        subentry_ref.ClassName = "LexEntryRef"
         primary_item = Mock()
         primary_item.Hvo = 100  # matches owner_entry.Hvo
         subentry_ref.PrimaryLexemesRS = _ReferenceSequence([primary_item])
 
         complex_ref = Mock()
+        complex_ref.ClassName = "LexEntryRef"
         other_item = Mock()
         other_item.Hvo = 999
         complex_ref.PrimaryLexemesRS = _ReferenceSequence([other_item])

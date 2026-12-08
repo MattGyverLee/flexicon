@@ -71,6 +71,7 @@ from ..Shared.string_utils import best_analysis_text, normalize_match_key, norma
 # Catalog (eticGlossList) parsing helpers
 from ..Shared.catalog import parse_etic_gloss_list
 from ..Shared.catalog_backed import CatalogBackedMixin
+from ..Shared.object_resolution import unwrap
 
 logger = logging.getLogger(__name__)
 
@@ -1277,7 +1278,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
                     f"IFsFeatStruc or a feature-structure owner; got "
                     f"{type(fs_or_spec).__name__}."
                 )
-            obj = self._GetObject(fs_or_spec)
+            obj = self._Resolve(fs_or_spec, "CmObject")
             if not hasattr(obj, "ClassName"):
                 raise FP_ParameterError(
                     f"DescribeFeatStruc: expected a spec dict, an "
@@ -2251,7 +2252,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         """
         if isinstance(pos_or_hvo, int):
             return cast_to_concrete(self.project.Object(pos_or_hvo))
-        return cast_to_concrete(require_lcm_object(self._UnwrapLcmObject(pos_or_hvo), "IPartOfSpeech"))
+        return cast_to_concrete(require_lcm_object(unwrap(pos_or_hvo), "IPartOfSpeech"))
 
     def __CastFeatureDefn(self, raw):
         """

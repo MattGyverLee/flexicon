@@ -57,559 +57,22 @@ Usage::
             print(f"Part of Speech: {pos.Name.BestAnalysisAlternative.Text}")
 
 Supported Types:
-    - MSA types: MoStemMsa, MoDerivAffMsa, MoInflAffMsa, MoUnclassifiedAffixMsa
-    - Allomorph types: MoStemAllomorph, MoAffixAllomorph
-    - Phonological rule types: PhRegularRule, PhMetathesisRule
-    - Phonological context types: PhSimpleContextSeg, PhSimpleContextNC,
-      PhSimpleContextBdry, PhSequenceContext, PhIterationContext,
-      PhSegRuleRHS
-    - Compound rule types: MoEndoCompound, MoExoCompound
-    - Morphosyntactic prohibition types: MoAdhocProhibGr, MoAdhocProhibMorph, MoAdhocProhibAllomorph
-    - Owner / container types (used by .Owner casting paths in Lexicon,
-      Notebook, and Discourse operations): LexEntry, LexSense, RnGenericRec,
-      CmPossibility, CmAnthroItem, DsConstChart, Text, StText, StTxtPara
-    - Entry-ref type: LexEntryRef (ILexEntry.EntryRefsOS elements; needed
-      to reach ComplexEntryTypesRS / ComponentLexemesRS / PrimaryLexemesRS
-      / VariantEntryTypesRS on a base-typed or HVO-resolved entry_ref)
+    Every LCM class. The concrete interface is derived from the class name
+    (``"I" + ClassName`` in ``SIL.LCModel``) by
+    ``flexicon.code.Shared.object_resolution``, so no class needs to be
+    registered by hand (decision record
+    docs/decisions/02-typed-object-resolution.md).
 
 Note:
-    The interface cache is lazy-loaded on first use to avoid import issues
-    at module load time. This is important because SIL.LCModel may not be
-    available until after FLExInit has run.
+    ``SIL.LCModel`` is imported lazily, on the first lookup, so importing
+    this module (or flexicon) needs no FieldWorks install.
 """
 
 import logging
 
+from .Shared.object_resolution import concrete, interface_for, typed_elements
+
 logger = logging.getLogger(__name__)
-
-# Interface cache - populated on first use
-_interface_cache = {}
-_interfaces_loaded = False
-
-
-def _ensure_interfaces() -> None:
-    """
-    Load and cache LCM interface types from SIL.LCModel.
-
-    This function is called automatically on first use of cast_to_concrete().
-    It populates the _interface_cache dictionary mapping ClassName strings
-    to their corresponding interface types.
-
-    The lazy loading pattern avoids import issues that can occur if
-    SIL.LCModel is imported before FLExInit has configured the CLR.
-
-    Returns:
-        None
-
-    Side Effects:
-        Populates _interface_cache with ClassName -> Interface mappings.
-        Sets _interfaces_loaded to True.
-
-    Raises:
-        ImportError: If SIL.LCModel cannot be imported. This typically means
-            FLExInit has not been run, or the FieldWorks DLLs are not available.
-    """
-    global _interface_cache, _interfaces_loaded
-
-    if _interfaces_loaded:
-        return
-
-    from SIL.LCModel import (
-        # MSA (MorphoSyntaxAnalysis) interfaces
-        IMoStemMsa,
-        IMoDerivAffMsa,
-        IMoInflAffMsa,
-        IMoUnclassifiedAffixMsa,
-        # Allomorph interfaces
-        IMoStemAllomorph,
-        IMoAffixAllomorph,
-        IMoAffixForm,
-    )
-
-    # Phonological rule interfaces - try to import, but don't fail if unavailable
-    # LCM defines exactly two concrete subclasses of PhSegmentRule:
-    #   - PhRegularRule: Standard phonological rules (most common)
-    #   - PhMetathesisRule: Metathesis rules (swapping segments)
-    # There is no PhReduplicationRule class or IPhReduplicationRule interface
-    # in this LCM (issue #326, T1 live reflection).
-    try:
-        from SIL.LCModel import (
-            IPhRegularRule,
-            IPhMetathesisRule,
-            IPhSimpleContextSeg,
-            IPhSimpleContextNC,
-            IPhSegRuleRHS,
-        )
-    except ImportError:
-        IPhRegularRule = IPhMetathesisRule = None
-        IPhSimpleContextSeg = IPhSimpleContextNC = IPhSegRuleRHS = None
-
-    # Phonological context interfaces (issue #572, US1). Without these,
-    # cast_to_concrete() returns PhSimpleContextBdry / PhSequenceContext /
-    # PhIterationContext objects unchanged (still narrowed to IPhPhonContext
-    # or IPhContextOrVar), so every concrete-only member reads as absent --
-    # the exact C10 narrowing trap. All three verified present by live
-    # reflection (specs/572-phonological-rule-readers/evidence/
-    # live-surface-probe.json). There are no IPhComplexContextSeg /
-    # IPhComplexContextNC interfaces in this LCM, so complex contexts keep
-    # the base view.
-    try:
-        from SIL.LCModel import (
-            IPhSimpleContextBdry,
-            IPhSequenceContext,
-            IPhIterationContext,
-        )
-    except ImportError:
-        IPhSimpleContextBdry = IPhSequenceContext = IPhIterationContext = None
-
-    # Compound rule interfaces - try to import, but don't fail if unavailable
-    # These are the two main compound rule types:
-    # - MoEndoCompound: Head is internal to the compound
-    # - MoExoCompound: Head is external to the compound
-    try:
-        from SIL.LCModel import (
-            IMoEndoCompound,
-            IMoExoCompound,
-        )
-    except ImportError:
-        IMoEndoCompound = IMoExoCompound = None
-
-    # Morphosyntactic prohibition interfaces - LCM names diverge from the
-    # POS-flavored shorthand flexicon historically used:
-    #   - MoAdhocProhibGr   : Grammatical feature prohibitions       (class 110)
-    #   - MoMorphAdhocProhib: Morpheme co-occurrence prohibitions    (class 102)
-    #   - MoAlloAdhocProhib : Allomorph co-occurrence prohibitions   (class 101)
-    # Earlier versions of this module spelled the latter two as
-    # IMoAdhocProhibMorph / IMoAdhocProhibAllomorph -- which never existed in
-    # LCM -- so the imports always failed and the cache silently went to None.
-    # Use the real LCM names and expose them under both keys so existing
-    # cache callers keep working.
-    try:
-        from SIL.LCModel import (
-            IMoAdhocProhibGr,
-            IMoMorphAdhocProhib,
-            IMoAlloAdhocProhib,
-        )
-        IMoAdhocProhibMorph = IMoMorphAdhocProhib
-        IMoAdhocProhibAllomorph = IMoAlloAdhocProhib
-    except ImportError:
-        IMoAdhocProhibGr = IMoMorphAdhocProhib = IMoAlloAdhocProhib = None
-        IMoAdhocProhibMorph = IMoAdhocProhibAllomorph = None
-
-    # Affix template interface - try to import, but don't fail if unavailable
-    # - MoInflAffixTemplate: Inflectional affix template patterns
-    try:
-        from SIL.LCModel import (
-            IMoInflAffixTemplate,
-        )
-    except ImportError:
-        IMoInflAffixTemplate = None
-
-    # Owner / container interfaces - the typed parents that own the
-    # objects manipulated by Lexicon, Notebook, and Discourse operations.
-    # These are needed because `.Owner` on an owned object returns the
-    # base ICmObject interface, which does not expose typed collection
-    # properties (AlternateFormsOS, EtymologyOS, EntryRefsOS, AnnotationsOC,
-    # SubPossibilitiesOS, RowsOS, ...). cast_to_concrete() routes through
-    # ClassName -> concrete interface so callers can reach those typed
-    # collections without doing the cast themselves.
-    try:
-        from SIL.LCModel import (
-            ILexEntry,
-            ILexSense,
-            ILexRefType,
-            IRnGenericRec,
-            ICmPossibility,
-            ICmAnthroItem,
-            IDsConstChart,
-            IDsDiscourseData,
-            IText,
-            IStText,
-            IStTxtPara,
-            IWfiAnalysis,
-            ILangProject,
-        )
-    except ImportError:
-        ILexEntry = ILexSense = ILexRefType = IRnGenericRec = None
-        ICmPossibility = ICmAnthroItem = None
-        IDsConstChart = IDsDiscourseData = None
-        IText = IStText = IStTxtPara = None
-        IWfiAnalysis = None
-        ILangProject = None
-
-    # ILexEntryRef - the complex-form/variant entry-ref type owned by
-    # ILexEntry.EntryRefsOS. Confirmed present in
-    # tests/contract/snapshots/expected_contract.json. Registered
-    # because elements read off EntryRefsOS directly happen to already
-    # come back concrete-typed, but any HVO-resolved or otherwise
-    # round-tripped entry_ref arrives as bare ICmObject, on which
-    # ComplexEntryTypesRS / ComponentLexemesRS / PrimaryLexemesRS /
-    # VariantEntryTypesRS are unreachable without this cast (issue #280).
-    try:
-        from SIL.LCModel import ILexEntryRef
-    except ImportError:
-        ILexEntryRef = None
-
-    # Interlinear bundle/wordform + inflection-class interfaces
-    # (issue #333). project.Object(hvo) returns a bare, gate-limited
-    # ICmObject; cast_to_concrete() can only recover the derived surface
-    # (MsaRA, MorphBundlesOS, ...) when the ClassName is registered in
-    # _interface_cache. WfiAnalysis was already registered below, but
-    # WfiMorphBundle / WfiWordform / MoInflClass were missing -- so a
-    # resolver-side cast_to_concrete() call returned the object unchanged
-    # (total-function miss) and the AttributeError survived the "fix".
-    # All three names are already in the LCM contract baseline
-    # (tests/contract/snapshots/expected_contract.json), so this import
-    # adds no new type dependency.
-    try:
-        from SIL.LCModel import (
-            IWfiMorphBundle,
-            IWfiWordform,
-            IMoInflClass,
-        )
-    except ImportError:
-        IWfiMorphBundle = IWfiWordform = IMoInflClass = None
-
-    # Feature-structure owner interfaces (phonology) - spec
-    # feature-structure-sync-gap, decision D3. IPhNCFeatures and
-    # IPhPhoneme both declare FeaturesOA directly; IPhNCSegments does
-    # not (it uses SegmentsRC instead) but is imported alongside them
-    # because all three are queried through the same PhNC/Phoneme
-    # ClassName-discrimination path.
-    try:
-        from SIL.LCModel import (
-            IPhNCFeatures,
-            IPhNCSegments,
-            IPhPhoneme,
-        )
-    except ImportError:
-        IPhNCFeatures = IPhNCSegments = IPhPhoneme = None
-
-    # Part-of-speech interface - confirmed real and already imported
-    # unconditionally elsewhere in this repo (e.g. POSOperations.py),
-    # so failure here would indicate a genuine environment problem, not
-    # an absent/renamed type. Kept in its own guarded block regardless,
-    # per this module's established per-interface isolation convention.
-    try:
-        from SIL.LCModel import IPartOfSpeech
-    except ImportError:
-        IPartOfSpeech = None
-
-    # IPosFeatures - CONFIRMED ABSENT from this LCM version by live
-    # introspection (2026-09-07, via `pytest tests/contract/
-    # test_lcm_contract.py::TestLiveContractVerification -m requires_liblcm`,
-    # `liblcm_snapshot["missing_types"] == ["IPosFeatures"]`). Only a
-    # descriptive comment at InflectionFeatureOperations.py:486
-    # ("IPosFeatures.FeaturesOA") ever referenced this name; no snapshot,
-    # probe, or existing import confirms it. This is a hardcoded None with
-    # NO `from SIL.LCModel import IPosFeatures` attempt -- a real import
-    # statement would (a) always raise ImportError on every environment,
-    # and (b) get picked up by tests/contract/test_lcm_contract.py's
-    # static AST extractor as an "expected" type, permanently failing
-    # TestLiveContractVerification.test_all_types_found. The D3 registry
-    # slot is kept (see the registration block below) so a future
-    # LCM version that does add this class only needs this line changed.
-    IPosFeatures = None
-
-    # Feature-structure interfaces themselves (IFsFeatStruc and its
-    # nested members). IFsComplexFeature, IFsFeatStruc, and
-    # IFsClosedValue are already imported unconditionally elsewhere
-    # (InflectionFeatureOperations.py); IFsComplexValue is confirmed by
-    # the live probe (evidence/live-cycle1-probe.md item "Create(Guid)")
-    # even though it is absent from tests/contract/snapshots/
-    # liblcm_baseline.json (a documented P2 snapshot gap, spec section 7).
-    try:
-        from SIL.LCModel import (
-            IFsComplexFeature,
-            IFsFeatStruc,
-            IFsComplexValue,
-            IFsClosedValue,
-        )
-    except ImportError:
-        IFsComplexFeature = IFsFeatStruc = IFsComplexValue = IFsClosedValue = None
-
-    _interface_cache = {
-        # MSA types - used for grammatical category assignment
-        "MoStemMsa": IMoStemMsa,
-        "MoDerivAffMsa": IMoDerivAffMsa,
-        "MoInflAffMsa": IMoInflAffMsa,
-        "MoUnclassifiedAffixMsa": IMoUnclassifiedAffixMsa,
-        # Allomorph types - used for morpheme form variants
-        "MoStemAllomorph": IMoStemAllomorph,
-        "MoAffixAllomorph": IMoAffixAllomorph,
-        "MoAffixForm": IMoAffixForm,
-    }
-
-    # Add phonological rule types if imports succeeded
-    # The 2 concrete subclasses of PhSegmentRule in this LCM:
-    if IPhRegularRule is not None:
-        _interface_cache["PhRegularRule"] = IPhRegularRule
-    if IPhMetathesisRule is not None:
-        _interface_cache["PhMetathesisRule"] = IPhMetathesisRule
-
-    # Context and RHS types used within rules:
-    if IPhSimpleContextSeg is not None:
-        _interface_cache["PhSimpleContextSeg"] = IPhSimpleContextSeg
-    if IPhSimpleContextNC is not None:
-        _interface_cache["PhSimpleContextNC"] = IPhSimpleContextNC
-    if IPhSimpleContextBdry is not None:
-        _interface_cache["PhSimpleContextBdry"] = IPhSimpleContextBdry
-    if IPhSequenceContext is not None:
-        _interface_cache["PhSequenceContext"] = IPhSequenceContext
-    if IPhIterationContext is not None:
-        _interface_cache["PhIterationContext"] = IPhIterationContext
-    if IPhSegRuleRHS is not None:
-        _interface_cache["PhSegRuleRHS"] = IPhSegRuleRHS
-
-    # Add compound rule types if imports succeeded
-    # The 2 main compound rule types in FLEx morphology:
-    if IMoEndoCompound is not None:
-        _interface_cache["MoEndoCompound"] = IMoEndoCompound
-    if IMoExoCompound is not None:
-        _interface_cache["MoExoCompound"] = IMoExoCompound
-
-    # Add morphosyntactic prohibition types if imports succeeded
-    # The 3 main ad hoc prohibition types in FLEx morphology:
-    if IMoAdhocProhibGr is not None:
-        _interface_cache["MoAdhocProhibGr"] = IMoAdhocProhibGr
-    if IMoAdhocProhibMorph is not None:
-        _interface_cache["MoAdhocProhibMorph"] = IMoAdhocProhibMorph
-    if IMoAdhocProhibAllomorph is not None:
-        _interface_cache["MoAdhocProhibAllomorph"] = IMoAdhocProhibAllomorph
-
-    # Add affix template type if import succeeded
-    if IMoInflAffixTemplate is not None:
-        _interface_cache["MoInflAffixTemplate"] = IMoInflAffixTemplate
-
-    # Add owner / container types if imports succeeded. Used by .Owner
-    # casting paths in Lexicon, Notebook, and Discourse operations.
-    if ILexEntry is not None:
-        _interface_cache["LexEntry"] = ILexEntry
-    if ILexSense is not None:
-        _interface_cache["LexSense"] = ILexSense
-    if ILexRefType is not None:
-        _interface_cache["LexRefType"] = ILexRefType
-    if ILexEntryRef is not None:
-        _interface_cache["LexEntryRef"] = ILexEntryRef
-    if IRnGenericRec is not None:
-        _interface_cache["RnGenericRec"] = IRnGenericRec
-    if ICmPossibility is not None:
-        _interface_cache["CmPossibility"] = ICmPossibility
-    if ICmAnthroItem is not None:
-        _interface_cache["CmAnthroItem"] = ICmAnthroItem
-    if IDsConstChart is not None:
-        _interface_cache["DsConstChart"] = IDsConstChart
-    if IDsDiscourseData is not None:
-        # DsDiscourseData is the project-level owner of ChartsOC. Without
-        # this mapping _GetTypedOwner() returned it unchanged (a bare
-        # ICmObject), silently no-opping DiscourseOperations.Delete/Duplicate's
-        # `hasattr(parent, "ChartsOC")` checks -- same failure shape as the
-        # LangProject/AnnotationsOC mapping just below.
-        _interface_cache["DsDiscourseData"] = IDsDiscourseData
-    if IText is not None:
-        _interface_cache["Text"] = IText
-    if IStText is not None:
-        _interface_cache["StText"] = IStText
-    if IStTxtPara is not None:
-        _interface_cache["StTxtPara"] = IStTxtPara
-    if IWfiAnalysis is not None:
-        _interface_cache["WfiAnalysis"] = IWfiAnalysis
-    if IWfiMorphBundle is not None:
-        _interface_cache["WfiMorphBundle"] = IWfiMorphBundle
-    if IWfiWordform is not None:
-        _interface_cache["WfiWordform"] = IWfiWordform
-    if IMoInflClass is not None:
-        _interface_cache["MoInflClass"] = IMoInflClass
-    if ILangProject is not None:
-        # LangProject is the sole owner of AnnotationsOC in this LCM
-        # version -- no domain object (ILexEntry, ILexSense, IText, ...)
-        # exposes AnnotationsOC itself. Notes/annotations reference their
-        # subject via BeginObjectRA rather than being owned by it, so
-        # note.Owner resolves to the project root; without this mapping
-        # _GetTypedOwner() returned it unchanged (a bare ICmObject),
-        # silently no-opping NoteOperations.Delete/Duplicate's
-        # `hasattr(parent, "AnnotationsOC")` checks.
-        _interface_cache["LangProject"] = ILangProject
-
-    # Feature-structure owner types (spec feature-structure-sync-gap,
-    # decision D3; issues #251/#252/#256, and the #133 completion at
-    # InflectionFeatureOperations.py:492-493). `IFsFeatStruc` is owned
-    # under a DIFFERENTLY NAMED atomic property on almost every owner
-    # (MsFeaturesOA, InflFeatsOA, From/ToMsFeaturesOA, DefaultFeaturesOA,
-    # InherFeatValOA, MsEnvFeaturesOA, FeaturesOA) and this cache had NO
-    # entry at all for any feature-structure owner except the four
-    # MSA/allomorph classes already registered above
-    # (MoStemMsa/MoInflAffMsa/MoDerivAffMsa/MoAffixAllomorph).
-    # `_GetTypedOwner()` (BaseOperations.py:1564) therefore returned
-    # these owners unchanged as a bare ICmObject, which is why the #133
-    # fix's `hasattr(parent, "FeaturesOA")` guard at
-    # InflectionFeatureOperations.py:493 silently did nothing for
-    # exactly the owner types its own comment at :485-486 names
-    # (IPosFeatures.FeaturesOA, IFsComplexFeature.FeaturesOA) -- and the
-    # same reasoning applies to IPhNCFeatures/IPhPhoneme/IPartOfSpeech.
-    # Registering them here is the prerequisite for the shared
-    # owner-property resolver (T2) and does not by itself resolve the
-    # #251/#252/#256 family -- see this task's cycle2 report for the
-    # caller-by-caller behavioural delta this addition causes.
-    # FsFeatStruc/FsComplexValue/FsClosedValue are needed the other
-    # direction: once a feature structure (or one of its FeatureSpecsOC
-    # members / a nested ValueOA) is reached via an HVO/GUID or a
-    # `.Owner` walk, it too arrives as a bare ICmObject and must be cast
-    # to expose FeatureSpecsOC / ValueOA / FeatureRA-ValueRA.
-    # PhNCSegments has NO FeaturesOA (it uses SegmentsRC instead) and is
-    # inert for this feature; it is registered here only to unblock
-    # spec 233-basetype-cast-sweep's SegmentsRC cast sweep, which shares
-    # this same cache.
-    if IPhNCFeatures is not None:
-        _interface_cache["PhNCFeatures"] = IPhNCFeatures
-    if IPhNCSegments is not None:
-        _interface_cache["PhNCSegments"] = IPhNCSegments
-    if IPhPhoneme is not None:
-        _interface_cache["PhPhoneme"] = IPhPhoneme
-    if IPartOfSpeech is not None:
-        _interface_cache["PartOfSpeech"] = IPartOfSpeech
-    if IPosFeatures is not None:
-        _interface_cache["PosFeatures"] = IPosFeatures
-    if IFsComplexFeature is not None:
-        _interface_cache["FsComplexFeature"] = IFsComplexFeature
-    if IFsFeatStruc is not None:
-        _interface_cache["FsFeatStruc"] = IFsFeatStruc
-    if IFsComplexValue is not None:
-        _interface_cache["FsComplexValue"] = IFsComplexValue
-    if IFsClosedValue is not None:
-        _interface_cache["FsClosedValue"] = IFsClosedValue
-
-    # Possibility subtypes and discourse cell-part subtypes (issue #270).
-    #
-    # These are the element types of collections whose DECLARED element
-    # type is a base interface, so pythonnet hands the elements back as
-    # that base and every subtype-only property is invisible:
-    #
-    #   ICmPossibilityList.PossibilitiesOS  -> ICmPossibility  (55 props)
-    #   ICmPossibility.SubPossibilitiesOS   -> ICmPossibility
-    #   IConstChartRow.CellsOS              -> IConstituentChartCellPart
-    #
-    # The possibility subtypes registered here really do add surface over
-    # ICmPossibility (per tests/contract/snapshots/liblcm_baseline.json:
-    # IPartOfSpeech 74 props, ICmPerson 64, IMoMorphType 64,
-    # ICmAnnotationDefn 67, ICmSemanticDomain 60, ILexEntryType 57,
-    # ICmLocation 56), so a getter over a generic possibility list has to
-    # cast or those properties are unreachable. The four cell-part
-    # subtypes are what makes an `isinstance(cell, IConstChartTag)` filter
-    # over CellsOS work at all -- uncast it matches nothing and the filter
-    # silently yields an empty list.
-    #
-    # IPartOfSpeech / ICmAnthroItem / ICmPossibility are already registered
-    # above. The four types below were deferred in #270 until the contract
-    # baseline covered their imports (#279).
-    try:
-        from SIL.LCModel import (
-            ICmSemanticDomain,
-            ICmLocation,
-            ICmPerson,
-            IMoMorphType,
-            ICmAnnotationDefn,
-            ILexEntryType,
-            ILexEntryInflType,
-            ICmCustomItem,
-            IChkTerm,
-            IConstituentChartCellPart,
-            IConstChartRow,
-            IConstChartTag,
-            IConstChartWordGroup,
-            IConstChartMovedTextMarker,
-            IConstChartClauseMarker,
-        )
-    except ImportError:
-        ICmSemanticDomain = ICmLocation = ICmPerson = None
-        IMoMorphType = ICmAnnotationDefn = ILexEntryType = None
-        ILexEntryInflType = ICmCustomItem = IChkTerm = None
-        IConstituentChartCellPart = None
-        IConstChartRow = IConstChartTag = IConstChartWordGroup = None
-        IConstChartMovedTextMarker = IConstChartClauseMarker = None
-
-    for _class_name, _iface in (
-        ("CmSemanticDomain", ICmSemanticDomain),
-        ("CmLocation", ICmLocation),
-        ("CmPerson", ICmPerson),
-        ("MoMorphType", IMoMorphType),
-        ("CmAnnotationDefn", ICmAnnotationDefn),
-        ("LexEntryType", ILexEntryType),
-        ("LexEntryInflType", ILexEntryInflType),
-        ("CmCustomItem", ICmCustomItem),
-        ("ChkTerm", IChkTerm),
-        ("ConstituentChartCellPart", IConstituentChartCellPart),
-        ("ConstChartRow", IConstChartRow),
-        ("ConstChartTag", IConstChartTag),
-        ("ConstChartWordGroup", IConstChartWordGroup),
-        ("ConstChartMovedTextMarker", IConstChartMovedTextMarker),
-        ("ConstChartClauseMarker", IConstChartClauseMarker),
-    ):
-        if _iface is not None:
-            _interface_cache[_class_name] = _iface
-
-    # HVO-resolver targets (4.10.0 release gate). The #455-#508 resolver
-    # fixes route `project.Object(hvo)` through cast_to_concrete(), but
-    # these ClassNames were never registered, so the cast was a total-
-    # function miss and every resolver below still returned a bare
-    # ICmObject -- caught only by the live HVO gates. The set was taken
-    # empirically from cache misses logged across the full live suite,
-    # plus a static sweep of every cast_to_concrete(self.project.Object())
-    # resolver's documented return interface.
-    try:
-        from SIL.LCModel import (
-            ICmPossibilityList,
-            ICmBaseAnnotation,
-            ICmMedia,
-            IFsClosedFeature,
-            IFsFeatureSystem,
-            ILexExampleSentence,
-            ILexPronunciation,
-            ILexReference,
-            ILexEtymology,
-            IPhCode,
-            IPhFeatureConstraint,
-            IRnResearchNbk,
-            IScrBook,
-            IScrSection,
-            IScrTxtPara,
-            IScrScriptureNote,
-            ISegment,
-        )
-    except ImportError:
-        ICmPossibilityList = ICmBaseAnnotation = ICmMedia = None
-        IFsClosedFeature = IFsFeatureSystem = None
-        ILexExampleSentence = ILexPronunciation = ILexReference = None
-        ILexEtymology = IPhCode = IPhFeatureConstraint = None
-        IRnResearchNbk = None
-        IScrBook = IScrSection = IScrTxtPara = IScrScriptureNote = None
-        ISegment = None
-
-    for _class_name, _iface in (
-        ("CmPossibilityList", ICmPossibilityList),
-        ("CmBaseAnnotation", ICmBaseAnnotation),
-        # issue #836: project.Object(hvo) on CmMedia must expose MediaFileRA / Label
-        ("CmMedia", ICmMedia),
-        ("FsClosedFeature", IFsClosedFeature),
-        ("FsFeatureSystem", IFsFeatureSystem),
-        ("LexExampleSentence", ILexExampleSentence),
-        ("LexPronunciation", ILexPronunciation),
-        ("LexReference", ILexReference),
-        ("LexEtymology", ILexEtymology),
-        ("PhCode", IPhCode),
-        ("PhFeatureConstraint", IPhFeatureConstraint),
-        ("RnResearchNbk", IRnResearchNbk),
-        ("ScrBook", IScrBook),
-        ("ScrSection", IScrSection),
-        ("ScrTxtPara", IScrTxtPara),
-        ("ScrScriptureNote", IScrScriptureNote),
-        ("Segment", ISegment),
-    ):
-        if _iface is not None:
-            _interface_cache[_class_name] = _iface
-
-    _interfaces_loaded = True
-
 
 def cast_to_concrete(obj):
     """
@@ -695,43 +158,15 @@ def cast_to_concrete(obj):
                 infl_classes = concrete_allo.InflectionClasses
 
     Notes:
-        - Returns the original object if ClassName is not in the mapping
+        - Returns the original object if ClassName has no interface
         - Returns the original object if it has no ClassName attribute at all
         - Returns the original object if casting fails for any reason
-        - Thread-safe for the interface loading (uses lazy initialization)
-        - The interface cache is loaded on first call, which is also the
-          first point at which SIL.LCModel is imported -- importing this
-          module (or ``flexicon`` itself) needs no FieldWorks install
+        - The interface is derived from ``ClassName``
+          (``Shared.object_resolution``); SIL.LCModel is imported on the
+          first lookup, so importing this module (or ``flexicon``
+          itself) needs no FieldWorks install
     """
-    _ensure_interfaces()
-
-    # Get the class name from the object
-    if not hasattr(obj, "ClassName"):
-        return obj
-
-    class_name = obj.ClassName
-
-    # Look up the interface type
-    interface_type = _interface_cache.get(class_name)
-    if interface_type is None:
-        logger.debug(
-            "cast_to_concrete: ClassName %r is not in the interface cache; "
-            "returning object unchanged (issue #281 / #279)",
-            class_name,
-        )
-        return obj
-
-    # Cast to the concrete interface
-    try:
-        return interface_type(obj)
-    except Exception:
-        logger.debug(
-            "cast_to_concrete: cast to %r failed for ClassName %r; "
-            "returning object unchanged",
-            interface_type,
-            class_name,
-        )
-        return obj
+    return concrete(obj)
 
 
 def cast_all(collection):
@@ -772,9 +207,7 @@ def cast_all(collection):
           `EnumerableWrapper.__contains__`/`==` callers that pass in an
           uncast object.
     """
-    if collection is None:
-        return []
-    return [cast_to_concrete(item) for item in collection]
+    return typed_elements(collection)
 
 
 # MSA ClassName -> the property that holds its Part-of-Speech reference.
@@ -846,8 +279,6 @@ def get_pos_from_msa(msa):
         - Returns None rather than raising exceptions for robustness
         - Handles all common MSA types found in typical FLEx projects
     """
-    _ensure_interfaces()
-
     if not hasattr(msa, "ClassName"):
         return None
 
@@ -861,7 +292,7 @@ def get_pos_from_msa(msa):
         return None
 
     try:
-        interface_type = _interface_cache.get(class_name)
+        interface_type = interface_for(class_name)
         if interface_type:
             concrete = interface_type(msa)
             return getattr(concrete, pos_property)
@@ -932,8 +363,6 @@ def get_inflection_class_from_msa(msa):
     if msa is None:
         return None
 
-    _ensure_interfaces()
-
     if not hasattr(msa, "ClassName"):
         return None
 
@@ -945,7 +374,7 @@ def get_inflection_class_from_msa(msa):
         return None
 
     try:
-        interface_type = _interface_cache.get(class_name)
+        interface_type = interface_for(class_name)
         if interface_type:
             concrete = interface_type(msa)
             return getattr(concrete, infl_class_property)
@@ -1000,8 +429,6 @@ def set_inflection_class_on_msa(msa, infl_class):
     """
     if msa is None:
         return False
-
-    _ensure_interfaces()
 
     if not hasattr(msa, "ClassName"):
         return False
@@ -1219,15 +646,13 @@ def cast_phonological_rule(rule_obj):
             if concrete_rule.ClassName == 'PhRegularRule':
                 rhs_count = concrete_rule.RightHandSidesOS.Count
     """
-    _ensure_interfaces()
-
     if not hasattr(rule_obj, "ClassName"):
         return rule_obj
 
     class_name = rule_obj.ClassName
 
     # Look up the interface for this rule type
-    interface_type = _interface_cache.get(class_name)
+    interface_type = interface_for(class_name)
     if interface_type is None:
         # Not a recognized rule type, return original
         return rule_obj
@@ -1330,8 +755,6 @@ def get_from_pos_from_msa(msa):
         - Use in combination with get_pos_from_msa() to get both ends
           of a derivational relationship
     """
-    _ensure_interfaces()
-
     if not hasattr(msa, "ClassName"):
         return None
 
@@ -1339,7 +762,7 @@ def get_from_pos_from_msa(msa):
         return None
 
     try:
-        interface_type = _interface_cache.get("MoDerivAffMsa")
+        interface_type = interface_for("MoDerivAffMsa")
         if interface_type:
             concrete = interface_type(msa)
             return concrete.FromPartOfSpeechRA

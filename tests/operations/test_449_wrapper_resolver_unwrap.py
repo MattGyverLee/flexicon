@@ -39,6 +39,7 @@ if _project_root not in sys.path:
 from flexicon.code.BaseOperations import BaseOperations
 from flexicon.code.Shared.wrapper_base import LCMObjectWrapper
 from flexicon.code.PythonicWrapper import PythonicWrapper
+from flexicon.code.Shared.object_resolution import unwrap
 
 from flexicon.code.Lexicon import AllomorphOperations as allomorph_module
 from flexicon.code.Lexicon.AllomorphOperations import AllomorphOperations
@@ -80,12 +81,12 @@ class _FakeProject:
 
 
 # ---------------------------------------------------------------------------
-# T2: BaseOperations._UnwrapLcm unit tests
+# T2: object_resolution.unwrap unit tests (it replaced BaseOperations._UnwrapLcm)
 # ---------------------------------------------------------------------------
 
 
 class TestUnwrapLcmHelper:
-    """BaseOperations._UnwrapLcm in isolation."""
+    """object_resolution.unwrap in isolation."""
 
     def _ops(self):
         return BaseOperations(_FakeProject())
@@ -94,7 +95,7 @@ class TestUnwrapLcmHelper:
         raw = _FakeLcmObject("SomeUnrecognisedClass")
         wrapped = LCMObjectWrapper(raw)
 
-        result = self._ops()._UnwrapLcm(wrapped)
+        result = unwrap(wrapped)
 
         assert result is raw
 
@@ -102,32 +103,32 @@ class TestUnwrapLcmHelper:
         raw = _FakeLcmObject("SomeUnrecognisedClass")
         wrapped = PythonicWrapper(raw)
 
-        result = self._ops()._UnwrapLcm(wrapped)
+        result = unwrap(wrapped)
 
         assert result is raw
 
     def test_passes_through_raw_object(self):
         raw = _FakeLcmObject("SomeUnrecognisedClass")
 
-        assert self._ops()._UnwrapLcm(raw) is raw
+        assert unwrap(raw) is raw
 
     @pytest.mark.parametrize("value", [1, 0, -5, "some-guid", "", None])
     def test_passes_through_int_str_and_none(self, value):
-        assert self._ops()._UnwrapLcm(value) is value
+        assert unwrap(value) is value
 
     def test_idempotent_on_already_unwrapped_value(self):
         raw = _FakeLcmObject("SomeUnrecognisedClass")
         wrapped = LCMObjectWrapper(raw)
 
-        once = self._ops()._UnwrapLcm(wrapped)
-        twice = self._ops()._UnwrapLcm(once)
+        once = unwrap(wrapped)
+        twice = unwrap(once)
 
         assert once is raw
         assert twice is raw
 
 
 # ---------------------------------------------------------------------------
-# T2 continued: BaseOperations._GetObject / reorder methods unwrap wrappers
+# T2 continued: BaseOperations._Resolve / reorder methods unwrap wrappers
 # ---------------------------------------------------------------------------
 
 
@@ -181,10 +182,10 @@ class TestBaseOperationsResolversUnwrap:
         wrapped = LCMObjectWrapper(raw)
 
         ops = BaseOperations(_FakeProject())
-        result = ops._GetObject(wrapped)
+        result = ops._Resolve(wrapped, "LexEntry")
 
         assert result is raw, (
-            "_GetObject must unwrap a wrapper to its raw LCM object "
+            "_Resolve must unwrap a wrapper to its raw LCM object "
             "(issue #449); it must not return the wrapper unchanged."
         )
 
@@ -201,7 +202,7 @@ class TestBaseOperationsResolversUnwrap:
         # the shape of an item taken from a wrapper-returning GetAll().
         wrapped_item = LCMObjectWrapper(raw2)
 
-        moved = ops.MoveToIndex(parent_or_hvo=object(), item=wrapped_item, new_index=0)
+        moved = ops.MoveToIndex(parent_or_hvo=_FakeLcmObject("LexEntry"), item=wrapped_item, new_index=0)
 
         assert moved is True
         assert list(sequence) == [raw2, raw0, raw1], (
@@ -238,7 +239,7 @@ class TestBaseOperationsResolversUnwrap:
                 return [_PropInfo("AlternateFormsOS", self.AlternateFormsOS)]
 
         ops = BaseOperations(_FakeProject())
-        ops._GetObject = lambda hvo: _OwnerWithSequence()
+        ops._Resolve = lambda x, expected, allow_none=False: _OwnerWithSequence()
 
         wrapped1 = LCMObjectWrapper(raw1)
         wrapped2 = LCMObjectWrapper(raw2)

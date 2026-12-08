@@ -58,6 +58,7 @@ from ..Shared.string_utils import best_analysis_text, normalize_match_key, norma
 
 # Import shared morph-type classification (issue #92, unified per #213/#214)
 from ..Shared.morph_type_utils import is_stem_morph_type
+from ..Shared.object_resolution import unwrap
 
 
 class LexSenseOperations(BaseOperations):
@@ -1753,7 +1754,7 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
         sense = self.__GetSenseObject(sense_or_hvo)
-        msa = self._UnwrapLcm(msa)
+        msa = unwrap(msa)
 
         with self._TransactionCM("Set sense grammatical info"):
             sense.MorphoSyntaxAnalysisRA = msa
@@ -3720,7 +3721,7 @@ class LexSenseOperations(BaseOperations):
             if pub_obj is None:
                 raise FP_ParameterError(f"Publication '{publication}' not found")
             return pub_obj
-        return self._UnwrapLcmObject(publication)
+        return unwrap(publication)
 
     # --- Private Helper Methods ---
 

@@ -39,6 +39,8 @@
 
 import pytest
 
+from tests.operations import MockLCMObject
+
 
 class _MockSelf:
     """Minimal stand-in for an Operations instance -- _GetSequence does
@@ -220,11 +222,11 @@ class TestTextOperationsGetSequenceRemoved:
 
         ops = TextOperations(project=None)
         with pytest.raises(NotImplementedError):
-            ops.Sort(object())
+            ops.Sort(MockLCMObject())
 
     def test_move_up_raises_not_implemented(self):
         from flexicon.code.TextsWords.TextOperations import TextOperations
 
         ops = TextOperations(project=_MockWriteEnabledProject())
         with pytest.raises(NotImplementedError):
-            ops.MoveUp(object(), object())
+            ops.MoveUp(MockLCMObject(), MockLCMObject())

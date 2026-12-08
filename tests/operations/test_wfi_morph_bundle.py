@@ -258,24 +258,6 @@ class TestWfiMorphBundleHvoResolverCasts:
             "No resolver may return a bare project.Object() result"
         )
 
-    def test_cast_cache_registers_bundle_classes(self):
-        """Issue #333: cast_to_concrete() is a silent no-op for any
-        ClassName missing from lcm_casting._interface_cache, so the
-        resolver-side casts above only work when WfiMorphBundle (and its
-        WfiWordform / MoInflClass siblings) are registered there."""
-        source_path = (
-            Path(__file__).resolve().parents[2]
-            / "flexicon/code/lcm_casting.py"
-        )
-        with open(source_path, "r", encoding="utf-8") as fh:
-            src = fh.read()
-
-        for class_name in ("WfiMorphBundle", "WfiWordform", "MoInflClass"):
-            assert (
-                f'_interface_cache["{class_name}"]' in src
-            ), f"lcm_casting must register {class_name} for HVO casts"
-
-
 class TestWfiMorphBundleMorphTypeContract:
     """
     Static-contract coverage for issue #254: GetMorphType/SetMorphType on

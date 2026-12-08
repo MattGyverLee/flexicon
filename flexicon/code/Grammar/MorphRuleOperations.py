@@ -57,6 +57,7 @@ from ..FLExProject import (
     FP_ParameterError,
     FP_ReadOnlyError,  # noqa: F401  -- raised by _EnsureWriteEnabled
 )
+from ..Shared.object_resolution import unwrap
 
 logger = logging.getLogger(__name__)
 
@@ -1342,7 +1343,7 @@ class MorphRuleOperations(BaseOperations):
         """
         from ..lcm_casting import cast_to_concrete
 
-        rule_or_hvo = self._UnwrapLcm(rule_or_hvo)
+        rule_or_hvo = unwrap(rule_or_hvo)
         if isinstance(rule_or_hvo, int):
             obj = self.project.Object(rule_or_hvo)
         else:

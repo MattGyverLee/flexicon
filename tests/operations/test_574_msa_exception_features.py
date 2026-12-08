@@ -365,6 +365,8 @@ class _FakeSense:
 
 
 class _FakeEntry:
+    ClassName = "LexEntry"
+
     Hvo = 900
 
     def __init__(self):

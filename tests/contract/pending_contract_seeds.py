@@ -75,3 +75,31 @@ UndoableUnitOfWorkHelper.Dispose()
 
 # NonUndoableUnitOfWorkHelper: same RollBack/Dispose disposal contract.
 NonUndoableUnitOfWorkHelper.Dispose()
+
+
+# ---------------------------------------------------------------------------
+# Interfaces reached by the derived ClassName lookup (decision record
+# docs/decisions/02-typed-object-resolution.md).
+#
+# Shared/object_resolution.py finds an object's concrete interface as
+# getattr(SIL.LCModel, "I" + ClassName), which this AST extractor cannot
+# see. lcm_casting used to import these ten by name, and
+# snapshots/liblcm_baseline.json tracks them; declaring them here keeps
+# that baseline valid without regenerating it (it was built on a different
+# liblcm build, so a regeneration would also absorb unrelated drift). The
+# live ClassName walk (tests/operations/test_object_resolution_live.py)
+# proves every ClassName in Sena 3 has its interface; this keeps the
+# contract checking that these named types exist.
+# ---------------------------------------------------------------------------
+from SIL.LCModel import (  # noqa: E402
+    IMoAdhocProhibGr,
+    IMoAlloAdhocProhib,
+    IMoEndoCompound,
+    IMoExoCompound,
+    IMoInflAffixTemplate,
+    IMoMorphAdhocProhib,
+    IPhMetathesisRule,
+    IPhRegularRule,
+    IPhSegRuleRHS,
+    IPhSimpleContextSeg,
+)

@@ -27,6 +27,12 @@ that rule fails; an entry goes there only when the live ClassName walk
 (``tests/object_resolution/test_classname_walk_live.py``) proves it, never
 by judgement.
 
+``resolve()`` looks HVOs and GUIDs up through an injected repository (any
+object with ``GetObject(hvo_or_guid)``), so this module depends on neither
+``BaseOperations`` nor ``FLExProject``. ``BaseOperations._Resolve`` passes
+an adapter over ``FLExProject.Object``, which is the project's
+``ServiceLocator.GetObject``; offline tests pass a fake.
+
 ``SIL.LCModel`` is imported lazily, on the first lookup, so importing this
 module (or flexicon) needs no FieldWorks install.
 """
@@ -35,8 +41,6 @@ import logging
 import uuid
 
 from ..exceptions import FP_ParameterError
-from ..PythonicWrapper import PythonicWrapper, unwrap as _unwrap_pythonic
-from .wrapper_base import LCMObjectWrapper
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +83,10 @@ class LcmInterfaces:
             import SIL.LCModel as lcm
         except ImportError:
             return None
-        return getattr(lcm, name, None)
+        interface = getattr(lcm, name, None)
+        # Only a real CLR type counts: offline, SIL.LCModel may be a mock
+        # whose every attribute exists.
+        return interface if isinstance(interface, type) else None
 
 
 #: The lookup every caller uses unless it injects its own.
@@ -121,7 +128,8 @@ def is_a(class_name, expected, interfaces=None):
     """
     names = expected if isinstance(expected, tuple) else (expected,)
     for name in names:
-        if class_name == name:
+        # Every LCM class is a CmObject (the live walk proves it).
+        if class_name == name or name == "CmObject":
             return True
     actual = interface_for(class_name, interfaces)
     if actual is None:
@@ -144,6 +152,11 @@ def unwrap(obj):
     to the object they hold, so they are recognised by type, never by
     ``hasattr``. Never raises; idempotent.
     """
+    # Imported here: the wrapper modules cast through this module, so a
+    # module-level import would be circular.
+    from ..PythonicWrapper import PythonicWrapper, unwrap as _unwrap_pythonic
+    from .wrapper_base import LCMObjectWrapper
+
     if isinstance(obj, LCMObjectWrapper):
         return obj.lcm_object
     if isinstance(obj, PythonicWrapper):

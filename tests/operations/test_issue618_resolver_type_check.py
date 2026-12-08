@@ -237,8 +237,12 @@ def test_resolver_object_is_not_rejected_by_type_check(module_name, class_name, 
         pass
 
 
-class TestGetObjectSharedResolver:
-    """BaseOperations._GetObject, the shared root of #618."""
+class TestResolveSharedResolver:
+    """BaseOperations._Resolve(x, "CmObject"): the shared root of #618.
+
+    It replaced ``_GetObject`` (decision record
+    docs/decisions/02-typed-object-resolution.md).
+    """
 
     def _ops(self):
         ops = object.__new__(BaseOperations)
@@ -248,29 +252,36 @@ class TestGetObjectSharedResolver:
     @pytest.mark.parametrize("bad", WRONG_TYPE_ARGS)
     def test_wrong_type_raises_parameter_error_naming_expected(self, bad):
         ops = self._ops()
-        with pytest.raises(FP_ParameterError, match="Expected an LCM object or an int HVO"):
-            ops._GetObject(bad)
+        with pytest.raises(FP_ParameterError, match="Expected a CmObject"):
+            ops._Resolve(bad, "CmObject")
 
-    def test_error_names_the_offending_type(self):
-        with pytest.raises(FP_ParameterError, match="got str"):
-            self._ops()._GetObject("oops")
+    def test_error_names_the_offending_value(self):
+        with pytest.raises(FP_ParameterError, match="oops"):
+            self._ops()._Resolve("oops", "CmObject")
 
     def test_int_hvo_still_resolves_through_project(self):
         ops = self._ops()
-        obj = ops._GetObject(1234)
-        assert ops.project.object_calls == [1234]
+        calls = ops.project.object_calls
+
+        def _object(hvo):
+            calls.append(hvo)
+            return SimpleNamespace(Hvo=hvo, ClassName="LexSense")
+
+        ops.project.Object = _object
+        obj = ops._Resolve(1234, "CmObject")
+        assert calls == [1234]
         assert obj.Hvo == 1234
 
     def test_lcm_object_still_returned_unchanged(self):
         ops = self._ops()
-        stub = SimpleNamespace(Hvo=7)
-        assert ops._GetObject(stub) is stub
+        stub = SimpleNamespace(Hvo=7, ClassName="LexSense")
+        assert ops._Resolve(stub, "CmObject") is stub
         assert ops.project.object_calls == []
 
     def test_wrapper_is_unwrapped_to_the_raw_object(self):
         ops = self._ops()
-        stub = SimpleNamespace(Hvo=7)
-        assert ops._GetObject(LCMObjectWrapper(stub)) is stub
+        stub = SimpleNamespace(Hvo=7, ClassName="LexSense")
+        assert ops._Resolve(LCMObjectWrapper(stub), "CmObject") is stub
 
 
 class TestArgChecksHelper:

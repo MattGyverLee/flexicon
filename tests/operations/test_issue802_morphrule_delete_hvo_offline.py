@@ -32,12 +32,16 @@ class _Seq(list):
 
 
 class _MorphData:
+    ClassName = "MoMorphData"
+
     def __init__(self, rules, prohibs=()):
         self.CompoundRulesOS = _Seq(rules)
         self.AdhocCoProhibitionsOC = _Seq(prohibs)
 
 
 class _Owner:
+    ClassName = "PartOfSpeech"
+
     def __init__(self, templates):
         self.AffixTemplatesOS = _Seq(templates)
 

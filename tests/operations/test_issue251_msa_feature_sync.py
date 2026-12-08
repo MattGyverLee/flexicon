@@ -271,35 +271,6 @@ class TestMSASyncStatic:
     # all. Zero hasattr() calls is now the expected, passing shape.
     _ALLOWED_HASATTR_ATTRS = frozenset({"_obj", "ClassName", "Hvo"})
 
-    def test_get_msa_object_hasattr_calls_are_allowlisted(self):
-        """
-        D5 / T6b item 4, updated for issue #449: __GetMsaObject no longer
-        does its own hasattr()-based wrapper unwrap -- cycle 1 of #449
-        routed it through `self._UnwrapLcm(msa_or_hvo)` instead (an
-        isinstance-based unwrap in BaseOperations, not a hasattr probe).
-        So this test now asserts two things: (1) any hasattr() call that
-        *does* still appear inside __GetMsaObject must target only
-        "_obj" / "ClassName" / "Hvo" -- never a subtype-declared member
-        (zero such calls is fine and is the current, expected shape); and
-        (2) __GetMsaObject actually routes its wrapper-unwrap through
-        `self._UnwrapLcm(...)`, so a future edit can't silently reintroduce
-        an ad-hoc hasattr("_obj") probe without this test failing.
-        """
-        src = _private_method_source("_MSAOperations__GetMsaObject")
-        names = _hasattr_second_args(src)
-        for attr in names:
-            assert attr in self._ALLOWED_HASATTR_ATTRS, (
-                f"__GetMsaObject calls hasattr(x, {attr!r}) -- only "
-                f"{sorted(self._ALLOWED_HASATTR_ATTRS)} are permitted. "
-                f"A subtype-declared LCM member must be discriminated "
-                f"via .ClassName + explicit cast, never hasattr (D5)."
-            )
-        assert "self._UnwrapLcm(" in src, (
-            "__GetMsaObject must route its wrapper-unwrap through "
-            "BaseOperations._UnwrapLcm (issue #449), not a hasattr() "
-            "probe on '_obj' or any other ad-hoc shape check."
-        )
-
     def test_resolve_feature_struc_owner_hasattr_calls_are_allowlisted(self):
         """
         Same allowlisted rule as above, applied to

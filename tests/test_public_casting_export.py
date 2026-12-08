@@ -98,9 +98,10 @@ class TestTotalityGuarantee:
     def test_failing_cast_returns_object_unchanged(self, monkeypatch):
         """A cast that raises inside the CLR degrades to the original.
 
-        Simulated by seeding the interface cache with a "constructor" that
+        Simulated by a ClassName -> interface lookup whose "constructor"
         throws, which is how a wrong-type pythonnet cast presents.
         """
+        from flexicon.code.Shared import object_resolution
 
         def exploding_interface(_obj):
             raise TypeError("value cannot be converted")
@@ -108,9 +109,9 @@ class TestTotalityGuarantee:
         class Bogus:
             ClassName = "TestBogusClass271"
 
-        monkeypatch.setattr(lcm_casting, "_interfaces_loaded", True)
-        monkeypatch.setitem(
-            lcm_casting._interface_cache, "TestBogusClass271", exploding_interface
+        monkeypatch.setattr(
+            object_resolution, "INTERFACES",
+            lambda name: exploding_interface if name == "TestBogusClass271" else None,
         )
 
         obj = Bogus()

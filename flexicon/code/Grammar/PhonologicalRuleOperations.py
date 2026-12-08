@@ -43,6 +43,7 @@ from ..FLExProject import (
     FP_ParameterError,
 )
 from ..lcm_casting import cast_to_concrete
+from ..Shared.object_resolution import unwrap
 
 
 class PhonologicalRuleOperations(BaseOperations):
@@ -2016,7 +2017,7 @@ class PhonologicalRuleOperations(BaseOperations):
         # pythonnet objects should not be probed with hasattr() for
         # attributes they don't have. Then cast_to_concrete so HVO callers
         # get IPhRegularRule / IPhMetathesisRule members (issue #461).
-        rule_or_hvo = self._UnwrapLcm(rule_or_hvo)
+        rule_or_hvo = unwrap(rule_or_hvo)
         if isinstance(rule_or_hvo, int):
             rule_or_hvo = self.project.Object(rule_or_hvo)
         require_lcm_object(rule_or_hvo, "IPhSegmentRule")
