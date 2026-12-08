@@ -26,15 +26,15 @@ import logging
 import logging
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import is_non_lcm_value, require_lcm_object
+from ..Shared.arg_checks import is_non_lcm_value
 from ..Shared.collection_membership import Members
 from ..BaseOperations import BaseOperations, OperationsMethod
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IMoInflClass,
+    IMoInflClass,  # kept for liblcm contract scan
     IMoInflClassFactory,
-    ICmPossibility,
+    ICmPossibility,  # kept for liblcm contract scan
     ICmPossibilityFactory,
     ICmPossibilityListFactory,
     IFsFeatStruc,
@@ -63,7 +63,7 @@ from ..FLExProject import (
 )
 
 # Import LCM casting utilities for pythonnet interface casting
-from ..lcm_casting import cast_to_concrete
+from ..Shared.object_resolution import concrete
 
 # Import string utilities
 from ..Shared.string_utils import best_analysis_text, normalize_match_key, normalize_text
@@ -200,7 +200,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         pos_ops = self.project.POS
         for pos in pos_ops.GetAll(recursive=True):
             for ic in pos_ops.GetInflectionClasses(pos, recursive=True):
-                yield IMoInflClass(ic)
+                yield concrete(ic)
 
     @OperationsMethod
     def InflectionClassCreate(self, name, pos=None, parent=None):
@@ -340,7 +340,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         owner = ic.Owner
         owning = None
         if owner is not None:
-            owner = cast_to_concrete(owner)
+            owner = concrete(owner)
             if getattr(owner, "ClassName", None) == "MoInflClass":
                 owning = getattr(owner, "SubclassesOC", None)
             else:
@@ -1035,12 +1035,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         self._EnsureWriteEnabled()
         self._ValidateParam(value_or_hvo, "value_or_hvo")
 
-        if isinstance(value_or_hvo, int):
-            val = cast_to_concrete(self.project.Object(value_or_hvo))
-        else:
-            require_lcm_object(value_or_hvo, "an LCM")
-            val = cast_to_concrete(self.__Unwrap(value_or_hvo))
-        val = IFsSymFeatVal(val)
+        val = self._Resolve(value_or_hvo, "FsSymFeatVal")
 
         owner = val.Owner
         if owner is not None:
@@ -1594,11 +1589,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(feature_system_or_hvo, "feature_system_or_hvo")
 
-        # Resolve to feature system object
-        if isinstance(feature_system_or_hvo, int):
-            feature_system = self.project.Object(feature_system_or_hvo)
-        else:
-            feature_system = require_lcm_object(feature_system_or_hvo, "IFsFeatureSystem")
+        feature_system = self._Resolve(feature_system_or_hvo, "FsFeatureSystem")
 
         # Return features collection if it exists
         if hasattr(feature_system, "FeaturesOC"):
@@ -1643,11 +1634,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(feature_system_or_hvo, "feature_system_or_hvo")
 
-        # Resolve to feature system object
-        if isinstance(feature_system_or_hvo, int):
-            feature_system = self.project.Object(feature_system_or_hvo)
-        else:
-            feature_system = require_lcm_object(feature_system_or_hvo, "IFsFeatureSystem")
+        feature_system = self._Resolve(feature_system_or_hvo, "FsFeatureSystem")
 
         # Return feature constraints collection if it exists
         if hasattr(feature_system, "FeatureConstraintsOC"):
@@ -2024,11 +2011,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
 
             if new_val is None:
                 # Path B: implementation-side Create(Guid) followed by Add().
-                concrete_factory = (
-                    cast_to_concrete(factory)
-                    if hasattr(factory, "ClassName")
-                    else factory
-                )
+                concrete_factory = concrete(factory)
                 try:
                     new_val = concrete_factory.Create(guid)
                 except Exception as e:
@@ -2093,7 +2076,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         if morph_data is None or morph_data.ProdRestrictOA is None:
             return
         for item in morph_data.ProdRestrictOA.PossibilitiesOS:
-            yield ICmPossibility(item)
+            yield concrete(item)
 
     @OperationsMethod
     def ExceptionFeatureFind(self, name, wsHandle=None):

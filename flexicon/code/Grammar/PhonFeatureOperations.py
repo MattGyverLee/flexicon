@@ -48,7 +48,7 @@ from ..FLExProject import (
 )
 
 # Import LCM casting utilities for pythonnet interface casting
-from ..lcm_casting import cast_to_concrete
+from ..Shared.object_resolution import concrete
 
 # Import string utilities
 from ..Shared.string_utils import best_analysis_text, normalize_match_key
@@ -1164,11 +1164,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
                     new_val = None
                 if new_val is None:
                     # Path B: implementation-side Create(Guid) then Add().
-                    concrete_factory = (
-                        cast_to_concrete(factory)
-                        if hasattr(factory, "ClassName")
-                        else factory
-                    )
+                    concrete_factory = concrete(factory)
                     try:
                         new_val = concrete_factory.Create(guid)
                         feature.ValuesOC.Add(new_val)
@@ -1395,11 +1391,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
 
             if new_val is None:
                 # Path B: implementation-side Create(Guid) followed by Add().
-                concrete_factory = (
-                    cast_to_concrete(factory)
-                    if hasattr(factory, "ClassName")
-                    else factory
-                )
+                concrete_factory = concrete(factory)
                 try:
                     new_val = concrete_factory.Create(guid)
                 except Exception as e:

@@ -70,8 +70,7 @@ def lcm_stubs():
     with patch(f"{MOD}.IMoInflClass", side_effect=lambda x: x), \
             patch(f"{MOD}.ICmPossibility", side_effect=lambda x: x), \
             patch(f"{MOD}.ITsString", side_effect=lambda x: x), \
-            patch(f"{MOD}.cast_to_concrete", side_effect=lambda x: x), \
-            patch(f"{MOD}.require_lcm_object", side_effect=lambda x, *a: x), \
+            patch(f"{MOD}.concrete", side_effect=lambda x: x), \
             patch(f"{MOD}.TsStringUtils", new=ts):
         yield
 

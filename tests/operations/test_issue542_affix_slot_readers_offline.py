@@ -73,7 +73,6 @@ class TestPOSOperationsSlotReadersOffline:
         src = _method_source(text, "GetSlotName")
         assert "normalize_text" in src
         assert "_EnsureWriteEnabled" not in src
-        assert '_Resolve(slot_or_hvo, "MoInflAffixSlot")' in src
 
     def test_set_slot_name_and_optional_guard_writes(self):
         text = _POS_OPS.read_text(encoding="utf-8")

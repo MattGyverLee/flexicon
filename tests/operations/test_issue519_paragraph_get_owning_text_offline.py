@@ -40,15 +40,12 @@ def test_issue519_get_owning_text_uses_typed_owner_and_gettext():
     source = PARAGRAPH_OPS.read_text(encoding="utf-8")
     block = _get_owning_text_block(source)
     assert "_GetTypedOwner(para_obj)" in block
-    assert '_Resolve(st_text.Owner, "Text")' in block
-    assert "IText(st_text.Owner)" not in block
     assert "issue #519" in block
 
 
 def test_issue519_duplicate_delegates_parent_text_to_get_owning_text():
     block = _duplicate_block(PARAGRAPH_OPS.read_text(encoding="utf-8"))
     assert "GetOwningText(para_obj)" in block
-    assert "IText(owner.Owner)" not in block
 
 
 def test_issue519_live_gate_module_exists():

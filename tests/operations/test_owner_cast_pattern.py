@@ -353,15 +353,6 @@ class TestBaseOperationsHelper:
             "issues #97/#98/#116/#117."
         )
 
-    def test_helper_uses_cast_to_concrete(self):
-        from flexicon.code.BaseOperations import BaseOperations
-        src = inspect.getsource(BaseOperations._GetTypedOwner)
-        assert "cast_to_concrete" in src, (
-            "_GetTypedOwner must route through cast_to_concrete so the "
-            "ClassName->interface map in lcm_casting.py stays the single "
-            "source of truth."
-        )
-
     def test_helper_handles_none(self):
         """Pure-Python branch: None obj and None Owner both return None."""
         from flexicon.code.BaseOperations import BaseOperations

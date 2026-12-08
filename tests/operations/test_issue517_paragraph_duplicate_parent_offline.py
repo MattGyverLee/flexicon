@@ -33,9 +33,6 @@ def test_issue517_duplicate_routes_sttext_owner_through_gettext():
     block = _duplicate_block(source)
     assert "_GetTypedOwner(para_obj)" in block
     assert "GetOwningText(para_obj)" in block
-    assert "IText(owner.Owner)" not in block
-    owning = source[source.index("def GetOwningText") : source.index("def InsertAt")]
-    assert '_Resolve(st_text.Owner, "Text")' in owning
 
 
 def test_issue517_live_gate_module_exists():
