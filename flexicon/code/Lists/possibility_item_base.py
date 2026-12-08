@@ -17,12 +17,17 @@ from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import FP_ParameterError, FP_NullParameterError
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key, best_analysis_text
 from ..Shared.ws_text import read_text, name_matches
 
+
+# What the subclasses' items are: CmPossibility (Confidence, Publication,
+# TranslationType), plus CmAgent (AgentOperations) and CmOverlay
+# (OverlayOperations), which are not possibilities. Per-subclass item
+# classes belong to the possibility-item hierarchy work (candidate #5).
+_ITEM_CLASSES = ("CmPossibility", "CmAgent", "CmOverlay")
 
 class PossibilityItemOperations(BaseOperations):
     """
@@ -117,38 +122,6 @@ class PossibilityItemOperations(BaseOperations):
             return self.project.project.DefaultAnalWs
         return wsHandle
 
-    def __ResolveObject(self, obj_or_hvo):
-        """Resolve either an object or HVO to the object.
-
-        Args:
-            obj_or_hvo: Either an ICmPossibility object or its HVO (int).
-
-        Returns:
-            The resolved ICmPossibility object.
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to valid object.
-        """
-        if isinstance(obj_or_hvo, int):
-            obj = self.project.Object(obj_or_hvo)
-            if obj is None:
-                raise FP_ParameterError(
-                    f"HVO {obj_or_hvo} does not refer to a valid {self._get_item_class_name()}"
-                )
-            # FLExProject.Object() hands back a bare ICmObject, on which
-            # `hasattr(obj, "SubPossibilitiesOS")` is False even for a real
-            # possibility. Subclass methods guard on exactly that hasattr
-            # (PublicationOperations.GetDivisions / GetSubPublications), so
-            # without this cast an HVO argument silently returned an empty
-            # list instead of the item's children (issue #270).
-            from ..lcm_casting import cast_to_concrete
-            return cast_to_concrete(obj)
-        require_lcm_object(obj_or_hvo, "ICmPossibility")
-        # A raw view (e.g. project.Object(hvo)) is a bare ICmObject with no
-        # Name/Description; cast internally so callers never have to (#668).
-        from ..lcm_casting import cast_to_concrete
-        return cast_to_concrete(obj_or_hvo)
-
     # ========== CORE CRUD OPERATIONS ==========
 
     @wrap_enumerable
@@ -238,7 +211,7 @@ class PossibilityItemOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveObject(item_or_hvo)
+        item = self._Resolve(item_or_hvo, _ITEM_CLASSES)
 
         # Remove from list. Membership by HVO (issue #750).
         # PossibilitiesOS can yield bare interface views while callers pass cast
@@ -273,7 +246,7 @@ class PossibilityItemOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source item
-        source = self.__ResolveObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, _ITEM_CLASSES)
 
         # Get the list object
         list_obj = self._get_list_object()
@@ -360,7 +333,7 @@ class PossibilityItemOperations(BaseOperations):
         """
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveObject(item_or_hvo)
+        item = self._Resolve(item_or_hvo, _ITEM_CLASSES)
         return read_text(item.Name, wsHandle)
 
     @OperationsMethod
@@ -381,7 +354,7 @@ class PossibilityItemOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
         self._ValidateParam(name, "name")
 
-        item = self.__ResolveObject(item_or_hvo)
+        item = self._Resolve(item_or_hvo, _ITEM_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM(f"Set {self._get_item_class_name()} name {name!r}"):
@@ -403,7 +376,7 @@ class PossibilityItemOperations(BaseOperations):
         """
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveObject(item_or_hvo)
+        item = self._Resolve(item_or_hvo, _ITEM_CLASSES)
         return read_text(item.Description, wsHandle)
 
     @OperationsMethod
@@ -423,7 +396,7 @@ class PossibilityItemOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveObject(item_or_hvo)
+        item = self._Resolve(item_or_hvo, _ITEM_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM(f"Set {self._get_item_class_name()} description"):
@@ -442,7 +415,7 @@ class PossibilityItemOperations(BaseOperations):
         """
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveObject(item_or_hvo)
+        item = self._Resolve(item_or_hvo, _ITEM_CLASSES)
         return str(item.Guid)
 
     @OperationsMethod
@@ -459,8 +432,8 @@ class PossibilityItemOperations(BaseOperations):
         self._ValidateParam(item1_or_hvo, "item1_or_hvo")
         self._ValidateParam(item2_or_hvo, "item2_or_hvo")
 
-        item1 = self.__ResolveObject(item1_or_hvo)
-        item2 = self.__ResolveObject(item2_or_hvo)
+        item1 = self._Resolve(item1_or_hvo, _ITEM_CLASSES)
+        item2 = self._Resolve(item2_or_hvo, _ITEM_CLASSES)
 
         name1 = best_analysis_text(item1.Name)
         name2 = best_analysis_text(item2.Name)
@@ -491,7 +464,7 @@ class PossibilityItemOperations(BaseOperations):
         """
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveObject(item_or_hvo)
+        item = self._Resolve(item_or_hvo, _ITEM_CLASSES)
 
         props = {}
         props["Guid"] = str(item.Guid)

@@ -13,7 +13,7 @@
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmPossibility,
+    ICmPossibility,  # kept for liblcm contract scan
     ICmPossibilityFactory,
     ICmPossibilityRepository,
 )
@@ -29,6 +29,7 @@ from ..FLExProject import (
 from ..BaseOperations import OperationsMethod, wrap_enumerable
 from .possibility_item_base import PossibilityItemOperations
 from ..Shared.ws_text import read_text
+from ..Shared.object_resolution import concrete
 
 
 class PublicationOperations(PossibilityItemOperations):
@@ -208,7 +209,7 @@ class PublicationOperations(PossibilityItemOperations):
         """
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
         # No wsHandle: best analysis alternative (issue #624)
         if hasattr(publication, "Abbreviation"):
             return read_text(publication.Abbreviation, wsHandle)
@@ -251,7 +252,7 @@ class PublicationOperations(PossibilityItemOperations):
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
         self._ValidateParam(layout, "layout")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
         wsHandle = self._PossibilityItemOperations__WSHandle(wsHandle)
 
         if hasattr(publication, "Abbreviation"):
@@ -304,7 +305,7 @@ class PublicationOperations(PossibilityItemOperations):
         """
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
 
         # Check if this publication is the default
         # Default is typically the first publication or marked by IsDefault property
@@ -351,7 +352,7 @@ class PublicationOperations(PossibilityItemOperations):
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
         self._ValidateParam(is_default, "is_default")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
 
         pub_list = self.project.lexDB.PublicationTypesOA
         if not pub_list:
@@ -416,7 +417,7 @@ class PublicationOperations(PossibilityItemOperations):
         """
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
 
         # Store in SortKey2 field (encoded as integer, divide by 1000 for inches)
         if hasattr(publication, "SortKey2") and publication.SortKey2 != 0:
@@ -471,7 +472,7 @@ class PublicationOperations(PossibilityItemOperations):
         if h <= 0:
             raise FP_ParameterError("Height must be positive")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
 
         # Store in SortKey2 field (multiply by 1000 to store as integer)
         if hasattr(publication, "SortKey2"):
@@ -520,7 +521,7 @@ class PublicationOperations(PossibilityItemOperations):
         """
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
 
         # Store in SortKey field (encoded as integer, divide by 1000 for inches)
         if hasattr(publication, "SortKey") and publication.SortKey != 0:
@@ -575,7 +576,7 @@ class PublicationOperations(PossibilityItemOperations):
         if w <= 0:
             raise FP_ParameterError("Width must be positive")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
 
         # Store in SortKey field (multiply by 1000 to store as integer)
         if hasattr(publication, "SortKey"):
@@ -622,7 +623,7 @@ class PublicationOperations(PossibilityItemOperations):
         """
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
 
         # Divisions are stored as sub-possibilities. Elements are declared
         # over ICmPossibility, so cast them (issue #270).
@@ -677,7 +678,7 @@ class PublicationOperations(PossibilityItemOperations):
         if not division_name or not division_name.strip():
             raise FP_ParameterError("Division name cannot be empty")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
         wsHandle = self._PossibilityItemOperations__WSHandle(wsHandle)
 
         # Create the new division using the factory
@@ -732,7 +733,7 @@ class PublicationOperations(PossibilityItemOperations):
         """
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
         # No wsHandle: best analysis alternative (issue #624)
         if hasattr(publication, "Comment"):
             return read_text(publication.Comment, wsHandle)
@@ -783,7 +784,7 @@ class PublicationOperations(PossibilityItemOperations):
         """
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
 
         # Check for IsLandscape property
         if hasattr(publication, "IsLandscape"):
@@ -824,7 +825,7 @@ class PublicationOperations(PossibilityItemOperations):
         """
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
 
         if not hasattr(publication, "SubPossibilitiesOS"):
             return []
@@ -872,13 +873,13 @@ class PublicationOperations(PossibilityItemOperations):
         """
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
         owner = publication.Owner
 
         # Check if owner is a publication (sub-publication) or the list (top-level)
         if owner and hasattr(owner, "ClassName"):
             if owner.ClassName == "CmPossibility":
-                return ICmPossibility(owner)
+                return concrete(owner)
 
         return None
 
@@ -921,7 +922,7 @@ class PublicationOperations(PossibilityItemOperations):
         """
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
 
         if hasattr(publication, "DateCreated"):
             return publication.DateCreated
@@ -968,7 +969,7 @@ class PublicationOperations(PossibilityItemOperations):
         """
         self._ValidateParam(publication_or_hvo, "publication_or_hvo")
 
-        publication = self._PossibilityItemOperations__ResolveObject(publication_or_hvo)
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
 
         if hasattr(publication, "DateModified"):
             return publication.DateModified

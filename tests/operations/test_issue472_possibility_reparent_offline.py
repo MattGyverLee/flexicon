@@ -302,8 +302,9 @@ class TestIssue472SetIsDefault:
         ops = mod.PublicationOperations(project)
         monkeypatch.setattr(
             ops,
-            "_PossibilityItemOperations__ResolveObject",
-            lambda x: pub_b,
+            "_Resolve",
+            lambda x, *_a, **_k: pub_b,
+            raising=False,
         )
 
         ops.SetIsDefault(pub_b, True)
@@ -324,8 +325,9 @@ class TestIssue472SetIsDefault:
         ops = mod.PublicationOperations(project)
         monkeypatch.setattr(
             ops,
-            "_PossibilityItemOperations__ResolveObject",
-            lambda x: pub_a,
+            "_Resolve",
+            lambda x, *_a, **_k: pub_a,
+            raising=False,
         )
 
         ops.SetIsDefault(pub_a, False)

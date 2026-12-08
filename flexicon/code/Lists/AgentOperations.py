@@ -16,7 +16,7 @@
 from SIL.LCModel import (
     ICmAgent,
     ICmAgentFactory,
-    ICmPerson,
+    ICmPerson,  # kept for liblcm contract scan
     ICmAgentEvaluation,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
@@ -201,7 +201,7 @@ class AgentOperations(PossibilityItemOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
 
-        agent = self._PossibilityItemOperations__ResolveObject(agent_or_hvo)
+        agent = self._Resolve(agent_or_hvo, "CmAgent")
 
         agents_oc = self._get_list_object()
         if agents_oc is None:
@@ -242,7 +242,7 @@ class AgentOperations(PossibilityItemOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
 
-        source = self._PossibilityItemOperations__ResolveObject(agent_or_hvo)
+        source = self._Resolve(agent_or_hvo, "CmAgent")
 
         agents_oc = self._get_list_object()
         if agents_oc is None:
@@ -309,7 +309,7 @@ class AgentOperations(PossibilityItemOperations):
         """
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        agent = self._PossibilityItemOperations__ResolveObject(item_or_hvo)
+        agent = self._Resolve(item_or_hvo, "CmAgent")
 
         props = {"Guid": str(agent.Guid)}
 
@@ -389,7 +389,7 @@ class AgentOperations(PossibilityItemOperations):
         """
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
 
-        agent = self._PossibilityItemOperations__ResolveObject(agent_or_hvo)
+        agent = self._Resolve(agent_or_hvo, "CmAgent")
 
         return agent.Version or ""
 
@@ -438,7 +438,7 @@ class AgentOperations(PossibilityItemOperations):
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
         self._ValidateParam(version, "version")
 
-        agent = self._PossibilityItemOperations__ResolveObject(agent_or_hvo)
+        agent = self._Resolve(agent_or_hvo, "CmAgent")
 
         with self._TransactionCM("Set agent version"):
             agent.Version = version
@@ -481,7 +481,7 @@ class AgentOperations(PossibilityItemOperations):
         """
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
 
-        agent = self._PossibilityItemOperations__ResolveObject(agent_or_hvo)
+        agent = self._Resolve(agent_or_hvo, "CmAgent")
 
         # ICmAgent.Human is a Boolean property -- always non-None for a
         # valid agent -- so the previous `agent.Human is not None`
@@ -527,7 +527,7 @@ class AgentOperations(PossibilityItemOperations):
         """
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
 
-        agent = self._PossibilityItemOperations__ResolveObject(agent_or_hvo)
+        agent = self._Resolve(agent_or_hvo, "CmAgent")
 
         # See IsHuman: ICmAgent.Human is a Boolean, never None.
         return not bool(agent.Human)
@@ -572,7 +572,7 @@ class AgentOperations(PossibilityItemOperations):
         """
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
 
-        agent = self._PossibilityItemOperations__ResolveObject(agent_or_hvo)
+        agent = self._Resolve(agent_or_hvo, "CmAgent")
 
         return agent.Human
 
@@ -612,19 +612,13 @@ class AgentOperations(PossibilityItemOperations):
 
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
 
-        agent = self._PossibilityItemOperations__ResolveObject(agent_or_hvo)
+        agent = self._Resolve(agent_or_hvo, "CmAgent")
 
         # Resolve/validate the cast BEFORE opening the unit of work: a bad
         # `person` must raise without ever opening (and immediately rolling
         # back) an undo task. Both branches then mutate, so the bracket has
         # no no-op path to protect. (D5/P3 validate-then-mutate.)
-        if person is None:
-            person_obj = None
-        else:
-            try:
-                person_obj = ICmPerson(person)
-            except (TypeError, System.InvalidCastException, AttributeError) as e:
-                raise FP_ParameterError(f"person must be a valid ICmPerson object: {e}")
+        person_obj = self._Resolve(person, "CmPerson", allow_none=True)
 
         with self._TransactionCM("Set agent human analyst"):
             agent.Human = person_obj
@@ -667,7 +661,7 @@ class AgentOperations(PossibilityItemOperations):
         """
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
 
-        agent = self._PossibilityItemOperations__ResolveObject(agent_or_hvo)
+        agent = self._Resolve(agent_or_hvo, "CmAgent")
 
         # Get evaluations from the referring collection
         evaluations = []
@@ -870,7 +864,7 @@ class AgentOperations(PossibilityItemOperations):
         """
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
 
-        agent = self._PossibilityItemOperations__ResolveObject(agent_or_hvo)
+        agent = self._Resolve(agent_or_hvo, "CmAgent")
 
         return agent.DateCreated
 
@@ -913,6 +907,6 @@ class AgentOperations(PossibilityItemOperations):
         """
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
 
-        agent = self._PossibilityItemOperations__ResolveObject(agent_or_hvo)
+        agent = self._Resolve(agent_or_hvo, "CmAgent")
 
         return agent.DateModified

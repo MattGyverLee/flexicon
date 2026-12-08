@@ -62,10 +62,18 @@ def _model_classes(project):
 
 
 def _expected_literals():
-    """Every class-name literal passed as ``expected`` to a resolver."""
+    """
+    Every class-name literal passed as ``expected`` to a resolver, inline
+    or through a module-level constant (``_RULE_CLASSES = (...)``).
+    """
     names = set()
     for path in CODE_ROOT.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
+        constants = {
+            target.id: stmt.value
+            for stmt in tree.body if isinstance(stmt, ast.Assign)
+            for target in stmt.targets if isinstance(target, ast.Name)
+        }
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
@@ -75,6 +83,8 @@ def _expected_literals():
             if fname not in ("_Resolve", "resolve") or len(node.args) < 2:
                 continue
             arg = node.args[1]
+            if isinstance(arg, ast.Name):
+                arg = constants.get(arg.id, arg)
             elts = arg.elts if isinstance(arg, ast.Tuple) else [arg]
             for elt in elts:
                 if isinstance(elt, ast.Constant) and isinstance(elt.value, str):

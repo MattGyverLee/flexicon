@@ -71,6 +71,11 @@ _AFFIX_TEMPLATE_SLOT_SIDES = {
 }
 
 
+# What a rule_or_hvo may be: a compound rule, an inflectional affix
+# template, or an ad hoc co-prohibition (each a base class in the model).
+_RULE_CLASSES = ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib")
+
+
 class MorphRuleOperations(BaseOperations):
     """
     Operations for managing morphological rules in a FieldWorks project.
@@ -731,7 +736,7 @@ class MorphRuleOperations(BaseOperations):
 
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self._Resolve(rule_or_hvo, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         class_name = rule.ClassName
 
         morph_data = self.project.lp.MorphologicalDataOA
@@ -797,7 +802,7 @@ class MorphRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self._Resolve(rule_or_hvo, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
 
         name = ITsString(rule.Name.get_String(wsHandle)).Text
@@ -832,7 +837,7 @@ class MorphRuleOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        rule = self._Resolve(rule_or_hvo, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
@@ -864,7 +869,7 @@ class MorphRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self._Resolve(rule_or_hvo, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
 
         desc = ITsString(rule.Description.get_String(wsHandle)).Text
@@ -895,7 +900,7 @@ class MorphRuleOperations(BaseOperations):
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
         self._ValidateParam(description, "description")
 
-        rule = self._Resolve(rule_or_hvo, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(description, wsHandle)
@@ -932,7 +937,7 @@ class MorphRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self._Resolve(rule_or_hvo, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
 
         if hasattr(rule, "StratumRA") and rule.StratumRA:
             return rule.StratumRA
@@ -967,7 +972,7 @@ class MorphRuleOperations(BaseOperations):
 
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self._Resolve(rule_or_hvo, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
 
         if hasattr(rule, "StratumRA"):
             # Resolution hoisted out of both branches so an unresolvable HVO
@@ -1006,7 +1011,7 @@ class MorphRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self._Resolve(rule_or_hvo, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
 
         if hasattr(rule, "Disabled"):
             return rule.Disabled
@@ -1041,7 +1046,7 @@ class MorphRuleOperations(BaseOperations):
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
         self._ValidateParam(disabled, "disabled")
 
-        rule = self._Resolve(rule_or_hvo, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
 
         # hasattr guard stays OUTSIDE the bracket: a rule type without the
         # property is a genuine no-op and must not open an empty unit of work.
@@ -1103,7 +1108,7 @@ class MorphRuleOperations(BaseOperations):
 
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        source = self._Resolve(item_or_hvo, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
+        source = self._Resolve(item_or_hvo, _RULE_CLASSES)
         class_name = source.ClassName
 
         with self._TransactionCM(f"Duplicate {class_name}"):
@@ -1213,7 +1218,7 @@ class MorphRuleOperations(BaseOperations):
             - Returns Adjacency as int on ad hoc co-prohibitions only
               (MoAdhocProhib*; issue #874 / #826 slice)
         """
-        rule = self._Resolve(item, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
+        rule = self._Resolve(item, _RULE_CLASSES)
 
         # Get all writing systems for MultiString properties
         # Fix: ILgWritingSystemFactory does not expose a .WritingSystems
