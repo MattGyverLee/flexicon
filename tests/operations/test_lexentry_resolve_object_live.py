@@ -135,4 +135,4 @@ class TestLexEntryResolveObjectLive:
         with pytest.raises(FP_ParameterError) as excinfo:
             entries.GetHeadword(sense_hvo)
 
-        assert "does not refer to a lexical entry" in str(excinfo.value)
+        assert "Expected a LexEntry; got a LexSense." in str(excinfo.value)
