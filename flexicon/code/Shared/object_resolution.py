@@ -32,6 +32,11 @@ module (or flexicon) needs no FieldWorks install.
 """
 
 import logging
+import uuid
+
+from ..exceptions import FP_ParameterError
+from ..PythonicWrapper import PythonicWrapper, unwrap as _unwrap_pythonic
+from .wrapper_base import LCMObjectWrapper
 
 logger = logging.getLogger(__name__)
 
@@ -126,3 +131,192 @@ def is_a(class_name, expected, interfaces=None):
         if wanted is not None and issubclass(actual, wanted):
             return True
     return False
+
+
+# ---- unwrapping and casting -------------------------------------------
+
+
+def unwrap(obj):
+    """
+    The raw LCM object behind a flexicon wrapper; anything else unchanged.
+
+    ``LCMObjectWrapper`` and ``PythonicWrapper`` both proxy attribute access
+    to the object they hold, so they are recognised by type, never by
+    ``hasattr``. Never raises; idempotent.
+    """
+    if isinstance(obj, LCMObjectWrapper):
+        return obj.lcm_object
+    if isinstance(obj, PythonicWrapper):
+        return _unwrap_pythonic(obj)
+    return obj
+
+
+def concrete(obj, interfaces=None):
+    """
+    ``obj`` cast to its concrete interface; total.
+
+    The implementation behind the public ``cast_to_concrete``: an object
+    with no ``ClassName``, a class name with no interface, and a cast that
+    fails all return ``obj`` unchanged. Never raises.
+    """
+    try:
+        class_name = obj.ClassName
+    except Exception:
+        return obj
+    interface = interface_for(class_name, interfaces)
+    if interface is None:
+        logger.debug("concrete: ClassName %r has no interface; returning "
+                     "the object unchanged", class_name)
+        return obj
+    try:
+        return interface(obj)
+    except Exception:
+        logger.debug("concrete: cast to %r failed for ClassName %r; "
+                     "returning the object unchanged", interface, class_name)
+        return obj
+
+
+def typed_owner(obj):
+    """
+    ``obj.Owner`` cast to its concrete interface, or ``None``.
+
+    ``Owner`` is typed as the base ``ICmObject``, which hides the owner's
+    collections (``SensesOS``, ``AnnotationsOC``, ...). Returns ``None`` if
+    ``obj`` is ``None``, has no ``Owner``, or is unowned.
+    """
+    obj = unwrap(obj)
+    if obj is None:
+        return None
+    owner = getattr(obj, "Owner", None)
+    if owner is None:
+        return None
+    return concrete(owner)
+
+
+def typed_elements(collection):
+    """
+    A new list of ``collection``'s elements, each cast to its concrete
+    interface. ``None`` yields ``[]``. Total: unrecognised elements come
+    back unchanged.
+    """
+    if collection is None:
+        return []
+    return [concrete(item) for item in collection]
+
+
+# ---- resolution ---------------------------------------------------------
+
+# Python values that can never denote an LCM object.
+_NON_LCM_TYPES = (bytes, bytearray, float, complex, list, tuple, dict, set,
+                  frozenset)
+
+
+def _describe(expected):
+    if isinstance(expected, tuple):
+        return " or ".join(expected)
+    return expected
+
+
+def _is_clr_guid(value):
+    kind = type(value)
+    return kind.__name__ == "Guid" and kind.__module__ == "System"
+
+
+def _guid_key(text, expected):
+    """A ``System.Guid`` for a GUID string (the text itself without CLR)."""
+    try:
+        canonical = str(uuid.UUID(text.strip()))
+    except (ValueError, AttributeError):
+        raise FP_ParameterError(
+            f"Expected a {_describe(expected)} (object, HVO or GUID); "
+            f"{text!r} is not a GUID."
+        ) from None
+    try:
+        from System import Guid
+    except ImportError:
+        return canonical
+    return Guid(canonical)
+
+
+def _lookup(repo, key, expected):
+    try:
+        obj = repo.GetObject(key)
+    except Exception as exc:
+        raise FP_ParameterError(
+            f"No {_describe(expected)} with "
+            f"{'HVO' if isinstance(key, int) else 'GUID'} {key}: no such "
+            f"object in the project."
+        ) from exc
+    if obj is None:
+        raise FP_ParameterError(
+            f"No {_describe(expected)} with key {key}: no such object."
+        )
+    return obj
+
+
+def resolve(x, expected, repo, allow_none=False, *, interfaces=None):
+    """
+    Resolve ``x`` to a live LCM object of class ``expected``, cast to its
+    concrete interface.
+
+    Args:
+        x: An LCM object, a flexicon wrapper, an HVO (``int``), or a GUID
+            (``str`` or ``System.Guid``).
+        expected: The LCM class name the object must be ("is a", so
+            subclasses match), or a tuple of names (any one matches).
+        repo: Looks HVOs and GUIDs up: anything with
+            ``GetObject(hvo_or_guid)``. Live, the project's
+            ``ServiceLocator``.
+        allow_none: Return ``None`` for ``None`` instead of raising.
+        interfaces: The ClassName -> interface lookup; defaults to the live
+            one. Offline tests pass a fake.
+
+    Returns:
+        The object, cast to its concrete interface (``None`` only when
+        ``x`` is ``None`` and ``allow_none`` is set).
+
+    Raises:
+        FP_ParameterError: ``x`` is ``None`` (without ``allow_none``), not an
+            LCM object/HVO/GUID, an unknown HVO or GUID, a deleted object
+            (``IsValidObject`` False), or not of class ``expected``.
+    """
+    obj = unwrap(x)
+    if obj is None:
+        if allow_none:
+            return None
+        raise FP_ParameterError(
+            f"Expected a {_describe(expected)} (object, HVO or GUID); got None."
+        )
+    if isinstance(obj, bool) or isinstance(obj, _NON_LCM_TYPES):
+        raise FP_ParameterError(
+            f"Expected a {_describe(expected)} (object, HVO or GUID); got "
+            f"{type(obj).__name__}."
+        )
+    if isinstance(obj, int):
+        obj = _lookup(repo, obj, expected)
+    elif isinstance(obj, str):
+        obj = _lookup(repo, _guid_key(obj, expected), expected)
+    elif _is_clr_guid(obj):
+        obj = _lookup(repo, obj, expected)
+
+    # A deleted object keeps its .NET reference but its services are torn
+    # down, so check validity before reading anything else from it.
+    if getattr(obj, "IsValidObject", None) is False:
+        raise FP_ParameterError(
+            f"Expected a {_describe(expected)}; the object passed has been "
+            f"deleted or is otherwise invalid."
+        )
+    try:
+        class_name = obj.ClassName
+    except Exception:
+        class_name = None
+    if not isinstance(class_name, str):
+        raise FP_ParameterError(
+            f"Expected a {_describe(expected)} (object, HVO or GUID); got "
+            f"{type(obj).__name__}, which is not an LCM object."
+        )
+    if not is_a(class_name, expected, interfaces):
+        raise FP_ParameterError(
+            f"Expected a {_describe(expected)}; got a {class_name}."
+        )
+    return concrete(obj, interfaces)
