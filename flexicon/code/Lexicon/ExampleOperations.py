@@ -28,7 +28,7 @@ from ..BaseOperations import (
 from SIL.LCModel import (
     ILexExampleSentence,
     ILexExampleSentenceFactory,
-    ILexSense,
+    ILexSense,  # kept for liblcm contract scan
     ICmTranslation,
     ICmTranslationFactory,
 )

@@ -24,7 +24,7 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from SIL.LCModel import (
     ILexSense,
     ILexSenseFactory,
-    ILexEntry,
+    ILexEntry,  # kept for liblcm contract scan
     ILexExampleSentenceFactory,
     ICmSemanticDomain,
     ICmPicture,

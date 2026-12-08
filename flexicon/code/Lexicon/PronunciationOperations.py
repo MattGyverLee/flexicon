@@ -23,7 +23,7 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ILexEntry,
+    ILexEntry,  # kept for liblcm contract scan
     ILexPronunciation,
     ILexPronunciationFactory,
     ICmFile,

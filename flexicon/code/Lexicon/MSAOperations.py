@@ -36,17 +36,17 @@ from ..BaseOperations import BaseOperations, OperationsMethod
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmPossibility,
-    IMoStemMsa,
+    ICmPossibility,  # kept for liblcm contract scan
+    IMoStemMsa,  # kept for liblcm contract scan
     IMoStemMsaFactory,
-    IMoDerivAffMsa,
+    IMoDerivAffMsa,  # kept for liblcm contract scan
     IMoDerivAffMsaFactory,
-    IMoInflAffMsa,
+    IMoInflAffMsa,  # kept for liblcm contract scan
     IMoInflAffMsaFactory,
-    IMoUnclassifiedAffixMsa,
+    IMoUnclassifiedAffixMsa,  # kept for liblcm contract scan
     IMoUnclassifiedAffixMsaFactory,
-    ILexSense,
-    ILexEntry,
+    ILexSense,  # kept for liblcm contract scan
+    ILexEntry,  # kept for liblcm contract scan
     ILexEntryRepository,
     IWfiMorphBundleRepository,
     LexEntryTags,

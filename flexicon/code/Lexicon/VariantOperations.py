@@ -16,13 +16,13 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ILexEntry,
-    ILexEntryInflType,
-    ILexEntryRef,
+    ILexEntry,  # kept for liblcm contract scan
+    ILexEntryInflType,  # kept for liblcm contract scan
+    ILexEntryRef,  # kept for liblcm contract scan
     ILexEntryRefFactory,
     ILexEntryType,
     ILexEntryTypeRepository,
-    IMoInflAffixSlot,
+    IMoInflAffixSlot,  # kept for liblcm contract scan
     IVariantComponentLexeme,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
