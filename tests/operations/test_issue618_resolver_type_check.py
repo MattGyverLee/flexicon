@@ -29,19 +29,6 @@ from flexicon.code.Shared.wrapper_base import LCMObjectWrapper
 
 # (module under flexicon.code, class, mangled-less private method name)
 RESOLVERS = [
-    ("Discourse.ConstChartCellTagOperations", "ConstChartCellTagOperations", "__ResolveRow"),
-    ("Discourse.ConstChartCellTagOperations", "ConstChartCellTagOperations", "__ResolveTag"),
-    ("Discourse.ConstChartClauseMarkerOperations", "ConstChartClauseMarkerOperations", "__ResolveObject"),
-    ("Discourse.ConstChartClauseMarkerOperations", "ConstChartClauseMarkerOperations", "__ResolveRow"),
-    ("Discourse.ConstChartMarkerOperations", "ConstChartMarkerOperations", "__ResolveMarker"),
-    ("Discourse.ConstChartMovedTextOperations", "ConstChartMovedTextOperations", "__ResolveObject"),
-    ("Discourse.ConstChartMovedTextOperations", "ConstChartMovedTextOperations", "__ResolveWordGroup"),
-    ("Discourse.ConstChartMovedTextOperations", "ConstChartMovedTextOperations", "__ResolveChart"),
-    ("Discourse.ConstChartOperations", "ConstChartOperations", "__ResolveObject"),
-    ("Discourse.ConstChartRowOperations", "ConstChartRowOperations", "__ResolveObject"),
-    ("Discourse.ConstChartRowOperations", "ConstChartRowOperations", "__ResolveChart"),
-    ("Discourse.ConstChartWordGroupOperations", "ConstChartWordGroupOperations", "__ResolveObject"),
-    ("Discourse.ConstChartWordGroupOperations", "ConstChartWordGroupOperations", "__ResolveRow"),
     ("Reversal.ReversalIndexEntryOperations", "ReversalIndexEntryOperations", "__ResolveObject"),
     ("Reversal.ReversalIndexEntryOperations", "ReversalIndexEntryOperations", "__GetIndexObject"),
     ("Reversal.ReversalIndexOperations", "ReversalIndexOperations", "__ResolveObject"),

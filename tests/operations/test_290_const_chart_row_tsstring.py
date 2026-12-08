@@ -50,10 +50,19 @@ import sys
 
 import pytest
 
+from tests.operations import stub_interfaces
+
 
 def _require_lcm():
     if "SIL.LCModel" not in sys.modules:
         pytest.skip("Requires SIL.LCModel (FieldWorks installed)")
+
+
+@pytest.fixture(autouse=True)
+def _no_op_casts(monkeypatch):
+    # The mocks below are Python objects; _Resolve checks their ClassName
+    # and its casts return them unchanged.
+    stub_interfaces(monkeypatch)
 
 
 # --- Minimal write-path scaffolding -----------------------------------
@@ -135,6 +144,8 @@ class _MockRowsOS(list):
 
 
 class _MockConstChart:
+    ClassName = "DsConstChart"
+
     def __init__(self):
         self.RowsOS = _MockRowsOS()
 
@@ -147,6 +158,8 @@ class _MockConstChartRow:
     project. Deliberately has no get_String/set_String -- see module
     docstring.
     """
+
+    ClassName = "ConstChartRow"
 
     def __init__(self):
         from SIL.LCModel.Core.Text import TsStringUtils

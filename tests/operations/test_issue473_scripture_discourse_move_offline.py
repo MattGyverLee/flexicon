@@ -256,8 +256,8 @@ class TestIssue473ConstChartRowMoveToCrossChart:
         project = Mock(writeEnabled=True)
         ops = mod.ConstChartRowOperations(project)
 
-        monkeypatch.setattr(ops, "_ConstChartRowOperations__ResolveObject", lambda _x: row)
-        monkeypatch.setattr(ops, "_ConstChartRowOperations__ResolveChart", lambda _x: target_chart)
+        # The stub BaseOperations has no _Resolve; pass the objects through.
+        monkeypatch.setattr(ops, "_Resolve", lambda x, _expected, **_kw: x, raising=False)
 
         ops.MoveTo(row, target_chart, 0)
 

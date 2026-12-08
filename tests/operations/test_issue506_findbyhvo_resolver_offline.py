@@ -29,7 +29,7 @@ def _findbyhvo_block(text: str) -> str:
 
 def test_issue506_const_chart_findbyhvo_routes_through_resolve_object():
     block = _findbyhvo_block(CONST_CHART.read_text(encoding="utf-8"))
-    assert "return self.__ResolveObject(hvo)" in block
+    assert 'return self._Resolve(hvo, "DsConstChart")' in block
     assert "isinstance(obj, IDsConstChart)" not in block
 
 

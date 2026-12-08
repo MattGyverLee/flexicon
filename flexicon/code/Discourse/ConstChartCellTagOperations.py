@@ -12,19 +12,19 @@
 #   Copyright 2026
 #
 
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 from SIL.LCModel import (
-    IConstChartTag,
+    IConstChartTag,  # kept for liblcm contract scan
     IConstChartTagFactory,
-    IConstChartRow,
-    ICmPossibility,
+    IConstChartRow,  # kept for liblcm contract scan
+    ICmPossibility,  # kept for liblcm contract scan
 )
 
 from ..FLExProject import (
     FP_ParameterError,
 )
+from ..Shared.object_resolution import concrete
 
 
 class ConstChartCellTagOperations(BaseOperations):
@@ -85,7 +85,7 @@ class ConstChartCellTagOperations(BaseOperations):
         self._ValidateParam(column, "column")
         self._ValidateParam(marker, "marker")
 
-        row = self.__ResolveRow(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
         cell_count = row.CellsOS.Count
         if index is None:
             index = cell_count
@@ -110,7 +110,7 @@ class ConstChartCellTagOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
         self._ValidateParam(tag_or_hvo, "tag_or_hvo")
-        tag = self.__ResolveTag(tag_or_hvo)
+        tag = self._Resolve(tag_or_hvo, "ConstChartTag")
         with self._TransactionCM("Delete chart cell tag"):
             tag.Delete()
 
@@ -129,17 +129,16 @@ class ConstChartCellTagOperations(BaseOperations):
         """
         self._ValidateParam(row_or_hvo, "row_or_hvo")
         self._ValidateParam(column, "column")
-        row = self.__ResolveRow(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
         column_hvo = column.Hvo
         # CellsOS is declared over IConstituentChartCellPart, so its
         # elements fail isinstance(cell, IConstChartTag) even when they are
         # tags -- the old filter matched nothing. Discriminate on ClassName
         # and cast the match (issue #270).
-        from ..lcm_casting import cast_to_concrete
         for cell in row.CellsOS:
             if cell.ClassName != "ConstChartTag":
                 continue
-            tag = cast_to_concrete(cell)
+            tag = concrete(cell)
             if tag.ColumnRA is not None and tag.ColumnRA.Hvo == column_hvo:
                 return tag
         return None
@@ -158,7 +157,7 @@ class ConstChartCellTagOperations(BaseOperations):
             list[IConstChartTag]: Tags in CellsOS order.
         """
         self._ValidateParam(row_or_hvo, "row_or_hvo")
-        row = self.__ResolveRow(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
         # isinstance() over CellsOS matched nothing because the elements
         # arrive as the declared base IConstituentChartCellPart, so this
         # returned an empty list for every row. Filter on ClassName, then
@@ -173,7 +172,7 @@ class ConstChartCellTagOperations(BaseOperations):
     def GetMarker(self, tag_or_hvo):
         """Return ``tag.TagRA`` -- the referenced marker (or None)."""
         self._ValidateParam(tag_or_hvo, "tag_or_hvo")
-        tag = self.__ResolveTag(tag_or_hvo)
+        tag = self._Resolve(tag_or_hvo, "ConstChartTag")
         return tag.TagRA
 
     @OperationsMethod
@@ -182,7 +181,7 @@ class ConstChartCellTagOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(tag_or_hvo, "tag_or_hvo")
         self._ValidateParam(marker, "marker")
-        tag = self.__ResolveTag(tag_or_hvo)
+        tag = self._Resolve(tag_or_hvo, "ConstChartTag")
         with self._TransactionCM("Set chart cell tag marker"):
             tag.TagRA = marker
 
@@ -190,54 +189,8 @@ class ConstChartCellTagOperations(BaseOperations):
     def GetColumn(self, tag_or_hvo):
         """Return ``tag.ColumnRA`` -- the column the tag occupies."""
         self._ValidateParam(tag_or_hvo, "tag_or_hvo")
-        tag = self.__ResolveTag(tag_or_hvo)
+        tag = self._Resolve(tag_or_hvo, "ConstChartTag")
         return tag.ColumnRA
 
     # --- Private Helpers -----------------------------------------------
 
-    def __ResolveRow(self, row_or_hvo):
-        # Casts by ClassName BEFORE returning (issue #275, generalising
-        # #269's fix): self.project.Object() returns a bare ICmObject, so
-        # isinstance(obj, IConstChartRow) is False even for a genuine row.
-        # Strict widening over the bare isinstance check.
-        if isinstance(row_or_hvo, int):
-            obj = self.project.Object(row_or_hvo)
-            if getattr(obj, "ClassName", None) == "ConstChartRow":
-                try:
-                    return IConstChartRow(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IConstChartRow):
-                return obj
-            raise FP_ParameterError(
-                "HVO does not refer to an IConstChartRow"
-            )
-        if getattr(row_or_hvo, "ClassName", None) == "ConstChartRow":
-            try:
-                return IConstChartRow(row_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(row_or_hvo, "IConstChartRow")
-        return row_or_hvo
-
-    def __ResolveTag(self, tag_or_hvo):
-        # Same mechanism as __ResolveRow above (issue #275).
-        if isinstance(tag_or_hvo, int):
-            obj = self.project.Object(tag_or_hvo)
-            if getattr(obj, "ClassName", None) == "ConstChartTag":
-                try:
-                    return IConstChartTag(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IConstChartTag):
-                return obj
-            raise FP_ParameterError(
-                "HVO does not refer to an IConstChartTag"
-            )
-        if getattr(tag_or_hvo, "ClassName", None) == "ConstChartTag":
-            try:
-                return IConstChartTag(tag_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(tag_or_hvo, "IConstChartTag")
-        return tag_or_hvo

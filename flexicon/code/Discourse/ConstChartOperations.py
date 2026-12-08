@@ -12,7 +12,6 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key
 
@@ -20,10 +19,10 @@ from ..Shared.string_utils import normalize_match_key
 from SIL.LCModel import (
     IDsConstChart,
     IDsConstChartFactory,
-    IDsConstChartRepository,
-    IDsDiscourseData,
-    IConstChartRow,
-    ICmPossibility,
+    IDsConstChartRepository,  # kept for liblcm contract scan
+    IDsDiscourseData,  # kept for liblcm contract scan
+    IConstChartRow,  # kept for liblcm contract scan
+    ICmPossibility,  # kept for liblcm contract scan
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
@@ -219,7 +218,7 @@ class ConstChartOperations(BaseOperations):
         self._ValidateParam(chart_or_hvo, "chart_or_hvo")
 
         # Resolve to chart object
-        chart = self.__ResolveObject(chart_or_hvo)
+        chart = self._Resolve(chart_or_hvo, "DsConstChart")
 
         with self._TransactionCM("Delete constituent chart"):
             # Delete the chart (LCM handles removal from repository)
@@ -301,7 +300,7 @@ class ConstChartOperations(BaseOperations):
         self._ValidateParam(hvo, "hvo")
 
         try:
-            return self.__ResolveObject(hvo)
+            return self._Resolve(hvo, "DsConstChart")
         except Exception:
             return None
 
@@ -336,7 +335,7 @@ class ConstChartOperations(BaseOperations):
         """
         self._ValidateParam(chart_or_hvo, "chart_or_hvo")
 
-        chart = self.__ResolveObject(chart_or_hvo)
+        chart = self._Resolve(chart_or_hvo, "DsConstChart")
         wsHandle = self.__WSHandleAnalysis()
 
         return ITsString(chart.Name.get_String(wsHandle)).Text or ""
@@ -376,7 +375,7 @@ class ConstChartOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Chart name cannot be empty")
 
-        chart = self.__ResolveObject(chart_or_hvo)
+        chart = self._Resolve(chart_or_hvo, "DsConstChart")
         wsHandle = self.__WSHandleAnalysis()
 
         with self._TransactionCM(f"Set chart name '{name}'"):
@@ -413,7 +412,7 @@ class ConstChartOperations(BaseOperations):
         """
         self._ValidateParam(chart_or_hvo, "chart_or_hvo")
 
-        chart = self.__ResolveObject(chart_or_hvo)
+        chart = self._Resolve(chart_or_hvo, "DsConstChart")
 
         return chart.TemplateRA if hasattr(chart, "TemplateRA") else None
 
@@ -450,7 +449,7 @@ class ConstChartOperations(BaseOperations):
 
         self._ValidateParam(chart_or_hvo, "chart_or_hvo")
 
-        chart = self.__ResolveObject(chart_or_hvo)
+        chart = self._Resolve(chart_or_hvo, "DsConstChart")
 
         with self._TransactionCM("Set chart template"):
             chart.TemplateRA = template
@@ -488,42 +487,11 @@ class ConstChartOperations(BaseOperations):
         """
         self._ValidateParam(chart_or_hvo, "chart_or_hvo")
 
-        chart = self.__ResolveObject(chart_or_hvo)
+        chart = self._Resolve(chart_or_hvo, "DsConstChart")
 
         return list(chart.RowsOS)
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, chart_or_hvo):
-        """
-        Resolve HVO or object to IDsConstChart.
-
-        Args:
-            chart_or_hvo: Either an IDsConstChart object or an HVO (int)
-
-        Returns:
-            IDsConstChart: The resolved chart object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a constituent chart
-        """
-        if isinstance(chart_or_hvo, int):
-            obj = self.project.Object(chart_or_hvo)
-            if getattr(obj, "ClassName", None) == "DsConstChart":
-                try:
-                    return IDsConstChart(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IDsConstChart):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a constituent chart")
-        if getattr(chart_or_hvo, "ClassName", None) == "DsConstChart":
-            try:
-                return IDsConstChart(chart_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(chart_or_hvo, "IDsConstChart")
-        return chart_or_hvo
 
     def __WSHandleAnalysis(self):
         """
