@@ -75,6 +75,7 @@ Example::
 import logging
 
 from ..Shared.string_utils import best_analysis_text, normalize_text
+from ..Shared.object_resolution import concrete, is_a
 from ..Shared.wrapper_base import LCMObjectWrapper
 
 logger = logging.getLogger(__name__)
@@ -372,9 +373,9 @@ class PhonologicalContext(LCMObjectWrapper):
             fsra = getattr(self._concrete, "FeatureStructureRA", None)
             if fsra is None:
                 return None
-            from SIL.LCModel import IPhBdryMarker
-
-            return IPhBdryMarker(fsra)
+            if not is_a(fsra.ClassName, "PhBdryMarker"):
+                return None
+            return concrete(fsra)
         except Exception:
             logger.debug(
                 "boundary_marker: failed to cast FeatureStructureRA "
@@ -589,9 +590,9 @@ class PhonologicalContext(LCMObjectWrapper):
                 return None
             # Live LCM uses FeatureStructureRA as the link to the phoneme
             # (despite the name; SegmentRA does not exist).
-            from SIL.LCModel import IPhPhoneme
-
-            return IPhPhoneme(fsra)
+            if not is_a(fsra.ClassName, "PhPhoneme"):
+                return None
+            return concrete(fsra)
         except Exception:
             logger.debug("segment: failed to cast FeatureStructureRA to IPhPhoneme", exc_info=True)
             return None
@@ -628,9 +629,9 @@ class PhonologicalContext(LCMObjectWrapper):
                 return None
             # Live LCM uses FeatureStructureRA as the link to the natural
             # class (despite the name; NaturalClassRA does not exist).
-            from SIL.LCModel import IPhNaturalClass
-
-            return IPhNaturalClass(fsra)
+            if not is_a(fsra.ClassName, "PhNaturalClass"):
+                return None
+            return concrete(fsra)
         except Exception:
             logger.debug("natural_class: failed to cast FeatureStructureRA to IPhNaturalClass", exc_info=True)
             return None

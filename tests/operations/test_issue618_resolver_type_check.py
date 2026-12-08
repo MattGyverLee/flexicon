@@ -8,8 +8,10 @@
 #   the same shape (issue #600 / WordformOperations.__ResolveWordform is
 #   the model).
 #
-#   Offline: calls each private resolver directly on a bare instance.
-#   The live counterpart is test_issue618_resolver_type_check_live.py.
+#   The private resolvers are gone (every one is now _Resolve, covered by
+#   test_object_resolution.py); this checks the public methods that used to
+#   resolve inline. The live counterpart is
+#   test_issue618_resolver_type_check_live.py.
 #
 #   Platform: Python.NET
 #             FieldWorks Version 9+
@@ -22,29 +24,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from flexicon.code.exceptions import FP_NullParameterError, FP_ParameterError
+from flexicon.code.exceptions import FP_ParameterError
 from flexicon.code.BaseOperations import BaseOperations
 from flexicon.code.Shared.arg_checks import is_non_lcm_value, require_lcm_object
 from flexicon.code.Shared.wrapper_base import LCMObjectWrapper
-
-# (module under flexicon.code, class, mangled-less private method name)
-RESOLVERS = [
-    ("Reversal.ReversalIndexEntryOperations", "ReversalIndexEntryOperations", "__ResolveObject"),
-    ("Reversal.ReversalIndexEntryOperations", "ReversalIndexEntryOperations", "__GetIndexObject"),
-    ("Reversal.ReversalIndexOperations", "ReversalIndexOperations", "__ResolveObject"),
-    ("Scripture.ScrAnnotationsOperations", "ScrAnnotationsOperations", "__ResolveObject"),
-    ("Scripture.ScrAnnotationsOperations", "ScrAnnotationsOperations", "__ResolveBook"),
-    ("Scripture.ScrBookOperations", "ScrBookOperations", "__ResolveObject"),
-    ("Scripture.ScrDraftOperations", "ScrDraftOperations", "__ResolveObject"),
-    ("Scripture.ScrNoteOperations", "ScrNoteOperations", "__ResolveObject"),
-    ("Scripture.ScrNoteOperations", "ScrNoteOperations", "__ResolveBook"),
-    ("Scripture.ScrNoteOperations", "ScrNoteOperations", "__ResolveParagraph"),
-    ("Scripture.ScrSectionOperations", "ScrSectionOperations", "__ResolveObject"),
-    ("Scripture.ScrSectionOperations", "ScrSectionOperations", "__ResolveBook"),
-    ("Scripture.ScrTxtParaOperations", "ScrTxtParaOperations", "__ResolveObject"),
-    ("Scripture.ScrTxtParaOperations", "ScrTxtParaOperations", "__ResolveSection"),
-    ("System.AnnotationDefOperations", "AnnotationDefOperations", "__AsDefn"),
-]
 
 WRONG_TYPE_ARGS = [
     pytest.param("not-an-object", id="str"),
@@ -110,48 +93,6 @@ def _make_ops(module_name, class_name):
     ops = object.__new__(cls)
     ops.project = _Project()
     return ops
-
-
-def _resolver(ops, class_name, method):
-    # Private (double-underscore) methods are name-mangled with the
-    # *defining* class; BaseOperations-style single-underscore names are not.
-    if method.startswith("__"):
-        return getattr(ops, "_" + class_name + method)
-    return getattr(ops, method)
-
-
-@pytest.mark.parametrize("module_name,class_name,method", RESOLVERS)
-@pytest.mark.parametrize("bad", WRONG_TYPE_ARGS)
-def test_resolver_wrong_type_raises_parameter_error(module_name, class_name, method, bad):
-    """Every resolver turns a wrong-type argument into FP_ParameterError."""
-    ops = _make_ops(module_name, class_name)
-    resolver = _resolver(ops, class_name, method)
-    # Resolvers that already ran _ValidateParam keep their dedicated
-    # FP_NullParameterError for None; everything else must be the typed
-    # FP_ParameterError (never a raw AttributeError).
-    expected = (FP_ParameterError, FP_NullParameterError) if bad is None else FP_ParameterError
-    with pytest.raises(expected):
-        resolver(bad)
-
-
-@pytest.mark.parametrize("module_name,class_name,method", RESOLVERS)
-def test_resolver_object_is_not_rejected_by_type_check(module_name, class_name, method):
-    """A non-builtin object (the LCM stand-in) is never rejected as wrong-typed.
-
-    Resolvers may still reject it for class reasons (their own checks) or fail
-    a pythonnet cast on a stub, but the #618 type check must not fire.
-    """
-    ops = _make_ops(module_name, class_name)
-    resolver = _resolver(ops, class_name, method)
-    stub = SimpleNamespace(Hvo=42)
-    try:
-        resolver(stub)
-    except FP_ParameterError as e:
-        assert "object or an int HVO, got" not in str(e)
-    except Exception:
-        # A stub cannot satisfy every concrete-interface cast; that is
-        # not what this test is about.
-        pass
 
 
 class TestResolveSharedResolver:

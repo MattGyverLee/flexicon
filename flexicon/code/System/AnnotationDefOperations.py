@@ -13,23 +13,23 @@
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmAnnotationDefn,
+    ICmAnnotationDefn,  # kept for liblcm contract scan
     ICmAnnotationDefnRepository,
     ICmAnnotationDefnFactory,
     ICmPossibility,
-    ICmPossibilityList,
+    ICmPossibilityList,  # kept for liblcm contract scan
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 from System import Guid, DateTime
 
 # Import flexlibs exceptions
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
     FP_ParameterError,
 )
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key
+from ..Shared.object_resolution import concrete
 
 
 class AnnotationDefOperations(BaseOperations):
@@ -620,7 +620,7 @@ class AnnotationDefOperations(BaseOperations):
 
         # ICmAnnotationDefn has no InstanceOf member; the class ID lives in
         # InstanceOfSignature (issue #361).
-        return int(self.__AsDefn(anno_def).InstanceOfSignature)
+        return int(self._Resolve(anno_def, "CmAnnotationDefn").InstanceOfSignature)
 
     # --- User Control Fields ---
 
@@ -747,7 +747,7 @@ class AnnotationDefOperations(BaseOperations):
 
         # The LCM field is Multi; there is no AllowsMultiple member, so a
         # hasattr probe on that name always fell through to True.
-        return bool(self.__AsDefn(anno_def).Multi)
+        return bool(self._Resolve(anno_def, "CmAnnotationDefn").Multi)
 
     @OperationsMethod
     def SetMultiple(self, anno_def, allow_multiple):
@@ -787,7 +787,7 @@ class AnnotationDefOperations(BaseOperations):
         self._ValidateParam(anno_def, "anno_def")
         self._ValidateParam(allow_multiple, "allow_multiple")
 
-        anno_def = self.__AsDefn(anno_def)
+        anno_def = self._Resolve(anno_def, "CmAnnotationDefn")
         with self._TransactionCM("Set annotation allows-multiple flag"):
             anno_def.Multi = bool(allow_multiple)
 
@@ -911,7 +911,7 @@ class AnnotationDefOperations(BaseOperations):
 
         # The LCM field is CopyCutPastable; there is no CopyCutPasteAllowed
         # member, so a hasattr probe on that name always returned True.
-        return bool(self.__AsDefn(anno_def).CopyCutPastable)
+        return bool(self._Resolve(anno_def, "CmAnnotationDefn").CopyCutPastable)
 
     # --- Query Methods ---
 
@@ -1106,19 +1106,15 @@ class AnnotationDefOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source object
-        source = (
-            ICmAnnotationDefn(item_or_hvo)
-            if not isinstance(item_or_hvo, int)
-            else ICmAnnotationDefn(self.project.Object(item_or_hvo))
-        )
+        source = self._Resolve(item_or_hvo, "CmAnnotationDefn")
         # PossibilitiesOS lives on ICmPossibilityList (top-level list owner) and
         # SubPossibilitiesOS lives on ICmAnnotationDefn (sub-item owner).
         # Disambiguate by ClassName so pythonnet surfaces the typed accessor.
         raw_parent = source.Owner
         if raw_parent.ClassName == "CmPossibilityList":
-            parent = ICmPossibilityList(raw_parent)
+            parent = concrete(raw_parent)
         else:
-            parent = ICmAnnotationDefn(raw_parent)
+            parent = concrete(raw_parent)
 
         with self._TransactionCM("Duplicate annotation definition"):
             # Create new annotation definition using factory (auto-generates new GUID)
@@ -1186,7 +1182,7 @@ class AnnotationDefOperations(BaseOperations):
             dup_def.Name.CopyAlternatives(source_def.Name)
             dup_def.Description.CopyAlternatives(source_def.Description)
 
-            self._CopySimpleFlags(ICmAnnotationDefn(source_def), dup_def)
+            self._CopySimpleFlags(concrete(source_def), dup_def)
 
             # Recurse into nested sub-definitions. The recursive call re-enters
             # _TransactionCM, which joins this block under Phase 2 rather than
@@ -1247,18 +1243,6 @@ class AnnotationDefOperations(BaseOperations):
         return is_different, differences
 
     # --- Private Helper Methods ---
-
-    def __AsDefn(self, anno_def_or_hvo):
-        """
-        Resolve an HVO or base-typed reference to ICmAnnotationDefn.
-
-        project.Object() and ICmPossibility-typed views hide the
-        ICmAnnotationDefn fields (Multi, CopyCutPastable, ...), so cast
-        before touching them.
-        """
-        if isinstance(anno_def_or_hvo, int):
-            anno_def_or_hvo = self.project.Object(anno_def_or_hvo)
-        return ICmAnnotationDefn(require_lcm_object(anno_def_or_hvo, "ICmAnnotationDefn"))
 
     def __WSHandle(self, wsHandle):
         """

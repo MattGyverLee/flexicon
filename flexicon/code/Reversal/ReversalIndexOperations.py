@@ -12,13 +12,12 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IReversalIndex,
+    IReversalIndex,  # kept for liblcm contract scan
     IReversalIndexFactory,
     IReversalIndexRepository,
     ILangProject,
@@ -256,7 +255,7 @@ class ReversalIndexOperations(BaseOperations):
 
         self._ValidateParam(index_or_hvo, "index_or_hvo")
 
-        index = self.__ResolveObject(index_or_hvo)
+        index = self._Resolve(index_or_hvo, "ReversalIndex")
 
         with self._TransactionCM("Delete reversal index"):
             # Delete the index (LCM handles removal from repository)
@@ -390,7 +389,7 @@ class ReversalIndexOperations(BaseOperations):
         """
         self._ValidateParam(index_or_hvo, "index_or_hvo")
 
-        index = self.__ResolveObject(index_or_hvo)
+        index = self._Resolve(index_or_hvo, "ReversalIndex")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         name = ITsString(index.Name.get_String(wsHandle)).Text
@@ -442,7 +441,7 @@ class ReversalIndexOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Reversal index name cannot be empty")
 
-        index = self.__ResolveObject(index_or_hvo)
+        index = self._Resolve(index_or_hvo, "ReversalIndex")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         with self._TransactionCM(f"Set reversal index name '{name}'"):
@@ -474,7 +473,7 @@ class ReversalIndexOperations(BaseOperations):
         """
         self._ValidateParam(index_or_hvo, "index_or_hvo")
 
-        index = self.__ResolveObject(index_or_hvo)
+        index = self._Resolve(index_or_hvo, "ReversalIndex")
 
         return index.WritingSystem or ""
 
@@ -513,7 +512,7 @@ class ReversalIndexOperations(BaseOperations):
         """
         self._ValidateParam(index_or_hvo, "index_or_hvo")
 
-        index = self.__ResolveObject(index_or_hvo)
+        index = self._Resolve(index_or_hvo, "ReversalIndex")
 
         # Iterate through all entries in the index
         for entry in index.EntriesOC:
@@ -601,37 +600,6 @@ class ReversalIndexOperations(BaseOperations):
         wsops = self.project.WritingSystems
         candidates = list(wsops.GetAnalysis()) + list(wsops.GetVernacular())
         return self.__MatchWS(writing_system, candidates)
-
-    def __ResolveObject(self, index_or_hvo):
-        """
-        Resolve HVO or object to IReversalIndex.
-
-        Args:
-            index_or_hvo: Either an IReversalIndex object or an HVO (int)
-
-        Returns:
-            IReversalIndex: The resolved index object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a reversal index
-        """
-        if isinstance(index_or_hvo, int):
-            obj = self.project.Object(index_or_hvo)
-            if getattr(obj, "ClassName", None) == "ReversalIndex":
-                try:
-                    return IReversalIndex(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IReversalIndex):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a reversal index")
-        if getattr(index_or_hvo, "ClassName", None) == "ReversalIndex":
-            try:
-                return IReversalIndex(index_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(index_or_hvo, "IReversalIndex")
-        return index_or_hvo
 
     def __WSHandleAnalysis(self, wsHandle):
         """

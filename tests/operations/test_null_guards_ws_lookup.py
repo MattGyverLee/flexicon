@@ -41,6 +41,7 @@ from flexicon.code.System.ProjectSettingsOperations import (
     ProjectSettingsOperations,
 )
 from flexicon.code.FLExProject import FP_ParameterError
+from tests.operations import stub_interfaces
 
 
 # =============================================================================
@@ -91,7 +92,7 @@ class TestReversalEntryWSNullGuard:
         assert result == 7
         mock_project.WSHandle.assert_called_once_with("en")
 
-    def test_get_form_raises_on_orphaned_entry(self):
+    def test_get_form_raises_on_orphaned_entry(self, monkeypatch):
         """
         Integration path: GetForm(entry) with no explicit wsHandle falls
         through to __GetEntryWS. This is the exact NullReferenceException
@@ -101,18 +102,22 @@ class TestReversalEntryWSNullGuard:
         entry = Mock()
         entry.ReversalIndex = None
         entry.Hvo = 555
+        entry.ClassName = "ReversalIndexEntry"
+        stub_interfaces(monkeypatch)
 
         with pytest.raises(FP_ParameterError) as excinfo:
             ops.GetForm(entry)
 
         assert "555" in str(excinfo.value)
 
-    def test_set_form_raises_on_orphaned_entry(self):
+    def test_set_form_raises_on_orphaned_entry(self, monkeypatch):
         """SetForm(entry, text) with no explicit wsHandle also hits the guard."""
         ops, mock_project = self._make_ops()
         entry = Mock()
         entry.ReversalIndex = None
         entry.Hvo = 777
+        entry.ClassName = "ReversalIndexEntry"
+        stub_interfaces(monkeypatch)
 
         with pytest.raises(FP_ParameterError) as excinfo:
             ops.SetForm(entry, "running")

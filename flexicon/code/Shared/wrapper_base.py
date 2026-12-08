@@ -81,7 +81,7 @@ Usage Notes:
     - Use class_type property to check the concrete type
 """
 
-from ..lcm_casting import cast_to_concrete
+from .object_resolution import concrete
 
 
 def lcm_identity_hvo(obj):
@@ -146,7 +146,7 @@ class LCMObjectWrapper:
             print(wrapped.class_type)  # "PhRegularRule" or similar
         """
         self._obj = lcm_obj
-        self._concrete = cast_to_concrete(lcm_obj)
+        self._concrete = concrete(lcm_obj)
 
     def __getattr__(self, name):
         """

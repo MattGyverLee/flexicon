@@ -54,7 +54,7 @@ import logging
 from ..Shared.smart_collection import SmartCollection
 from ..Shared.string_utils import best_analysis_text
 from ..Shared.wrapper_base import LCMObjectWrapper
-from ..lcm_casting import cast_to_concrete
+from ..Shared.object_resolution import concrete
 
 logger = logging.getLogger(__name__)
 
@@ -164,15 +164,14 @@ class RuleFeature(LCMObjectWrapper):
               be (IMoInflClass or ICmPossibility).
             - ItemRA is typed ICmObject, so the narrowed proxy exposes no
               Name until it is cast: this read goes through
-              cast_to_concrete first (C10). The item property itself stays
+              concrete() first (C10). The item property itself stays
               uncast; only the name lookup casts.
         """
         try:
             target = self.item
             if target is None:
                 return ""
-            concrete = cast_to_concrete(target)
-            return best_analysis_text(getattr(concrete, "Name", None))
+            return best_analysis_text(getattr(concrete(target), "Name", None))
         except Exception:
             return ""
 

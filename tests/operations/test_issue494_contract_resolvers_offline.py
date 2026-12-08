@@ -23,13 +23,3 @@ def test_issue494_featstruc_operand_docstring_promises_no_cast():
     assert "issue #494" in block
 
 
-def test_issue494_scrnote_paragraph_docstring():
-    text = _read("flexicon/code/Scripture/ScrNoteOperations.py")
-    start = text.index("def __ResolveParagraph(")
-    block = text[start : text.index("def __WSHandle(", start)]
-    assert "does not call\n            ``cast_to_concrete``" in block or (
-        "does not call" in block and "cast_to_concrete" in block
-    )
-    assert "issue #494" in block
-
-

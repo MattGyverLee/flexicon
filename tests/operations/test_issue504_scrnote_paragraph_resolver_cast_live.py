@@ -23,7 +23,7 @@ def _first_book_section_para(sandbox):
 
 @pytest.mark.requires_live_project
 class TestIssue504ScrNoteParagraphHvoGate:
-    """Create() resolves paragraph_or_hvo via __ResolveParagraph."""
+    """Create() resolves paragraph_or_hvo via _Resolve(..., "ScrTxtPara")."""
 
     @pytest.mark.xfail(
         strict=True,

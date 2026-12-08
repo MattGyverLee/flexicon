@@ -437,8 +437,7 @@ def set_inflection_class_on_msa(msa, infl_class):
         return False
 
     infl_class_property = _MSA_INFLECTION_CLASS_PROPERTY[msa.ClassName]
-    concrete = cast_to_concrete(msa)
-    setattr(concrete, infl_class_property, infl_class)
+    setattr(concrete(msa), infl_class_property, infl_class)
     return True
 
 
@@ -495,8 +494,8 @@ def clone_properties(source_obj, dest_obj, project=None):
         return
 
     # Cast both to concrete types for full property access
-    source = cast_to_concrete(source_obj)
-    dest = cast_to_concrete(dest_obj)
+    source = concrete(source_obj)
+    dest = concrete(dest_obj)
 
     # If project not provided, resolve via Cache.LanguageProject (canonical accessor)
     if project is None and hasattr(dest, "Cache"):
@@ -820,7 +819,7 @@ def get_common_properties(objects):
         return set()
 
     # Get cast versions of all objects for comprehensive property access
-    cast_objects = [cast_to_concrete(obj) for obj in obj_list]
+    cast_objects = [concrete(obj) for obj in obj_list]
 
     # Start with all properties from first object
     first_obj = cast_objects[0]
@@ -893,11 +892,11 @@ def get_concrete_type_properties(lcm_obj):
         return {}
 
     # Get the concrete type
-    concrete = cast_to_concrete(lcm_obj)
+    concrete_obj = concrete(lcm_obj)
     concrete_props = {}
 
     # Get all public, non-callable attributes from concrete type
-    for attr_name in dir(concrete):
+    for attr_name in dir(concrete_obj):
         # Skip private attributes
         if attr_name.startswith("_"):
             continue
@@ -907,7 +906,7 @@ def get_concrete_type_properties(lcm_obj):
             continue
 
         try:
-            attr_value = getattr(concrete, attr_name)
+            attr_value = getattr(concrete_obj, attr_name)
 
             # Skip callable attributes (methods)
             if callable(attr_value):

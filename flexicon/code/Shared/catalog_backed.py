@@ -48,7 +48,7 @@ from .catalog import (
 )
 from ..FLExProject import FP_ParameterError
 from ..exceptions import FP_FileNotFoundError
-from ..lcm_casting import cast_to_concrete
+from .object_resolution import concrete
 
 
 class CatalogBackedMixin:
@@ -494,12 +494,11 @@ class CatalogBackedMixin:
 
             if new_obj is None:
                 # Path B: implementation-side Create(Guid) + explicit Add().
-                # cast_to_concrete defends against interface-only views that
-                # hide Create(Guid).
+                # concrete() defends against interface-only views that
+                # hide Create(Guid); a factory without a ClassName comes
+                # back unchanged.
                 factory = self._get_factory()
-                concrete_factory = (
-                    cast_to_concrete(factory) if hasattr(factory, "ClassName") else factory
-                )
+                concrete_factory = concrete(factory)
                 try:
                     new_obj = concrete_factory.Create(guid)
                 except Exception as e:
