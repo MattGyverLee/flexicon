@@ -33,6 +33,40 @@ Targets 4.14.0.
   (`tests/collection_membership/test_membership_contract.py`) rejects new
   hand-rolled membership code.
 
+- **A wrong-type object argument raises `FP_ParameterError`.** An
+  Operations parameter that takes an object or an HVO now checks the
+  object's class as it resolves it. An object of the wrong class raises
+  `FP_ParameterError` ("Expected a LexEntry; got a LexSense."), and so
+  does a value that is not an object, HVO or GUID ("Expected a <Class>
+  (object, HVO or GUID); got ..."); an unknown HVO or a deleted object
+  raises too. Before, the wrong object failed later with a raw
+  `AttributeError` deep in the method, or was silently used:
+  `TextOperations.SetGenre` cleared the text's existing genres before
+  failing on a bad one, and `WfiMorphBundleOperations.SetInflType`
+  accepted any object. The same check now covers `MediaOperations` and
+  `CheckOperations`, among others. Subclasses still match: a part of
+  speech is accepted wherever a possibility is. `None` still raises
+  `FP_NullParameterError` where the method documents it.
+  `ParagraphOperations.GetOwningText` and
+  `DiscourseOperations.GetOwningText` now raise `FP_ParameterError` when
+  the `StText` is not owned by a `Text` (e.g. a Scripture `ScrSection`);
+  they used to return that owner. Not breaking: accepting the wrong
+  object was a bug (API rule 5).
+- **Object arguments also accept a GUID.** Wherever an Operations method
+  takes an object or an HVO, it now also takes the object's GUID, as a
+  `str` or a `System.Guid`. A string that is not a GUID raises
+  `FP_ParameterError` and points to the matching `Find` method.
+- **Object resolution lives in one place.** The 110 private resolvers
+  (`__Resolve*` / `__Get*Object`) are replaced by
+  `flexicon/code/Shared/object_resolution.py`, which operations classes
+  reach as `self._Resolve(x, "LcmClass")`. The concrete interface comes
+  from the class name (`"I" + ClassName`) instead of a hand-kept table,
+  so `cast_to_concrete` now casts every LCM class; it stays public and
+  total (it never raises, and returns an unrecognised object unchanged).
+  An AST check in the offline suite
+  (`tests/object_resolution/test_resolution_contract.py`) rejects new
+  private resolvers and hand-written interface casts.
+
 ---
 
 ## [4.13.1] - 2026-11-02
