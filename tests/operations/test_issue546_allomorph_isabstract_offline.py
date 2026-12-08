@@ -48,7 +48,7 @@ def _ops_for(fake_allomorph, write_enabled=True, seen=None):
         orig.append(item)
         return fake_allomorph
 
-    ops._AllomorphOperations__GetAllomorphObject = _resolve
+    ops._Resolve = lambda _x, *_a, **_k: _resolve(_x)
     ops._TransactionCM = lambda label: contextlib.nullcontext()
     return ops
 

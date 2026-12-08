@@ -50,6 +50,7 @@ NON_OBJECT_INTERFACES = {
 }
 HELPERS = ("_GetObject", "_UnwrapLcm", "_UnwrapLcmObject", "_GetTypedOwner",
            "_GetTypedElements")
+DELETED_HELPERS = ("_GetObject", "_UnwrapLcm", "_UnwrapLcmObject")
 
 FOLDERS = ("Lexicon", "Grammar", "Notebook", "Lists", "TextsWords",
            "Discourse")
@@ -353,7 +354,11 @@ def main(argv=None):
                                                encoding="utf-8")
         print(f"[OK] wrote {args.markdown}")
     if args.remaining:
-        rows = [s for s in sites if s.kind in ("resolver", "helper", "cast")
+        # _GetTypedOwner / _GetTypedElements stay (decision 7); only the
+        # helpers the decision deletes count as remaining.
+        rows = [s for s in sites
+                if (s.kind in ("resolver", "cast") or
+                    (s.kind == "helper" and s.detail in DELETED_HELPERS))
                 and (args.remaining == "ALL" or s.folder == args.remaining)]
         for s in rows:
             print(f"{s.path}:{s.line}  {s.kind:<8} {s.detail:<26} "

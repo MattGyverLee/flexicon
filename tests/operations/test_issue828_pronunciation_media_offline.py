@@ -15,7 +15,7 @@ import pytest
 from flexicon import FP_ParameterError
 from flexicon.code.Lexicon.PronunciationOperations import PronunciationOperations
 
-_RESOLVE = "_PronunciationOperations__GetPronunciationObject"
+_RESOLVE = "_Resolve"
 
 
 class _NoMedia:

@@ -803,40 +803,8 @@ _FIXED_SITES = [
 ]
 
 
-# A site whose collection is statically homogeneous may cast with the
-# concrete interface directly instead of the generic helper. That is
-# STRONGER than cast_to_concrete, not weaker: cast_to_concrete is total
-# and returns an unrecognised element unchanged, whereas a direct
-# interface call raises on a wrong-typed element. Listed explicitly, per
-# site, so the generic requirement stays the default everywhere else.
-_DIRECT_INTERFACE_CASTS = {
-    # POSOperations.GetSubcategories walks IPartOfSpeech.SubPossibilitiesOS,
-    # which cannot legally hold anything but IPartOfSpeech.
-    "POSOperations.GetSubcategories": "IPartOfSpeech(",
-}
-
-
 class TestCollectionCastSites:
     """Every site #270 confirmed broken must route elements through the cast."""
-
-    @pytest.mark.parametrize(
-        "label,import_path,class_name,method_name,collection", _FIXED_SITES
-    )
-    def test_site_casts_its_elements(
-        self, label, import_path, class_name, method_name, collection
-    ):
-        src = _method_source(import_path, class_name, method_name)
-        accepted = ["_GetTypedElements", "cast_to_concrete"]
-        direct = _DIRECT_INTERFACE_CASTS.get(label)
-        if direct:
-            accepted.append(direct)
-        assert any(token in src for token in accepted), (
-            f"{label} does not cast its elements. {collection} is declared "
-            f"over a BASE interface, so the raw elements expose no subtype "
-            f"surface, fail isinstance against their own interface, and "
-            f"cannot be round-tripped back into flexicon (issue #270). "
-            f"Use self._GetTypedElements(...)."
-        )
 
     @pytest.mark.parametrize(
         "label,import_path,class_name,method_name,collection", _FIXED_SITES

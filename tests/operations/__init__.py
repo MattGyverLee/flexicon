@@ -495,3 +495,61 @@ __all__ = [
     "skip_without_flex",
     "requires_flex_project",
 ]
+
+class _NoOpInterface:
+    """A stand-in concrete interface: "casting" returns the object itself."""
+
+    def __new__(cls, obj):
+        return obj
+
+
+def stub_interfaces(monkeypatch):
+    """
+    Make every LCM cast a no-op for an offline test.
+
+    ``Shared.object_resolution`` casts through one ClassName -> interface
+    lookup; this swaps it for one that maps every class name to the same
+    no-op interface. Casts return the object unchanged and every class
+    "is a" every other, so ``_Resolve`` checks only that a fake carries a
+    string ``ClassName``.
+    """
+    from flexicon.code.Shared import object_resolution
+
+    monkeypatch.setattr(object_resolution, "INTERFACES",
+                        lambda class_name: _NoOpInterface)
+
+
+class _AnyInterfaceMeta(type):
+    """Fake interfaces: every one "is a" every other (issubclass is True)."""
+
+    def __subclasscheck__(cls, subclass):
+        return True
+
+
+def record_casts(monkeypatch):
+    """
+    Record every LCM cast an offline test makes.
+
+    Like ``stub_interfaces``, but each class name gets its own fake
+    interface ``"I" + ClassName`` whose "cast" appends
+    ``(interface_name, obj)`` to the returned list and hands ``obj`` back
+    unchanged.
+    """
+    from flexicon.code.Shared import object_resolution
+
+    calls = []
+    made = {}
+
+    def lookup(class_name):
+        if class_name not in made:
+            name = "I" + class_name
+
+            def cast(cls, obj):
+                calls.append((cls.__name__, obj))
+                return obj
+
+            made[class_name] = _AnyInterfaceMeta(name, (), {"__new__": cast})
+        return made[class_name]
+
+    monkeypatch.setattr(object_resolution, "INTERFACES", lookup)
+    return calls

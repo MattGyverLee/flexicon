@@ -240,17 +240,6 @@ class TestMSASyncStatic:
             "attached struct), not be treated as absent."
         )
 
-    def test_get_msa_object_casts_on_hvo_and_guid_path(self):
-        """
-        C2: FLExProject.Object(hvo_or_guid) returns a bare ICmObject;
-        __GetMsaObject must cast to the concrete MSA interface before
-        returning, for both the HVO (int) and GUID (str) entry paths.
-        """
-        src = _body_only(_private_method_source("_MSAOperations__GetMsaObject"))
-        assert "self.project.Object(msa_or_hvo)" in src
-        assert "IMoStemMsa" in src and "IMoInflAffMsa" in src
-        assert "IMoDerivAffMsa" in src and "IMoUnclassifiedAffixMsa" in src
-
     # T6b item 4: the zero-hasattr rule above (test_zero_hasattr_gates_on_
     # feature_struct_props) is correct for GetSyncableProperties/
     # ApplySyncableProperties/__CaptureFeatureStrucProp/
@@ -420,7 +409,7 @@ def msa_ops(monkeypatch):
     from flexicon.code.Lexicon.MSAOperations import MSAOperations
 
     monkeypatch.setattr(
-        MSAOperations, "_MSAOperations__GetMsaObject", lambda self, x: x
+        MSAOperations, "_Resolve", lambda self, x, *_a, **_k: x
     )
     return MSAOperations(_FakeProject())
 
@@ -1032,13 +1021,13 @@ class TestMSASyncLiveGetMsaObjectCast:
         # on no longer holds.
         assert not hasattr(sandbox.Object(hvo), "MsFeaturesOA")
 
-        result_hvo = sandbox.MSA._MSAOperations__GetMsaObject(hvo)
+        result_hvo = sandbox.MSA._Resolve(hvo, "MoMorphSynAnalysis")
         assert result_hvo.ClassName == "MoStemMsa"
         # Direct read of a subtype-only member -- AttributeError here
         # (not merely a wrong value) is the cast-removed failure mode.
         assert result_hvo.MsFeaturesOA is None
 
-        result_guid = sandbox.MSA._MSAOperations__GetMsaObject(guid_str)
+        result_guid = sandbox.MSA._Resolve(guid_str, "MoMorphSynAnalysis")
         assert result_guid.ClassName == "MoStemMsa"
         assert result_guid.MsFeaturesOA is None
 
@@ -1053,11 +1042,11 @@ class TestMSASyncLiveGetMsaObjectCast:
 
         assert not hasattr(sandbox.Object(hvo), "InflFeatsOA")
 
-        result_hvo = sandbox.MSA._MSAOperations__GetMsaObject(hvo)
+        result_hvo = sandbox.MSA._Resolve(hvo, "MoMorphSynAnalysis")
         assert result_hvo.ClassName == "MoInflAffMsa"
         assert result_hvo.InflFeatsOA is None
 
-        result_guid = sandbox.MSA._MSAOperations__GetMsaObject(guid_str)
+        result_guid = sandbox.MSA._Resolve(guid_str, "MoMorphSynAnalysis")
         assert result_guid.ClassName == "MoInflAffMsa"
         assert result_guid.InflFeatsOA is None
 

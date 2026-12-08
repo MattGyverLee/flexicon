@@ -39,7 +39,7 @@ from ..FLExProject import (
 
 # Import string utilities
 from ..Shared.string_utils import normalize_text
-from ..lcm_casting import cast_to_concrete
+from ..Shared.object_resolution import concrete
 
 
 class PronunciationOperations(BaseOperations):
@@ -145,7 +145,7 @@ class PronunciationOperations(BaseOperations):
                         yield pronunciation
         else:
             # Iterate pronunciations for specific entry
-            entry = self.__GetEntryObject(entry_or_hvo)
+            entry = self._Resolve(entry_or_hvo, "LexEntry")
 
             if hasattr(entry, "PronunciationsOS"):
                 for pronunciation in entry.PronunciationsOS:
@@ -197,7 +197,7 @@ class PronunciationOperations(BaseOperations):
 
         self._ValidateStringNotEmpty(form, "form")
 
-        entry = self.__GetEntryObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleVern(wsHandle)
 
         # Create the new pronunciation using the factory
@@ -249,13 +249,13 @@ class PronunciationOperations(BaseOperations):
 
         self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
 
-        pronunciation = self.__GetPronunciationObject(pronunciation_or_hvo)
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
 
         # pronunciation.Owner is typed as ICmObject in LCM. pythonnet only
         # surfaces attributes from the static type, so
         # hasattr(entry, "PronunciationsOS") returns False without a cast
         # and the Remove() silently never runs (issue #151).
-        entry = ILexEntry(pronunciation.Owner)
+        entry = concrete(pronunciation.Owner)
 
         # Membership by HVO (issue #808). PronunciationsOS can yield bare
         # interface views while callers pass cast handles from Object(hvo);
@@ -326,10 +326,10 @@ class PronunciationOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source pronunciation and parent
-        source = self.__GetPronunciationObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "LexPronunciation")
         # PronunciationsOS is declared only on ILexEntry; cast so pythonnet
         # surfaces the typed collection accessor.
-        parent = ILexEntry(source.Owner)
+        parent = concrete(source.Owner)
 
         # Create new pronunciation using factory (auto-generates new GUID)
         factory = self.project.project.ServiceLocator.GetService(ILexPronunciationFactory)
@@ -491,7 +491,7 @@ class PronunciationOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(pronunciation_list, "pronunciation_list")
 
-        entry = self.__GetEntryObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         if not hasattr(entry, "PronunciationsOS"):
             raise FP_ParameterError("Entry does not support pronunciations")
@@ -507,7 +507,7 @@ class PronunciationOperations(BaseOperations):
         ordered_hvos = []
         seen_hvo = set()
         for pron in pronunciation_list:
-            pronunciation = self.__GetPronunciationObject(pron)
+            pronunciation = self._Resolve(pron, "LexPronunciation")
             hvo = pronunciation.Hvo
             if hvo in seen_hvo:
                 raise FP_ParameterError("Duplicate pronunciation in pronunciation_list")
@@ -568,7 +568,7 @@ class PronunciationOperations(BaseOperations):
         """
         self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
 
-        pronunciation = self.__GetPronunciationObject(pronunciation_or_hvo)
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
         wsHandle = self.__WSHandleVern(wsHandle)
 
         # MultiUnicodeAccessor
@@ -612,7 +612,7 @@ class PronunciationOperations(BaseOperations):
         self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
         self._ValidateParam(text, "text")
 
-        pronunciation = self.__GetPronunciationObject(pronunciation_or_hvo)
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
         wsHandle = self.__WSHandleVern(wsHandle)
 
         # MultiUnicodeAccessor
@@ -656,7 +656,7 @@ class PronunciationOperations(BaseOperations):
         """
         self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
 
-        pronunciation = self.__GetPronunciationObject(pronunciation_or_hvo)
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
 
         if hasattr(pronunciation, "MediaFilesOS"):
             return list(pronunciation.MediaFilesOS)
@@ -692,7 +692,7 @@ class PronunciationOperations(BaseOperations):
         """
         self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
 
-        pronunciation = self.__GetPronunciationObject(pronunciation_or_hvo)
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
 
         if hasattr(pronunciation, "MediaFilesOS"):
             return pronunciation.MediaFilesOS.Count
@@ -750,7 +750,7 @@ class PronunciationOperations(BaseOperations):
 
         self._ValidateStringNotEmpty(file_path, "file_path")
 
-        pronunciation = self.__GetPronunciationObject(pronunciation_or_hvo)
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
 
         # Capability check BEFORE copying, so a rejected call copies nothing and
         # leaves no orphan ICmFile. It stays outside the bracket so the rejection
@@ -834,7 +834,7 @@ class PronunciationOperations(BaseOperations):
         self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
-        pronunciation = self.__GetPronunciationObject(pronunciation_or_hvo)
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
 
         if not hasattr(pronunciation, "MediaFilesOS"):
             raise FP_ParameterError("Pronunciation does not support media files")
@@ -903,12 +903,12 @@ class PronunciationOperations(BaseOperations):
         self._EnsureWriteEnabled()
 
         from_pron = (
-            self.__GetPronunciationObject(from_pronunciation_or_hvo)
+            self._Resolve(from_pronunciation_or_hvo, "LexPronunciation")
             if isinstance(from_pronunciation_or_hvo, int)
             else from_pronunciation_or_hvo
         )
         to_pron = (
-            self.__GetPronunciationObject(to_pronunciation_or_hvo)
+            self._Resolve(to_pronunciation_or_hvo, "LexPronunciation")
             if isinstance(to_pronunciation_or_hvo, int)
             else to_pronunciation_or_hvo
         )
@@ -966,7 +966,7 @@ class PronunciationOperations(BaseOperations):
         """
         self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
 
-        pronunciation = self.__GetPronunciationObject(pronunciation_or_hvo)
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
 
         if hasattr(pronunciation, "LocationRA"):
             return pronunciation.LocationRA
@@ -1008,7 +1008,7 @@ class PronunciationOperations(BaseOperations):
 
         self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
 
-        pronunciation = self.__GetPronunciationObject(pronunciation_or_hvo)
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
 
         if hasattr(pronunciation, "LocationRA"):
             with self._TransactionCM("Set pronunciation location"):
@@ -1047,11 +1047,11 @@ class PronunciationOperations(BaseOperations):
         """
         self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
 
-        pronunciation = self.__GetPronunciationObject(pronunciation_or_hvo)
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
         # Cast to declared return type ILexEntry. Raw pronunciation.Owner is
         # typed as ICmObject in LCM; pythonnet only surfaces ILexEntry
         # properties after the explicit interface cast.
-        return ILexEntry(pronunciation.Owner)
+        return concrete(pronunciation.Owner)
 
     @OperationsMethod
     def GetGuid(self, pronunciation_or_hvo):
@@ -1084,40 +1084,10 @@ class PronunciationOperations(BaseOperations):
         """
         self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
 
-        pronunciation = self.__GetPronunciationObject(pronunciation_or_hvo)
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
         return pronunciation.Guid
 
     # --- Private Helper Methods ---
-
-    def __GetEntryObject(self, entry_or_hvo):
-        """
-        Resolve HVO or object to ILexEntry.
-
-        Args:
-            entry_or_hvo: Either an ILexEntry object or an HVO (int).
-
-        Returns:
-            ILexEntry: The resolved entry object.
-        """
-        if isinstance(entry_or_hvo, int):
-            return cast_to_concrete(self.project.Object(entry_or_hvo))
-        require_lcm_object(entry_or_hvo, "ILexEntry")
-        return cast_to_concrete(entry_or_hvo)
-
-    def __GetPronunciationObject(self, pronunciation_or_hvo):
-        """
-        Resolve HVO or object to ILexPronunciation.
-
-        Args:
-            pronunciation_or_hvo: Either an ILexPronunciation object or an HVO (int).
-
-        Returns:
-            ILexPronunciation: The resolved pronunciation object.
-        """
-        if isinstance(pronunciation_or_hvo, int):
-            return cast_to_concrete(self.project.Object(pronunciation_or_hvo))
-        require_lcm_object(pronunciation_or_hvo, "ILexPronunciation")
-        return cast_to_concrete(pronunciation_or_hvo)
 
     def __WSHandle(self, wsHandle):
         """

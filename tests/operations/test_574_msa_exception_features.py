@@ -73,6 +73,8 @@ def _primary(msa):
 
 
 class _FakePossibility:
+    ClassName = "CmPossibility"
+
     """ICmPossibility stand-in."""
 
     _next_hvo = 1000

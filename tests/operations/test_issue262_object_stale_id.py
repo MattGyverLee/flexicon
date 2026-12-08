@@ -182,7 +182,7 @@ class TestSetPartOfSpeechStaleIds:
         # Not an int -> __GetSenseObject returns it unchanged, so the
         # method reaches the `pos` resolution site without needing any
         # further mocking.
-        sense = SimpleNamespace()
+        sense = SimpleNamespace(ClassName="LexSense")
 
         with pytest.raises(FP_ParameterError, match="pos"):
             ops.SetPartOfSpeech(sense, 12345)
@@ -199,7 +199,7 @@ class TestSetPartOfSpeechStaleIds:
         locator = _Locator(valid_id=777, valid_obj=pos_obj)
         ops, _mod = self._ops(monkeypatch, locator)
 
-        sense = SimpleNamespace(OwnerOfClass=lambda class_id: None)
+        sense = SimpleNamespace(ClassName="LexSense", OwnerOfClass=lambda class_id: None)
 
         with pytest.raises(FP_ParameterError, match="owning LexEntry"):
             ops.SetPartOfSpeech(sense, 777)
@@ -215,6 +215,7 @@ class TestSetPartOfSpeechStaleIds:
         morph_type = SimpleNamespace(Guid=object())  # not in the stem GUID set
         entry = SimpleNamespace(LexemeFormOA=SimpleNamespace(MorphTypeRA=morph_type))
         sense = SimpleNamespace(
+            ClassName="LexSense",
             OwnerOfClass=lambda class_id: entry,
             MorphoSyntaxAnalysisRA=None,
         )

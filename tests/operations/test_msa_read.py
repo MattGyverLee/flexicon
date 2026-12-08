@@ -127,7 +127,7 @@ class _Ops(MSAOperations):
     def project(self):
         return self._project
 
-    def _MSAOperations__ResolveEntry(self, entry_or_hvo):
+    def _Resolve(self, entry_or_hvo, expected=None, allow_none=False):
         self.resolve_calls.append(entry_or_hvo)
         return self._resolved_entry
 

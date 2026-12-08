@@ -115,7 +115,15 @@ class FakeBaseOperations:
         self.transaction_labels.append(label)
         yield
 
-    def _UnwrapLcm(self, x):
+    def _Resolve(self, x, expected, allow_none=False):
+        # Stand-in for BaseOperations._Resolve: HVOs go through the fake
+        # project; objects pass through (the fakes are already "cast").
+        if x is None:
+            if allow_none:
+                return None
+            raise FP_ParameterError(f"expected a {expected}, got None")
+        if isinstance(x, (int, str)):
+            return self.project.Object(x)
         return x
 
     def _Members(self, owner, property_name):
@@ -124,8 +132,7 @@ class FakeBaseOperations:
         return Members(getattr(owner, property_name),
                        kind=property_name[-2:], name=property_name)
 
-    def _UnwrapLcmObject(self, x):
-        return x
+
 
     def _ResolveFeatureStrucOwner(self, owner, slot=None):
         self.resolve_owner_calls.append(owner)

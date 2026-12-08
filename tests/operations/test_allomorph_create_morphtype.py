@@ -64,7 +64,7 @@ def _make_project(morph_types, entry):
 
 
 def _make_entry(lexeme_form=None):
-    entry = Mock()
+    entry = Mock(ClassName="LexEntry")
     entry.LexemeFormOA = lexeme_form
     entry.AlternateFormsOS = Mock(Add=Mock())
     return entry

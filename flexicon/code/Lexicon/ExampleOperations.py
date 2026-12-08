@@ -17,7 +17,6 @@ import warnings
 logger = logging.getLogger(__name__)
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import (
     BaseOperations,
     OperationsMethod,
@@ -43,7 +42,7 @@ from ..FLExProject import (
 
 # Import string utilities
 from ..Shared.string_utils import normalize_text
-from ..lcm_casting import cast_to_concrete
+from ..Shared.object_resolution import concrete
 
 # Shared withdrawal message for the five example media methods (issue #831).
 _EXAMPLE_MEDIA_WITHDRAWN = (
@@ -160,7 +159,7 @@ class ExampleOperations(BaseOperations):
                         yield example
         else:
             # Iterate examples for specific sense
-            sense = self.__GetSenseObject(sense_or_hvo)
+            sense = self._Resolve(sense_or_hvo, "LexSense")
             for example in sense.ExamplesOS:
                 yield example
 
@@ -210,7 +209,7 @@ class ExampleOperations(BaseOperations):
 
         self._ValidateStringNotEmpty(example_text, "example_text")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleVern(wsHandle)
 
         # Create the new example using the factory
@@ -266,7 +265,7 @@ class ExampleOperations(BaseOperations):
 
         self._ValidateParam(example_or_hvo, "example_or_hvo")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
 
         # ExamplesOS lives on ILexSense (the concrete owner), not on the
         # base ICmObject that pythonnet returns from .Owner. The prior
@@ -348,7 +347,7 @@ class ExampleOperations(BaseOperations):
         # ILexSense (the only LCM owner of ILexExample) so ExamplesOS is
         # reachable. Raw source.Owner is typed ICmObject; hasattr(...,
         # "ExamplesOS") returns False there, silently no-opping Duplicate.
-        source = self.__GetExampleObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "LexExampleSentence")
         parent = self._GetTypedOwner(source)
         if parent is None:
             raise FP_ParameterError("Example has no owning sense")
@@ -717,7 +716,7 @@ class ExampleOperations(BaseOperations):
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(example_list, "example_list")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Convert to list if it's an iterator
         example_list = list(example_list)
@@ -726,7 +725,7 @@ class ExampleOperations(BaseOperations):
         ordered_hvos = []
         seen_hvo = set()
         for ex in example_list:
-            example = self.__GetExampleObject(ex)
+            example = self._Resolve(ex, "LexExampleSentence")
             hvo = example.Hvo
             if hvo in seen_hvo:
                 raise FP_ParameterError("Duplicate example in example_list")
@@ -787,7 +786,7 @@ class ExampleOperations(BaseOperations):
         """
         self._ValidateParam(example_or_hvo, "example_or_hvo")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
         wsHandle = self.__WSHandleVern(wsHandle)
 
         text = ITsString(example.Example.get_String(wsHandle)).Text
@@ -834,7 +833,7 @@ class ExampleOperations(BaseOperations):
         self._ValidateParam(example_or_hvo, "example_or_hvo")
         self._ValidateParam(text, "text")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
         wsHandle = self.__WSHandleVern(wsHandle)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -881,7 +880,7 @@ class ExampleOperations(BaseOperations):
         """
         self._ValidateParam(example_or_hvo, "example_or_hvo")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
         return list(example.TranslationsOC)
 
     @OperationsMethod
@@ -926,7 +925,7 @@ class ExampleOperations(BaseOperations):
         """
         self._ValidateParam(example_or_hvo, "example_or_hvo")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Search through translations for this writing system
@@ -980,7 +979,7 @@ class ExampleOperations(BaseOperations):
         self._ValidateParam(example_or_hvo, "example_or_hvo")
         self._ValidateParam(text, "text")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Find existing translation for this WS or create new one
@@ -1077,7 +1076,7 @@ class ExampleOperations(BaseOperations):
 
         self._ValidateParam(example_or_hvo, "example_or_hvo")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Find and clear translation for this WS. The search and the
@@ -1126,7 +1125,7 @@ class ExampleOperations(BaseOperations):
         """
         self._ValidateParam(example_or_hvo, "example_or_hvo")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
 
         if hasattr(example, "Reference") and example.Reference:
             ref = ITsString(example.Reference).Text
@@ -1172,7 +1171,7 @@ class ExampleOperations(BaseOperations):
         self._ValidateParam(example_or_hvo, "example_or_hvo")
         self._ValidateParam(reference_text, "reference_text")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
         wsHandle = self.project.project.DefaultAnalWs
 
         mkstr = TsStringUtils.MakeString(reference_text, wsHandle)
@@ -1420,8 +1419,8 @@ class ExampleOperations(BaseOperations):
         """
         self._ValidateParam(example_or_hvo, "example_or_hvo")
 
-        example = self.__GetExampleObject(example_or_hvo)
-        return ILexSense(example.Owner)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
+        return concrete(example.Owner)
 
     @OperationsMethod
     def GetGuid(self, example_or_hvo):
@@ -1458,7 +1457,7 @@ class ExampleOperations(BaseOperations):
         """
         self._ValidateParam(example_or_hvo, "example_or_hvo")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
         return example.Guid
 
     # --- Additional Properties ---
@@ -1484,7 +1483,7 @@ class ExampleOperations(BaseOperations):
         """
         self._ValidateParam(example_or_hvo, "example_or_hvo")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         return self._NormalizeMultiString(ITsString(example.LiteralTranslation.get_String(wsHandle)).Text)
@@ -1513,7 +1512,7 @@ class ExampleOperations(BaseOperations):
         self._ValidateParam(example_or_hvo, "example_or_hvo")
         self._ValidateParam(text, "text")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -1541,7 +1540,7 @@ class ExampleOperations(BaseOperations):
         """
         self._ValidateParam(example_or_hvo, "example_or_hvo")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
 
         result = []
         for pub in example.DoNotPublishInRC:
@@ -1567,7 +1566,7 @@ class ExampleOperations(BaseOperations):
         self._ValidateParam(example_or_hvo, "example_or_hvo")
         self._ValidateParam(publication, "publication")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
         publication = self.__ResolvePublication(publication)
 
         target_hvo = publication.Hvo
@@ -1595,7 +1594,7 @@ class ExampleOperations(BaseOperations):
         self._ValidateParam(example_or_hvo, "example_or_hvo")
         self._ValidateParam(publication, "publication")
 
-        example = self.__GetExampleObject(example_or_hvo)
+        example = self._Resolve(example_or_hvo, "LexExampleSentence")
         publication = self.__ResolvePublication(publication)
 
         # Membership by HVO (issue #732). DoNotPublishInRC can yield bare interface
@@ -1617,36 +1616,6 @@ class ExampleOperations(BaseOperations):
                 raise FP_ParameterError(f"Publication '{publication}' not found")
             return pub_obj
         return publication
-
-    def __GetSenseObject(self, sense_or_hvo):
-        """
-        Resolve HVO or object to ILexSense.
-
-        Args:
-            sense_or_hvo: Either an ILexSense object or an HVO (int).
-
-        Returns:
-            ILexSense: The resolved sense object.
-        """
-        if isinstance(sense_or_hvo, int):
-            return cast_to_concrete(self.project.Object(sense_or_hvo))
-        require_lcm_object(sense_or_hvo, "ILexSense")
-        return cast_to_concrete(sense_or_hvo)
-
-    def __GetExampleObject(self, example_or_hvo):
-        """
-        Resolve HVO or object to ILexExampleSentence.
-
-        Args:
-            example_or_hvo: Either an ILexExampleSentence object or an HVO (int).
-
-        Returns:
-            ILexExampleSentence: The resolved example object.
-        """
-        if isinstance(example_or_hvo, int):
-            return cast_to_concrete(self.project.Object(example_or_hvo))
-        require_lcm_object(example_or_hvo, "ILexExampleSentence")
-        return cast_to_concrete(example_or_hvo)
 
     def __WSHandle(self, wsHandle):
         """

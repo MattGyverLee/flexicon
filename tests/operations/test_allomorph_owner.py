@@ -38,9 +38,9 @@
 #          same name with two different semantics -- so the nested case is
 #          exercised directly rather than assumed.
 #
-#          These tests use plain Python stand-ins and patch the module's
-#          ILexEntry with a pass-through recorder, so the real pythonnet
-#          cast is never attempted. No FieldWorks is required.
+#          These tests use plain Python stand-ins and swap the shared
+#          ClassName -> interface lookup for a pass-through recorder, so
+#          the real pythonnet cast is never attempted. No FieldWorks is required.
 #
 #   Platform: Python.NET
 #             FieldWorks Version 9+
@@ -58,8 +58,8 @@ _project_root = os.path.dirname(os.path.dirname(_test_dir))
 if _project_root not in sys.path:
     sys.path.insert(0, _project_root)
 
-from flexicon.code.Lexicon import AllomorphOperations as allomorph_module
 from flexicon.code.Lexicon.AllomorphOperations import AllomorphOperations
+from flexicon.code.Shared import object_resolution
 
 
 # ---------------------------------------------------------------------------
@@ -128,14 +128,14 @@ class _Ops(AllomorphOperations):
         if value is None:
             raise ValueError(f"{name} must not be None")
 
-    def _AllomorphOperations__GetAllomorphObject(self, allomorph_or_hvo):
+    def _Resolve(self, allomorph_or_hvo, expected=None, allow_none=False):
         return self._allomorph
 
 
 @pytest.fixture
 def cast_recorder(monkeypatch):
     """
-    Replace the module-level ILexEntry with a pass-through recorder.
+    Replace the ILexEntry cast with a pass-through recorder.
 
     The real symbol is a pythonnet interface whose call is a CLR cast; it
     cannot run without FieldWorks. The recorder stands in for it AND
@@ -147,19 +147,21 @@ def cast_recorder(monkeypatch):
     """
     calls = []
 
-    def _record(obj):
-        if obj is None:
-            raise AssertionError(
-                "ILexEntry(...) was called with None. GetOwningEntry must "
-                "check for a null owner BEFORE casting -- casting a null "
-                "OwnerOfClass result is the crash the guard exists to "
-                "prevent, and it is not reproducible against a mock that "
-                "tolerates None."
-            )
-        calls.append(obj)
-        return obj
+    class _RecordingILexEntry:
+        def __new__(cls, obj):
+            if obj is None:
+                raise AssertionError(
+                    "ILexEntry(...) was called with None. GetOwningEntry "
+                    "must check for a null owner BEFORE casting -- casting "
+                    "a null OwnerOfClass result is the crash the guard "
+                    "exists to prevent, and it is not reproducible against "
+                    "a mock that tolerates None."
+                )
+            calls.append(obj)
+            return obj
 
-    monkeypatch.setattr(allomorph_module, "ILexEntry", _record)
+    monkeypatch.setattr(object_resolution, "INTERFACES",
+                        lambda class_name: _RecordingILexEntry)
     return calls
 
 

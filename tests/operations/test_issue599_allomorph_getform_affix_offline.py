@@ -1,10 +1,10 @@
 #
 #   test_issue599_allomorph_getform_affix_offline.py
 #
-#   Offline regression lock for issue #599: the shared resolver
-#   AllomorphOperations.__GetAllomorphObject must dispatch on ClassName so
-#   affix allomorphs are never cast to IMoStemAllomorph (and vice versa),
-#   and must unwrap GetAll() wrappers before casting.
+#   Offline regression lock for issue #599: resolving an allomorph
+#   (_Resolve(x, "MoForm")) must cast on ClassName so affix allomorphs
+#   are never cast to IMoStemAllomorph (and vice versa), and must unwrap
+#   GetAll() wrappers before casting.
 #
 #   Copyright 2026
 #
@@ -15,7 +15,9 @@ from unittest.mock import MagicMock
 import pytest
 
 from flexicon.code.Lexicon import AllomorphOperations as mod
+from flexicon.code.FLExProject import FP_ParameterError
 from flexicon.code.Shared.wrapper_base import LCMObjectWrapper
+from tests.operations import record_casts
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 LIVE_GATE = REPO_ROOT / "tests" / "operations" / "test_issue599_allomorph_getform_affix_live.py"
@@ -26,56 +28,51 @@ class _FakeLcm:
         self.ClassName = class_name
 
 
-def _make_ops(monkeypatch):
-    stem_cast = MagicMock(name="IMoStemAllomorph")
-    affix_cast = MagicMock(name="IMoAffixAllomorph")
-    monkeypatch.setattr(mod, "IMoStemAllomorph", stem_cast)
-    monkeypatch.setattr(mod, "IMoAffixAllomorph", affix_cast)
+def _make_ops():
     project = MagicMock()
     ops = mod.AllomorphOperations(project)
-    return ops, project, stem_cast, affix_cast
+    return ops, project
 
 
 class TestIssue599ResolverDispatch:
     def test_affix_object_is_cast_to_affix_not_stem(self, monkeypatch):
-        ops, _, stem_cast, affix_cast = _make_ops(monkeypatch)
+        casts = record_casts(monkeypatch)
+        ops, _ = _make_ops()
         obj = _FakeLcm("MoAffixAllomorph")
-        resolved = ops._AllomorphOperations__GetAllomorphObject(obj)
-        affix_cast.assert_called_once_with(obj)
-        stem_cast.assert_not_called()
-        assert resolved is affix_cast.return_value
+        assert ops._Resolve(obj, "MoForm") is obj
+        assert casts == [("IMoAffixAllomorph", obj)]
 
     def test_stem_object_is_cast_to_stem_not_affix(self, monkeypatch):
-        ops, _, stem_cast, affix_cast = _make_ops(monkeypatch)
+        casts = record_casts(monkeypatch)
+        ops, _ = _make_ops()
         obj = _FakeLcm("MoStemAllomorph")
-        resolved = ops._AllomorphOperations__GetAllomorphObject(obj)
-        stem_cast.assert_called_once_with(obj)
-        affix_cast.assert_not_called()
-        assert resolved is stem_cast.return_value
+        assert ops._Resolve(obj, "MoForm") is obj
+        assert casts == [("IMoStemAllomorph", obj)]
 
     def test_affix_hvo_is_cast_to_affix(self, monkeypatch):
-        ops, project, stem_cast, affix_cast = _make_ops(monkeypatch)
+        casts = record_casts(monkeypatch)
+        ops, project = _make_ops()
         obj = _FakeLcm("MoAffixAllomorph")
         project.Object.return_value = obj
-        ops._AllomorphOperations__GetAllomorphObject(1234)
+        ops._Resolve(1234, "MoForm")
         project.Object.assert_called_once_with(1234)
-        affix_cast.assert_called_once_with(obj)
-        stem_cast.assert_not_called()
+        assert casts == [("IMoAffixAllomorph", obj)]
 
     def test_wrapper_is_unwrapped_before_cast(self, monkeypatch):
-        ops, _, stem_cast, affix_cast = _make_ops(monkeypatch)
+        casts = record_casts(monkeypatch)
+        ops, _ = _make_ops()
         raw = _FakeLcm("MoAffixAllomorph")
         wrapper = LCMObjectWrapper(raw)
-        ops._AllomorphOperations__GetAllomorphObject(wrapper)
-        affix_cast.assert_called_once_with(raw)
-        stem_cast.assert_not_called()
+        casts.clear()  # the wrapper casts its own object on construction
+        ops._Resolve(wrapper, "MoForm")
+        assert casts == [("IMoAffixAllomorph", raw)]
 
-    def test_unrecognized_class_returned_unchanged_never_raises(self, monkeypatch):
-        ops, _, stem_cast, affix_cast = _make_ops(monkeypatch)
-        obj = _FakeLcm("LexSense")
-        assert ops._AllomorphOperations__GetAllomorphObject(obj) is obj
-        stem_cast.assert_not_called()
-        affix_cast.assert_not_called()
+    def test_object_of_another_class_is_rejected(self):
+        # Before typed object resolution a non-allomorph passed through
+        # unchanged; now it is refused with a typed error.
+        ops, _ = _make_ops()
+        with pytest.raises(FP_ParameterError, match="Expected a MoForm; got a LexSense."):
+            ops._Resolve(_FakeLcm("LexSense"), "MoForm")
 
 
 def test_issue599_live_gate_module_exists():

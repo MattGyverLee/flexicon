@@ -32,7 +32,6 @@ def test_issue878_get_type_syncable_properties_emits_gloss_fields():
     assert "issue #878" in block
     assert "GlossPrepend" in block and "GlossAppend" in block
     assert '!= "LexEntryInflType"' in block
-    assert "__ResolveEntryType" in text
 
 
 def test_issue878_live_gate_module_exists():

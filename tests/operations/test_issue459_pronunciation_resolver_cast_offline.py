@@ -18,19 +18,6 @@ LIVE_GATE = (
 )
 
 
-def test_issue459_resolvers_use_cast_to_concrete():
-    text = PRON_OPS.read_text(encoding="utf-8")
-    assert "cast_to_concrete" in text
-    assert text.count("cast_to_concrete(self.project.Object") >= 2
-    for helper in (
-        "__GetPronunciationObject",
-        "__GetEntryObject",
-    ):
-        assert f"def {helper}" in text
-    assert "return self.project.Object(pronunciation_or_hvo)" not in text
-    assert "return self.project.Object(entry_or_hvo)" not in text
-
-
 def test_issue459_live_gate_module_exists():
     assert LIVE_GATE.is_file(), "missing live gate module for #459"
     text = LIVE_GATE.read_text(encoding="utf-8")

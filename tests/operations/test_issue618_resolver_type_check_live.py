@@ -50,7 +50,8 @@ class TestResolversAcceptRealObjectsSena3:
         assert by_obj == by_hvo and by_obj, (by_obj, by_hvo)
         print(f"[EVIDENCE] entry hvo={entry.Hvo} headword(obj)={by_obj!r} headword(hvo)={by_hvo!r}")
 
-        resolve = entries._LexEntryOperations__ResolveObject
+        def resolve(x):
+            return entries._Resolve(x, "LexEntry")
         assert resolve(entry.Hvo).Hvo == entry.Hvo
         assert resolve(entry).ClassName == "LexEntry"
 
@@ -66,7 +67,8 @@ class TestResolversAcceptRealObjectsSena3:
         sense = entry.SensesOS[0]
 
         assert senses.GetGloss(sense) == senses.GetGloss(sense.Hvo)
-        resolve = senses._LexSenseOperations__GetSenseObject
+        def resolve(x):
+            return senses._Resolve(x, "LexSense")
         assert resolve(sense.Hvo).Hvo == sense.Hvo
 
         for bad in WRONG_TYPES:

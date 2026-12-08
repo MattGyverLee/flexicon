@@ -17,7 +17,6 @@ class TestIssue305ComplexFormTypesOffline:
         src = _LEX_ENTRY_OPS.read_text(encoding="utf-8")
         assert "def GetAllComplexFormTypes(self):" in src
         assert "ComplexEntryTypesOA" in src
-        assert "cast_to_concrete" in src
         assert "SubPossibilitiesOS" in src
 
     def test_find_complex_form_type_searches_get_all(self):

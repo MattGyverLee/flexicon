@@ -12,7 +12,6 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
@@ -36,6 +35,7 @@ from ..FLExProject import (
 
 # Import string utilities
 from ..Shared.string_utils import normalize_match_key, normalize_text
+from ..Shared.object_resolution import concrete
 
 
 class VariantOperations(BaseOperations):
@@ -181,13 +181,12 @@ class VariantOperations(BaseOperations):
         # LexEntryInflType) items, so ILexEntryType surface -- ReverseAbbr
         # and friends -- is unreachable and isinstance(t, ILexEntryType)
         # is False without a cast (issue #270).
-        from ..lcm_casting import cast_to_concrete
         for vtype in self.project.lp.LexDbOA.VariantEntryTypesOA.PossibilitiesOS:
-            yield cast_to_concrete(vtype)
+            yield concrete(vtype)
             # Also yield any subtypes
             if vtype.SubPossibilitiesOS.Count > 0:
                 for subtype in vtype.SubPossibilitiesOS:
-                    yield cast_to_concrete(subtype)
+                    yield concrete(subtype)
 
     @OperationsMethod
     def FindType(self, name):
@@ -378,7 +377,7 @@ class VariantOperations(BaseOperations):
                         yield entry_ref
         else:
             # Iterate variant references for specific entry
-            entry = self.__GetEntryObject(entry_or_hvo)
+            entry = self._Resolve(entry_or_hvo, "LexEntry")
 
             for entry_ref in entry.EntryRefsOS:
                 # Check if this is a variant type reference
@@ -442,7 +441,7 @@ class VariantOperations(BaseOperations):
         if not variant_form or not variant_form.strip():
             raise FP_ParameterError("Variant form cannot be empty")
 
-        entry = self.__GetEntryObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Create the entry reference, then attach it to the owning entry
@@ -509,7 +508,7 @@ class VariantOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(variant_or_hvo, "variant_or_hvo")
 
-        variant = self.__GetVariantObject(variant_or_hvo)
+        variant = self._Resolve(variant_or_hvo, "LexEntryRef")
 
         # Get the owning entry. variant.Owner is typed as ICmObject and
         # does not expose EntryRefsOS; cast to ILexEntry so the typed
@@ -583,7 +582,7 @@ class VariantOperations(BaseOperations):
         # ICmObject; cast to ILexEntry so EntryRefsOS is reachable.
         # Without this cast the previous `hasattr(parent, "EntryRefsOS")`
         # silently returned False and the duplicate was orphaned.
-        source = self.__GetVariantObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "LexEntryRef")
         parent = self._GetTypedOwner(source)
         if parent is None:
             raise FP_ParameterError("Variant ref has no owning entry")
@@ -684,7 +683,7 @@ class VariantOperations(BaseOperations):
         # LexemeForm on the owning entry (issue #886 / #826). ILexEntryRef does
         # not store surface form; sync consumers need the same WS-keyed dict as
         # LexEntryOperations.GetSyncableProperties.
-        variant = self.__GetVariantObject(item)
+        variant = self._Resolve(item, "LexEntryRef")
         owner = self._GetTypedOwner(variant)
         form_dict = {}
         if owner is not None and owner.LexemeFormOA:
@@ -734,7 +733,7 @@ class VariantOperations(BaseOperations):
                 f"{type(props).__name__}"
             )
 
-        variant = self.__GetVariantObject(item)
+        variant = self._Resolve(item, "LexEntryRef")
         lexeme_form = props.get("LexemeForm")
         citation_form = props.get("CitationForm")
         rs_props = {
@@ -792,7 +791,7 @@ class VariantOperations(BaseOperations):
         Returns:
             dict: Syncable property names mapped to values.
         """
-        entry_type = self.__ResolveEntryType(entry_type_or_hvo)
+        entry_type = self._Resolve(entry_type_or_hvo, "LexEntryType")
         props = {}
         class_name = getattr(entry_type, "ClassName", None)
         all_ws = {
@@ -834,7 +833,7 @@ class VariantOperations(BaseOperations):
         # InflFeatsOA + SlotsRC (issue #880 / #826). LexEntryInflType is
         # deliberately excluded from FEATURE_STRUC_OWNER_TABLE; read the
         # concrete interface directly.
-        infl_type = ILexEntryInflType(entry_type)
+        infl_type = concrete(entry_type)
         struct = infl_type.InflFeatsOA
         if struct is not None:
             props["InflFeats"] = self._GetFeatureStruc(struct)
@@ -857,7 +856,7 @@ class VariantOperations(BaseOperations):
                 f"{type(props).__name__}"
             )
 
-        entry_type = self.__ResolveEntryType(entry_type_or_hvo)
+        entry_type = self._Resolve(entry_type_or_hvo, "LexEntryType")
         class_name = getattr(entry_type, "ClassName", None)
 
         if class_name != "LexEntryInflType":
@@ -865,7 +864,7 @@ class VariantOperations(BaseOperations):
                 entry_type, props, ws_map, fill_gaps=fill_gaps
             )
 
-        infl_type = ILexEntryInflType(entry_type)
+        infl_type = concrete(entry_type)
         base_props = {
             k: v
             for k, v in props.items()
@@ -950,14 +949,14 @@ class VariantOperations(BaseOperations):
         """
         self._ValidateParam(variant_or_hvo, "variant_or_hvo")
 
-        variant = self.__GetVariantObject(variant_or_hvo)
+        variant = self._Resolve(variant_or_hvo, "LexEntryRef")
         wsHandle = self.__WSHandle(wsHandle)
 
         # variant.Owner is typed as ICmObject in LCM. pythonnet only surfaces
         # attributes from the static type, so hasattr(owner, "LexemeFormOA")
         # is always False without an explicit downcast. Cast to ILexEntry
         # so LexemeFormOA becomes accessible.
-        owner = ILexEntry(variant.Owner)
+        owner = concrete(variant.Owner)
 
         if owner.LexemeFormOA:
             form = ITsString(owner.LexemeFormOA.Form.get_String(wsHandle)).Text
@@ -1005,12 +1004,12 @@ class VariantOperations(BaseOperations):
         if not text or not text.strip():
             raise FP_ParameterError("Variant form cannot be empty")
 
-        variant = self.__GetVariantObject(variant_or_hvo)
+        variant = self._Resolve(variant_or_hvo, "LexEntryRef")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Cast variant.Owner from ICmObject to ILexEntry so LexemeFormOA
         # is reachable (see GetForm rationale).
-        owner = ILexEntry(variant.Owner)
+        owner = concrete(variant.Owner)
 
         if not owner.LexemeFormOA:
             raise FP_ParameterError("Entry has no lexeme form object")
@@ -1054,7 +1053,7 @@ class VariantOperations(BaseOperations):
         """
         self._ValidateParam(variant_or_hvo, "variant_or_hvo")
 
-        variant = self.__GetVariantObject(variant_or_hvo)
+        variant = self._Resolve(variant_or_hvo, "LexEntryRef")
 
         if variant.VariantEntryTypesRS.Count > 0:
             return variant.VariantEntryTypesRS[0]
@@ -1099,7 +1098,7 @@ class VariantOperations(BaseOperations):
         self._ValidateParam(variant_or_hvo, "variant_or_hvo")
         self._ValidateParam(variant_type, "variant_type")
 
-        variant = self.__GetVariantObject(variant_or_hvo)
+        variant = self._Resolve(variant_or_hvo, "LexEntryRef")
 
         with self._TransactionCM("Set variant type"):
             # Clear existing types
@@ -1156,7 +1155,7 @@ class VariantOperations(BaseOperations):
         """
         self._ValidateParam(variant_or_hvo, "variant_or_hvo")
 
-        variant = self.__GetVariantObject(variant_or_hvo)
+        variant = self._Resolve(variant_or_hvo, "LexEntryRef")
 
         # ComponentLexemesRS is declared over ICmObject (it can hold
         # entries or senses), so uncast elements expose no ILexEntry
@@ -1211,8 +1210,8 @@ class VariantOperations(BaseOperations):
         self._ValidateParam(variant_or_hvo, "variant_or_hvo")
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        variant = self.__GetVariantObject(variant_or_hvo)
-        entry = self.__GetEntryObject(entry_or_hvo)
+        variant = self._Resolve(variant_or_hvo, "LexEntryRef")
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # issue #738: ComponentLexemesRS iteration can yield bare interface
         # views; compare Hvo rather than Python ``in`` / identity on Add.
@@ -1262,8 +1261,8 @@ class VariantOperations(BaseOperations):
         self._ValidateParam(variant_or_hvo, "variant_or_hvo")
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        variant = self.__GetVariantObject(variant_or_hvo)
-        entry = self.__GetEntryObject(entry_or_hvo)
+        variant = self._Resolve(variant_or_hvo, "LexEntryRef")
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # issue #738: locate the RS member by Hvo, then Remove that reference.
         target_hvo = int(entry.Hvo)
@@ -1314,12 +1313,12 @@ class VariantOperations(BaseOperations):
         """
         self._ValidateParam(variant_or_hvo, "variant_or_hvo")
 
-        variant = self.__GetVariantObject(variant_or_hvo)
+        variant = self._Resolve(variant_or_hvo, "LexEntryRef")
 
         # Cast to declared return type ILexEntry. Raw variant.Owner is typed
         # as ICmObject in LCM; pythonnet only surfaces ILexEntry properties
         # (e.g. LexemeFormOA) after the explicit interface cast.
-        return ILexEntry(variant.Owner)
+        return concrete(variant.Owner)
 
     @OperationsMethod
     def GetVariantCount(self, entry_or_hvo):
@@ -1356,7 +1355,7 @@ class VariantOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__GetEntryObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         count = 0
         for entry_ref in entry.EntryRefsOS:
@@ -1366,60 +1365,6 @@ class VariantOperations(BaseOperations):
         return count
 
     # --- Private Helper Methods ---
-
-    def __GetEntryObject(self, entry_or_hvo):
-        """
-        Resolve HVO or object to ILexEntry.
-
-        Casts by ``ClassName`` BEFORE returning (issue #275, generalising
-        #269's fix). ``self.project.Object(hvo)`` returns a bare
-        ``ICmObject``; without this cast, ``isinstance(obj, ILexEntry)``
-        is False even for a genuine entry, so the HVO path rejected every
-        real entry. Strict widening over the bare ``isinstance`` check.
-
-        Args:
-            entry_or_hvo: Either an ILexEntry object or an HVO (int).
-
-        Returns:
-            ILexEntry: The resolved entry object.
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a lexical entry.
-        """
-        if isinstance(entry_or_hvo, int):
-            obj = self.project.Object(entry_or_hvo)
-            if getattr(obj, "ClassName", None) == "LexEntry":
-                try:
-                    return ILexEntry(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, ILexEntry):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a lexical entry")
-        if getattr(entry_or_hvo, "ClassName", None) == "LexEntry":
-            try:
-                return ILexEntry(entry_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(entry_or_hvo, "ILexEntry")
-        return entry_or_hvo
-
-    def __ResolveEntryType(self, entry_type_or_hvo):
-        """Resolve HVO or object to ILexEntryType (LexEntryType / LexEntryInflType)."""
-        from ..lcm_casting import cast_to_concrete
-
-        if isinstance(entry_type_or_hvo, int):
-            obj = cast_to_concrete(self.project.Object(entry_type_or_hvo))
-        else:
-            require_lcm_object(entry_type_or_hvo, "ILexEntryType")
-            obj = cast_to_concrete(entry_type_or_hvo)
-
-        class_name = getattr(obj, "ClassName", None)
-        if class_name not in ("LexEntryType", "LexEntryInflType"):
-            raise FP_ParameterError(
-                "Expected an ILexEntryType (LexEntryType or LexEntryInflType)"
-            )
-        return obj
 
     def __ApplyInflTypeInflFeats(self, infl_type, props):
         """Apply InflFeats/InflFeatsGuid onto LexEntryInflType.InflFeatsOA."""
@@ -1484,7 +1429,7 @@ class VariantOperations(BaseOperations):
                     "exist in this project -- sync affix slots first."
                 )
             try:
-                resolved.append(IMoInflAffixSlot(obj))
+                resolved.append(self._Resolve(obj, "MoInflAffixSlot"))
             except Exception as exc:
                 raise FP_ParameterError(
                     "ApplyTypeSyncableProperties: slots_rc GUID "
@@ -1495,45 +1440,6 @@ class VariantOperations(BaseOperations):
             infl_type.SlotsRC.Clear()
             for slot in resolved:
                 infl_type.SlotsRC.Add(slot)
-
-    def __GetVariantObject(self, variant_or_hvo):
-        """
-        Resolve HVO or object to ILexEntryRef.
-
-        Casts by ``ClassName`` BEFORE returning (issue #275, generalising
-        #269's fix). Both ``"LexEntryRef"`` and ``"VariantEntryRef"`` are
-        recognised (confirmed sibling ClassNames for this interface --
-        see ``FLExProject.LexiconDeleteObject``'s
-        ``class_name in ("LexEntryRef", "VariantEntryRef")`` dispatch).
-        Strict widening over the bare ``isinstance`` check, which failed
-        for every genuine variant reference reached via HVO.
-
-        Args:
-            variant_or_hvo: Either an ILexEntryRef object or an HVO (int).
-
-        Returns:
-            ILexEntryRef: The resolved variant reference object.
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a variant reference.
-        """
-        if isinstance(variant_or_hvo, int):
-            obj = self.project.Object(variant_or_hvo)
-            if getattr(obj, "ClassName", None) in ("LexEntryRef", "VariantEntryRef"):
-                try:
-                    return ILexEntryRef(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, ILexEntryRef):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a variant reference")
-        if getattr(variant_or_hvo, "ClassName", None) in ("LexEntryRef", "VariantEntryRef"):
-            try:
-                return ILexEntryRef(variant_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(variant_or_hvo, "ILexEntryRef")
-        return variant_or_hvo
 
     def __WSHandle(self, wsHandle):
         """

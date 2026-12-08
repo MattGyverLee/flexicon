@@ -563,8 +563,9 @@ class TestGetComplexFormsNotSubentries:
         with patch.object(
             ops, "GetVisibleComplexFormBackRefs", return_value=[subentry_ref, complex_ref]
         ):
-            # Also need __GetSenseObject to return sense unchanged
-            with patch.object(ops, "_LexSenseOperations__GetSenseObject", return_value=sense):
+            # _Resolve hands every object back unchanged (the sense, and
+            # the back-refs _Members resolves).
+            with patch.object(ops, "_Resolve", side_effect=lambda x, *a, **k: x):
                 result = ops.GetComplexFormsNotSubentries(sense)
 
         assert complex_ref in result, "Genuine complex form should be included"

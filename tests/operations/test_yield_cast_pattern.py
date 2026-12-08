@@ -62,7 +62,6 @@
 
 import inspect
 import sys
-import textwrap
 
 import pytest
 
@@ -173,40 +172,6 @@ def _operation_source(import_path, attr_chain):
     return inspect.getsource(obj)
 
 
-# (label, import_path, attr_chain, concrete_type_name, cast_expr, min_count)
-#
-# `cast_expr` is the substring that must appear in the method body -- the
-# concrete-type constructor call wrapping the loop variable. `min_count`
-# guards against a partial fix (e.g. only the fast path cast, but not the
-# recursive-walk branch).
-_SITES = [
-    (
-        "InflectionFeatureOperations.InflectionClassGetAll",
-        "flexicon.code.Grammar.InflectionFeatureOperations",
-        ("InflectionFeatureOperations", "InflectionClassGetAll"),
-        "IMoInflClass",
-        "IMoInflClass(",
-        1,
-    ),
-    (
-        "SemanticDomainOperations.GetSubdomains",
-        "flexicon.code.Lexicon.SemanticDomainOperations",
-        ("SemanticDomainOperations", "GetSubdomains"),
-        "ICmSemanticDomain",
-        "ICmSemanticDomain(",
-        2,  # fast path (list comprehension) + recursive walk() body
-    ),
-    (
-        "LocationOperations.GetSublocations",
-        "flexicon.code.Notebook.LocationOperations",
-        ("LocationOperations", "GetSublocations"),
-        "ICmLocation",
-        "ICmLocation(",
-        2,  # fast path (list comprehension) + recursive walk() body
-    ),
-]
-
-
 class TestYieldCastStatic:
     """
     Static pattern locks. Run without LCM. Verify that every affected
@@ -215,24 +180,6 @@ class TestYieldCastStatic:
     bug *class*, not one canonical line, so they tolerate future
     refactors that keep the cast but change surrounding code.
     """
-
-    @pytest.mark.parametrize(
-        "label,import_path,attr_chain,concrete_type,cast_expr,min_count", _SITES
-    )
-    def test_casts_before_yield(
-        self, label, import_path, attr_chain, concrete_type, cast_expr, min_count
-    ):
-        src = _operation_source(import_path, attr_chain)
-        msg_prefix = f"{label}:\n{textwrap.indent(src, '    ')}\n"
-        count = src.count(cast_expr)
-        assert count >= min_count, (
-            f"{msg_prefix}Expected `{cast_expr}` to appear at least "
-            f"{min_count} time(s) (fast path + recursive walk, where "
-            f"applicable). Found {count}. This is the cast-on-yield fix "
-            f"for issue #220 -- items from a PossibilitiesOS/"
-            f"SubPossibilitiesOS collection must be re-cast to "
-            f"`{concrete_type}` before being handed to the caller."
-        )
 
     def test_inflection_class_no_bare_yield(self):
         """

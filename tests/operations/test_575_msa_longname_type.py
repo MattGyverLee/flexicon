@@ -147,21 +147,21 @@ def test_get_msa_type_null_raises(ops_and_project):
 
 def test_get_grammatical_info_text_composes_msa_longname(ops_and_project):
     _, sense_ops, _ = ops_and_project
-    sense = Mock()
+    sense = Mock(ClassName="LexSense")
     sense.MorphoSyntaxAnalysisRA = _make_msa(long_name="Verb  Pl.3")
     assert sense_ops.GetGrammaticalInfoText(sense) == "Verb  Pl.3"
 
 
 def test_get_grammatical_info_text_normalizes_stars(ops_and_project):
     _, sense_ops, _ = ops_and_project
-    sense = Mock()
+    sense = Mock(ClassName="LexSense")
     sense.MorphoSyntaxAnalysisRA = _make_msa(long_name="***")
     assert sense_ops.GetGrammaticalInfoText(sense) == ""
 
 
 def test_get_grammatical_info_text_no_msa(ops_and_project):
     _, sense_ops, _ = ops_and_project
-    sense = Mock()
+    sense = Mock(ClassName="LexSense")
     sense.MorphoSyntaxAnalysisRA = None
     assert sense_ops.GetGrammaticalInfoText(sense) == ""
 

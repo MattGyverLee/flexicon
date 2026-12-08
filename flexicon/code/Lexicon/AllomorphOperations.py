@@ -45,7 +45,6 @@ Structured result for AllomorphOperations.RemoveOrphaned.
 """
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
@@ -79,8 +78,8 @@ from ..Shared.morph_type_utils import find_morph_type, is_stem_morph_type, morph
 # Import shared feature-structure spec conversion (C4 wire format <->
 # MakeFeatStruc spec), shared with MSAOperations -- see issue #581.
 from ..Shared.feature_struc_utils import c4_to_feat_struc_spec, feat_struc_spec_to_c4
-from ..lcm_casting import cast_to_concrete, get_pos_from_msa
-from ..Shared.object_resolution import unwrap
+from ..lcm_casting import get_pos_from_msa
+from ..Shared.object_resolution import concrete
 
 # Import wrapper classes
 from .allomorph import Allomorph
@@ -235,7 +234,7 @@ class AllomorphOperations(BaseOperations):
                     allomorphs.append(Allomorph(allomorph))
         else:
             # Iterate allomorphs for specific entry
-            entry = self.__GetEntryObject(entry_or_hvo)
+            entry = self._Resolve(entry_or_hvo, "LexEntry")
 
             # First add the lexeme form if it exists
             if entry.LexemeFormOA:
@@ -304,7 +303,7 @@ class AllomorphOperations(BaseOperations):
 
         self._ValidateStringNotEmpty(form, "form")
 
-        entry = self.__GetEntryObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Accept morph type as a string name (with or without display markers).
@@ -389,7 +388,7 @@ class AllomorphOperations(BaseOperations):
 
         self._ValidateParam(allomorph_or_hvo, "allomorph_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
 
         # Get the owning entry. allomorph.Owner is typed as ICmObject and
         # does not expose LexemeFormOA / AlternateFormsOS; cast to the
@@ -481,7 +480,7 @@ class AllomorphOperations(BaseOperations):
         # ICmObject; cast to the concrete owning entry so AlternateFormsOS
         # and LexemeFormOA are reachable and the duplicate actually gets
         # attached (raw .Owner.AlternateFormsOS would orphan the dup).
-        source = self.__GetAllomorphObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "MoForm")
         parent = self._GetTypedOwner(source)
         if parent is None:
             raise FP_ParameterError("Allomorph has no owning entry")
@@ -491,20 +490,19 @@ class AllomorphOperations(BaseOperations):
         factory = None
 
         # PhoneEnvRC is declared on the concrete allomorph interfaces, not
-        # on the base IMoForm that __GetAllomorphObject returns; cast
-        # `source` to whichever concrete type class_name identifies so
-        # PhoneEnvRC is reachable below.
+        # on the base IMoForm; cast `source` to whichever concrete type
+        # class_name identifies so PhoneEnvRC is reachable below.
         concrete_source = None
         if class_name == "MoStemAllomorph":
             from SIL.LCModel import IMoStemAllomorph, IMoStemAllomorphFactory
 
             factory = self.project.project.ServiceLocator.GetService(IMoStemAllomorphFactory)
-            concrete_source = IMoStemAllomorph(source)
+            concrete_source = concrete(source)
         elif class_name == "MoAffixAllomorph":
             from SIL.LCModel import IMoAffixAllomorph, IMoAffixAllomorphFactory
 
             factory = self.project.project.ServiceLocator.GetService(IMoAffixAllomorphFactory)
-            concrete_source = IMoAffixAllomorph(source)
+            concrete_source = concrete(source)
         else:
             # Unrecognized allomorph type - raise error instead of defaulting
             raise FP_ParameterError(
@@ -594,7 +592,7 @@ class AllomorphOperations(BaseOperations):
         self._EnsureWriteEnabled()
 
         if entry is not None:
-            entries = [self.__GetEntryObject(entry)]
+            entries = [self._Resolve(entry, "LexEntry")]
         else:
             entries = list(self.project.ObjectsIn(ILexEntryRepository))
 
@@ -683,7 +681,7 @@ class AllomorphOperations(BaseOperations):
     # by the lead (same triple shape as T6/T7's #251/#252 fixes):
     #
     #   (i) ``GetSyncableProperties`` previously used ``item`` RAW instead
-    #       of routing through ``__GetAllomorphObject`` -- an HVO int made
+    #       of routing through the shared resolver -- an HVO int made
     #       every ``hasattr`` gate below False and silently returned
     #       ``{"Form": {}, "MorphTypeRA": None}`` with no raise. Fixed by
     #       resolving ``item`` through the shared resolver first.
@@ -713,7 +711,7 @@ class AllomorphOperations(BaseOperations):
 
         Args:
             item: The IMoForm object (allomorph), or its HVO (int) --
-                resolved and cast via ``__GetAllomorphObject`` (contract
+                resolved and cast via ``_Resolve`` (contract
                 C2).
 
         Returns:
@@ -743,14 +741,14 @@ class AllomorphOperations(BaseOperations):
         Notes:
             - The three ``hasattr`` gates below (``Form``/``IsAbstract``/
               ``MorphTypeRA``) are PRE-EXISTING and deliberately KEPT
-              (redundant-but-harmless once ``__GetAllomorphObject`` casts,
+              (redundant-but-harmless once ``_Resolve`` casts,
               same allowlist ruling T7 applied to ``POSOperations``).
               ``MsEnvFeaturesOA`` capture is entirely ``.ClassName``-driven
               via ``BaseOperations._ResolveFeatureStrucOwner``/
               ``_GetFeatureStruc`` -- zero ``hasattr`` probes on the
               feature-struct property itself (D5).
         """
-        allomorph = self.__GetAllomorphObject(item)
+        allomorph = self._Resolve(item, "MoForm")
         props = {}
 
         # MultiString properties
@@ -800,7 +798,7 @@ class AllomorphOperations(BaseOperations):
         Args:
             item: Target allomorph (already created + owned + GUID-
                 assigned by the caller), or its HVO (int) -- resolved and
-                cast via ``__GetAllomorphObject`` (C2).
+                cast via ``_Resolve`` (C2).
             props: dict produced by GetSyncableProperties (or built by a
                 caller following the same shape).
             ws_map: Optional source->target writing-system Id mapping,
@@ -840,7 +838,7 @@ class AllomorphOperations(BaseOperations):
                 f"{type(props).__name__}"
             )
 
-        allomorph = self.__GetAllomorphObject(item)
+        allomorph = self._Resolve(item, "MoForm")
 
         # Pop the feature-struct key-pair out of props BEFORE calling
         # super() (C6) -- BaseOperations._apply_props_loop dispatches a
@@ -875,7 +873,7 @@ class AllomorphOperations(BaseOperations):
             props: The dict being built by GetSyncableProperties;
                 mutated in place.
             allomorph: The allomorph object (already resolved via
-                ``__GetAllomorphObject``, and already confirmed by the
+                ``_Resolve``, and already confirmed by the
                 caller to be a ``MoAffixAllomorph``).
             slot: ``None`` -- the "MoAffixAllomorph" C1 row has exactly
                 one entry (unlike ``MoDerivAffMsa``/``PartOfSpeech``),
@@ -909,7 +907,7 @@ class AllomorphOperations(BaseOperations):
 
         Args:
             allomorph: The allomorph object (already resolved via
-                ``__GetAllomorphObject``, and already confirmed by the
+                ``_Resolve``, and already confirmed by the
                 caller to be a ``MoAffixAllomorph``).
             slot: ``None`` (see ``__CaptureFeatureStrucProp``).
             key: The props key stem (``"MsEnvFeatures"``).
@@ -1037,7 +1035,7 @@ class AllomorphOperations(BaseOperations):
         """
         self._ValidateParam(allomorph_or_hvo, "allomorph_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
         wsHandle = self.__WSHandle(wsHandle)
 
         form = ITsString(allomorph.Form.get_String(wsHandle)).Text
@@ -1086,7 +1084,7 @@ class AllomorphOperations(BaseOperations):
 
         self._ValidateStringNotEmpty(form, "form")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(form, wsHandle)
@@ -1154,7 +1152,7 @@ class AllomorphOperations(BaseOperations):
         self._ValidateParam(allomorph_or_hvo, "allomorph_or_hvo")
         self._ValidateParam(file_path, "file_path")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
 
         # Find or validate audio writing system
         if wsHandle is None:
@@ -1258,7 +1256,7 @@ class AllomorphOperations(BaseOperations):
         """
         self._ValidateParam(allomorph_or_hvo, "allomorph_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
 
         # Find audio writing system if not provided
         if wsHandle is None:
@@ -1316,7 +1314,7 @@ class AllomorphOperations(BaseOperations):
         """
         self._ValidateParam(allomorph_or_hvo, "allomorph_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
         return allomorph.MorphTypeRA
 
     @OperationsMethod
@@ -1356,7 +1354,7 @@ class AllomorphOperations(BaseOperations):
         self._ValidateParam(allomorph_or_hvo, "allomorph_or_hvo")
         self._ValidateParam(morphType, "morphType")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
 
         with self._TransactionCM("Set allomorph morph type"):
             allomorph.MorphTypeRA = morphType
@@ -1399,7 +1397,7 @@ class AllomorphOperations(BaseOperations):
         """
         self._ValidateParam(allomorph_or_hvo, "allomorph_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
         return bool(allomorph.IsAbstract)
 
     @OperationsMethod
@@ -1437,7 +1435,7 @@ class AllomorphOperations(BaseOperations):
         self._ValidateParam(allomorph_or_hvo, "allomorph_or_hvo")
         self._ValidateParam(value, "value")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
 
         with self._TransactionCM("Set allomorph abstract flag"):
             allomorph.IsAbstract = bool(value)
@@ -1479,7 +1477,7 @@ class AllomorphOperations(BaseOperations):
         """
         self._ValidateParam(allomorph_or_hvo, "allomorph_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
         return list(allomorph.PhoneEnvRC)
 
     @OperationsMethod
@@ -1522,8 +1520,8 @@ class AllomorphOperations(BaseOperations):
         self._ValidateParam(allomorph_or_hvo, "allomorph_or_hvo")
         self._ValidateParam(env_or_hvo, "env_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
-        env = self.__GetEnvironmentObject(env_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
+        env = self._Resolve(env_or_hvo, "PhEnvironment")
 
         with self._TransactionCM("Add phonological environment"):
             allomorph.PhoneEnvRC.Add(env)
@@ -1564,8 +1562,8 @@ class AllomorphOperations(BaseOperations):
         self._ValidateParam(allomorph_or_hvo, "allomorph_or_hvo")
         self._ValidateParam(env_or_hvo, "env_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
-        env = self.__GetEnvironmentObject(env_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
+        env = self._Resolve(env_or_hvo, "PhEnvironment")
 
         # issue #740: PhoneEnvRC iteration can yield bare interface views;
         # locate the RC member by Hvo rather than Python ``in`` / identity.
@@ -1581,15 +1579,16 @@ class AllomorphOperations(BaseOperations):
     #
     # The LCM field InflectionClassesRC lives on IMoAffixForm (implemented
     # by MoAffixAllomorph and MoAffixProcess), NOT on IMoStemAllomorph.
-    # The shared resolver __GetAllomorphObject only casts to the stem/affix
-    # allomorph interfaces, so these three methods cast LOCALLY.
+    # ``_Resolve`` casts each allomorph to its own concrete interface
+    # (MoAffixProcess included); these three methods additionally check
+    # that it is an affix form.
 
     _AFFIX_FORM_CLASSNAMES = ("MoAffixAllomorph", "MoAffixProcess")
 
     def __AsAffixForm(self, allomorph):
         """Return ``IMoAffixForm(allomorph)`` for affix forms, else None."""
         if getattr(allomorph, "ClassName", None) in self._AFFIX_FORM_CLASSNAMES:
-            return IMoAffixForm(allomorph)
+            return concrete(allomorph)
         return None
 
     def __RequireAffixForm(self, allomorph, method_name):
@@ -1655,7 +1654,7 @@ class AllomorphOperations(BaseOperations):
         """
         self._ValidateParam(allo_or_hvo, "allo_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allo_or_hvo)
+        allomorph = self._Resolve(allo_or_hvo, "MoForm")
 
         affix_form = self.__AsAffixForm(allomorph)
         if affix_form is None:
@@ -1710,10 +1709,10 @@ class AllomorphOperations(BaseOperations):
         self._ValidateParam(allo_or_hvo, "allo_or_hvo")
         self._ValidateParam(infl_class_or_hvo, "infl_class_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allo_or_hvo)
+        allomorph = self._Resolve(allo_or_hvo, "MoForm")
         affix_form = self.__RequireAffixForm(allomorph, "AddInflectionClass")
 
-        infl_class = self.__ResolveInflectionClass(infl_class_or_hvo)
+        infl_class = self._Resolve(infl_class_or_hvo, "MoInflClass")
         if getattr(infl_class, "ClassName", None) != "MoInflClass":
             raise FP_ParameterError(
                 "infl_class_or_hvo must be an IMoInflClass or its HVO; got "
@@ -1770,10 +1769,10 @@ class AllomorphOperations(BaseOperations):
         self._ValidateParam(allo_or_hvo, "allo_or_hvo")
         self._ValidateParam(infl_class_or_hvo, "infl_class_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allo_or_hvo)
+        allomorph = self._Resolve(allo_or_hvo, "MoForm")
         affix_form = self.__RequireAffixForm(allomorph, "RemoveInflectionClass")
 
-        infl_class = self.__ResolveInflectionClass(infl_class_or_hvo)
+        infl_class = self._Resolve(infl_class_or_hvo, "MoInflClass")
         if getattr(infl_class, "ClassName", None) != "MoInflClass":
             raise FP_ParameterError(
                 "infl_class_or_hvo must be an IMoInflClass or its HVO; got "
@@ -1842,7 +1841,7 @@ class AllomorphOperations(BaseOperations):
         """
         self._ValidateParam(allo_or_hvo, "allo_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allo_or_hvo)
+        allomorph = self._Resolve(allo_or_hvo, "MoForm")
 
         if getattr(allomorph, "ClassName", None) != "MoAffixAllomorph":
             return None
@@ -1928,7 +1927,7 @@ class AllomorphOperations(BaseOperations):
                 f"{type(struct_guid).__name__}"
             )
 
-        allomorph = self.__GetAllomorphObject(allo_or_hvo)
+        allomorph = self._Resolve(allo_or_hvo, "MoForm")
         if getattr(allomorph, "ClassName", None) != "MoAffixAllomorph":
             raise FP_ParameterError(
                 "SetRequiredFeatures requires a MoAffixAllomorph; got "
@@ -2016,7 +2015,7 @@ class AllomorphOperations(BaseOperations):
         """
         self._ValidateParam(allomorph_or_hvo, "allomorph_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allomorph_or_hvo)
+        allomorph = self._Resolve(allomorph_or_hvo, "MoForm")
 
         # Template: LexSenseOperations.GetOwningEntry (LexSenseOperations.py
         # :2826), not the one-hop `.Owner` siblings in this directory.
@@ -2032,7 +2031,7 @@ class AllomorphOperations(BaseOperations):
         # OwnerOfClass output is typed ICmObject; pythonnet surfaces
         # ILexEntry members (LexemeFormOA, SensesOS, ...) only after the
         # explicit interface cast.
-        return ILexEntry(_owner)
+        return concrete(_owner)
 
     @OperationsMethod
     def GetStemName(self, allo_or_hvo):
@@ -2080,7 +2079,7 @@ class AllomorphOperations(BaseOperations):
         """
         self._ValidateParam(allo_or_hvo, "allo_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allo_or_hvo)
+        allomorph = self._Resolve(allo_or_hvo, "MoForm")
 
         if getattr(allomorph, "ClassName", None) != "MoStemAllomorph":
             return None
@@ -2138,7 +2137,7 @@ class AllomorphOperations(BaseOperations):
 
         self._ValidateParam(allo_or_hvo, "allo_or_hvo")
 
-        allomorph = self.__GetAllomorphObject(allo_or_hvo)
+        allomorph = self._Resolve(allo_or_hvo, "MoForm")
         if getattr(allomorph, "ClassName", None) != "MoStemAllomorph":
             raise FP_ParameterError(
                 "SetStemName requires a MoStemAllomorph; got "
@@ -2147,7 +2146,7 @@ class AllomorphOperations(BaseOperations):
 
         stem_name = None
         if stem_name_or_hvo_or_None is not None:
-            stem_name = self.__ResolveStemName(stem_name_or_hvo_or_None)
+            stem_name = self._Resolve(stem_name_or_hvo_or_None, "MoStemName")
             if getattr(stem_name, "ClassName", None) != "MoStemName":
                 raise FP_ParameterError(
                     "stem_name_or_hvo_or_None must be an IMoStemName, its "
@@ -2175,112 +2174,6 @@ class AllomorphOperations(BaseOperations):
         return allomorph
 
     # --- Private Helper Methods ---
-
-    def __GetEntryObject(self, entry_or_hvo):
-        """
-        Resolve HVO or object to ILexEntry.
-
-        Args:
-            entry_or_hvo: Either an ILexEntry object or an HVO (int).
-
-        Returns:
-            ILexEntry: The resolved entry object.
-        """
-        if isinstance(entry_or_hvo, int):
-            entry_or_hvo = self.project.Object(entry_or_hvo)
-        require_lcm_object(entry_or_hvo, "ILexEntry")
-        return cast_to_concrete(entry_or_hvo)
-
-    def __GetAllomorphObject(self, allomorph_or_hvo):
-        """
-        Resolve HVO or object to IMoForm.
-
-        Casts to the concrete allomorph interface -- ``IMoStemAllomorph``
-        / ``IMoAffixAllomorph`` -- by ``ClassName`` BEFORE returning
-        (contract C2, T8 defect ii). ``FLExProject.Object(hvo)`` returns
-        a bare ``ICmObject``; without this cast, a caller reaching this
-        SHARED resolver via an HVO (rather than an already-typed object
-        from, e.g., ``GetAll()``) would silently lose access to every
-        subtype-only member on that entry path -- including
-        ``MsEnvFeaturesOA`` (T8) and, independently, the three
-        PRE-EXISTING ``GetSyncableProperties`` ``hasattr`` gates on
-        ``Form``/``IsAbstract``/``MorphTypeRA`` (T8 defect i, fixed
-        alongside this one since ``GetSyncableProperties`` previously
-        used ``item`` raw instead of routing through this resolver at
-        all).
-
-        Any ``ClassName`` other than ``"MoStemAllomorph"``/
-        ``"MoAffixAllomorph"`` (or a non-LCM input with no ``ClassName``)
-        is returned UNCHANGED -- this shared resolver never raises on a
-        miss, mirroring ``MSAOperations.__GetMsaObject``'s /
-        ``POSOperations.__ResolveObject``'s ClassName-discriminated,
-        never-raising shape (lead ruling R16-4(ii)). This differs from
-        ``Duplicate`` (above), which DOES raise on an unrecognized
-        ``ClassName`` -- that raise is local to ``Duplicate``; this
-        SHARED resolver must stay permissive since 11 other call sites
-        depend on it never raising.
-
-        Args:
-            allomorph_or_hvo: Either an IMoForm object, an HVO (int), or
-                an ``Allomorph`` wrapper item from ``GetAll()`` (issue
-                #449) -- unwrapped to the raw LCM object before casting,
-                since pythonnet cannot cast a Python wrapper instance.
-
-        Returns:
-            IMoForm: The resolved allomorph, cast to its concrete
-            interface when its ``ClassName`` is one of the two
-            recognised allomorph subtypes; returned unchanged otherwise.
-        """
-        allomorph_or_hvo = unwrap(allomorph_or_hvo)
-        if isinstance(allomorph_or_hvo, int):
-            obj = self.project.Object(allomorph_or_hvo)
-        else:
-            require_lcm_object(allomorph_or_hvo, "IMoForm")
-            obj = unwrap(allomorph_or_hvo)
-
-        class_name = getattr(obj, "ClassName", None)
-        if class_name == "MoStemAllomorph":
-            return IMoStemAllomorph(obj)
-        elif class_name == "MoAffixAllomorph":
-            return IMoAffixAllomorph(obj)
-        return obj
-
-    def __ResolveStemName(self, stem_name_or_hvo):
-        """Resolve HVO or object to an IMoStemName.
-
-        Never raises on a ClassName miss: ``cast_to_concrete`` is total
-        and returns the input unchanged when ``"MoStemName"`` is not
-        registered/recognized, mirroring ``__GetAllomorphObject``'s
-        never-raising shape. Callers that need a guarantee (``SetStemName``)
-        validate ``ClassName`` themselves and raise ``FP_ParameterError``.
-        """
-        stem_name_or_hvo = unwrap(stem_name_or_hvo)
-        if isinstance(stem_name_or_hvo, int):
-            obj = self.project.Object(stem_name_or_hvo)
-        else:
-            require_lcm_object(stem_name_or_hvo, "IMoStemName")
-            obj = unwrap(stem_name_or_hvo)
-
-        return cast_to_concrete(obj)
-
-    def __ResolveInflectionClass(self, infl_class_or_hvo):
-        """Resolve HVO or object to an IMoInflClass.
-
-        Never raises on a ClassName miss: ``cast_to_concrete`` is total
-        and returns the input unchanged when ``"MoInflClass"`` is not
-        registered/recognized, mirroring ``__ResolveStemName``'s
-        never-raising shape. Callers that need a guarantee
-        (``AddInflectionClass``/``RemoveInflectionClass``) validate
-        ``ClassName`` themselves and raise ``FP_ParameterError``.
-        """
-        infl_class_or_hvo = unwrap(infl_class_or_hvo)
-        if isinstance(infl_class_or_hvo, int):
-            obj = self.project.Object(infl_class_or_hvo)
-        else:
-            require_lcm_object(infl_class_or_hvo, "IMoInflClass")
-            obj = unwrap(infl_class_or_hvo)
-
-        return cast_to_concrete(obj)
 
     def __ValidateRequiredFeaturesSpec(self, spec, _path="spec"):
         """Recursively validate a ``SetRequiredFeatures`` spec WITHOUT mutating.
@@ -2331,7 +2224,7 @@ class AllomorphOperations(BaseOperations):
         owner = allomorph.OwnerOfClass(LexEntryTags.kClassId)
         if owner is None:
             return None
-        entry = ILexEntry(owner)
+        entry = concrete(owner)
 
         msas = getattr(entry, "MorphoSyntaxAnalysesOC", None) or []
         for msa in msas:
@@ -2350,7 +2243,7 @@ class AllomorphOperations(BaseOperations):
         owner = stem_name.OwnerOfClass(PartOfSpeechTags.kClassId)
         if owner is None:
             return None
-        return IPartOfSpeech(owner)
+        return concrete(owner)
 
     @staticmethod
     def __PosMatchesOrIsAncestor(candidate_pos, pos):
@@ -2372,77 +2265,6 @@ class AllomorphOperations(BaseOperations):
                 return True
             current = getattr(current, "Owner", None)
         return False
-
-    def __GetEnvironmentObject(self, env_or_hvo):
-        """
-        Resolve HVO or object to IPhEnvironment.
-
-        Casts to ``IPhEnvironment`` by ``ClassName`` BEFORE returning --
-        **contract conformance (flexicon#260), with ZERO measured
-        behavioural effect at this resolver's two call sites.** Cycle 1
-        measured LIVE, on the unmodified/uncast baseline, that both
-        callers -- ``AddPhoneEnv`` and ``RemovePhoneEnv`` -- SUCCEED with
-        a genuine int HVO: they only ever hand the resolved object to
-        ``allomorph.PhoneEnvRC.Add``/``.Remove``, a strongly-typed .NET
-        ``ILcmReferenceCollection[IPhEnvironment]`` method, and the CLR
-        binds the argument on the object's RUNTIME type (which does
-        implement ``IPhEnvironment``) rather than on the Python wrapper's
-        static type. This is UNLIKE its sibling resolver,
-        ``Grammar/EnvironmentOperations.py __ResolveObject``, whose
-        callers perform direct PYTHON ATTRIBUTE ACCESS on the resolved
-        object (``env.Name``, ``getattr(env, "StringRepresentation")``)
-        -- pythonnet's static wrapper-type gate blocks that path on an
-        uncast bare ``ICmObject``, which is a genuine behavioural defect
-        there (fixed separately, same cycle). See
-        specs/_archive/closed/260-environment-resolver-cast/reviews/cycle1-programmer.md
-        (P2 FALSIFIED) and cycle2-programmer.md for the live evidence
-        behind both halves of this distinction.
-
-        This cast is landed anyway, NOT as a verified bug fix, but so
-        this resolver's ``Returns: IPhEnvironment`` docstring is true on
-        every entry path, and so it matches its immediate neighbour
-        ``__GetAllomorphObject``'s discipline in the same file rather
-        than leaving two adjacent shared resolvers with opposite casting
-        behaviour for the same defect family -- the exact landmine this
-        feature was opened to close (flexicon#260's own body asks for
-        this sibling by name).
-
-        ``IPhEnvironment`` has exactly ONE implementing type in the whole
-        ``SIL.LCModel`` assembly (``SIL.LCModel.DomainImpl.PhEnvironment``,
-        confirmed live via reflection), so there is nothing to
-        discriminate between -- a single ``ClassName`` guard, merging the
-        int and object branches, is the correct and complete shape
-        (unlike ``__GetAllomorphObject``'s two-branch
-        ``IMoStemAllomorph``/``IMoAffixAllomorph`` dispatch).
-
-        **Identity hazard (issue #740).** ``RemovePhoneEnv`` now locates
-        the ``PhoneEnvRC`` member by ``Hvo`` before ``.Remove``; callers
-        may pass a cast handle from this resolver without breaking detach.
-        Re-verified LIVE after the cast landed (cycle2-programmer.md, P9):
-        both of this resolver's existing gate tests stay green and unchanged.
-
-        Any ``ClassName`` other than ``"PhEnvironment"`` (or a non-LCM
-        input with no ``ClassName``) is returned UNCHANGED -- this
-        SHARED resolver never raises on a miss, mirroring
-        ``__GetAllomorphObject``'s permissive shape above.
-
-        Args:
-            env_or_hvo: Either an IPhEnvironment object or an HVO (int).
-
-        Returns:
-            IPhEnvironment: The resolved environment, cast to the
-            concrete interface when its ``ClassName`` is
-            ``"PhEnvironment"``; returned unchanged otherwise.
-        """
-        if isinstance(env_or_hvo, int):
-            obj = self.project.Object(env_or_hvo)
-        else:
-            obj = require_lcm_object(env_or_hvo, "IPhEnvironment")
-
-        class_name = getattr(obj, "ClassName", None)
-        if class_name == "PhEnvironment":
-            return IPhEnvironment(obj)
-        return obj
 
     def __IsStemType(self, morph_type):
         """

@@ -28,7 +28,8 @@ from tests.operations.test_collection_membership import (
 
 def _ops(owner, ref):
     ops = VariantOperations(SimpleNamespace(writeEnabled=True))
-    ops._VariantOperations__GetVariantObject = lambda _x: ref
+    # The variant resolves to ref; the owner (via _Members) to itself.
+    ops._Resolve = lambda x, *_a, **_k: owner if x is owner else ref
     ops._GetTypedOwner = lambda _obj: owner
     ops._TransactionCM = lambda _label: contextlib.nullcontext()
     return ops

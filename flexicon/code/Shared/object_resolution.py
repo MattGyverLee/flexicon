@@ -241,8 +241,8 @@ def _guid_key(text, expected):
         canonical = str(uuid.UUID(text.strip()))
     except (ValueError, AttributeError):
         raise FP_ParameterError(
-            f"Expected a {_describe(expected)} (object, HVO or GUID); "
-            f"{text!r} is not a GUID."
+            f"Expected a {_describe(expected)} (object, HVO or GUID); got "
+            f"str {text!r}, which is not a GUID."
         ) from None
     try:
         from System import Guid

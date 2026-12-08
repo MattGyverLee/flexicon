@@ -12,7 +12,6 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key, best_analysis_text
 from ..Shared.catalog_backed import _LCMNativeCatalogImportMixin
@@ -32,6 +31,7 @@ from SIL.LCModel.Core.Text import TsStringUtils
 from ..FLExProject import (
     FP_ParameterError,
 )
+from ..Shared.object_resolution import concrete
 
 
 class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
@@ -136,7 +136,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
             # Top-level only. UnpackNestedPossibilityList(flat=False) yields
             # nested Python lists interleaved with items, so it must not be
             # used here (issue #603).
-            return [ICmSemanticDomain(item) for item in domain_list.PossibilitiesOS]
+            return [concrete(item) for item in domain_list.PossibilitiesOS]
 
         return list(self.project.UnpackNestedPossibilityList(
             domain_list.PossibilitiesOS, ICmSemanticDomain, True))
@@ -344,7 +344,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
         if wsHandle is None:
             return best_analysis_text(domain.Name)
 
@@ -392,7 +392,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
         self._ValidateParam(name, "name")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
@@ -433,7 +433,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
 
         # No explicit WS: best analysis alternative (issue #604).
         if wsHandle is None:
@@ -471,7 +471,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
         self._ValidateParam(description, "description")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Description is a MultiString
@@ -512,7 +512,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
 
         # No explicit WS: best analysis alternative (issue #604).
         if wsHandle is None:
@@ -562,7 +562,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
 
         # Domain number is stored in the abbreviation. SemDom.xml only
         # populates the English alternative, so BestAnalysisAlternative
@@ -608,7 +608,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
         if wsHandle is not None:
             wsHandle = self.__WSHandle(wsHandle)
 
@@ -659,7 +659,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
 
         # OcmCodes is a scalar String property on ICmSemanticDomain,
         # not a MultiUnicode field, so a writing-system loop is wrong here.
@@ -702,15 +702,15 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         })
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
 
         if not recursive:
-            return [ICmSemanticDomain(child) for child in domain.SubPossibilitiesOS]
+            return [concrete(child) for child in domain.SubPossibilitiesOS]
 
         result = []
         def walk(collection):
             for raw in collection:
-                child = ICmSemanticDomain(raw)
+                child = concrete(raw)
                 result.append(child)
                 if child.SubPossibilitiesOS.Count > 0:
                     walk(child.SubPossibilitiesOS)
@@ -758,14 +758,14 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
         owner = domain.Owner
 
         # Check if owner is a semantic domain (subdomain) or the list (top-level)
         if owner and hasattr(owner, "ClassName"):
             if owner.ClassName == "CmSemanticDomain":
                 # Cast to typed interface; raw owner is ICmObject in LCM.
-                return ICmSemanticDomain(owner)
+                return concrete(owner)
 
         return None
 
@@ -807,7 +807,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
 
         # Count parents by traversing ownership chain
         depth = 0
@@ -862,7 +862,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
         domain_hvo = domain.Hvo
 
         # Search all senses for this domain
@@ -871,7 +871,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         for sense in sense_repo.AllInstances():
             # Membership by HVO (issue #734). SemanticDomainsRC can yield bare
-            # interface views while domain is a cast handle from __ResolveObject;
+            # interface views while domain is a cast handle from _Resolve;
             # Python ``in`` then false-negates and GetSensesInDomain omits the
             # sense. GetSenseCount already matches by Hvo (issue #106).
             if self._Members(sense, "SemanticDomainsRC").contains(domain_hvo):
@@ -934,7 +934,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
 
         # Build the set of domain HVOs to match. With recursive=True
         # this expands to include every descendant domain so callers
@@ -1031,7 +1031,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
             # Add to parent or top-level list (must be done before setting properties)
             if parent:
-                parent_obj = self.__ResolveObject(parent)
+                parent_obj = self._Resolve(parent, "CmSemanticDomain")
                 parent_obj.SubPossibilitiesOS.Add(new_domain)
             else:
                 domain_list = self.project.lp.SemanticDomainListOA
@@ -1084,7 +1084,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         self._EnsureWriteEnabled()
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        domain = self.__ResolveObject(domain_or_hvo)
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
 
         # Get the parent or top-level list
         parent = self.GetParent(domain)
@@ -1163,7 +1163,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source domain and parent
-        source = self.__ResolveObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "CmSemanticDomain")
         parent = self.GetParent(source)
 
         with self._TransactionCM("Duplicate semantic domain"):
@@ -1390,37 +1390,6 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         return is_different, differences
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, domain_or_hvo):
-        """
-        Resolve HVO or object to ICmSemanticDomain.
-
-        Args:
-            domain_or_hvo: Either an ICmSemanticDomain object or an HVO (int).
-
-        Returns:
-            ICmSemanticDomain: The resolved domain object.
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a semantic domain.
-        """
-        if isinstance(domain_or_hvo, int):
-            obj = self.project.Object(domain_or_hvo)
-            if getattr(obj, "ClassName", None) == "CmSemanticDomain":
-                try:
-                    return ICmSemanticDomain(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, ICmSemanticDomain):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a semantic domain")
-        if getattr(domain_or_hvo, "ClassName", None) == "CmSemanticDomain":
-            try:
-                return ICmSemanticDomain(domain_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(domain_or_hvo, "ICmSemanticDomain")
-        return domain_or_hvo
 
     def __NameCandidates(self, domain):
         """

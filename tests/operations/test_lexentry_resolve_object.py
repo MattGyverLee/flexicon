@@ -10,12 +10,11 @@
 #          because FLExProject.Object() -> ServiceLocator.GetObject()
 #          is declared to return ICmObject (defect 2).
 #
-#          These tests use plain Python stand-ins, so the real
-#          cast_to_concrete's ILexEntry(obj) attempt always fails and
-#          it returns the object unchanged (it is total by design).
-#          The ClassName dispatch is therefore what is exercised here;
-#          the actual downcast is covered by the live test in
-#          test_lexentry_resolve_object_live.py.
+#          LexEntryOperations now resolves through the shared
+#          BaseOperations._Resolve (typed object resolution). These
+#          tests swap the ClassName -> interface lookup for a recorder
+#          so the cast is observable; the actual downcast is covered by
+#          the live test in test_lexentry_resolve_object_live.py.
 #
 #   Platform: Python.NET
 #             FieldWorks Version 9+
@@ -25,7 +24,7 @@
 
 import os
 import sys
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 import pytest
 
@@ -52,44 +51,53 @@ def _make_ops(project):
 
 
 def _resolve(ops, value):
-    # __ResolveObject is name-mangled private.
-    return ops._LexEntryOperations__ResolveObject(value)
+    return ops._Resolve(value, "LexEntry")
+
+
+class _Cast:
+    """Records a cast: wraps the object it was given."""
+
+    def __init__(self, obj):
+        self.obj = obj
+        self.ClassName = obj.ClassName
+
+
+@pytest.fixture
+def recorded_casts(monkeypatch):
+    """Every class name maps to _Cast; returns the names looked up."""
+    from flexicon.code.Shared import object_resolution
+
+    names = []
+
+    def lookup(class_name):
+        names.append(class_name)
+        return _Cast
+
+    monkeypatch.setattr(object_resolution, "INTERFACES", lookup)
+    return names
 
 
 class TestLexEntryResolveObject:
-    """Coverage for both branches of __ResolveObject after #269."""
+    """Coverage for both input branches after #269."""
 
-    def test_entry_object_is_returned(self, mock_flex_project):
-        """Non-int branch: an entry object resolves to an entry."""
-        ops = _make_ops(mock_flex_project)
-        entry = _FakeLCMObject("LexEntry", hvo=101)
-
-        result = _resolve(ops, entry)
-
-        assert result is entry
-        assert result.ClassName == "LexEntry"
-
-    def test_entry_object_is_routed_through_cast_to_concrete(
-        self, mock_flex_project
+    def test_entry_object_is_cast_to_its_concrete_interface(
+        self, mock_flex_project, recorded_casts
     ):
         """
-        Defect 1: the non-int branch must not be an identity return.
-        Patch cast_to_concrete and prove the object goes through it.
+        Defect 1: the object branch must not be an identity return.
         """
         ops = _make_ops(mock_flex_project)
         entry = _FakeLCMObject("LexEntry", hvo=102)
-        cast_entry = _FakeLCMObject("LexEntry", hvo=102)
 
-        with patch(
-            "flexicon.code.lcm_casting.cast_to_concrete",
-            return_value=cast_entry,
-        ) as fake_cast:
-            result = _resolve(ops, entry)
+        result = _resolve(ops, entry)
 
-        fake_cast.assert_called_once_with(entry)
-        assert result is cast_entry
+        assert isinstance(result, _Cast)
+        assert result.obj is entry
+        assert "LexEntry" in recorded_casts
 
-    def test_entry_hvo_is_accepted(self, mock_flex_project):
+    def test_entry_hvo_is_accepted_and_cast(
+        self, mock_flex_project, recorded_casts
+    ):
         """
         Defect 2: an HVO that resolves to a LexEntry must be accepted,
         even though project.Object() hands back an ICmObject-typed view
@@ -102,25 +110,8 @@ class TestLexEntryResolveObject:
         result = _resolve(ops, 4242)
 
         mock_flex_project.Object.assert_called_once_with(4242)
-        assert result is entry
-
-    def test_entry_hvo_is_routed_through_cast_to_concrete(
-        self, mock_flex_project
-    ):
-        """The HVO branch casts too, not only the object branch."""
-        entry = _FakeLCMObject("LexEntry", hvo=4243)
-        cast_entry = _FakeLCMObject("LexEntry", hvo=4243)
-        mock_flex_project.Object = Mock(return_value=entry)
-        ops = _make_ops(mock_flex_project)
-
-        with patch(
-            "flexicon.code.lcm_casting.cast_to_concrete",
-            return_value=cast_entry,
-        ) as fake_cast:
-            result = _resolve(ops, 4243)
-
-        fake_cast.assert_called_once_with(entry)
-        assert result is cast_entry
+        assert isinstance(result, _Cast)
+        assert result.obj is entry
 
     def test_sense_hvo_is_rejected(self, mock_flex_project):
         """
@@ -136,12 +127,12 @@ class TestLexEntryResolveObject:
         with pytest.raises(FP_ParameterError) as excinfo:
             _resolve(ops, 777)
 
-        assert "does not refer to a lexical entry" in str(excinfo.value)
+        assert "Expected a LexEntry; got a LexSense." in str(excinfo.value)
 
-    def test_non_entry_hvo_of_unknown_class_is_rejected(
+    def test_non_entry_hvo_of_another_class_is_rejected(
         self, mock_flex_project
     ):
-        """A ClassName that is neither LexEntry nor castable is refused."""
+        """A ClassName that is not a LexEntry is refused."""
         from flexicon.code.FLExProject import FP_ParameterError
 
         other = _FakeLCMObject("WfiWordform", hvo=888)
@@ -151,32 +142,29 @@ class TestLexEntryResolveObject:
         with pytest.raises(FP_ParameterError):
             _resolve(ops, 888)
 
-    def test_unrecognised_classname_object_passes_through_unchanged(
-        self, mock_flex_project
-    ):
+    def test_unknown_classname_object_is_rejected(self, mock_flex_project):
         """
-        cast_to_concrete is total: an object whose ClassName is not in
-        the registry comes back unchanged rather than raising, so the
-        non-int branch cannot regress any call that works today.
+        An object whose ClassName names no LCM class is not a LexEntry.
+        (Before typed object resolution it passed through unchanged.)
         """
+        from flexicon.code.FLExProject import FP_ParameterError
+
         ops = _make_ops(mock_flex_project)
         exotic = _FakeLCMObject("SomeClassNotInTheRegistry", hvo=9)
 
-        result = _resolve(ops, exotic)
+        with pytest.raises(FP_ParameterError):
+            _resolve(ops, exotic)
 
-        assert result is exotic
+    def test_object_without_classname_is_rejected(self, mock_flex_project):
+        """An object with no ClassName is not an LCM object at all."""
+        from flexicon.code.FLExProject import FP_ParameterError
 
-    def test_object_without_classname_passes_through_unchanged(
-        self, mock_flex_project
-    ):
-        """An object with no ClassName at all is still returned as-is."""
         ops = _make_ops(mock_flex_project)
 
         class _NoClassName:
             Hvo = 5
 
-        obj = _NoClassName()
+        with pytest.raises(FP_ParameterError) as excinfo:
+            _resolve(ops, _NoClassName())
 
-        result = _resolve(ops, obj)
-
-        assert result is obj
+        assert "which is not an LCM object" in str(excinfo.value)
