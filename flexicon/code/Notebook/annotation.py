@@ -61,6 +61,7 @@ Example::
 """
 
 from ..Shared.wrapper_base import LCMObjectWrapper
+from ..Shared.object_resolution import concrete, is_a
 
 try:
     from SIL.LCModel.Core.KernelInterfaces import ITsString
@@ -438,8 +439,7 @@ class Annotation(LCMObjectWrapper):
                 # ICmObject, so none of the owner's typed properties are
                 # reachable and it fails isinstance against its own
                 # interface (Pattern A sweep gap, issue #270).
-                from ..lcm_casting import cast_to_concrete
-                return cast_to_concrete(self._obj.Owner)
+                return concrete(self._obj.Owner)
             if hasattr(self._obj, "BeginObjectRA"):
                 return self._obj.BeginObjectRA
             return None
@@ -495,11 +495,11 @@ class Annotation(LCMObjectWrapper):
             - Replies can themselves have replies (nested threading)
         """
         try:
-            from SIL.LCModel import ICmBaseAnnotation, IScrScriptureNote
+            from SIL.LCModel import ICmBaseAnnotation, IScrScriptureNote  # IScrScriptureNote kept for liblcm contract scan
 
             try:
-                scr = IScrScriptureNote(self._obj)
-                return list(scr.ResponsesOS)
+                if is_a(self._obj.ClassName, "ScrScriptureNote"):
+                    return list(concrete(self._obj).ResponsesOS)
             except Exception:
                 pass
 

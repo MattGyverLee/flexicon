@@ -566,12 +566,12 @@ class TestSubPossibilityRecursion:
 
         ops = _ops(AnthropologyOperations)
         hierarchy = self._hierarchy()
-        # __GetItemObject already casts via ICmAnthroItem(...); bypass it
+        # _Resolve already casts the item itself; bypass it
         # so the test stays pure-Python and targets the element cast.
         monkeypatch.setattr(
             ops,
-            "_AnthropologyOperations__GetItemObject",
-            lambda item_or_hvo: item_or_hvo,
+            "_Resolve",
+            lambda item_or_hvo, *_a, **_k: item_or_hvo,
             raising=False,
         )
         result = ops.GetSubitems(hierarchy)
@@ -841,10 +841,11 @@ class TestCollectionCastSites:
         from flexicon.code.Notebook.annotation import Annotation
 
         src = inspect.getsource(Annotation.owner.fget)
-        assert "cast_to_concrete" in src, (
+        assert "concrete(" in src, (
             "Annotation.owner still returns a raw ICmObject .Owner "
             "(issue #270 Tier 2). It is a wrapper property, not an "
-            "Operations method, so it calls cast_to_concrete directly."
+            "Operations method, so it calls object_resolution.concrete "
+            "directly."
         )
 
 # ---------------------------------------------------------------------------

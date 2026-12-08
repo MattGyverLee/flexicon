@@ -97,7 +97,7 @@ class TestIssue330SetDateOfEventAssignment:
         ops._ValidateParam = lambda *_a, **_k: None
         # Name-mangled private resolver: set it under the owning class's
         # mangled name, or the real one runs and needs ops.project.
-        ops._DataNotebookOperations__GetRecordObject = lambda _x: record
+        ops._Resolve = lambda _x, *_a, **_k: record
         ops._TransactionCM = self._recording_transaction
         return ops
 
@@ -122,7 +122,7 @@ class TestIssue330FindByDateGenDate:
     def _ops_with(self, records):
         ops = DataNotebookOperations.__new__(DataNotebookOperations)
         ops.GetAll = lambda: list(records)
-        ops._DataNotebookOperations__GetRecordObject = lambda r: r
+        ops._Resolve = lambda r, *_a, **_k: r
         return ops
 
     def _records(self):

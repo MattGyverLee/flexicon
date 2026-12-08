@@ -301,7 +301,7 @@ class TestAnthropologyOperations:
     def _ops(self, items=()):
         return _make(
             anthro_mod.AnthropologyOperations,
-            _AnthropologyOperations__GetItemObject=lambda o: o,
+            _Resolve=lambda o, *_a, **_k: o,
             GetAll=lambda *a, **k: list(items),
         )
 
@@ -326,7 +326,7 @@ class TestLocationOperations:
     def _ops(self, items=()):
         return _make(
             loc_mod.LocationOperations,
-            _LocationOperations__ResolveObject=lambda o: o,
+            _Resolve=lambda o, *_a, **_k: o,
             GetAll=lambda *a, **k: list(items),
         )
 
@@ -349,7 +349,7 @@ class TestPersonOperations:
     def _ops(self, items=()):
         return _make(
             person_mod.PersonOperations,
-            _PersonOperations__ResolveObject=lambda o: o,
+            _Resolve=lambda o, *_a, **_k: o,
             GetAll=lambda *a, **k: list(items),
         )
 

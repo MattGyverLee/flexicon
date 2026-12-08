@@ -49,7 +49,7 @@ class TestIssue453LocationGeoUnsupportedOffline:
         location.ClassName = "CmLocation"
         # Name-mangled private resolver; a bare ``ops.__ResolveObject`` inside
         # this class would bind ``_TestIssue453...__ResolveObject`` instead.
-        ops._LocationOperations__ResolveObject = Mock(return_value=location)
+        ops._Resolve = Mock(return_value=location)
         return ops, location
 
     def test_set_coordinates_raises_with_lcm_truth_message(self):

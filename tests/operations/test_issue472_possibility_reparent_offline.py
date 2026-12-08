@@ -235,7 +235,7 @@ class TestIssue472SetRegion:
         village = _FakeLocation(b"v")
         region_a.SubPossibilitiesOS.Add(village)
 
-        monkeypatch.setattr(ops, "_LocationOperations__ResolveObject", lambda x: x)
+        monkeypatch.setattr(ops, "_Resolve", lambda x, *_a, **_k: x, raising=False)
         monkeypatch.setattr(ops, "GetRegion", lambda loc: region_a if loc is village else None)
 
         ops.SetRegion(village, region_b)

@@ -17,16 +17,16 @@ logger = logging.getLogger(__name__)
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IRnGenericRec,
+    IRnGenericRec,  # kept for liblcm contract scan
     IRnGenericRecFactory,
     ICmPossibility,
     ICmPossibilityRepository,
     ICmPerson,
-    IText,
+    IText,  # kept for liblcm contract scan
     ICmFile,
     ICmFileFactory,
     IStTextFactory,
-    IStTxtPara,
+    IStTxtPara,  # kept for liblcm contract scan
     IStTxtParaFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
@@ -43,6 +43,7 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 # Import string utilities
 from ..Shared.string_utils import normalize_text, normalize_match_key
 from ..Shared.gendate_utils import gendate_from_input
+from ..Shared.object_resolution import concrete
 
 
 class DataNotebookOperations(BaseOperations):
@@ -148,62 +149,6 @@ class DataNotebookOperations(BaseOperations):
             return self.project.project.DefaultAnalWs
         return self.project._FLExProject__WSHandle(wsHandle, self.project.project.DefaultAnalWs)
 
-    def __ValidatedRecordHvo(self, record_or_hvo):
-        """
-        Internal function to validate and convert record_or_hvo to HVO.
-
-        Args:
-            record_or_hvo: Either an IRnGenericRec object or its HVO (integer).
-
-        Returns:
-            int: The HVO of the notebook record.
-
-        Raises:
-            FP_NullParameterError: If record_or_hvo is None.
-        """
-        self._ValidateParam(record_or_hvo, "record_or_hvo")
-
-        try:
-            hvo = record_or_hvo.Hvo
-        except AttributeError:
-            hvo = record_or_hvo
-
-        return hvo
-
-    def __GetRecordObject(self, record_or_hvo):
-        """
-        Internal function to get IRnGenericRec object from record_or_hvo.
-
-        Args:
-            record_or_hvo: Either an IRnGenericRec object or its HVO (integer).
-
-        Returns:
-            IRnGenericRec: The notebook record object.
-
-        Raises:
-            FP_NullParameterError: If record_or_hvo is None.
-            FP_ParameterError: If the object doesn't exist or isn't valid.
-        """
-        hvo = self.__ValidatedRecordHvo(record_or_hvo)
-
-        try:
-            # LcmCache (self.project.project) has no GetObject member; the
-            # house path is FLExProject.Object(), which resolves through
-            # ServiceLocator.GetObject() (ruling C6). AttributeError is
-            # deliberately not caught here any more: catching it laundered
-            # the previous bug (a missing GetObject attribute) into a
-            # false-positive "invalid HVO" on every call, masking the real
-            # cause. Any genuine AttributeError now propagates unchanged.
-            obj = self.project.Object(hvo)
-            return IRnGenericRec(obj)
-        except (
-            TypeError,
-            System.InvalidCastException,
-            KeyError,
-            System.Collections.Generic.KeyNotFoundException,
-        ) as e:
-            raise FP_ParameterError(f"Invalid notebook record object or HVO: {record_or_hvo} - {e}") from e
-
     def _ReadRecordContent(self, record):
         """Read a record's body content as plain text.
 
@@ -217,7 +162,7 @@ class DataNotebookOperations(BaseOperations):
             return ""
         texts = []
         for para in sttext.ParagraphsOS:
-            para_text = ITsString(IStTxtPara(para).Contents).Text
+            para_text = ITsString(concrete(para).Contents).Text
             if para_text:
                 texts.append(para_text)
         return normalize_text("\n".join(texts)) or ""
@@ -270,7 +215,7 @@ class DataNotebookOperations(BaseOperations):
                 IStTxtParaFactory
             )
             for para in source_st.ParagraphsOS:
-                contents = IStTxtPara(para).Contents
+                contents = concrete(para).Contents
                 if contents:
                     new_para = para_factory.Create()
                     duplicate.DescriptionOA.ParagraphsOS.Add(new_para)
@@ -398,7 +343,7 @@ class DataNotebookOperations(BaseOperations):
         parent_record = None
         if parent is not None:
             self._ValidateParam(parent, "parent")
-            parent_record = self.__GetRecordObject(parent)
+            parent_record = self._Resolve(parent, "RnGenericRec")
             label = f"Create sub-record '{title}'"
         else:
             label = f"Create notebook record '{title}'"
@@ -475,7 +420,7 @@ class DataNotebookOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # SubRecordsOS lives on IRnGenericRec (the parent record's concrete
         # interface), not on the base ICmObject that pythonnet returns from
@@ -633,7 +578,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             SetTitle, GetContent
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Title is a bare ITsString (no per-WS variants, issue #352).
         return self._ReadTsString(record.Title)
@@ -676,7 +621,7 @@ class DataNotebookOperations(BaseOperations):
         if not title.strip():
             raise FP_ParameterError("Title cannot be empty")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM(f"Set notebook record title '{title}'"):
@@ -723,7 +668,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             SetContent, GetTitle
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Body content lives in DescriptionOA (no Text member on
         # IRnGenericRec, issue #352).
@@ -771,7 +716,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(content, "content")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM("Set notebook record content"):
@@ -817,7 +762,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             SetRecordType, GetAllRecordTypes
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "TypeRA") and record.TypeRA:
             return record.TypeRA
@@ -866,7 +811,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(record_type, "record_type")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         with self._TransactionCM("Set record type"):
             record.TypeRA = record_type
@@ -991,7 +936,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             GetDateModified, GetDateOfEvent
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         try:
             if hasattr(record, "DateCreated"):
@@ -1031,7 +976,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             GetDateCreated, GetDateOfEvent
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         try:
             if hasattr(record, "DateModified"):
@@ -1079,7 +1024,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             SetDateOfEvent, GetDateCreated
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         try:
             if hasattr(record, "DateOfEvent"):
@@ -1137,7 +1082,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(date, "date")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Validation/normalization stays outside the bracket: a malformed date
         # must raise before any undo task opens (D5/P3).
@@ -1197,7 +1142,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             CreateSubRecord, GetParentRecord
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "SubRecordsOS"):
             return list(record.SubRecordsOS)
@@ -1322,7 +1267,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             GetSubRecords, CreateSubRecord
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Only a parent exposing SubRecordsOS is a record. A top-level
         # record's owner is the RnResearchNbk notebook, which must map
@@ -1376,7 +1321,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             AddResearcher, RemoveResearcher, GetParticipants
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         return list(record.ResearchersRC)
 
@@ -1427,7 +1372,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(person, "person")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Membership by HVO (issue #708). ResearchersRC can yield bare interface
         # views while callers pass cast handles from Object(hvo); Python ``in``
@@ -1471,7 +1416,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(person, "person")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Membership by HVO (issue #708). ResearchersRC can yield bare interface
         # views while callers pass cast handles from Object(hvo); Python ``in``
@@ -1539,7 +1484,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             AddParticipant, RemoveParticipant, GetResearchers
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         seen_hvos = set()
         participants = []
@@ -1607,7 +1552,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(person, "person")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         group = record.DefaultRoledParticipants
         if group is not None and self._Members(
@@ -1677,7 +1622,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(person, "person")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Membership by HVO (issue #714). ParticipantsRC can yield bare
         # interface views while callers pass cast handles from Object(hvo);
@@ -1742,7 +1687,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             AddLocation, RemoveLocation, GetResearchers
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "LocationsRC") and record.LocationsRC:
             return list(record.LocationsRC)
@@ -1798,7 +1743,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(location, "location")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "LocationsRC"):
             # Membership by HVO (issue #710). LocationsRC can yield bare interface
@@ -1843,7 +1788,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(location, "location")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "LocationsRC"):
             # Membership by HVO (issue #710). LocationsRC can yield bare interface
@@ -1897,7 +1842,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             AddSource, RemoveSource, GetResearchers
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "SourcesRC") and record.SourcesRC:
             return list(record.SourcesRC)
@@ -1952,7 +1897,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(source, "source")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "SourcesRC"):
             # Membership by HVO (issue #712). SourcesRC can yield bare interface
@@ -1998,7 +1943,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(source, "source")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "SourcesRC"):
             # Membership by HVO (issue #712). SourcesRC can yield bare interface
@@ -2051,11 +1996,11 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             LinkToText, UnlinkFromText
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         linked = record.TextRA
         if linked is not None:
-            return [IText(linked)]
+            return [concrete(linked)]
 
         return []
 
@@ -2102,10 +2047,10 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(text, "text")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         try:
-            text_obj = IText(text)
+            text_obj = self._Resolve(text, "Text")
         except Exception:
             raise FP_ParameterError("text must be a valid IText object")
 
@@ -2150,10 +2095,10 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(text, "text")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         try:
-            text_obj = IText(text)
+            text_obj = self._Resolve(text, "Text")
         except Exception:
             raise FP_ParameterError("text must be a valid IText object")
 
@@ -2203,7 +2148,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             AddMediaFile, RemoveMediaFile
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "MediaFilesOS") and record.MediaFilesOS:
             return list(record.MediaFilesOS)
@@ -2256,7 +2201,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(media_file, "media_file")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "MediaFilesOS"):
             # Membership by HVO (issue #682). MediaFilesOS can yield bare interface
@@ -2302,7 +2247,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(media_file, "media_file")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "MediaFilesOS"):
             # Membership by HVO (issue #682). MediaFilesOS can yield bare interface
@@ -2353,7 +2298,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             SetStatus, GetAllStatuses
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "StatusRA") and record.StatusRA:
             return record.StatusRA
@@ -2405,7 +2350,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(status, "status")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # If status is a string, find the matching possibility
         if isinstance(status, str):
@@ -2730,7 +2675,7 @@ class DataNotebookOperations(BaseOperations):
         self._ValidateParam(record_or_hvo, "record_or_hvo")
 
         # Get source record
-        source = self.__GetRecordObject(record_or_hvo)
+        source = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Create new record using factory (auto-generates new GUID)
         with self._TransactionCM("Duplicate notebook record"):
@@ -2825,7 +2770,7 @@ class DataNotebookOperations(BaseOperations):
         """Get syncable properties for cross-project synchronization."""
         self._ValidateParam(item, "item")
 
-        record = self.__GetRecordObject(item)
+        record = self._Resolve(item, "RnGenericRec")
 
         props = {}
         props["Title"] = self._ReadTsString(record.Title)
@@ -2907,7 +2852,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             GetConfidence
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
         return record.Guid
 
     @OperationsMethod
@@ -2946,7 +2891,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             SetConfidence, GetGuid
         """
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "ConfidenceRA") and record.ConfidenceRA:
             return record.ConfidenceRA
@@ -2990,7 +2935,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(confidence, "confidence")
 
-        record = self.__GetRecordObject(record_or_hvo)
+        record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # If confidence is a string, find the matching possibility
         if isinstance(confidence, str):

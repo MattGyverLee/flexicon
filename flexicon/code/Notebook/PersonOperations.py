@@ -13,19 +13,18 @@
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmPerson,
+    ICmPerson,  # kept for liblcm contract scan
     ICmPersonFactory,
     ICmPersonRepository,
-    ICmPossibility,
+    ICmPossibility,  # kept for liblcm contract scan
     ICmPossibilityRepository,
-    ICmLocation,
+    ICmLocation,  # kept for liblcm contract scan
     ILangProject,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
     FP_ParameterError,
 )
@@ -218,7 +217,7 @@ class PersonOperations(BaseOperations):
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
         # Resolve to person object
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
         people_oa = self.project.lp.PeopleOA
         if people_oa is None or not hasattr(people_oa, "PossibilitiesOS"):
@@ -365,7 +364,7 @@ class PersonOperations(BaseOperations):
         """
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
         return read_text(person.Name, wsHandle, prefer="vernacular")
 
     @OperationsMethod
@@ -409,7 +408,7 @@ class PersonOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
@@ -450,7 +449,7 @@ class PersonOperations(BaseOperations):
         """
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
         return person.Gender if person.Gender is not None else 0
 
@@ -492,7 +491,7 @@ class PersonOperations(BaseOperations):
         if isinstance(gender, bool) or not isinstance(gender, int):
             raise FP_ParameterError("gender must be an int (ICmPerson.Gender is Int32)")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
         with self._TransactionCM("Set person gender"):
             person.Gender = gender
@@ -529,7 +528,7 @@ class PersonOperations(BaseOperations):
         """
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
         # DateOfBirth is stored as a GenDate field
         if person.DateOfBirth:
@@ -573,7 +572,7 @@ class PersonOperations(BaseOperations):
         self._ValidateParam(person_or_hvo, "person_or_hvo")
         self._ValidateParam(date_str, "date_str")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
         # Parse outside the bracket so a malformed date raises before any
         # undo task opens.
@@ -767,7 +766,7 @@ class PersonOperations(BaseOperations):
         """
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
         # Use Abbreviation field for address storage
         return read_text(person.Abbreviation, wsHandle)
 
@@ -806,7 +805,7 @@ class PersonOperations(BaseOperations):
         self._ValidateParam(person_or_hvo, "person_or_hvo")
         self._ValidateParam(address, "address")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         mkstr = TsStringUtils.MakeString(address, wsHandle)
@@ -846,7 +845,7 @@ class PersonOperations(BaseOperations):
         """
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
         return read_text(person.Description, wsHandle)
 
     @OperationsMethod
@@ -885,7 +884,7 @@ class PersonOperations(BaseOperations):
         self._ValidateParam(person_or_hvo, "person_or_hvo")
         self._ValidateParam(education, "education")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         mkstr = TsStringUtils.MakeString(education, wsHandle)
@@ -926,7 +925,7 @@ class PersonOperations(BaseOperations):
         """
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
         return list(person.PositionsRC)
 
@@ -965,16 +964,13 @@ class PersonOperations(BaseOperations):
         self._ValidateParam(person_or_hvo, "person_or_hvo")
         self._ValidateParam(position, "position")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
-        try:
-            # Cast outside the transaction: an invalid position must raise
-            # without opening an empty named undo entry.
-            position_poss = ICmPossibility(position)
-            with self._TransactionCM("Add position to person"):
-                person.PositionsRC.Add(position_poss)
-        except (AttributeError, System.InvalidCastException) as e:
-            raise FP_ParameterError("position must be a valid ICmPossibility object")
+        # Resolve outside the transaction: an invalid position must raise
+        # without opening an empty named undo entry.
+        position_poss = self._Resolve(position, "CmPossibility")
+        with self._TransactionCM("Add position to person"):
+            person.PositionsRC.Add(position_poss)
 
     @OperationsMethod
     def Duplicate(self, person_or_hvo, insert_after=True, deep=False):
@@ -1027,7 +1023,7 @@ class PersonOperations(BaseOperations):
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
         # Get source person
-        source = self.__ResolveObject(person_or_hvo)
+        source = self._Resolve(person_or_hvo, "CmPerson")
 
         # Create new person using factory (auto-generates new GUID)
         with self._TransactionCM("Duplicate person"):
@@ -1095,7 +1091,7 @@ class PersonOperations(BaseOperations):
         """
         self._ValidateParam(item, "item")
 
-        person = self.__ResolveObject(item)
+        person = self._Resolve(item, "CmPerson")
 
         props = {}
 
@@ -1212,7 +1208,7 @@ class PersonOperations(BaseOperations):
         """
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
         return person.Guid
 
@@ -1247,7 +1243,7 @@ class PersonOperations(BaseOperations):
         """
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
         return person.DateCreated
 
@@ -1282,7 +1278,7 @@ class PersonOperations(BaseOperations):
         """
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
         return person.DateModified
 
@@ -1321,7 +1317,7 @@ class PersonOperations(BaseOperations):
         """
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
         return list(person.PlacesOfResidenceRC)
 
@@ -1358,16 +1354,13 @@ class PersonOperations(BaseOperations):
         self._ValidateParam(person_or_hvo, "person_or_hvo")
         self._ValidateParam(location, "location")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
-        try:
-            # Cast outside the transaction: an invalid location must raise
-            # without opening an empty named undo entry.
-            location_obj = ICmLocation(location)
-            with self._TransactionCM("Add residence to person"):
-                person.PlacesOfResidenceRC.Add(location_obj)
-        except (AttributeError, System.InvalidCastException) as e:
-            raise FP_ParameterError("location must be a valid ICmLocation object")
+        # Resolve outside the transaction: an invalid location must raise
+        # without opening an empty named undo entry.
+        location_obj = self._Resolve(location, "CmLocation")
+        with self._TransactionCM("Add residence to person"):
+            person.PlacesOfResidenceRC.Add(location_obj)
 
     @OperationsMethod
     def GetLanguages(self, person_or_hvo):
@@ -1403,7 +1396,7 @@ class PersonOperations(BaseOperations):
         """
         self._ValidateParam(person_or_hvo, "person_or_hvo")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
         return list(person.LanguagesRC)
 
@@ -1443,16 +1436,13 @@ class PersonOperations(BaseOperations):
         self._ValidateParam(person_or_hvo, "person_or_hvo")
         self._ValidateParam(language, "language")
 
-        person = self.__ResolveObject(person_or_hvo)
+        person = self._Resolve(person_or_hvo, "CmPerson")
 
-        try:
-            # Cast outside the transaction: an invalid language must raise
-            # without opening an empty named undo entry.
-            language_poss = ICmPossibility(language)
-            with self._TransactionCM("Add language to person"):
-                person.LanguagesRC.Add(language_poss)
-        except (AttributeError, System.InvalidCastException) as e:
-            raise FP_ParameterError("language must be a valid ICmPossibility object")
+        # Resolve outside the transaction: an invalid language must raise
+        # without opening an empty named undo entry.
+        language_poss = self._Resolve(language, "CmPossibility")
+        with self._TransactionCM("Add language to person"):
+            person.LanguagesRC.Add(language_poss)
 
     # --- Notes ---
 
@@ -1536,37 +1526,6 @@ class PersonOperations(BaseOperations):
         )
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, person_or_hvo):
-        """
-        Resolve HVO or object to ICmPerson.
-
-        Args:
-            person_or_hvo: Either an ICmPerson object or an HVO (int)
-
-        Returns:
-            ICmPerson: The resolved person object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a person
-        """
-        if isinstance(person_or_hvo, int):
-            obj = self.project.Object(person_or_hvo)
-            if getattr(obj, "ClassName", None) == "CmPerson":
-                try:
-                    return ICmPerson(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, ICmPerson):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a person")
-        if getattr(person_or_hvo, "ClassName", None) == "CmPerson":
-            try:
-                return ICmPerson(person_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(person_or_hvo, "ICmPerson")
-        return person_or_hvo
 
     def __WSHandle(self, wsHandle):
         """

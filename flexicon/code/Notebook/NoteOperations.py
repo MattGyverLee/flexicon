@@ -15,10 +15,10 @@ import logging
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrScriptureNote,
+    IScrScriptureNote,  # kept for liblcm contract scan
     IScrScriptureNoteFactory,
-    ICmAgent,
-    ICmBaseAnnotation,
+    ICmAgent,  # kept for liblcm contract scan
+    ICmBaseAnnotation,  # kept for liblcm contract scan
     ICmBaseAnnotationFactory,
     ICmBaseAnnotationRepository,
     ICmAnnotationDefn,
@@ -34,6 +34,7 @@ from ..FLExProject import (
     FP_ParameterError,
 )
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
+from ..Shared.object_resolution import concrete
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +93,7 @@ class NoteOperations(BaseOperations):
         if not hasattr(note, "BeginObjectRA") or note.BeginObjectRA is None:
             return None
         try:
-            ICmBaseAnnotation(note.BeginObjectRA)
+            self._Resolve(note.BeginObjectRA, "CmBaseAnnotation")
             return note.BeginObjectRA
         except Exception:
             return None
@@ -110,7 +111,7 @@ class NoteOperations(BaseOperations):
         # anyway so the site is grep-auditable per D5.
         with self._TransactionCM("Attach note reply"):
             try:
-                scr_parent = IScrScriptureNote(parent_note)
+                scr_parent = self._Resolve(parent_note, "ScrScriptureNote")
                 if insert_after and after_source is not None:
                     # Index by HVO (issue #658). ResponsesOS can yield bare interface
                     # views whose Python identity differs from after_source.
@@ -132,7 +133,7 @@ class NoteOperations(BaseOperations):
     def __IterDirectReplies(self, note):
         """Yield direct reply notes for ``note`` (issue #323)."""
         try:
-            scr = IScrScriptureNote(note)
+            scr = self._Resolve(note, "ScrScriptureNote")
             for reply in scr.ResponsesOS:
                 yield reply
             return
@@ -413,8 +414,7 @@ class NoteOperations(BaseOperations):
         source = item_or_hvo if not isinstance(item_or_hvo, int) else self.project.Object(item_or_hvo)
         # project.Object() / raw views are bare ICmObject (no Comment); cast
         # to the concrete note internally (issue #658).
-        from ..lcm_casting import cast_to_concrete
-        source = cast_to_concrete(source)
+        source = concrete(source)
         discussion_parent = self.__GetDiscussionParent(source)
         owner = self._GetTypedOwner(source)
         if discussion_parent is None and owner is None:
@@ -964,7 +964,7 @@ class NoteOperations(BaseOperations):
             author_name = author.strip() or None
         elif author is not None:
             try:
-                agent = ICmAgent(author)
+                agent = self._Resolve(author, "CmAgent")
             except Exception:
                 raise FP_ParameterError(
                     "author must be an ICmAgent object, an agent name "

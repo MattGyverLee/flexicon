@@ -47,8 +47,6 @@ RESOLVERS = [
     ("Lists.PossibilityListOperations", "PossibilityListOperations", "__ResolveList"),
     ("Lists.PossibilityListOperations", "PossibilityListOperations", "__ResolveItem"),
     ("Lists.possibility_item_base", "PossibilityItemOperations", "__ResolveObject"),
-    ("Notebook.LocationOperations", "LocationOperations", "__ResolveObject"),
-    ("Notebook.PersonOperations", "PersonOperations", "__ResolveObject"),
     ("Reversal.ReversalIndexEntryOperations", "ReversalIndexEntryOperations", "__ResolveObject"),
     ("Reversal.ReversalIndexEntryOperations", "ReversalIndexEntryOperations", "__GetIndexObject"),
     ("Reversal.ReversalIndexOperations", "ReversalIndexOperations", "__ResolveObject"),
