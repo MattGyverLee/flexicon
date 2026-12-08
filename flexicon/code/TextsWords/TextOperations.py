@@ -189,6 +189,7 @@ class TextOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
 
         # LCM Delete() removes the object from the repository. Texts are
@@ -260,6 +261,7 @@ class TextOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         text_obj = self._Resolve(item_or_hvo, "Text")
 
         # Get source properties
@@ -710,6 +712,7 @@ class TextOperations(BaseOperations):
         See Also:
             SetName, Exists
         """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -772,6 +775,7 @@ class TextOperations(BaseOperations):
         name.strip()
         self._ValidateParam(name, "name")
 
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -804,6 +808,7 @@ class TextOperations(BaseOperations):
         See Also:
             SetSource
         """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
         wsHandle = self.__WSHandle(wsHandle)
         src = ITsString(text_obj.Source.get_String(wsHandle)).Text
@@ -835,6 +840,7 @@ class TextOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(source, "source")
 
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -873,6 +879,7 @@ class TextOperations(BaseOperations):
         See Also:
             SetGenre, Create
         """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
 
         # Get the first genre (if any)
@@ -928,6 +935,7 @@ class TextOperations(BaseOperations):
         See Also:
             GetGenre, SetGenre, Create
         """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
 
         return list(text_obj.GenresRC)
@@ -969,6 +977,7 @@ class TextOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
 
         # Resolve before the transaction: an invalid genre must raise
@@ -1016,6 +1025,7 @@ class TextOperations(BaseOperations):
         See Also:
             GetParagraphs, GetParagraphCount, Create
         """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
         return text_obj.ContentsOA if text_obj.ContentsOA else None
 
@@ -1048,6 +1058,7 @@ class TextOperations(BaseOperations):
         See Also:
             GetContents, GetParagraphCount
         """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
         if text_obj.ContentsOA:
             # Cast each paragraph to IStTxtPara to ensure SegmentsOS is accessible
@@ -1081,6 +1092,7 @@ class TextOperations(BaseOperations):
         See Also:
             GetParagraphs, GetContents
         """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
         if text_obj.ContentsOA:
             return text_obj.ContentsOA.ParagraphsOS.Count
@@ -1117,6 +1129,7 @@ class TextOperations(BaseOperations):
         See Also:
             AddMediaFile
         """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
         concrete_text = concrete(text_obj)
         if concrete_text is not None and getattr(concrete_text, "MediaFilesOA", None):
@@ -1174,6 +1187,7 @@ class TextOperations(BaseOperations):
         filepath = filepath.strip()
         self._ValidateParam(filepath, "filepath")
 
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
         concrete_text = concrete(text_obj)
         if concrete_text is None or not hasattr(concrete_text, "MediaFilesOA"):
@@ -1250,6 +1264,7 @@ class TextOperations(BaseOperations):
         See Also:
             GetName, SetName
         """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -1291,6 +1306,7 @@ class TextOperations(BaseOperations):
         See Also:
             SetIsTranslated
         """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
         return bool(text_obj.IsTranslated)
 

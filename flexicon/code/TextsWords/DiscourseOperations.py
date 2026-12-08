@@ -159,6 +159,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             CreateChart, DeleteChart, GetChartName
         """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
 
         # Charts are owned project-level by lp.DiscourseDataOA.ChartsOC --
@@ -262,6 +263,7 @@ class DiscourseOperations(BaseOperations):
                 f"chart_type must be 'constituent', got '{chart_type}'"
             )
 
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
 
         # Ensure text has contents -- the chart's BasedOnRA points at it.
@@ -325,6 +327,7 @@ class DiscourseOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(chart_or_hvo, "chart_or_hvo")
         chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         # Get the owner and remove the chart. The ownership capability check
@@ -377,6 +380,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             SetChartName, CreateChart
         """
+        self._ValidateParam(chart_or_hvo, "chart_or_hvo")
         chart_obj = self._Resolve(chart_or_hvo, "DsChart")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -423,6 +427,7 @@ class DiscourseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateStringNotEmpty(name, "chart name")
 
+        self._ValidateParam(chart_or_hvo, "chart_or_hvo")
         chart_obj = self._Resolve(chart_or_hvo, "DsChart")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -475,6 +480,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             CreateChart, GetAllCharts
         """
+        self._ValidateParam(chart_or_hvo, "chart_or_hvo")
         chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         # Determine chart type by class
@@ -539,6 +545,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             GetRowCount, AddRow, DeleteRow
         """
+        self._ValidateParam(chart_or_hvo, "chart_or_hvo")
         chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         # Get rows from the chart
@@ -582,6 +589,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             GetRows, AddRow, DeleteRow
         """
+        self._ValidateParam(chart_or_hvo, "chart_or_hvo")
         chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         # Get row count
@@ -631,6 +639,7 @@ class DiscourseOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(chart_or_hvo, "chart_or_hvo")
         chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         with self._TransactionCM("Add chart row"):
@@ -687,6 +696,7 @@ class DiscourseOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(row_or_hvo, "row_or_hvo")
         row_obj = self._Resolve(row_or_hvo, "ConstChartRow")
 
         # Get the owner (chart) and remove the row. The ownership capability
@@ -749,6 +759,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             GetCellContent, SetCellContent, GetRows
         """
+        self._ValidateParam(row_or_hvo, "row_or_hvo")
         row_obj = self._Resolve(row_or_hvo, "ConstChartRow")
 
         # Get cells from the row. Cast row_obj first: an object that
@@ -965,6 +976,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             GetAllCharts, CreateChart
         """
+        self._ValidateParam(chart_or_hvo, "chart_or_hvo")
         chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         # Navigate Chart -> StText -> IText (issue #515). Charts are owned
@@ -1012,6 +1024,7 @@ class DiscourseOperations(BaseOperations):
         See Also:
             GetOwningText, GetChartName
         """
+        self._ValidateParam(chart_or_hvo, "chart_or_hvo")
         chart_obj = self._Resolve(chart_or_hvo, "DsChart")
 
         if hasattr(chart_obj, "Guid"):

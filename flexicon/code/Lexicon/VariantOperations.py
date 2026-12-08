@@ -1211,7 +1211,8 @@ class VariantOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
         variant = self._Resolve(variant_or_hvo, "LexEntryRef")
-        entry = self._Resolve(entry_or_hvo, "LexEntry")
+        # A component lexeme is an entry or a sense (variant of a sense).
+        entry = self._Resolve(entry_or_hvo, ("LexEntry", "LexSense"))
 
         # issue #738: ComponentLexemesRS iteration can yield bare interface
         # views; compare Hvo rather than Python ``in`` / identity on Add.
@@ -1262,7 +1263,8 @@ class VariantOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
         variant = self._Resolve(variant_or_hvo, "LexEntryRef")
-        entry = self._Resolve(entry_or_hvo, "LexEntry")
+        # A component lexeme is an entry or a sense (variant of a sense).
+        entry = self._Resolve(entry_or_hvo, ("LexEntry", "LexSense"))
 
         # issue #738: locate the RS member by Hvo, then Remove that reference.
         target_hvo = int(entry.Hvo)

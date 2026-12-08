@@ -444,6 +444,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
         target_hvo = int(item.Hvo)
 
@@ -747,6 +748,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             SetName, GetAbbreviation, GetDescription
         """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
         return read_text(item.Name, wsHandle)
 
@@ -788,6 +790,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(name, "name")
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -837,6 +840,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             SetAbbreviation, GetName, GetAnthroCode
         """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
         return read_text(item.Abbreviation, wsHandle)
 
@@ -876,6 +880,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(abbreviation, "abbreviation")
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -921,6 +926,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             SetDescription, GetName, GetAnthroCode
         """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
         return read_text(item.Description, wsHandle)
 
@@ -969,6 +975,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(description, "description")
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -1019,6 +1026,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             SetAnthroCode, FindByCode, GetName
         """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         if hasattr(item, "AnthroCode") and item.AnthroCode:
@@ -1065,6 +1073,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(anthro_code, "anthro_code")
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         # Note: AnthroCode may not exist on CmAnthroItem. hasattr guard stays
@@ -1105,6 +1114,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             SetCategory, FindByCategory
         """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         if hasattr(item, "CategoryRA") and item.CategoryRA:
@@ -1146,6 +1156,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         # Resolve before the transaction opens (D3 reference-setter hoist): an
@@ -1197,6 +1208,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         self._RejectLegacyKwargs(kwargs, {
             "flat": ("recursive", "semantics inverted: flat=True is now recursive=True"),
         })
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         if not hasattr(item, "SubPossibilitiesOS"):
@@ -1264,6 +1276,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             GetSubitems, CreateSubitem, GetAll
         """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         # .Owner is on every ICmObject; the truthiness check still
@@ -1317,6 +1330,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             AddText, RemoveText, GetTextCount, GetItemsForText
         """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         # ICmAnthroItem has no TextsRC in LCM (issue #322).
@@ -1370,6 +1384,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(text, "text")
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         self._Resolve(item_or_hvo, "CmAnthroItem")
 
         raise FP_ParameterError(
@@ -1420,6 +1435,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(text, "text")
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         self._Resolve(item_or_hvo, "CmAnthroItem")
 
         raise FP_ParameterError(
@@ -1464,6 +1480,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             GetTexts, AddText, RemoveText
         """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         self._Resolve(item_or_hvo, "CmAnthroItem")
 
         return 0
@@ -1557,6 +1574,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             AddResearcher, RemoveResearcher
         """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         if hasattr(item, "ResearchersRC"):
@@ -1609,6 +1627,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(person, "person")
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         try:
@@ -1670,6 +1689,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(person, "person")
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         try:
@@ -2034,6 +2054,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             GetDateCreated, GetDateModified
         """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
         return item.Guid
 
@@ -2079,6 +2100,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             GetDateModified, GetGuid
         """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         if hasattr(item, "DateCreated"):
@@ -2128,6 +2150,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             GetDateCreated, GetGuid
         """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         if hasattr(item, "DateModified"):

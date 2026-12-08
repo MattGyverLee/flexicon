@@ -2912,7 +2912,8 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(component_or_hvo, "component_or_hvo")
 
         complex_entry = self._Resolve(complex_entry_or_hvo, "LexEntry")
-        component = self._Resolve(component_or_hvo, "LexEntry")
+        # A component is an entry or a sense (ComponentLexemesRS holds both).
+        component = self._Resolve(component_or_hvo, ("LexEntry", "LexSense"))
 
         # Validate component is entry or sense.
         #
@@ -2986,7 +2987,8 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(component_or_hvo, "component_or_hvo")
 
         complex_entry = self._Resolve(complex_entry_or_hvo, "LexEntry")
-        component = self._Resolve(component_or_hvo, "LexEntry")
+        # A component is an entry or a sense (ComponentLexemesRS holds both).
+        component = self._Resolve(component_or_hvo, ("LexEntry", "LexSense"))
 
         with self._TransactionCM("Remove complex form component"):
             # Find complex form EntryRef

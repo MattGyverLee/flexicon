@@ -420,6 +420,7 @@ class DataNotebookOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # SubRecordsOS lives on IRnGenericRec (the parent record's concrete
@@ -578,6 +579,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             SetTitle, GetContent
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Title is a bare ITsString (no per-WS variants, issue #352).
@@ -621,6 +623,7 @@ class DataNotebookOperations(BaseOperations):
         if not title.strip():
             raise FP_ParameterError("Title cannot be empty")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -668,6 +671,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             SetContent, GetTitle
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Body content lives in DescriptionOA (no Text member on
@@ -716,6 +720,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(content, "content")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -762,6 +767,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             SetRecordType, GetAllRecordTypes
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "TypeRA") and record.TypeRA:
@@ -811,6 +817,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(record_type, "record_type")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         with self._TransactionCM("Set record type"):
@@ -936,6 +943,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             GetDateModified, GetDateOfEvent
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         try:
@@ -976,6 +984,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             GetDateCreated, GetDateOfEvent
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         try:
@@ -1024,6 +1033,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             SetDateOfEvent, GetDateCreated
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         try:
@@ -1082,6 +1092,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(date, "date")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Validation/normalization stays outside the bracket: a malformed date
@@ -1142,6 +1153,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             CreateSubRecord, GetParentRecord
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "SubRecordsOS"):
@@ -1267,6 +1279,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             GetSubRecords, CreateSubRecord
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Only a parent exposing SubRecordsOS is a record. A top-level
@@ -1321,6 +1334,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             AddResearcher, RemoveResearcher, GetParticipants
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         return list(record.ResearchersRC)
@@ -1372,6 +1386,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(person, "person")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Membership by HVO (issue #708). ResearchersRC can yield bare interface
@@ -1416,6 +1431,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(person, "person")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Membership by HVO (issue #708). ResearchersRC can yield bare interface
@@ -1484,6 +1500,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             AddParticipant, RemoveParticipant, GetResearchers
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         seen_hvos = set()
@@ -1552,6 +1569,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(person, "person")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         group = record.DefaultRoledParticipants
@@ -1622,6 +1640,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(person, "person")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # Membership by HVO (issue #714). ParticipantsRC can yield bare
@@ -1687,6 +1706,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             AddLocation, RemoveLocation, GetResearchers
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "LocationsRC") and record.LocationsRC:
@@ -1743,6 +1763,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(location, "location")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "LocationsRC"):
@@ -1788,6 +1809,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(location, "location")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "LocationsRC"):
@@ -1842,6 +1864,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             AddSource, RemoveSource, GetResearchers
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "SourcesRC") and record.SourcesRC:
@@ -1897,6 +1920,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(source, "source")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "SourcesRC"):
@@ -1943,6 +1967,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(source, "source")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "SourcesRC"):
@@ -1996,6 +2021,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             LinkToText, UnlinkFromText
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         linked = record.TextRA
@@ -2047,6 +2073,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(text, "text")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         try:
@@ -2095,6 +2122,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(text, "text")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         try:
@@ -2148,6 +2176,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             AddMediaFile, RemoveMediaFile
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "MediaFilesOS") and record.MediaFilesOS:
@@ -2201,6 +2230,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(media_file, "media_file")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "MediaFilesOS"):
@@ -2247,6 +2277,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(media_file, "media_file")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "MediaFilesOS"):
@@ -2298,6 +2329,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             SetStatus, GetAllStatuses
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "StatusRA") and record.StatusRA:
@@ -2350,6 +2382,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(status, "status")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # If status is a string, find the matching possibility
@@ -2852,6 +2885,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             GetConfidence
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
         return record.Guid
 
@@ -2891,6 +2925,7 @@ class DataNotebookOperations(BaseOperations):
         See Also:
             SetConfidence, GetGuid
         """
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "ConfidenceRA") and record.ConfidenceRA:
@@ -2935,6 +2970,7 @@ class DataNotebookOperations(BaseOperations):
 
         self._ValidateParam(confidence, "confidence")
 
+        self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         # If confidence is a string, find the matching possibility

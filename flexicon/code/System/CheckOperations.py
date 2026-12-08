@@ -301,6 +301,7 @@ class CheckOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
 
         # Remove from check list
@@ -444,6 +445,7 @@ class CheckOperations(BaseOperations):
         See Also:
             SetName, GetDescription, FindCheckType
         """
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -495,6 +497,7 @@ class CheckOperations(BaseOperations):
 
         self._ValidateStringNotEmpty(name, "name")
 
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -532,6 +535,7 @@ class CheckOperations(BaseOperations):
         See Also:
             SetDescription, GetName
         """
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -571,6 +575,7 @@ class CheckOperations(BaseOperations):
 
         self._ValidateParam(description, "description")
 
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -633,6 +638,7 @@ class CheckOperations(BaseOperations):
         See Also:
             GetCheckStatus, GetCheckResults, GetErrorCount, EnableCheck
         """
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
 
         # Verify check is enabled
@@ -694,6 +700,7 @@ class CheckOperations(BaseOperations):
         See Also:
             RunCheck, GetLastRun, IsEnabled
         """
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
@@ -737,6 +744,7 @@ class CheckOperations(BaseOperations):
         See Also:
             RunCheck, GetCheckStatus
         """
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
@@ -783,6 +791,7 @@ class CheckOperations(BaseOperations):
         See Also:
             RunCheck, GetErrorCount, GetWarningCount
         """
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
@@ -817,6 +826,7 @@ class CheckOperations(BaseOperations):
         See Also:
             GetWarningCount, GetCheckResults, RunCheck
         """
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
@@ -854,6 +864,7 @@ class CheckOperations(BaseOperations):
         See Also:
             GetErrorCount, GetCheckResults, RunCheck
         """
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
@@ -932,6 +943,7 @@ class CheckOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
         self._check_enabled[guid] = True
@@ -967,6 +979,7 @@ class CheckOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
         self._check_enabled[guid] = False
@@ -1000,6 +1013,7 @@ class CheckOperations(BaseOperations):
         See Also:
             EnableCheck, DisableCheck, GetEnabledChecks
         """
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
         return self._check_enabled.get(guid, False)
@@ -1058,6 +1072,7 @@ class CheckOperations(BaseOperations):
         See Also:
             GetIssuesForObject, RunCheck, GetCheckResults
         """
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
@@ -1120,6 +1135,7 @@ class CheckOperations(BaseOperations):
         """
         self._ValidateParam(obj, "obj")
 
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
@@ -1182,6 +1198,7 @@ class CheckOperations(BaseOperations):
         See Also:
             FindCheckType, GetName
         """
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
         check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         return check_obj.Guid
 
@@ -1412,6 +1429,7 @@ class CheckOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         check_obj = self._Resolve(item_or_hvo, "CmPossibility")
         # PossibilitiesOS lives on ICmPossibilityList (top-level) and
         # SubPossibilitiesOS lives on ICmPossibility (sub-check). Disambiguate
@@ -1483,6 +1501,7 @@ class CheckOperations(BaseOperations):
     @OperationsMethod
     def GetSyncableProperties(self, item):
         """Get syncable properties for cross-project synchronization."""
+        self._ValidateParam(item, "item")
         check_obj = self._Resolve(item, "CmPossibility")
         wsHandle = self.__WSHandle(None)
 

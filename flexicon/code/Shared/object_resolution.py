@@ -176,9 +176,9 @@ def concrete(obj, interfaces=None):
     """
     try:
         class_name = obj.ClassName
+        interface = interface_for(class_name, interfaces)
     except Exception:
         return obj
-    interface = interface_for(class_name, interfaces)
     if interface is None:
         logger.debug("concrete: ClassName %r has no interface; returning "
                      "the object unchanged", class_name)

@@ -237,6 +237,13 @@ def test_resolve_unknown_hvo_message_names_the_hvo():
         _resolve(999, "LexEntry")
 
 
+def test_concrete_is_total_when_the_interface_lookup_raises():
+    def broken(class_name):
+        raise RuntimeError("CLR namespace unavailable")
+
+    assert concrete(ENTRY, broken) is ENTRY
+
+
 def test_resolve_lets_an_attribute_error_from_the_lookup_propagate():
     class BrokenRepo:
         def GetObject(self, key):

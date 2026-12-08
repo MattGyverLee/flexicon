@@ -137,6 +137,7 @@ class ParagraphOperations(BaseOperations):
         if not content_str.strip():
             raise FP_ParameterError("Content cannot be empty")
 
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
 
         # Validate text has ContentsOA
@@ -194,6 +195,7 @@ class ParagraphOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(paragraph_or_hvo, "paragraph_or_hvo")
         para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
 
         # Cast owner to its concrete IStText so ParagraphsOS is reachable.
@@ -268,6 +270,7 @@ class ParagraphOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
         para_obj = self._Resolve(item_or_hvo, "StTxtPara")
 
         # Cast owner to its concrete IStText so ParagraphsOS is reachable.
@@ -455,6 +458,7 @@ class ParagraphOperations(BaseOperations):
         See Also:
             Create, Delete, GetSegmentCount
         """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
 
         # If text has no contents, return empty
@@ -501,6 +505,7 @@ class ParagraphOperations(BaseOperations):
         See Also:
             SetText, Create, GetSegments
         """
+        self._ValidateParam(paragraph_or_hvo, "paragraph_or_hvo")
         para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -560,6 +565,7 @@ class ParagraphOperations(BaseOperations):
         if not content_str.strip():
             raise FP_ParameterError("Content cannot be empty")
 
+        self._ValidateParam(paragraph_or_hvo, "paragraph_or_hvo")
         para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -604,6 +610,7 @@ class ParagraphOperations(BaseOperations):
         See Also:
             GetSegmentCount, GetText, Create
         """
+        self._ValidateParam(paragraph_or_hvo, "paragraph_or_hvo")
         para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
 
         # Return list of segments
@@ -641,6 +648,7 @@ class ParagraphOperations(BaseOperations):
         See Also:
             GetSegments, GetText
         """
+        self._ValidateParam(paragraph_or_hvo, "paragraph_or_hvo")
         para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
 
         # Return segment count
@@ -677,6 +685,7 @@ class ParagraphOperations(BaseOperations):
         See Also:
             GetAll, Duplicate, Create
         """
+        self._ValidateParam(paragraph_or_hvo, "paragraph_or_hvo")
         para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
 
         # Paragraph -> StText -> IText (issue #519). Raw .Owner returns ICmObject;
@@ -748,6 +757,7 @@ class ParagraphOperations(BaseOperations):
         if not content_str.strip():
             raise FP_ParameterError("Content cannot be empty")
 
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")
 
         # Validate text has ContentsOA
