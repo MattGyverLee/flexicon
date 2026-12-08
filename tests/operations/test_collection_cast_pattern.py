@@ -157,26 +157,28 @@ def _ops(cls, project=None):
 @pytest.fixture
 def pos_interface_cast(monkeypatch):
     """
-    Stand in for the CLR ``IPartOfSpeech(...)`` call POSOperations makes.
+    Stand in for the CLR ``IPartOfSpeech(...)`` cast POSOperations makes.
 
-    POSOperations casts each SubPossibilitiesOS child with the concrete
-    interface directly rather than through ``cast_to_concrete``, so a
-    pure-Python stub hierarchy cannot pass through it unpatched. The stub
+    POSOperations casts each SubPossibilitiesOS child through the shared
+    ClassName -> interface lookup, so a pure-Python stub hierarchy cannot
+    pass through it unpatched. The stub
     mirrors the real interface in the one respect the recursion depends
     on: an IPartOfSpeech ALWAYS exposes ``SubPossibilitiesOS`` -- empty
     when the category has no children -- which is exactly why casting
     cures the silent truncation issue #270 describes.
     """
-    from flexicon.code.Grammar import POSOperations as _pos_module
+    class _IPartOfSpeech:
+        def __new__(cls, raw):
+            if isinstance(raw, _Concrete):
+                return raw
+            concrete = _Concrete(raw)
+            if not hasattr(concrete, "SubPossibilitiesOS"):
+                concrete.SubPossibilitiesOS = _FakeSeq()
+            return concrete
 
-    def _cast(raw):
-        concrete = _Concrete(raw)
-        if not hasattr(concrete, "SubPossibilitiesOS"):
-            concrete.SubPossibilitiesOS = _FakeSeq()
-        return concrete
-
-    monkeypatch.setattr(_pos_module, "IPartOfSpeech", _cast)
-    return _cast
+    monkeypatch.setattr(object_resolution, "INTERFACES",
+                        lambda name: _IPartOfSpeech)
+    return _IPartOfSpeech
 
 
 # ---------------------------------------------------------------------------
@@ -469,9 +471,9 @@ class TestSubPossibilityRecursion:
 
     @staticmethod
     def _hierarchy():
-        grandchild = _Raw("CmPossibility", 3)
-        child = _Raw("CmPossibility", 2, children=[grandchild])
-        return _Concrete(_Raw("CmPossibility", 1, children=[child]))
+        grandchild = _Raw("PartOfSpeech", 3)
+        child = _Raw("PartOfSpeech", 2, children=[grandchild])
+        return _Concrete(_Raw("PartOfSpeech", 1, children=[child]))
 
     def test_pos_getsubcategories_descends(self, pos_interface_cast):
         """

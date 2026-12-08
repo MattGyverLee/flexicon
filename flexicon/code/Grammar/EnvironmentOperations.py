@@ -12,11 +12,10 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
-from SIL.LCModel import IPhEnvironmentFactory, IPhEnvironment, ICmObjectRepository
+from SIL.LCModel import IPhEnvironmentFactory, IPhEnvironment, ICmObjectRepository  # IPhEnvironment kept for liblcm contract scan
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
@@ -225,7 +224,7 @@ class EnvironmentOperations(BaseOperations):
         self._ValidateParam(env_or_hvo, "env_or_hvo")
 
         # Resolve to environment object
-        env = self.__ResolveObject(env_or_hvo)
+        env = self._Resolve(env_or_hvo, "PhEnvironment")
 
         # Remove from the environments list
         phon_data = self.project.lp.PhonologicalDataOA
@@ -276,7 +275,7 @@ class EnvironmentOperations(BaseOperations):
         """
         self._ValidateParam(env_or_hvo, "env_or_hvo")
 
-        env = self.__ResolveObject(env_or_hvo)
+        env = self._Resolve(env_or_hvo, "PhEnvironment")
         wsHandle = self.__WSHandle(wsHandle)
 
         name = ITsString(env.Name.get_String(wsHandle)).Text
@@ -319,7 +318,7 @@ class EnvironmentOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        env = self.__ResolveObject(env_or_hvo)
+        env = self._Resolve(env_or_hvo, "PhEnvironment")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
@@ -383,7 +382,7 @@ class EnvironmentOperations(BaseOperations):
         """
         self._ValidateParam(env_or_hvo, "env_or_hvo")
 
-        env = self.__ResolveObject(env_or_hvo)
+        env = self._Resolve(env_or_hvo, "PhEnvironment")
         # Note: StringRepresentation is ITsString, not IMultiUnicode
         # so we access .Text directly (wsHandle is unused for this property)
         notation = env.StringRepresentation.Text if env.StringRepresentation else ""
@@ -443,7 +442,7 @@ class EnvironmentOperations(BaseOperations):
         self._ValidateParam(env_or_hvo, "env_or_hvo")
         self._ValidateParam(notation, "notation")
 
-        env = self.__ResolveObject(env_or_hvo)
+        env = self._Resolve(env_or_hvo, "PhEnvironment")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Note: StringRepresentation is ITsString, assign directly (not set_String)
@@ -502,7 +501,7 @@ class EnvironmentOperations(BaseOperations):
         """
         self._ValidateParam(env_or_hvo, "env_or_hvo")
 
-        env = self.__ResolveObject(env_or_hvo)
+        env = self._Resolve(env_or_hvo, "PhEnvironment")
 
         # Return the left context if it exists (Reference Atomic).
         return getattr(env, "LeftContextRA", None)
@@ -558,7 +557,7 @@ class EnvironmentOperations(BaseOperations):
         """
         self._ValidateParam(env_or_hvo, "env_or_hvo")
 
-        env = self.__ResolveObject(env_or_hvo)
+        env = self._Resolve(env_or_hvo, "PhEnvironment")
 
         # Return the right context if it exists (Reference Atomic).
         return getattr(env, "RightContextRA", None)
@@ -618,7 +617,7 @@ class EnvironmentOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source environment
-        source = self.__ResolveObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "PhEnvironment")
 
         # Create new environment using factory (auto-generates new GUID)
         factory = self.project.project.ServiceLocator.GetService(IPhEnvironmentFactory)
@@ -664,73 +663,6 @@ class EnvironmentOperations(BaseOperations):
 
     # --- Private Helper Methods ---
 
-    def __ResolveObject(self, env_or_hvo):
-        """
-        Resolve HVO or object to IPhEnvironment.
-
-        Casts to ``IPhEnvironment`` by ``ClassName`` BEFORE returning
-        (contract conformance, flexicon#260). ``FLExProject.Object(hvo)``
-        returns a bare ``ICmObject``; without this cast, EVERY caller in
-        this class that performs direct Python attribute access on the
-        resolved object -- ``GetName``/``SetName`` (``env.Name...``),
-        ``GetStringRepresentation``/``SetStringRepresentation``
-        (``env.StringRepresentation...``), ``GetSyncableProperties``
-        (``getattr(env, prop_name)``) -- raises ``AttributeError`` on the
-        int-HVO entry path. (Historically -- before the #283 fix,
-        specs/_archive/closed/lcm-member-truth-sweep/spec.md C7 -- ``GetLeftContextPattern``
-        / ``GetRightContextPattern`` also returned ``None`` on a
-        correctly-cast object, but for an unrelated reason: at the time
-        they read ``LeftContextOA``/``RightContextOA``, property names
-        that never existed on ``IPhEnvironment`` under any cast. The real,
-        now-corrected names are ``LeftContextRA``/``RightContextRA``
-        (Reference Atomic), confirmed live: P6, P6b, P7; see
-        specs/_archive/closed/260-environment-resolver-cast/evidence/
-        live-T2-red-p6-p6b-p7.md for the RED-before-fix reproduction of
-        the missing-cast defect this method fixes.)
-
-        Unlike its sibling ``AllomorphOperations.__GetEnvironmentObject``
-        (uncast too, but a genuine BUG-FREE contract mismatch there --
-        cycle 1 measured live that both of its callers only ever hand
-        the resolved object to a strongly-typed .NET reference-collection
-        method, where the CLR binds on runtime type and a cast is not
-        needed), this resolver's callers perform direct Python attribute
-        access, which pythonnet's static wrapper-type gate blocks unless
-        the object is cast to the concrete interface first.
-
-        ``IPhEnvironment`` has exactly ONE implementing type in the whole
-        ``SIL.LCModel`` assembly (``SIL.LCModel.DomainImpl.PhEnvironment``,
-        confirmed live via reflection), so there is nothing to
-        discriminate between -- a single ``ClassName`` guard, merging the
-        int and object branches, is the correct and complete shape (no
-        two-branch subtype dance like ``AllomorphOperations``'
-        ``IMoStemAllomorph``/``IMoAffixAllomorph`` split).
-
-        Any ``ClassName`` other than ``"PhEnvironment"`` (or a non-LCM
-        input with no ``ClassName``) is returned UNCHANGED -- this
-        resolver never raises on a miss, matching the permissive,
-        never-raising shape used by the other ``ClassName``-dispatched
-        resolvers in this codebase (``AllomorphOperations.
-        __GetAllomorphObject``, ``MSAOperations.__GetMsaObject``,
-        ``POSOperations.__ResolveObject``).
-
-        Args:
-            env_or_hvo: Either an IPhEnvironment object or an HVO (int).
-
-        Returns:
-            IPhEnvironment: The resolved environment, cast to the
-            concrete interface when its ``ClassName`` is
-            ``"PhEnvironment"``; returned unchanged otherwise.
-        """
-        if isinstance(env_or_hvo, int):
-            obj = self.project.Object(env_or_hvo)
-        else:
-            obj = require_lcm_object(env_or_hvo, "IPhEnvironment")
-
-        class_name = getattr(obj, "ClassName", None)
-        if class_name == "PhEnvironment":
-            return IPhEnvironment(obj)
-        return obj
-
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
@@ -758,7 +690,7 @@ class EnvironmentOperations(BaseOperations):
               RightContextRA -- see specs/_archive/closed/lcm-member-truth-sweep/spec.md C7)
             - Does not include GUID or HVO
         """
-        env = self.__ResolveObject(item)
+        env = self._Resolve(item, "PhEnvironment")
 
         # Get all writing systems for MultiString properties
         # Fix: ILgWritingSystemFactory does not expose a .WritingSystems

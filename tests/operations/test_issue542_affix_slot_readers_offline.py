@@ -68,24 +68,12 @@ class TestPOSOperationsSlotReadersOffline:
         ):
             assert f"def {name}(" in text, f"missing {name}"
 
-    def test_resolve_slot_helper_really_casts(self):
-        """
-        __ResolveSlot must perform an actual pythonnet cast to
-        IMoInflAffixSlot and raise FP_ParameterError on failure -- not the
-        never-raising hasattr/ClassName-string-compare shape used by
-        __ResolveObject (the 4.10.0 live-gate finding, commit 9218b3c).
-        """
-        text = _POS_OPS.read_text(encoding="utf-8")
-        src = _method_source(text, "__ResolveSlot")
-        assert "IMoInflAffixSlot(obj)" in src
-        assert "FP_ParameterError" in src
-
     def test_get_slot_name_normalizes_and_reads_no_write_guard(self):
         text = _POS_OPS.read_text(encoding="utf-8")
         src = _method_source(text, "GetSlotName")
         assert "normalize_text" in src
         assert "_EnsureWriteEnabled" not in src
-        assert "__ResolveSlot" in src
+        assert '_Resolve(slot_or_hvo, "MoInflAffixSlot")' in src
 
     def test_set_slot_name_and_optional_guard_writes(self):
         text = _POS_OPS.read_text(encoding="utf-8")

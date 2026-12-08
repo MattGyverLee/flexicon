@@ -92,7 +92,7 @@ def test_phoneme_getname_reads_the_name_multistring():
 
     self_obj = Mock()
     self_obj._ValidateParam = Mock()
-    self_obj._PhonemeOperations__GetPhonemeObject = Mock(return_value=phoneme)
+    self_obj._Resolve = Mock(return_value=phoneme)
     self_obj._PhonemeOperations__WSHandle = Mock(return_value=1)
 
     assert method(self_obj, phoneme) == "/p/"

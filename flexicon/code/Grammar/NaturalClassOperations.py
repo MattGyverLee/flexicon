@@ -12,21 +12,19 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
-from ..lcm_casting import cast_to_concrete
 
 # Import FLEx LCM types
 from SIL.LCModel import (
     IPhNaturalClass,
-    IPhNCSegments,
+    IPhNCSegments,  # kept for liblcm contract scan
     IPhNCSegmentsFactory,
-    IPhNCFeatures,
+    IPhNCFeatures,  # kept for liblcm contract scan
     IPhNCFeaturesFactory,
     IPhPhoneme,
     IFsFeatStruc,
     IFsFeatStrucFactory,
-    IFsClosedValue,
+    IFsClosedValue,  # kept for liblcm contract scan
     IFsClosedValueFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
@@ -39,6 +37,7 @@ from ..FLExProject import (
 
 # Import string utilities
 from ..Shared.string_utils import normalize_match_key
+from ..Shared.object_resolution import concrete
 
 
 class NaturalClassOperations(BaseOperations):
@@ -104,40 +103,6 @@ class NaturalClassOperations(BaseOperations):
         if wsHandle is None:
             return self.project.project.DefaultAnalWs
         return self.project._FLExProject__WSHandle(wsHandle, self.project.project.DefaultAnalWs)
-
-    def __GetNaturalClassObject(self, nc_or_hvo):
-        """
-        Internal helper to get natural class object from HVO or object.
-
-        Args:
-            nc_or_hvo: IPhNaturalClass object or HVO integer.
-
-        Returns:
-            IPhNaturalClass: The natural class object.
-        """
-        # project.Object() -- and callers holding a base-typed reference -- give
-        # an ICmObject-typed view, on which Name and
-        # FeaturesOA are invisible; cast to PhNCSegments/PhNCFeatures so the
-        # type-mismatch guards and their error messages can read them.
-        if isinstance(nc_or_hvo, int):
-            nc_or_hvo = self.project.Object(nc_or_hvo)
-        require_lcm_object(nc_or_hvo, "IPhNaturalClass")
-        return cast_to_concrete(nc_or_hvo)
-
-    def __GetPhonemeObject(self, phoneme_or_hvo):
-        """
-        Internal helper to get phoneme object from HVO or object.
-
-        Args:
-            phoneme_or_hvo: IPhPhoneme object or HVO integer.
-
-        Returns:
-            IPhPhoneme: The phoneme object.
-        """
-        if isinstance(phoneme_or_hvo, int):
-            return cast_to_concrete(self.project.Object(phoneme_or_hvo))
-        require_lcm_object(phoneme_or_hvo, "IPhPhoneme")
-        return cast_to_concrete(phoneme_or_hvo)
 
     def __SetNameAndAbbreviation(self, nc, name, abbreviation):
         """
@@ -352,7 +317,7 @@ class NaturalClassOperations(BaseOperations):
         self._ValidateParam(nc_or_hvo, "nc_or_hvo")
 
         # Resolve to natural class object
-        nc = self.__GetNaturalClassObject(nc_or_hvo)
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
 
         # Remove from the natural classes collection
         phon_data = self.project.lp.PhonologicalDataOA
@@ -428,7 +393,7 @@ class NaturalClassOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source natural class.
-        source = self.__GetNaturalClassObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "PhNaturalClass")
         phon_data = self.project.lp.PhonologicalDataOA
 
         # Single source of truth for concrete-NC discrimination: route
@@ -476,7 +441,7 @@ class NaturalClassOperations(BaseOperations):
                 source_struct = source.FeaturesOA
                 if source_struct is not None:
                     for raw in source_struct.FeatureSpecsOC:
-                        cv = IFsClosedValue(raw)
+                        cv = concrete(raw)
                         specs.append((cv.FeatureRA, cv.ValueRA))
                 if specs:
                     self.project.PhonFeatures.MakeFeatStruc(specs, owner=duplicate)
@@ -484,11 +449,11 @@ class NaturalClassOperations(BaseOperations):
                 # Reference-collection copy of phoneme members (shallow:
                 # both classes reference the same IPhPhoneme objects).
                 # SegmentsRC is declared on the concrete IPhNCSegments, not
-                # on the base IPhNaturalClass that __GetNaturalClassObject
+                # on the base IPhNaturalClass that _Resolve
                 # returns; cast before reading it (same root pattern as the
                 # is_features branch already getting this right via the
                 # factory-typed `duplicate`).
-                for phoneme in IPhNCSegments(source).SegmentsRC:
+                for phoneme in concrete(source).SegmentsRC:
                     duplicate.SegmentsRC.Add(phoneme)
 
             return duplicate
@@ -523,7 +488,7 @@ class NaturalClassOperations(BaseOperations):
         """
         self._ValidateParam(nc_or_hvo, "nc_or_hvo")
 
-        nc = self.__GetNaturalClassObject(nc_or_hvo)
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
         wsHandle = self.__WSHandle(wsHandle)
 
         name = ITsString(nc.Name.get_String(wsHandle)).Text
@@ -564,7 +529,7 @@ class NaturalClassOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        nc = self.__GetNaturalClassObject(nc_or_hvo)
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
@@ -615,7 +580,7 @@ class NaturalClassOperations(BaseOperations):
         """
         self._ValidateParam(nc_or_hvo, "nc_or_hvo")
 
-        nc = self.__GetNaturalClassObject(nc_or_hvo)
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
         wsHandle = self.__WSHandle(wsHandle)
 
         abbr = ITsString(nc.Abbreviation.get_String(wsHandle)).Text
@@ -668,7 +633,7 @@ class NaturalClassOperations(BaseOperations):
         """
         self._ValidateParam(nc_or_hvo, "nc_or_hvo")
 
-        nc = self.__GetNaturalClassObject(nc_or_hvo)
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
 
         # Check if it's a segment-based natural class
         if hasattr(nc, "SegmentsRC"):
@@ -724,8 +689,8 @@ class NaturalClassOperations(BaseOperations):
         self._ValidateParam(nc_or_hvo, "nc_or_hvo")
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
 
-        nc = self.__GetNaturalClassObject(nc_or_hvo)
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
 
         if not self.IsSegmentBased(nc):
             raise FP_ParameterError(
@@ -786,8 +751,8 @@ class NaturalClassOperations(BaseOperations):
         self._ValidateParam(nc_or_hvo, "nc_or_hvo")
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
 
-        nc = self.__GetNaturalClassObject(nc_or_hvo)
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
 
         if not self.IsSegmentBased(nc):
             raise FP_ParameterError(
@@ -936,7 +901,7 @@ class NaturalClassOperations(BaseOperations):
         """
         self._ValidateParam(nc_or_hvo, "nc_or_hvo")
 
-        nc = self.__GetNaturalClassObject(nc_or_hvo)
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
 
         # Prefer concrete-type detection via the owning/reference property.
         # IPhNCFeatures has FeaturesOA; IPhNCSegments has SegmentsRC.
@@ -1031,7 +996,7 @@ class NaturalClassOperations(BaseOperations):
         """
         self._ValidateParam(nc_or_hvo, "nc_or_hvo")
 
-        nc = self.__GetNaturalClassObject(nc_or_hvo)
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
 
         if not hasattr(nc, "FeaturesOA"):
             name_text = ITsString(
@@ -1096,7 +1061,7 @@ class NaturalClassOperations(BaseOperations):
         self._ValidateParam(nc_or_hvo, "nc_or_hvo")
         self._ValidateParam(specs, "specs")
 
-        nc = self.__GetNaturalClassObject(nc_or_hvo)
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
 
         if not hasattr(nc, "FeaturesOA"):
             name_text = ITsString(
@@ -1157,7 +1122,7 @@ class NaturalClassOperations(BaseOperations):
               feature-based (IPhNCFeatures, has FeaturesOA), never both.
             - Does not include GUID or HVO of the natural class itself
         """
-        nc = self.__GetNaturalClassObject(item)
+        nc = self._Resolve(item, "PhNaturalClass")
 
         # Get all writing systems for MultiString properties
         # Fix: ILgWritingSystemFactory does not expose a .WritingSystems
@@ -1203,7 +1168,7 @@ class NaturalClassOperations(BaseOperations):
         # raises TypeError, so ClassName must be checked first.
         class_name = nc.ClassName
         if class_name == "PhNCSegments":
-            seg_nc = IPhNCSegments(nc)
+            seg_nc = concrete(nc)
             phoneme_guids = [str(phoneme.Guid) for phoneme in seg_nc.SegmentsRC]
             if phoneme_guids:
                 props["PhonemeGuids"] = phoneme_guids
@@ -1216,7 +1181,7 @@ class NaturalClassOperations(BaseOperations):
         # then silently matched nothing (data-loss bug; same class as
         # PhonemeOperations issue #222, applied here to IPhNCFeatures).
         elif class_name == "PhNCFeatures":
-            feat_nc = IPhNCFeatures(nc)
+            feat_nc = concrete(nc)
             if feat_nc.FeaturesOA:
                 features = feat_nc.FeaturesOA
                 props["FeaturesGuid"] = str(features.Guid)
@@ -1224,7 +1189,7 @@ class NaturalClassOperations(BaseOperations):
                 if hasattr(features, "FeatureSpecsOC"):
                     for spec in features.FeatureSpecsOC:
                         try:
-                            cv = IFsClosedValue(spec)
+                            cv = self._Resolve(spec, "FsClosedValue")
                             feat_ra = cv.FeatureRA
                             val_ra = cv.ValueRA
                         except Exception:
@@ -1302,7 +1267,7 @@ class NaturalClassOperations(BaseOperations):
 
         # Resolve once so an HVO or wrapper input is handled uniformly by
         # the base loop and the dedicated Features handler below.
-        nc = self.__GetNaturalClassObject(item)
+        nc = self._Resolve(item, "PhNaturalClass")
 
         # Features/FeaturesGuid need dedicated handling; everything else
         # (Name, Abbreviation, Description, PhonemeGuids, and any future
@@ -1356,7 +1321,7 @@ class NaturalClassOperations(BaseOperations):
                     f"feature-based (class={nc.ClassName}); type mismatch "
                     f"between source and target natural class."
                 )
-            feat_nc = IPhNCFeatures(nc)
+            feat_nc = concrete(nc)
             self.__ApplyFeatures(feat_nc, features or [], features_guid)
 
     def __ApplyFeatures(self, nc, specs, features_guid):

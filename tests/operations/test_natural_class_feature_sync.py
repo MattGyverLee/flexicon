@@ -37,6 +37,8 @@ import inspect
 
 import pytest
 
+from tests.operations import fake_interfaces
+
 
 @pytest.fixture(autouse=True)
 def _require_lcmodel():
@@ -319,6 +321,8 @@ class _FakeRA:
 class _FakeClosedValue:
     """Stand-in for IFsClosedValue (already the right shape post-'cast')."""
 
+    ClassName = "FsClosedValue"
+
     def __init__(self, feature_guid, value_guid):
         self.FeatureRA = _FakeRA(feature_guid)
         self.ValueRA = _FakeRA(value_guid)
@@ -467,12 +471,14 @@ class TestNaturalClassSyncPythonnetBaseInterfaceView:
         import flexicon.code.Grammar.NaturalClassOperations as nco
 
         monkeypatch.setattr(nco, "ITsString", lambda x: x)
-        monkeypatch.setattr(
-            nco, "IPhNCFeatures", lambda obj: _FakeFeaturesCastView(obj)
-        )
-        monkeypatch.setattr(
-            nco, "IPhNCSegments", lambda obj: _FakeSegmentsCastView(obj)
-        )
+        # Casts go through object_resolution's ClassName -> interface
+        # lookup; a view handed back in stays the same view.
+        fake_interfaces(monkeypatch, {
+            "PhNCFeatures": lambda obj: obj if isinstance(
+                obj, _FakeFeaturesCastView) else _FakeFeaturesCastView(obj),
+            "PhNCSegments": lambda obj: obj if isinstance(
+                obj, _FakeSegmentsCastView) else _FakeSegmentsCastView(obj),
+        })
         monkeypatch.setattr(nco, "IFsClosedValue", lambda x: x)
 
     def test_getsyncable_properties_emits_features_for_base_typed_object(self):
@@ -586,12 +592,14 @@ class TestNaturalClassSyncEmptyFeatureStructPreservation:
         from flexicon.code.BaseOperations import BaseOperations
 
         monkeypatch.setattr(nco, "ITsString", lambda x: x)
-        monkeypatch.setattr(
-            nco, "IPhNCFeatures", lambda obj: _FakeFeaturesCastView(obj)
-        )
-        monkeypatch.setattr(
-            nco, "IPhNCSegments", lambda obj: _FakeSegmentsCastView(obj)
-        )
+        # Casts go through object_resolution's ClassName -> interface
+        # lookup; a view handed back in stays the same view.
+        fake_interfaces(monkeypatch, {
+            "PhNCFeatures": lambda obj: obj if isinstance(
+                obj, _FakeFeaturesCastView) else _FakeFeaturesCastView(obj),
+            "PhNCSegments": lambda obj: obj if isinstance(
+                obj, _FakeSegmentsCastView) else _FakeSegmentsCastView(obj),
+        })
         monkeypatch.setattr(nco, "IFsClosedValue", lambda x: x)
         monkeypatch.setattr(nco, "IFsFeatStruc", lambda x: x)
 

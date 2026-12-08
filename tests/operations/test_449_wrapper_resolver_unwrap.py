@@ -314,10 +314,10 @@ class TestMorphRuleOperationsResolverUnwraps:
         wrapped = LCMObjectWrapper(raw)
 
         ops = MorphRuleOperations(_FakeProject())
-        result = ops._MorphRuleOperations__ResolveObject(wrapped)
+        result = ops._Resolve(wrapped, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
 
         assert result is raw, (
-            "__ResolveObject must unwrap a CompoundRule/AffixTemplate "
+            "_Resolve must unwrap a CompoundRule/AffixTemplate "
             "wrapper before any downstream sequence membership check "
             "(IndexOf/Remove) or attribute assignment (StratumRA, "
             "Disabled), both of which silently fail against the wrapper "
@@ -329,7 +329,7 @@ class TestMorphRuleOperationsResolverUnwraps:
         wrapped = PythonicWrapper(raw)
 
         ops = MorphRuleOperations(_FakeProject())
-        result = ops._MorphRuleOperations__ResolveObject(wrapped)
+        result = ops._Resolve(wrapped, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
 
         assert result is raw
 
@@ -340,12 +340,12 @@ class TestPhonologicalRuleOperationsResolverUnwraps:
         wrapped = LCMObjectWrapper(raw)
 
         ops = PhonologicalRuleOperations(_FakeProject())
-        result = ops._PhonologicalRuleOperations__ResolveObject(wrapped)
+        result = ops._Resolve(wrapped, "PhSegmentRule")
 
         assert result is raw, (
             "The old ad-hoc `hasattr(rule_or_hvo, '_obj') and "
             "hasattr(rule_or_hvo, '_concrete')` duck-typed check has been "
-            "replaced with the shared _UnwrapLcm isinstance check; it must "
+            "replaced with the shared unwrap() isinstance check; it must "
             "still unwrap an LCMObjectWrapper the same way."
         )
 
@@ -359,7 +359,7 @@ class TestPhonologicalRuleOperationsResolverUnwraps:
         wrapped = PythonicWrapper(raw)
 
         ops = PhonologicalRuleOperations(_FakeProject())
-        result = ops._PhonologicalRuleOperations__ResolveObject(wrapped)
+        result = ops._Resolve(wrapped, "PhSegmentRule")
 
         assert result is raw
 

@@ -57,11 +57,11 @@ Example::
 """
 
 from ..Shared.wrapper_base import LCMObjectWrapper
-from ..lcm_casting import cast_to_concrete
 from .affix_slot import AffixSlot
+from ..Shared.object_resolution import concrete
 
 try:
-    from SIL.LCModel import IPartOfSpeech, PartOfSpeechTags
+    from SIL.LCModel import IPartOfSpeech, PartOfSpeechTags  # IPartOfSpeech kept for liblcm contract scan
 except ImportError:
     # Mock for testing without FieldWorks installed
     IPartOfSpeech = None
@@ -421,7 +421,7 @@ class AffixTemplate(LCMObjectWrapper):
         pos_lcm = self._concrete.OwnerOfClass(PartOfSpeechTags.kClassId)
         if pos_lcm is None:
             return None
-        return IPartOfSpeech(pos_lcm) if IPartOfSpeech is not None else pos_lcm
+        return concrete(pos_lcm)
 
     # ========== Capability Checks (for slot-specific operations) ==========
 

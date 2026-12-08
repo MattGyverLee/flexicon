@@ -25,6 +25,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.operations import stub_interfaces
+
 
 @pytest.fixture(autouse=True)
 def _require_lcmodel():
@@ -95,7 +97,7 @@ def ops(monkeypatch):
     monkeypatch.setattr(mod, "IFsFeatDefn", identity)
     monkeypatch.setattr(mod, "IFsClosedValue", identity)
     monkeypatch.setattr(mod, "IFsClosedFeature", identity)
-    monkeypatch.setattr(mod, "cast_to_concrete", identity)
+    stub_interfaces(monkeypatch)
     return mod.PhonFeatureOperations(_FakeProject())
 
 
@@ -389,7 +391,7 @@ def code_ops(monkeypatch):
 
     identity = lambda obj: obj
     monkeypatch.setattr(mod, "ITsString", identity)
-    monkeypatch.setattr(mod, "cast_to_concrete", identity)
+    stub_interfaces(monkeypatch)
     project = _FakeCodeProject()
     project._FLExProject__WSHandle = lambda ws, default: (
         default if ws is None else ws

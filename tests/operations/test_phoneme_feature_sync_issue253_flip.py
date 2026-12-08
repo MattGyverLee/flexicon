@@ -37,7 +37,10 @@ import pytest
 class _FakePhoneme:
     """Stand-in for an LCM phoneme object -- same contract as the parent
     issue253 test file: nothing is read off the object before the feature
-    gate, so an empty stand-in suffices with the seams patched away."""
+    gate, so a stand-in with only a ClassName suffices with the seams
+    patched away."""
+
+    ClassName = "PhPhoneme"
 
 
 class _FakeWritingSystems:

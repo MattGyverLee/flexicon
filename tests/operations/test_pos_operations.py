@@ -237,15 +237,16 @@ def _make_project_for_entry_count(entry_repo_instances):
     return project
 
 
-def _lcm_mock(hvo):
+def _lcm_mock(hvo, class_name="PartOfSpeech"):
     """Return a Mock that looks like a raw LCM object, not a wrapper.
 
     A bare ``Mock()`` auto-creates ``lcm_object`` / ``_obj``, so
-    ``BaseOperations._UnwrapLcmObject`` (issue #449) would peel it into a
+    ``object_resolution.unwrap`` (issue #449) would peel it into a
     different Mock with a different ``Hvo``. Deleting them keeps the
-    resolver's pass-through path, as for a real ``IPartOfSpeech``.
+    resolver's pass-through path, as for a real ``IPartOfSpeech``; the
+    ``ClassName`` is what ``_Resolve`` type-checks.
     """
-    obj = Mock(Hvo=hvo)
+    obj = Mock(Hvo=hvo, ClassName=class_name)
     del obj.lcm_object
     del obj._obj
     return obj

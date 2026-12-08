@@ -20,16 +20,6 @@ LIVE_GATE = (
 )
 
 
-def test_issue461_resolver_uses_cast_to_concrete():
-    text = PHON_RULE_OPS.read_text(encoding="utf-8")
-    assert "cast_to_concrete" in text
-    assert "def __ResolveObject" in text
-    assert "return self.project.Object(rule_or_hvo)" not in text
-    idx = text.index("def __ResolveObject")
-    body = text[idx : idx + 1200]
-    assert "return cast_to_concrete(rule_or_hvo)" in body
-
-
 def test_issue461_live_gate_module_exists():
     assert LIVE_GATE.is_file(), "missing live gate module for #461"
     gate = LIVE_GATE.read_text(encoding="utf-8")

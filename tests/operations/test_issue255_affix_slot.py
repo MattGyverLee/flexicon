@@ -42,6 +42,8 @@ class _Name:
 
 
 class _Slot:
+    ClassName = "MoInflAffixSlot"
+
     def __init__(self, log, owner_hvo=1):
         self._log = log
         self.Name = _Name(log)
@@ -79,9 +81,9 @@ class _AffixSlotsOC:
 
 
 class _Pos:
-    """Not ClassName PartOfSpeech, so __ResolveObject returns it unchanged."""
+    """Part-of-speech stand-in that owns the slots it creates."""
 
-    ClassName = None
+    ClassName = "PartOfSpeech"
 
     def __init__(self, log):
         self.AffixSlotsOC = _AffixSlotsOC(log)
@@ -118,6 +120,8 @@ class _Category:
 
 
 class _Template:
+    ClassName = "MoInflAffixTemplate"
+
     def __init__(self, owner_hvo=1, all_affix_slots=()):
         self.Owner = _Category(owner_hvo, all_affix_slots)
         self.Hvo = 80

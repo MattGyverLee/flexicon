@@ -526,30 +526,43 @@ class _AnyInterfaceMeta(type):
         return True
 
 
-def record_casts(monkeypatch):
+def fake_interfaces(monkeypatch, casts=None):
     """
-    Record every LCM cast an offline test makes.
+    Swap every LCM cast an offline test makes for a Python stand-in.
 
-    Like ``stub_interfaces``, but each class name gets its own fake
-    interface ``"I" + ClassName`` whose "cast" appends
-    ``(interface_name, obj)`` to the returned list and hands ``obj`` back
-    unchanged.
+    Each class name gets its own fake interface ``"I" + ClassName``.
+    Calling it ("casting") appends ``(interface_name, obj)`` to the
+    returned list and returns ``casts[ClassName](obj)`` when ``casts``
+    names that class, else ``obj`` unchanged. Every fake interface "is a"
+    every other, so ``_Resolve`` checks only that a fake carries a string
+    ``ClassName``.
     """
     from flexicon.code.Shared import object_resolution
 
+    casts = casts or {}
     calls = []
     made = {}
 
     def lookup(class_name):
         if class_name not in made:
-            name = "I" + class_name
+            convert = casts.get(class_name, lambda obj: obj)
 
-            def cast(cls, obj):
+            def cast(cls, obj, _convert=convert):
                 calls.append((cls.__name__, obj))
-                return obj
+                return _convert(obj)
 
-            made[class_name] = _AnyInterfaceMeta(name, (), {"__new__": cast})
+            made[class_name] = _AnyInterfaceMeta(
+                "I" + class_name, (), {"__new__": cast})
         return made[class_name]
 
     monkeypatch.setattr(object_resolution, "INTERFACES", lookup)
     return calls
+
+
+def record_casts(monkeypatch):
+    """
+    Record every LCM cast an offline test makes; each returns its object.
+
+    Returns the list of ``(interface_name, obj)`` casts, in order.
+    """
+    return fake_interfaces(monkeypatch)

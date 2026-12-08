@@ -71,7 +71,6 @@ from ..Shared.string_utils import best_analysis_text, normalize_match_key, norma
 # Catalog (eticGlossList) parsing helpers
 from ..Shared.catalog import parse_etic_gloss_list
 from ..Shared.catalog_backed import CatalogBackedMixin
-from ..Shared.object_resolution import unwrap
 
 logger = logging.getLogger(__name__)
 
@@ -261,10 +260,10 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
             )
 
         if parent is not None:
-            parent_ic = self.__ResolveInflectionClass(parent)
+            parent_ic = self._Resolve(parent, "MoInflClass")
             if pos is not None:
                 # Rule 6: warn, don't block. parent wins.
-                given_pos = self.__ResolvePOS(pos)
+                given_pos = self._Resolve(pos, "PartOfSpeech")
                 owner = getattr(parent_ic, "Owner", None)
                 while owner is not None and getattr(owner, "ClassName", None) != "PartOfSpeech":
                     owner = getattr(owner, "Owner", None)
@@ -281,7 +280,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
                     )
             siblings = parent_ic.SubclassesOC
         else:
-            siblings = self.__ResolvePOS(pos).InflectionClassesOC
+            siblings = self._Resolve(pos, "PartOfSpeech").InflectionClassesOC
 
         target = normalize_match_key(name, casefold=True)
         for existing_ic in siblings:
@@ -336,7 +335,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
 
         self._ValidateParam(ic_or_hvo, "ic_or_hvo")
 
-        ic = self.__ResolveInflectionClass(ic_or_hvo)
+        ic = self._Resolve(ic_or_hvo, "MoInflClass")
 
         owner = ic.Owner
         owning = None
@@ -390,7 +389,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(ic_or_hvo, "ic_or_hvo")
 
-        ic = self.__ResolveInflectionClass(ic_or_hvo)
+        ic = self._Resolve(ic_or_hvo, "MoInflClass")
         wsHandle = self.__WSHandle(wsHandle)
 
         name = ITsString(ic.Name.get_String(wsHandle)).Text
@@ -429,7 +428,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        ic = self.__ResolveInflectionClass(ic_or_hvo)
+        ic = self._Resolve(ic_or_hvo, "MoInflClass")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
@@ -466,7 +465,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(ic_or_hvo, "ic_or_hvo")
 
-        ic = self.__ResolveInflectionClass(ic_or_hvo)
+        ic = self._Resolve(ic_or_hvo, "MoInflClass")
         wsHandle = self.__WSHandle(wsHandle)
 
         abbr_ms = getattr(ic, "Abbreviation", None)
@@ -508,7 +507,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         if not abbr or not abbr.strip():
             raise FP_ParameterError("Abbreviation cannot be empty")
 
-        ic = self.__ResolveInflectionClass(ic_or_hvo)
+        ic = self._Resolve(ic_or_hvo, "MoInflClass")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(abbr, wsHandle)
@@ -618,7 +617,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         self._ValidateParam(fs_or_hvo, "fs_or_hvo")
 
         # Resolve to feature structure object
-        fs = self.__ResolveFeatureStructure(fs_or_hvo)
+        fs = self._Resolve(fs_or_hvo, "FsFeatStruc")
 
         # Feature structures are held in the parent's FeaturesOA slot
         # (e.g. IPosFeatures.FeaturesOA, IFsComplexFeature.FeaturesOA).
@@ -993,7 +992,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         if not abbreviation or not str(abbreviation).strip():
             raise FP_ParameterError("Abbreviation cannot be empty")
 
-        feature = self.__ResolveFeature(feature_or_hvo)
+        feature = self._Resolve(feature_or_hvo, "FsClosedFeature")
         # Cast to IFsClosedFeature so ValuesOC is accessible. IFsComplexFeature
         # has no ValuesOC -- value creation only makes sense on closed features.
         # Only invalid-owner cast failures are mapped to FP_ParameterError
@@ -1486,7 +1485,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         self._ValidateParam(feature_or_hvo, "feature_or_hvo")
 
         # Resolve to feature object
-        feature = self.__ResolveFeature(feature_or_hvo)
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
 
         # Remove from the feature system
         feature_system = self.project.lp.MsFeatureSystemOA
@@ -1538,7 +1537,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(feature_or_hvo, "feature_or_hvo")
 
-        feature = self.__ResolveFeature(feature_or_hvo)
+        feature = self._Resolve(feature_or_hvo, "FsClosedFeature")
 
         # Cast to IFsClosedFeature so ValuesOC is accessible. Only closed
         # inflection features own ValuesOC; wrong handles must not reach
@@ -1712,7 +1711,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
             feature_system = self.project.lp.MsFeatureSystemOA
             self._ValidateParam(feature_system, "feature_system")
         else:
-            feature_system = self.__ResolveFeatureSystem(feature_system_or_hvo)
+            feature_system = self._Resolve(feature_system_or_hvo, "FsFeatureSystem")
 
         # Return the types collection if it exists
         if hasattr(feature_system, "TypesOC"):
@@ -1768,7 +1767,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
 
-        pos = self.__ResolvePOS(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         feats = getattr(pos, "InflectableFeatsRC", None)
         if feats is None:
@@ -1814,7 +1813,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(feature_or_hvo, "feature_or_hvo")
 
-        feature = self.__ResolveFeature(feature_or_hvo)
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
 
         # Discriminate on ClassName, mirroring
         # NaturalClassOperations.GetType's defensive fallback.
@@ -2180,80 +2179,6 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
     # PRIVATE HELPER METHODS
     # ========================================================================
 
-    def __ResolveInflectionClass(self, ic_or_hvo):
-        """
-        Resolve HVO or object to IMoInflClass.
-
-        Args:
-            ic_or_hvo: Either an IMoInflClass object or an HVO (int).
-
-        Returns:
-            IMoInflClass: The resolved inflection class object.
-        """
-        if isinstance(ic_or_hvo, int):
-            return cast_to_concrete(self.project.Object(ic_or_hvo))
-        require_lcm_object(ic_or_hvo, "IMoInflClass")
-        return cast_to_concrete(ic_or_hvo)
-
-    def __ResolveFeatureStructure(self, fs_or_hvo):
-        """
-        Resolve HVO or object to IFsFeatStruc.
-
-        Args:
-            fs_or_hvo: Either an IFsFeatStruc object or an HVO (int).
-
-        Returns:
-            IFsFeatStruc: The resolved feature structure object.
-        """
-        if isinstance(fs_or_hvo, int):
-            return cast_to_concrete(self.project.Object(fs_or_hvo))
-        require_lcm_object(fs_or_hvo, "IFsFeatStruc")
-        return cast_to_concrete(fs_or_hvo)
-
-    def __ResolveFeature(self, feature_or_hvo):
-        """
-        Resolve HVO or object to IFsFeatureDefn.
-
-        Args:
-            feature_or_hvo: Either an IFsFeatureDefn object or an HVO (int).
-
-        Returns:
-            IFsFeatureDefn: The resolved feature definition object.
-        """
-        if isinstance(feature_or_hvo, int):
-            return cast_to_concrete(self.project.Object(feature_or_hvo))
-        require_lcm_object(feature_or_hvo, "IFsFeatureDefn")
-        return cast_to_concrete(feature_or_hvo)
-
-    def __ResolveFeatureSystem(self, fs_or_hvo):
-        """
-        Resolve HVO or object to IFsFeatureSystem.
-
-        Args:
-            fs_or_hvo: Either an IFsFeatureSystem object or an HVO (int).
-
-        Returns:
-            IFsFeatureSystem: The resolved feature system object.
-        """
-        if isinstance(fs_or_hvo, int):
-            return cast_to_concrete(self.project.Object(fs_or_hvo))
-        require_lcm_object(fs_or_hvo, "IFsFeatureSystem")
-        return cast_to_concrete(fs_or_hvo)
-
-    def __ResolvePOS(self, pos_or_hvo):
-        """
-        Resolve HVO or object to IPartOfSpeech.
-
-        Args:
-            pos_or_hvo: Either an IPartOfSpeech object or an HVO (int).
-
-        Returns:
-            IPartOfSpeech: The resolved part of speech object.
-        """
-        if isinstance(pos_or_hvo, int):
-            return cast_to_concrete(self.project.Object(pos_or_hvo))
-        return cast_to_concrete(require_lcm_object(unwrap(pos_or_hvo), "IPartOfSpeech"))
-
     def __CastFeatureDefn(self, raw):
         """
         Cast a feature-definition object to its concrete interface.
@@ -2303,7 +2228,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
             - This implementation focuses on inflection classes
             - Does not include GUID or HVO
         """
-        ic = self.__ResolveInflectionClass(item)
+        ic = self._Resolve(item, "MoInflClass")
 
         # Get all writing systems for MultiString properties
         # Fix: ILgWritingSystemFactory does not expose a .WritingSystems

@@ -12,7 +12,6 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key
 
@@ -25,7 +24,7 @@ from SIL.LCModel import (
     IPhSimpleContextNCFactory,
     IPhSimpleContextSegFactory,
     IPhSimpleContextBdryFactory,
-    IPhSequenceContext,
+    IPhSequenceContext,  # kept for liblcm contract scan
     IPhSequenceContextFactory,
     IPhFeatureConstraintFactory,
     IPhFeatureConstraint,
@@ -42,8 +41,7 @@ from ..Shared.rule_patterns import Seg, NC, Boundary
 from ..FLExProject import (
     FP_ParameterError,
 )
-from ..lcm_casting import cast_to_concrete
-from ..Shared.object_resolution import unwrap
+from ..Shared.object_resolution import concrete
 
 
 class PhonologicalRuleOperations(BaseOperations):
@@ -267,7 +265,7 @@ class PhonologicalRuleOperations(BaseOperations):
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
         # Resolve to rule object
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         # Remove from phonological rules collection. Membership by HVO (issue #748).
         # PhonRulesOS can yield bare interface views while callers pass cast handles
@@ -379,7 +377,7 @@ class PhonologicalRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
         wsHandle = self.__WSHandle(wsHandle)
 
         name = ITsString(rule.Name.get_String(wsHandle)).Text
@@ -416,7 +414,7 @@ class PhonologicalRuleOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
@@ -451,7 +449,7 @@ class PhonologicalRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
         wsHandle = self.__WSHandle(wsHandle)
 
         desc = ITsString(rule.Description.get_String(wsHandle)).Text
@@ -485,7 +483,7 @@ class PhonologicalRuleOperations(BaseOperations):
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
         self._ValidateParam(description, "description")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(description, wsHandle)
@@ -524,7 +522,7 @@ class PhonologicalRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         if hasattr(rule, "StratumRA") and rule.StratumRA:
             return rule.StratumRA
@@ -559,7 +557,7 @@ class PhonologicalRuleOperations(BaseOperations):
 
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         if hasattr(rule, "StratumRA"):
             # Resolution hoisted out of both branches so an unresolvable HVO
@@ -598,7 +596,7 @@ class PhonologicalRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         if hasattr(rule, "Direction"):
             return rule.Direction
@@ -635,7 +633,7 @@ class PhonologicalRuleOperations(BaseOperations):
         if direction not in [0, 1, 2]:
             raise FP_ParameterError("Direction must be 0 (L-R), 1 (R-L), or 2 (simultaneous)")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         # hasattr guard stays OUTSIDE the bracket (see MorphRuleOperations
         # .SetDisabled): a rule type without the property is a true no-op.
@@ -758,7 +756,7 @@ class PhonologicalRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         from .phonological_rule import PhonologicalRule
 
@@ -811,7 +809,7 @@ class PhonologicalRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         from .phonological_rule import PhonologicalRule
 
@@ -857,7 +855,7 @@ class PhonologicalRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         from .phonological_rule import PhonologicalRule
 
@@ -903,7 +901,7 @@ class PhonologicalRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         from .phonological_rule import PhonologicalRule
 
@@ -945,7 +943,7 @@ class PhonologicalRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         from .phonological_rule import PhonologicalRule
 
@@ -988,7 +986,7 @@ class PhonologicalRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         from .phonological_rule import PhonologicalRule
 
@@ -1033,7 +1031,7 @@ class PhonologicalRuleOperations(BaseOperations):
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
         self._ValidateParam(disabled, "disabled")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         from .phonological_rule import PhonologicalRule
 
@@ -1096,7 +1094,7 @@ class PhonologicalRuleOperations(BaseOperations):
             return "(no rule)"
 
         try:
-            rule = self.__ResolveObject(rule_or_hvo)
+            rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
         except Exception:
             return "(unreadable rule)"
 
@@ -1278,7 +1276,7 @@ class PhonologicalRuleOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(feature_or_hvo, "feature_or_hvo")
 
-        feature = self.__ResolveFeature(feature_or_hvo)
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
 
         # Hardened path: raise on factory failure, no silent fallback.
         factory = self.project.project.ServiceLocator.GetService(
@@ -1333,7 +1331,7 @@ class PhonologicalRuleOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(constraint_or_hvo, "constraint_or_hvo")
 
-        constraint = self.__ResolveObject(constraint_or_hvo)
+        constraint = self._Resolve(constraint_or_hvo, "PhSegmentRule")
 
         phon_data = self.project.lp.PhonologicalDataOA
         if not phon_data or not hasattr(phon_data, "FeatConstraintsOS"):
@@ -1472,7 +1470,7 @@ class PhonologicalRuleOperations(BaseOperations):
                 f"mode must be 'replace' or 'append', got {mode!r}"
             )
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         # Ensure the rule has an RHS to write into.
         if not hasattr(rule, "RightHandSidesOS"):
@@ -1614,7 +1612,7 @@ class PhonologicalRuleOperations(BaseOperations):
         phon_data = self.project.lp.PhonologicalDataOA
         if phon_data is None:
             return
-        seq_typed = IPhSequenceContext(ctx)
+        seq_typed = concrete(ctx)
         # Snapshot the members because RemoveAt would shift indices,
         # and MembersRS may stop being readable once the sequence is
         # detached. Copy refs out, then remove from ContextsOS.
@@ -1640,7 +1638,7 @@ class PhonologicalRuleOperations(BaseOperations):
         callers must assign ``seq`` to rhs.LeftContextOA / RightContextOA
         first (issue #824).
         """
-        seq_typed = IPhSequenceContext(seq)
+        seq_typed = concrete(seq)
         with self._TransactionCM("Add sequence context members"):
             for member in members:
                 seq_typed.MembersRS.Add(member)
@@ -1791,16 +1789,16 @@ class PhonologicalRuleOperations(BaseOperations):
             # (reference-setter decision, batch 8): an unresolvable reference
             # raises before a transaction opens. Callers reach this from
             # inside their own bracket, so these join (nesting-aware per B1).
-            phoneme = self.__ResolveLcmObject(elem.phoneme)
+            phoneme = self._Resolve(elem.phoneme, "PhPhoneme")
 
             with self._TransactionCM("Populate segment context"):
                 ctx.FeatureStructureRA = phoneme
             return
 
         if isinstance(elem, NC):
-            nc = self.__ResolveLcmObject(elem.natural_class)
-            plus = [self.__ResolveLcmObject(c) for c in elem.plus]
-            minus = [self.__ResolveLcmObject(c) for c in elem.minus]
+            nc = self._Resolve(elem.natural_class, "PhNaturalClass")
+            plus = [self._Resolve(c, "PhFeatureConstraint") for c in elem.plus]
+            minus = [self._Resolve(c, "PhFeatureConstraint") for c in elem.minus]
 
             with self._TransactionCM("Populate natural class context"):
                 ctx.FeatureStructureRA = nc
@@ -1845,48 +1843,6 @@ class PhonologicalRuleOperations(BaseOperations):
             f"Boundary marker {marker_name!r} not found in "
             f"PhonemeSetsOS[0].BoundaryMarkersOC. Available: {available}"
         )
-
-    def __ResolveFeature(self, feature_or_hvo):
-        """
-        Resolve a feature argument (object/HVO/wrapper) to its LCM object.
-
-        Returns:
-            The underlying LCM object. The HVO path uses ``project.Object(hvo)``
-            without ``cast_to_concrete`` -- a generic, possibly uncast view.
-            Callers in this module only pass the result into LCM APIs that
-            accept ``ICmObject``; do not add eager casting here (issue #494).
-        """
-        if isinstance(feature_or_hvo, int):
-            return self.project.Object(feature_or_hvo)
-        if hasattr(feature_or_hvo, "_obj") and hasattr(feature_or_hvo, "_concrete"):
-            return feature_or_hvo._obj
-        if hasattr(feature_or_hvo, "_obj") and not hasattr(feature_or_hvo, "Hvo"):
-            return feature_or_hvo._obj
-        require_lcm_object(feature_or_hvo, "an LCM feature")
-        return feature_or_hvo
-
-    def __ResolveLcmObject(self, obj_or_hvo):
-        """
-        Resolve an HVO or wrapper to its underlying LCM object.
-
-        Identity-preserving for plain LCM objects (important for
-        ``IPhFeatureConstraint`` sharing: the same constraint object must
-        round-trip unchanged so alpha-variable identity holds).
-
-        Returns:
-            The exact LCM instance passed in or loaded by HVO. The HVO path
-            uses ``project.Object(hvo)`` without casting so object identity
-            is preserved; casting would break alpha-variable sharing (issue
-            #494).
-        """
-        if isinstance(obj_or_hvo, int):
-            return self.project.Object(obj_or_hvo)
-        if hasattr(obj_or_hvo, "_obj") and hasattr(obj_or_hvo, "_concrete"):
-            return obj_or_hvo._obj
-        if hasattr(obj_or_hvo, "_obj") and not hasattr(obj_or_hvo, "Hvo"):
-            return obj_or_hvo._obj
-        require_lcm_object(obj_or_hvo, "an LCM")
-        return obj_or_hvo
 
     @OperationsMethod
     def Duplicate(self, item_or_hvo, insert_after=True, deep=True):
@@ -1938,7 +1894,7 @@ class PhonologicalRuleOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source rule
-        source = self.__ResolveObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "PhSegmentRule")
 
         phon_data = self.project.lp.PhonologicalDataOA
 
@@ -1999,30 +1955,6 @@ class PhonologicalRuleOperations(BaseOperations):
 
             return duplicate
 
-    def __ResolveObject(self, rule_or_hvo):
-        """
-        Resolve HVO or object to IPhSegmentRule.
-
-        Args:
-            rule_or_hvo: Either an IPhSegmentRule object, a PhonologicalRule
-                         wrapper, or an HVO (int).
-
-        Returns:
-            IPhSegmentRule: The resolved rule object.
-        """
-        # Unwrap PhonologicalRule / PythonicWrapper wrappers (from GetAll())
-        # so collection operations see the raw IPhSegmentRule (issue #449).
-        # Uses the shared BaseOperations._UnwrapLcm isinstance-based helper
-        # rather than duck-typing on ``_obj``/``_concrete``, since raw
-        # pythonnet objects should not be probed with hasattr() for
-        # attributes they don't have. Then cast_to_concrete so HVO callers
-        # get IPhRegularRule / IPhMetathesisRule members (issue #461).
-        rule_or_hvo = unwrap(rule_or_hvo)
-        if isinstance(rule_or_hvo, int):
-            rule_or_hvo = self.project.Object(rule_or_hvo)
-        require_lcm_object(rule_or_hvo, "IPhSegmentRule")
-        return cast_to_concrete(rule_or_hvo)
-
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
@@ -2055,7 +1987,7 @@ class PhonologicalRuleOperations(BaseOperations):
             - Does not include owned objects (StrucDescOS, RightHandSidesOS)
             - Does not include GUID or HVO of the rule itself
         """
-        rule = self.__ResolveObject(item)
+        rule = self._Resolve(item, "PhSegmentRule")
 
         # Get all writing systems for MultiString properties
         # Fix: ILgWritingSystemFactory does not expose a .WritingSystems

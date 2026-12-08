@@ -206,9 +206,9 @@ class TestPOSSyncStatic:
         """
         The functions where #252's discrimination actually lives must
         contain ZERO hasattr calls: ApplySyncableProperties (the base-loop
-        pop + two feature-struct dispatches), the two new private
-        feature-struct helpers, and __ResolveObject itself (the C2 cast
-        site -- discriminates on .ClassName via getattr, never hasattr).
+        pop + two feature-struct dispatches) and the two new private
+        feature-struct helpers. (The C2 cast site, __ResolveObject, is now
+        the shared _Resolve; test_object_resolution covers it.)
         """
         src = _body_only(_method_source("ApplySyncableProperties"))
         assert "hasattr" not in src, (
@@ -218,7 +218,6 @@ class TestPOSSyncStatic:
         for mangled in (
             "_POSOperations__CaptureFeatureStrucProp",
             "_POSOperations__ApplyFeatureStrucProp",
-            "_POSOperations__ResolveObject",
         ):
             src = _body_only(_private_method_source(mangled))
             assert "hasattr" not in src, (
@@ -226,22 +225,6 @@ class TestPOSSyncStatic:
                 f"(D5 / C2 -- discrimination is via .ClassName + explicit "
                 f"cast, not hasattr)."
             )
-
-    def test_resolve_object_casts_on_classname_and_never_raises(self):
-        """
-        C2: self.project.Object(hvo) returns a bare ICmObject.
-        __ResolveObject must cast to IPartOfSpeech when ClassName ==
-        "PartOfSpeech", and must never raise on any other input (mirrors
-        the MSAOperations.__GetMsaObject shape -- lead ruling 1).
-        """
-        src = _body_only(_private_method_source("_POSOperations__ResolveObject"))
-        assert "self.project.Object(pos_or_hvo)" in src
-        assert 'getattr(obj, "ClassName", None) == "PartOfSpeech"' in src
-        assert "IPartOfSpeech(obj)" in src
-        assert "raise" not in src, (
-            "__ResolveObject must never raise -- a ClassName miss (or a "
-            "GUID str, out of scope per T12) is returned UNCHANGED."
-        )
 
     def test_pop_before_super_source_shape(self):
         """
@@ -287,12 +270,10 @@ class TestPOSSyncStatic:
 
 class TestPOSSyncResolveObjectGuidStringOutOfScope:
     """
-    Lead ruling 2 (T12 rider): GUID-string support is explicitly OUT of
-    scope for __ResolveObject. Issue #618 changed what happens to a str:
-    it used to fall through unresolved and die later with a raw
-    AttributeError; it now raises a typed FP_ParameterError. A future T12
-    that adds GUID resolution is a deliberate, reviewed change that
-    supersedes this test.
+    Lead ruling 2 (T12 rider) kept GUID strings out of __ResolveObject.
+    Typed object resolution (decision 02) is the reviewed change that
+    added GUID resolution: a GUID string is now looked up in the project,
+    and one the project cannot resolve raises a typed FP_ParameterError.
     """
 
     def test_guid_string_raises_parameter_error(self):
@@ -305,7 +286,7 @@ class TestPOSSyncResolveObjectGuidStringOutOfScope:
         pos_ops = POSOperations(_FakeProject())
         guid_str = "11111111-1111-1111-1111-111111111111"
         with pytest.raises(FP_ParameterError):
-            pos_ops._POSOperations__ResolveObject(guid_str)
+            pos_ops._Resolve(guid_str, "PartOfSpeech")
 
 
 # ============================================================================
@@ -425,7 +406,7 @@ def pos_ops(monkeypatch):
     from flexicon.code.Grammar.POSOperations import POSOperations
 
     monkeypatch.setattr(
-        POSOperations, "_POSOperations__ResolveObject", lambda self, x: x
+        POSOperations, "_Resolve", lambda self, x, *_a, **_k: x
     )
     return POSOperations(_FakeProject())
 
@@ -860,7 +841,7 @@ class TestPOSSyncLiveResolveObjectCast:
             # cast is harmless, never that it does anything.
             assert not hasattr(sandbox.Object(hvo), "DefaultFeaturesOA")
 
-            result = sandbox.POS._POSOperations__ResolveObject(hvo)
+            result = sandbox.POS._Resolve(hvo, "PartOfSpeech")
             assert result.ClassName == "PartOfSpeech"
             # Direct read of a subtype-only member -- AttributeError here
             # (not merely a wrong value) is the cast-removed failure mode.

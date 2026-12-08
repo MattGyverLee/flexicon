@@ -106,8 +106,11 @@ class _FakeProject:
 
 
 class _FakePhoneme:
-    """Opaque stand-in for an IPhPhoneme. __GetPhonemeObject returns any
-    non-int input unchanged, so this never needs real LCM behaviour."""
+    """Opaque stand-in for an IPhPhoneme. _Resolve checks only its
+    ClassName (the cast of a Python object falls back to the object), so
+    this never needs real LCM behaviour."""
+
+    ClassName = "PhPhoneme"
 
 
 def _make_ops(phoneme_ops_class, ws_list, existing_ipa=None):
