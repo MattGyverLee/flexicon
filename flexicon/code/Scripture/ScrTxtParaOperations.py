@@ -12,13 +12,12 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrSection,
-    IScrTxtPara,
+    IScrSection,  # kept for liblcm contract scan
+    IScrTxtPara,  # kept for liblcm contract scan
     IScrTxtParaFactory,
     IStStyle,
 )
@@ -29,7 +28,6 @@ from SIL.LCModel.Core.Text import TsStringUtils
 from ..FLExProject import (
     FP_ParameterError,
 )
-from ..lcm_casting import cast_to_concrete
 
 
 class ScrTxtParaOperations(BaseOperations):
@@ -128,7 +126,7 @@ class ScrTxtParaOperations(BaseOperations):
         self._ValidateParam(text, "text")
 
         # Resolve to section object
-        section = self.__ResolveSection(section_or_hvo)
+        section = self._Resolve(section_or_hvo, "ScrSection")
 
         with self._TransactionCM("Create paragraph"):
             # Ensure section has content StText
@@ -193,7 +191,7 @@ class ScrTxtParaOperations(BaseOperations):
         self._ValidateParam(para_or_hvo, "para_or_hvo")
 
         # Resolve to paragraph object
-        para = self.__ResolveObject(para_or_hvo)
+        para = self._Resolve(para_or_hvo, "ScrTxtPara")
 
         with self._TransactionCM("Delete scripture paragraph"):
             # Delete the paragraph (LCM handles removal from repository)
@@ -237,7 +235,7 @@ class ScrTxtParaOperations(BaseOperations):
         self._ValidateParam(index, "index")
 
         # Resolve to section object
-        section = self.__ResolveSection(section_or_hvo)
+        section = self._Resolve(section_or_hvo, "ScrSection")
 
         if not section.ContentOA:
             return None
@@ -281,7 +279,7 @@ class ScrTxtParaOperations(BaseOperations):
         self._ValidateParam(section_or_hvo, "section_or_hvo")
 
         # Resolve to section object
-        section = self.__ResolveSection(section_or_hvo)
+        section = self._Resolve(section_or_hvo, "ScrSection")
 
         if not section.ContentOA:
             return []
@@ -324,7 +322,7 @@ class ScrTxtParaOperations(BaseOperations):
         """
         self._ValidateParam(para_or_hvo, "para_or_hvo")
 
-        para = self.__ResolveObject(para_or_hvo)
+        para = self._Resolve(para_or_hvo, "ScrTxtPara")
         # Note: Contents is ITsString, not IMultiUnicode
         text = para.Contents.Text if para.Contents else ""
         return text or ""
@@ -369,7 +367,7 @@ class ScrTxtParaOperations(BaseOperations):
         self._ValidateParam(para_or_hvo, "para_or_hvo")
         self._ValidateParam(text, "text")
 
-        para = self.__ResolveObject(para_or_hvo)
+        para = self._Resolve(para_or_hvo, "ScrTxtPara")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Contents is ITsString, assign directly
@@ -406,7 +404,7 @@ class ScrTxtParaOperations(BaseOperations):
         """
         self._ValidateParam(para_or_hvo, "para_or_hvo")
 
-        para = self.__ResolveObject(para_or_hvo)
+        para = self._Resolve(para_or_hvo, "ScrTxtPara")
 
         if not para.StyleRules:
             return ""
@@ -449,7 +447,7 @@ class ScrTxtParaOperations(BaseOperations):
         self._ValidateParam(para_or_hvo, "para_or_hvo")
         self._ValidateParam(style_name, "style_name")
 
-        para = self.__ResolveObject(para_or_hvo)
+        para = self._Resolve(para_or_hvo, "ScrTxtPara")
 
         # Find the style
         style = self.__FindStyle(style_name)
@@ -462,61 +460,6 @@ class ScrTxtParaOperations(BaseOperations):
             para.StyleRules = style
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, para_or_hvo):
-        """
-        Resolve HVO or object to IScrTxtPara.
-
-        Args:
-            para_or_hvo: Either an IScrTxtPara object or an HVO (int)
-
-        Returns:
-            IScrTxtPara: The resolved paragraph object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a Scripture paragraph
-        """
-        if isinstance(para_or_hvo, int):
-            obj = self.project.Object(para_or_hvo)
-            if getattr(obj, "ClassName", None) == "ScrTxtPara":
-                try:
-                    return IScrTxtPara(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IScrTxtPara):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a Scripture paragraph")
-        if getattr(para_or_hvo, "ClassName", None) == "ScrTxtPara":
-            try:
-                return IScrTxtPara(para_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(para_or_hvo, "IScrTxtPara")
-        return para_or_hvo
-
-    def __ResolveSection(self, section_or_hvo):
-        """
-        Resolve HVO or object to IScrSection.
-
-        Args:
-            section_or_hvo: Either an IScrSection object or an HVO (int)
-
-        Returns:
-            IScrSection: The resolved section object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a Scripture section
-        """
-        if isinstance(section_or_hvo, int):
-            obj = cast_to_concrete(self.project.Object(section_or_hvo))
-            if not (
-                isinstance(obj, IScrSection)
-                or getattr(obj, "ClassName", None) == "ScrSection"
-            ):
-                raise FP_ParameterError("HVO does not refer to a Scripture section")
-            return obj
-        require_lcm_object(section_or_hvo, "IScrSection")
-        return cast_to_concrete(section_or_hvo)
 
     def __WSHandle(self, wsHandle):
         """

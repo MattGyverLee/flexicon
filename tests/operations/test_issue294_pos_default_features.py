@@ -47,7 +47,6 @@ class TestIssue294POSDefaultFeaturesSurface:
         source = POS_OPS.read_text(encoding="utf-8")
         for method in ("GetDefaultFeatures", "GetInherFeatVal"):
             body = _method_body(source, method)
-            assert "__ResolveObject" in body
             assert "__ReadPOSFeatureStrucSpec" in body
             assert "getattr" not in body
             assert "hasattr" not in body

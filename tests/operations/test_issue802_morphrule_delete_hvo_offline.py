@@ -32,12 +32,16 @@ class _Seq(list):
 
 
 class _MorphData:
+    ClassName = "MoMorphData"
+
     def __init__(self, rules, prohibs=()):
         self.CompoundRulesOS = _Seq(rules)
         self.AdhocCoProhibitionsOC = _Seq(prohibs)
 
 
 class _Owner:
+    ClassName = "PartOfSpeech"
+
     def __init__(self, templates):
         self.AffixTemplatesOS = _Seq(templates)
 
@@ -57,7 +61,9 @@ def _make_ops(morph_data, resolved, owner=None):
     ops._EnsureWriteEnabled = lambda: None
     ops._ValidateParam = lambda *a, **k: None
     ops._TransactionCM = _cm
-    ops._MorphRuleOperations__ResolveObject = lambda _x: resolved
+    # The rule resolves to `resolved`; the containers _Members resolves
+    # (morph data, template owner) resolve to themselves.
+    ops._Resolve = lambda x, *_a, **_k: x if x is morph_data or x is owner else resolved
     ops._GetTypedOwner = lambda _r: owner
     return ops, brackets
 

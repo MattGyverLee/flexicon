@@ -18,21 +18,6 @@ LIVE_GATE = (
 )
 
 
-def test_issue481_resolvers_use_cast_to_concrete():
-    text = LEX_REF_OPS.read_text(encoding="utf-8")
-    assert "from ..lcm_casting import cast_to_concrete" in text
-    assert text.count("cast_to_concrete(self.project.Object") >= 4
-    for helper in (
-        "__ResolveRefType",
-        "__ResolveLexRef",
-        "__ResolveSenseOrEntry",
-        "__ResolveEntry",
-    ):
-        assert f"def {helper}" in text
-    assert "if not hasattr(obj, \"MappingType\")" not in text
-    assert "if not hasattr(obj, \"TargetsRS\")" not in text
-
-
 def test_issue481_live_gate_module_exists():
     assert LIVE_GATE.is_file(), "missing live gate module for #481"
     text = LIVE_GATE.read_text(encoding="utf-8")

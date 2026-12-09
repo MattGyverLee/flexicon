@@ -45,26 +45,16 @@ undo label and call ``require`` before ``_TransactionCM``.
 """
 
 from ..exceptions import FP_ParameterError
-from ..PythonicWrapper import PythonicWrapper, unwrap as _unwrap_pythonic
-from .wrapper_base import LCMObjectWrapper
+from .object_resolution import unwrap
 
 KINDS = ("OS", "OC", "RS", "RC")
 _OWNING = ("OS", "OC")
 _ORDERED = ("OS", "RS")
 
 
-def _unwrap(obj):
-    """The raw LCM object behind a flexicon wrapper; anything else unchanged."""
-    if isinstance(obj, LCMObjectWrapper):
-        return obj.lcm_object
-    if isinstance(obj, PythonicWrapper):
-        return _unwrap_pythonic(obj)
-    return obj
-
-
 def _hvo_of(item):
     """The HVO of an LCM object, flexicon wrapper, or bare HVO."""
-    item = _unwrap(item)
+    item = unwrap(item)
     if isinstance(item, int) and not isinstance(item, bool):
         return item
     hvo = getattr(item, "Hvo", None)
@@ -232,7 +222,7 @@ class Members:
         raise IndexError(index)
 
     def _object(self, item):
-        obj = _unwrap(item)
+        obj = unwrap(item)
         if isinstance(obj, int):
             raise FP_ParameterError(
                 "add/insert_after take an LCM object or wrapper, not a bare "

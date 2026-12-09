@@ -90,6 +90,8 @@ class _MockPossibilityList(MockLCMObject):
 class _MockOverlay(MockLCMObject):
     """Stand-in for ICmOverlay: Name, PossItemsRC, PossListRA."""
 
+    ClassName = "CmOverlay"
+
     def __init__(self, hvo, poss_items=None, poss_list=None):
         super().__init__(hvo=hvo)
         self.PossItemsRC = _MockReferenceCollection(poss_items)

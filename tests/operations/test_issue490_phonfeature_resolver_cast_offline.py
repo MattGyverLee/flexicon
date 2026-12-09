@@ -20,17 +20,6 @@ LIVE_GATE = (
 )
 
 
-def test_issue490_resolver_uses_cast_to_concrete():
-    text = PHON_FEAT_OPS.read_text(encoding="utf-8")
-    assert "from ..lcm_casting import cast_to_concrete" in text
-    assert "def __ResolveObject" in text
-    idx = text.index("def __ResolveObject")
-    body = text[idx : idx + 800]
-    assert "return cast_to_concrete(self.project.Object(obj_or_hvo))" in body
-    assert "return cast_to_concrete(obj_or_hvo)" in body
-    assert "return self.project.Object(obj_or_hvo)" not in body
-
-
 def test_issue490_live_gate_module_exists():
     assert LIVE_GATE.is_file(), "missing live gate module for #490"
     text = LIVE_GATE.read_text(encoding="utf-8")

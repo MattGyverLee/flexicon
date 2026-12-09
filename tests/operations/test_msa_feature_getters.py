@@ -110,7 +110,7 @@ def msa_ops(monkeypatch):
 def _stub_resolve_msa(monkeypatch, MSAOperations, msa_or_none):
     monkeypatch.setattr(
         MSAOperations,
-        "_MSAOperations__ResolveMsaForFeatures",
+        "_MSAOperations__MsaForFeatures",
         lambda self, sense_or_msa: msa_or_none,
     )
 

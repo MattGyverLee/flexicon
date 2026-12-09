@@ -20,22 +20,6 @@ LIVE_GATE = (
 )
 
 
-def test_issue486_resolvers_use_cast_to_concrete():
-    text = INFL_OPS.read_text(encoding="utf-8")
-    assert "cast_to_concrete" in text
-    assert text.count("cast_to_concrete(self.project.Object") >= 4
-    for helper in (
-        "__ResolveInflectionClass",
-        "__ResolveFeatureStructure",
-        "__ResolveFeature",
-        "__ResolveFeatureSystem",
-    ):
-        assert f"def {helper}" in text
-    assert "return self.project.Object(ic_or_hvo)" not in text
-    assert "return self.project.Object(fs_or_hvo)" not in text
-    assert "return self.project.Object(feature_or_hvo)" not in text
-
-
 def test_issue486_live_gate_module_exists():
     assert LIVE_GATE.is_file(), "missing live gate module for #486"
     text = LIVE_GATE.read_text(encoding="utf-8")

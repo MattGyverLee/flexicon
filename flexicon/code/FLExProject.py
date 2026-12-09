@@ -36,7 +36,7 @@ from .exceptions import (
     FP_ConflictingSaveError,
     FP_ExclusiveAccessRequiredError,
 )
-from .lcm_casting import cast_to_concrete
+from .Shared.object_resolution import concrete, is_a
 from .Shared.collection_membership import Members
 
 import logging
@@ -70,12 +70,12 @@ from SIL.LCModel import (
     MoFormTags,
     ILexRefTypeRepository,
     ICmPossibilityRepository,
-    ICmPossibility,
-    ICmPossibilityList,
+    ICmPossibility,  # kept for liblcm contract scan
+    ICmPossibilityList,  # kept for liblcm contract scan
     ICmSemanticDomain,
     TextTags,
     ITextRepository,
-    IStTxtPara,
+    IStTxtPara,  # kept for liblcm contract scan
     ISegmentRepository,
     IReversalIndex,
     IReversalIndexEntry,
@@ -5071,7 +5071,7 @@ class FLExProject(object):
         fieldType = CellarPropertyType(mdc.GetFieldType(fieldID))
         if fieldType not in (CellarPropertyType.ReferenceAtom, CellarPropertyType.ReferenceCollection):
             raise FP_ParameterError("ListFieldPossibilityList: field must be a List type")
-        return ICmPossibilityList(senseOrEntry.ReferenceTargetOwner(fieldID))
+        return concrete(senseOrEntry.ReferenceTargetOwner(fieldID))
 
     def ListFieldPossibilities(self, senseOrEntry, fieldID):
         """
@@ -5145,11 +5145,10 @@ class FLExProject(object):
         else:
             # ClassName is the concrete subclass (PartOfSpeech,
             # CmSemanticDomain, ...), so never compare it to
-            # "CmPossibility"; cast instead (follow-up to #448).
-            try:
-                possibility = ICmPossibility(possibilityOrString)
-            except (TypeError, AttributeError):
+            # "CmPossibility"; is_a follows the class hierarchy (#448).
+            if not is_a(getattr(possibilityOrString, "ClassName", None), "CmPossibility"):
                 raise FP_ParameterError("possibilityOrString must be a string or CmPossibility")
+            possibility = concrete(possibilityOrString)
 
         # Resolution/validation above stays outside the bracket (D5/P3).
         with self._TransactionCM("Set list field"):
@@ -5792,7 +5791,7 @@ class FLExProject(object):
                 BaseOperations.py:1568-1576 for why the uncast hasattr check
                 is otherwise always False regardless of the concrete object.
         """
-        entry_ref = cast_to_concrete(entry_ref)
+        entry_ref = concrete(entry_ref)
         if not hasattr(entry_ref, "ComplexEntryTypesRS"):
             raise FP_ParameterError("Object is not a LexEntryRef")
 
@@ -5825,7 +5824,7 @@ class FLExProject(object):
                 cast to its concrete type before the check is meaningful --
                 see BaseOperations.py:1568-1576.
         """
-        entry_ref = cast_to_concrete(entry_ref)
+        entry_ref = concrete(entry_ref)
         if not hasattr(entry_ref, "ComplexEntryTypesRS"):
             raise FP_ParameterError("Object is not a LexEntryRef")
 
@@ -5972,7 +5971,7 @@ class FLExProject(object):
                 content = []
                 if t.ContentsOA:
                     for p in t.ContentsOA.ParagraphsOS:
-                        if para := ITsString(IStTxtPara(p).Contents).Text:
+                        if para := ITsString(concrete(p).Contents).Text:
                             content.append(para)
 
                 if supplyName:

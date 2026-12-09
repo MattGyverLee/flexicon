@@ -24,9 +24,9 @@
 from SIL.LCModel import (
     ICmAnthroItem,
     ICmAnthroItemFactory,
-    IText,
-    ICmPerson,
-    ICmPossibility,
+    IText,  # kept for liblcm contract scan
+    ICmPerson,  # kept for liblcm contract scan
+    ICmPossibility,  # kept for liblcm contract scan
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
@@ -40,6 +40,7 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key
 from ..Shared.ws_text import read_text, name_matches
 from ..Shared.catalog_backed import _LCMNativeCatalogImportMixin
+from ..Shared.object_resolution import concrete
 
 
 class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
@@ -125,50 +126,6 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
             return self.project.project.DefaultAnalWs
         return self.project._FLExProject__WSHandle(wsHandle, self.project.project.DefaultAnalWs)
 
-    def __ValidatedItemHvo(self, item_or_hvo):
-        """
-        Internal function to validate and convert item_or_hvo to HVO.
-
-        Args:
-            item_or_hvo: Either an ICmAnthroItem object or its HVO (integer).
-
-        Returns:
-            int: The HVO of the anthropology item.
-
-        Raises:
-            FP_NullParameterError: If item_or_hvo is None.
-        """
-        self._ValidateParam(item_or_hvo, "item_or_hvo")
-
-        try:
-            hvo = item_or_hvo.Hvo
-        except AttributeError:
-            hvo = item_or_hvo
-
-        return hvo
-
-    def __GetItemObject(self, item_or_hvo):
-        """
-        Internal function to get ICmAnthroItem object from item_or_hvo.
-
-        Args:
-            item_or_hvo: Either an ICmAnthroItem object or its HVO (integer).
-
-        Returns:
-            ICmAnthroItem: The anthropology item object.
-
-        Raises:
-            FP_NullParameterError: If item_or_hvo is None.
-            FP_ParameterError: If the object doesn't exist or isn't valid.
-        """
-        hvo = self.__ValidatedItemHvo(item_or_hvo)
-
-        try:
-            obj = self.project.Object(hvo)
-            return ICmAnthroItem(obj)
-        except Exception:
-            raise FP_ParameterError(f"Invalid anthropology item object or HVO: {item_or_hvo}")
-
     # --- Core CRUD Operations ---
 
     @wrap_enumerable
@@ -206,7 +163,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         if not recursive:
             # Top-level only; flat=False would interleave nested lists (#603).
-            return [ICmAnthroItem(item) for item in anthro_list.PossibilitiesOS]
+            return [concrete(item) for item in anthro_list.PossibilitiesOS]
 
         return list(self.project.UnpackNestedPossibilityList(
             anthro_list.PossibilitiesOS, ICmAnthroItem, True))
@@ -305,7 +262,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         parent_item = None
         if parent is not None:
-            parent_item = self.__GetItemObject(parent)
+            parent_item = self._Resolve(parent, "CmAnthroItem")
 
         if parent_item is None:
             # Check if item already exists (top-level creates only,
@@ -487,7 +444,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._EnsureWriteEnabled()
 
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
         target_hvo = int(item.Hvo)
 
         # Get the anthropology list
@@ -790,7 +748,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             SetName, GetAbbreviation, GetDescription
         """
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
         return read_text(item.Name, wsHandle)
 
     @OperationsMethod
@@ -831,7 +790,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(name, "name")
 
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
@@ -880,7 +840,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             SetAbbreviation, GetName, GetAnthroCode
         """
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
         return read_text(item.Abbreviation, wsHandle)
 
     @OperationsMethod
@@ -919,7 +880,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(abbreviation, "abbreviation")
 
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(abbreviation, wsHandle)
@@ -964,7 +926,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             SetDescription, GetName, GetAnthroCode
         """
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
         return read_text(item.Description, wsHandle)
 
     @OperationsMethod
@@ -1012,7 +975,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(description, "description")
 
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(description, wsHandle)
@@ -1062,7 +1026,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             SetAnthroCode, FindByCode, GetName
         """
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         if hasattr(item, "AnthroCode") and item.AnthroCode:
             return item.AnthroCode
@@ -1108,7 +1073,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(anthro_code, "anthro_code")
 
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         # Note: AnthroCode may not exist on CmAnthroItem. hasattr guard stays
         # outside the bracket -- its absence is a true no-op.
@@ -1148,7 +1114,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             SetCategory, FindByCategory
         """
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         if hasattr(item, "CategoryRA") and item.CategoryRA:
             return item.CategoryRA
@@ -1189,7 +1156,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """
         self._EnsureWriteEnabled()
 
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         # Resolve before the transaction opens (D3 reference-setter hoist): an
         # unresolvable category must raise without opening an empty named undo
@@ -1198,7 +1166,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
             cat_poss = None
         else:
             try:
-                cat_poss = ICmPossibility(category)
+                cat_poss = self._Resolve(category, "CmPossibility")
             except Exception:
                 raise FP_ParameterError("category must be a valid ICmPossibility object")
 
@@ -1240,7 +1208,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         self._RejectLegacyKwargs(kwargs, {
             "flat": ("recursive", "semantics inverted: flat=True is now recursive=True"),
         })
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         if not hasattr(item, "SubPossibilitiesOS"):
             return []
@@ -1307,14 +1276,15 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             GetSubitems, CreateSubitem, GetAll
         """
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         # .Owner is on every ICmObject; the truthiness check still
         # discriminates orphans / detached items. (issue #133 sweep)
         if item.Owner:
             try:
                 # Check if owner is an ICmAnthroItem (not the list)
-                parent = ICmAnthroItem(item.Owner)
+                parent = self._Resolve(item.Owner, "CmAnthroItem")
                 return parent
             except Exception:
                 # Owner is the AnthroListOA, so this is a top-level item
@@ -1360,7 +1330,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             AddText, RemoveText, GetTextCount, GetItemsForText
         """
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         # ICmAnthroItem has no TextsRC in LCM (issue #322).
         return []
@@ -1413,7 +1384,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(text, "text")
 
-        self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        self._Resolve(item_or_hvo, "CmAnthroItem")
 
         raise FP_ParameterError(
             "ICmAnthroItem has no text-link field in LCM; AddText is not "
@@ -1463,7 +1435,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(text, "text")
 
-        self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        self._Resolve(item_or_hvo, "CmAnthroItem")
 
         raise FP_ParameterError(
             "ICmAnthroItem has no text-link field in LCM; RemoveText is not "
@@ -1507,7 +1480,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             GetTexts, AddText, RemoveText
         """
-        self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        self._Resolve(item_or_hvo, "CmAnthroItem")
 
         return 0
 
@@ -1559,7 +1533,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         self._ValidateParam(text, "text")
 
         try:
-            text_obj = IText(text)
+            text_obj = self._Resolve(text, "Text")
         except Exception:
             raise FP_ParameterError("text must be a valid IText object")
 
@@ -1600,7 +1574,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             AddResearcher, RemoveResearcher
         """
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         if hasattr(item, "ResearchersRC"):
             return list(item.ResearchersRC)
@@ -1652,10 +1627,11 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(person, "person")
 
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         try:
-            person_obj = ICmPerson(person)
+            person_obj = self._Resolve(person, "CmPerson")
         except Exception:
             raise FP_ParameterError("person must be a valid ICmPerson object")
 
@@ -1713,10 +1689,11 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         self._ValidateParam(person, "person")
 
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         try:
-            person_obj = ICmPerson(person)
+            person_obj = self._Resolve(person, "CmPerson")
         except Exception:
             raise FP_ParameterError("person must be a valid ICmPerson object")
 
@@ -1781,7 +1758,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source item and parent
-        source = self.__GetItemObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         # Determine parent (owner)
         with self._TransactionCM('Duplicate Anthropology Item'):
@@ -1796,7 +1773,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
             # pythonnet surfaces the typed collection accessor. The top-level branch
             # bypasses the owner entirely via lp.AnthroListOA — no cast needed there.
             if hasattr(raw_owner, "ClassName") and raw_owner.ClassName == "CmAnthroItem":
-                owner = ICmAnthroItem(raw_owner)
+                owner = concrete(raw_owner)
                 # Parent is another anthropology item
                 if insert_after:
                     # Index by HVO (issue #660). SubPossibilitiesOS can yield bare
@@ -2002,7 +1979,7 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         """Get syncable properties for cross-project synchronization."""
         self._ValidateParam(item, "item")
 
-        anthro_item = self.__GetItemObject(item)
+        anthro_item = self._Resolve(item, "CmAnthroItem")
 
         props = {}
         props["Name"] = read_text(anthro_item.Name)
@@ -2077,7 +2054,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             GetDateCreated, GetDateModified
         """
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
         return item.Guid
 
     @OperationsMethod
@@ -2122,7 +2100,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             GetDateModified, GetGuid
         """
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         if hasattr(item, "DateCreated"):
             return item.DateCreated
@@ -2171,7 +2150,8 @@ class AnthropologyOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         See Also:
             GetDateCreated, GetGuid
         """
-        item = self.__GetItemObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        item = self._Resolve(item_or_hvo, "CmAnthroItem")
 
         if hasattr(item, "DateModified"):
             return item.DateModified

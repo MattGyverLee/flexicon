@@ -12,15 +12,14 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_text, normalize_match_key
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ILexReference,
+    ILexReference,  # kept for liblcm contract scan
     ILexReferenceFactory,
-    ILexRefType,
+    ILexRefType,  # kept for liblcm contract scan
     ILexRefTypeFactory,
     ILexRefTypeRepository,
     ILexEntry,
@@ -34,7 +33,7 @@ from SIL.LCModel.Core.Text import TsStringUtils
 from ..FLExProject import (
     FP_ParameterError,
 )
-from ..lcm_casting import cast_to_concrete
+from ..Shared.object_resolution import concrete
 
 # --- Lexical Reference Mapping Type Constants ---
 
@@ -321,7 +320,7 @@ class LexReferenceOperations(BaseOperations):
 
         self._ValidateParam(ref_type_or_hvo, "ref_type_or_hvo")
 
-        ref_type = self.__ResolveRefType(ref_type_or_hvo)
+        ref_type = self._Resolve(ref_type_or_hvo, "LexRefType")
         target_hvo = int(ref_type.Hvo)
 
         # Remove from the references list
@@ -428,7 +427,7 @@ class LexReferenceOperations(BaseOperations):
         """
         self._ValidateParam(ref_type_or_hvo, "ref_type_or_hvo")
 
-        ref_type = self.__ResolveRefType(ref_type_or_hvo)
+        ref_type = self._Resolve(ref_type_or_hvo, "LexRefType")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         name = ITsString(ref_type.Name.get_String(wsHandle)).Text
@@ -468,7 +467,7 @@ class LexReferenceOperations(BaseOperations):
         self._ValidateParam(ref_type_or_hvo, "ref_type_or_hvo")
         self._ValidateParam(name, "name")
 
-        ref_type = self.__ResolveRefType(ref_type_or_hvo)
+        ref_type = self._Resolve(ref_type_or_hvo, "LexRefType")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
@@ -513,7 +512,7 @@ class LexReferenceOperations(BaseOperations):
         """
         self._ValidateParam(ref_type_or_hvo, "ref_type_or_hvo")
 
-        ref_type = self.__ResolveRefType(ref_type_or_hvo)
+        ref_type = self._Resolve(ref_type_or_hvo, "LexRefType")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         # Check if this is an asymmetric relation
@@ -556,7 +555,7 @@ class LexReferenceOperations(BaseOperations):
         self._ValidateParam(ref_type_or_hvo, "ref_type_or_hvo")
         self._ValidateParam(name, "name")
 
-        ref_type = self.__ResolveRefType(ref_type_or_hvo)
+        ref_type = self._Resolve(ref_type_or_hvo, "LexRefType")
 
         # Verify this is an asymmetric relation
         if ref_type.MappingType != LexRefMappingTypes.ASYMMETRIC:
@@ -610,7 +609,7 @@ class LexReferenceOperations(BaseOperations):
         """
         self._ValidateParam(ref_type_or_hvo, "ref_type_or_hvo")
 
-        ref_type = self.__ResolveRefType(ref_type_or_hvo)
+        ref_type = self._Resolve(ref_type_or_hvo, "LexRefType")
 
         # Map integer value to string name
         mapping_value = ref_type.MappingType
@@ -689,7 +688,7 @@ class LexReferenceOperations(BaseOperations):
             stack.reverse()
             while stack:
                 item = stack.pop()
-                ref_type = ILexRefType(cast_to_concrete(item))
+                ref_type = concrete(concrete(item))
                 for ref in ref_type.MembersOC:
                     if ref.Hvo not in seen_refs:
                         seen_refs.add(ref.Hvo)
@@ -699,7 +698,7 @@ class LexReferenceOperations(BaseOperations):
                 stack.extend(subs)
             return
 
-        obj = self.__ResolveSenseOrEntry(sense_or_entry)
+        obj = self._Resolve(sense_or_entry, ("LexSense", "LexEntry"))
         class_name = getattr(obj, "ClassName", None)
         if class_name == "LexSense":
             for ref in obj.LexSenseReferences:
@@ -779,12 +778,12 @@ class LexReferenceOperations(BaseOperations):
             if not ref_type:
                 raise FP_ParameterError(f"Reference type '{ref_type_or_name}' not found")
         else:
-            ref_type = self.__ResolveRefType(ref_type_or_name)
+            ref_type = self._Resolve(ref_type_or_name, "LexRefType")
 
         # Resolve all targets
         resolved_targets = []
         for target in targets:
-            obj = self.__ResolveSenseOrEntry(target)
+            obj = self._Resolve(target, ("LexSense", "LexEntry"))
             resolved_targets.append(obj)
 
         # Verify all targets are the same type
@@ -843,7 +842,7 @@ class LexReferenceOperations(BaseOperations):
 
         self._ValidateParam(lex_ref_or_hvo, "lex_ref_or_hvo")
 
-        lex_ref = self.__ResolveLexRef(lex_ref_or_hvo)
+        lex_ref = self._Resolve(lex_ref_or_hvo, "LexReference")
 
         # Cast owner to its concrete ILexRefType so MembersOC is reachable.
         # Raw lex_ref.Owner is typed as ICmObject and
@@ -908,7 +907,7 @@ class LexReferenceOperations(BaseOperations):
         """
         self._ValidateParam(lex_ref_or_hvo, "lex_ref_or_hvo")
 
-        lex_ref = self.__ResolveLexRef(lex_ref_or_hvo)
+        lex_ref = self._Resolve(lex_ref_or_hvo, "LexReference")
 
         # TargetsRS is declared over ICmObject and holds senses or
         # entries; uncast elements expose neither interface's properties
@@ -964,8 +963,8 @@ class LexReferenceOperations(BaseOperations):
         self._ValidateParam(lex_ref_or_hvo, "lex_ref_or_hvo")
         self._ValidateParam(sense_or_entry, "sense_or_entry")
 
-        lex_ref = self.__ResolveLexRef(lex_ref_or_hvo)
-        target = self.__ResolveSenseOrEntry(sense_or_entry)
+        lex_ref = self._Resolve(lex_ref_or_hvo, "LexReference")
+        target = self._Resolve(sense_or_entry, ("LexSense", "LexEntry"))
 
         # Verify target type matches existing targets
         if lex_ref.TargetsRS.Count > 0:
@@ -1022,8 +1021,8 @@ class LexReferenceOperations(BaseOperations):
         self._ValidateParam(lex_ref_or_hvo, "lex_ref_or_hvo")
         self._ValidateParam(sense_or_entry, "sense_or_entry")
 
-        lex_ref = self.__ResolveLexRef(lex_ref_or_hvo)
-        target = self.__ResolveSenseOrEntry(sense_or_entry)
+        lex_ref = self._Resolve(lex_ref_or_hvo, "LexReference")
+        target = self._Resolve(sense_or_entry, ("LexSense", "LexEntry"))
 
         # Verify we won't drop below 2 targets
         if lex_ref.TargetsRS.Count <= 2:
@@ -1079,13 +1078,13 @@ class LexReferenceOperations(BaseOperations):
         """
         self._ValidateParam(lex_ref_or_hvo, "lex_ref_or_hvo")
 
-        lex_ref = self.__ResolveLexRef(lex_ref_or_hvo)
+        lex_ref = self._Resolve(lex_ref_or_hvo, "LexReference")
 
         # Cast to declared return type ILexRefType. Raw lex_ref.Owner is typed
         # as ICmObject in LCM; pythonnet only surfaces ILexRefType properties
         # (e.g. MembersOC, MappingType) after the explicit interface cast.
         # The owner of a LexReference is always a LexRefType.
-        return ILexRefType(lex_ref.Owner)
+        return concrete(lex_ref.Owner)
 
     @wrap_enumerable
     @OperationsMethod
@@ -1132,7 +1131,7 @@ class LexReferenceOperations(BaseOperations):
             if not ref_type:
                 raise FP_ParameterError(f"Reference type '{ref_type_or_name}' not found")
         else:
-            ref_type = self.__ResolveRefType(ref_type_or_name)
+            ref_type = self._Resolve(ref_type_or_name, "LexRefType")
 
         # Yield all members of this type
         for ref in ref_type.MembersOC:
@@ -1194,8 +1193,8 @@ class LexReferenceOperations(BaseOperations):
         self._ValidateParam(entry, "entry")
         self._ValidateParam(complex_entry, "complex_entry")
 
-        component = self.__ResolveEntry(entry)
-        complex_form = self.__ResolveEntry(complex_entry)
+        component = self._Resolve(entry, "LexEntry")
+        complex_form = self._Resolve(complex_entry, "LexEntry")
 
         # Find "Complex Forms" reference type (read-only lookup)
         complex_type = self.FindType("Complex Forms")
@@ -1251,7 +1250,7 @@ class LexReferenceOperations(BaseOperations):
         """
         self._ValidateParam(entry, "entry")
 
-        component = self.__ResolveEntry(entry)
+        component = self._Resolve(entry, "LexEntry")
 
         complex_forms = []
 
@@ -1319,7 +1318,7 @@ class LexReferenceOperations(BaseOperations):
         """
         self._ValidateParam(complex_entry, "complex_entry")
 
-        complex_form = self.__ResolveEntry(complex_entry)
+        complex_form = self._Resolve(complex_entry, "LexEntry")
 
         components = []
 
@@ -1399,7 +1398,7 @@ class LexReferenceOperations(BaseOperations):
         # NOTE: ReferenceTypeRA does NOT exist on ILexReference (confirmed by
         # live reflection 2026-09-22, live-T0-lexref-raw.json); owner navigation
         # is the correct and only path to the relation-type identity.
-        props["owner_guid"] = str(ILexRefType(item.Owner).Guid)
+        props["owner_guid"] = str(concrete(item.Owner).Guid)
 
         # targets_rs -- ordered GUID list from TargetsRS.
         # Elements observed as LexSense in Ejagham Full; Guid is on ICmObject.
@@ -1463,7 +1462,7 @@ class LexReferenceOperations(BaseOperations):
             # owner_guid: verify match; warn on mismatch (re-parent = delete+create).
             if owner_guid_val is not None:
                 try:
-                    current_owner_guid = str(ILexRefType(item.Owner).Guid)
+                    current_owner_guid = str(self._Resolve(item.Owner, "LexRefType").Guid)
                 except Exception:
                     current_owner_guid = None
                 if current_owner_guid != owner_guid_val:
@@ -1590,93 +1589,6 @@ class LexReferenceOperations(BaseOperations):
         return is_different, differences
 
     # --- Private Helper Methods ---
-
-    def __ResolveRefType(self, ref_type_or_hvo):
-        """
-        Resolve HVO or object to ILexRefType.
-
-        Args:
-            ref_type_or_hvo: Either an ILexRefType object or an HVO (int)
-
-        Returns:
-            ILexRefType: The resolved reference type object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a reference type
-        """
-        if isinstance(ref_type_or_hvo, int):
-            obj = cast_to_concrete(self.project.Object(ref_type_or_hvo))
-            if not isinstance(obj, ILexRefType):
-                raise FP_ParameterError("HVO does not refer to a LexRefType")
-            return obj
-        require_lcm_object(ref_type_or_hvo, "ILexRefType")
-        return cast_to_concrete(ref_type_or_hvo)
-
-    def __ResolveLexRef(self, lex_ref_or_hvo):
-        """
-        Resolve HVO or object to ILexReference.
-
-        Args:
-            lex_ref_or_hvo: Either an ILexReference object or an HVO (int)
-
-        Returns:
-            ILexReference: The resolved reference object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a lexical reference
-        """
-        if isinstance(lex_ref_or_hvo, int):
-            obj = cast_to_concrete(self.project.Object(lex_ref_or_hvo))
-            if not isinstance(obj, ILexReference):
-                raise FP_ParameterError("HVO does not refer to a LexReference")
-            return obj
-        require_lcm_object(lex_ref_or_hvo, "ILexReference")
-        return cast_to_concrete(lex_ref_or_hvo)
-
-    def __ResolveSenseOrEntry(self, sense_or_entry):
-        """
-        Resolve HVO or object to ILexSense or ILexEntry.
-
-        Args:
-            sense_or_entry: Either an ILexSense/ILexEntry object or an HVO (int)
-
-        Returns:
-            ILexSense or ILexEntry: The resolved object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to sense or entry
-        """
-        if isinstance(sense_or_entry, int):
-            obj = cast_to_concrete(self.project.Object(sense_or_entry))
-            class_name = getattr(obj, "ClassName", None)
-            if class_name not in ("LexSense", "LexEntry"):
-                raise FP_ParameterError(
-                    f"Object is {class_name}, not LexSense or LexEntry"
-                )
-            return obj
-        require_lcm_object(sense_or_entry, "ILexSense or ILexEntry")
-        return cast_to_concrete(sense_or_entry)
-
-    def __ResolveEntry(self, entry_or_hvo):
-        """
-        Resolve HVO or object to ILexEntry.
-
-        Args:
-            entry_or_hvo: Either an ILexEntry object or an HVO (int)
-
-        Returns:
-            ILexEntry: The resolved entry object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to an entry
-        """
-        if isinstance(entry_or_hvo, int):
-            obj = cast_to_concrete(self.project.Object(entry_or_hvo))
-            if getattr(obj, "ClassName", None) != "LexEntry":
-                raise FP_ParameterError("Object is not a LexEntry")
-            return obj
-        require_lcm_object(entry_or_hvo, "ILexEntry")
-        return cast_to_concrete(entry_or_hvo)
 
     def __WSHandleAnalysis(self, wsHandle):
         """

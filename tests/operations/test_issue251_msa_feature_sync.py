@@ -240,17 +240,6 @@ class TestMSASyncStatic:
             "attached struct), not be treated as absent."
         )
 
-    def test_get_msa_object_casts_on_hvo_and_guid_path(self):
-        """
-        C2: FLExProject.Object(hvo_or_guid) returns a bare ICmObject;
-        __GetMsaObject must cast to the concrete MSA interface before
-        returning, for both the HVO (int) and GUID (str) entry paths.
-        """
-        src = _body_only(_private_method_source("_MSAOperations__GetMsaObject"))
-        assert "self.project.Object(msa_or_hvo)" in src
-        assert "IMoStemMsa" in src and "IMoInflAffMsa" in src
-        assert "IMoDerivAffMsa" in src and "IMoUnclassifiedAffixMsa" in src
-
     # T6b item 4: the zero-hasattr rule above (test_zero_hasattr_gates_on_
     # feature_struct_props) is correct for GetSyncableProperties/
     # ApplySyncableProperties/__CaptureFeatureStrucProp/
@@ -270,35 +259,6 @@ class TestMSASyncStatic:
     # regardless of concrete ClassName -- is permitted if it appears at
     # all. Zero hasattr() calls is now the expected, passing shape.
     _ALLOWED_HASATTR_ATTRS = frozenset({"_obj", "ClassName", "Hvo"})
-
-    def test_get_msa_object_hasattr_calls_are_allowlisted(self):
-        """
-        D5 / T6b item 4, updated for issue #449: __GetMsaObject no longer
-        does its own hasattr()-based wrapper unwrap -- cycle 1 of #449
-        routed it through `self._UnwrapLcm(msa_or_hvo)` instead (an
-        isinstance-based unwrap in BaseOperations, not a hasattr probe).
-        So this test now asserts two things: (1) any hasattr() call that
-        *does* still appear inside __GetMsaObject must target only
-        "_obj" / "ClassName" / "Hvo" -- never a subtype-declared member
-        (zero such calls is fine and is the current, expected shape); and
-        (2) __GetMsaObject actually routes its wrapper-unwrap through
-        `self._UnwrapLcm(...)`, so a future edit can't silently reintroduce
-        an ad-hoc hasattr("_obj") probe without this test failing.
-        """
-        src = _private_method_source("_MSAOperations__GetMsaObject")
-        names = _hasattr_second_args(src)
-        for attr in names:
-            assert attr in self._ALLOWED_HASATTR_ATTRS, (
-                f"__GetMsaObject calls hasattr(x, {attr!r}) -- only "
-                f"{sorted(self._ALLOWED_HASATTR_ATTRS)} are permitted. "
-                f"A subtype-declared LCM member must be discriminated "
-                f"via .ClassName + explicit cast, never hasattr (D5)."
-            )
-        assert "self._UnwrapLcm(" in src, (
-            "__GetMsaObject must route its wrapper-unwrap through "
-            "BaseOperations._UnwrapLcm (issue #449), not a hasattr() "
-            "probe on '_obj' or any other ad-hoc shape check."
-        )
 
     def test_resolve_feature_struc_owner_hasattr_calls_are_allowlisted(self):
         """
@@ -449,7 +409,7 @@ def msa_ops(monkeypatch):
     from flexicon.code.Lexicon.MSAOperations import MSAOperations
 
     monkeypatch.setattr(
-        MSAOperations, "_MSAOperations__GetMsaObject", lambda self, x: x
+        MSAOperations, "_Resolve", lambda self, x, *_a, **_k: x
     )
     return MSAOperations(_FakeProject())
 
@@ -1061,13 +1021,13 @@ class TestMSASyncLiveGetMsaObjectCast:
         # on no longer holds.
         assert not hasattr(sandbox.Object(hvo), "MsFeaturesOA")
 
-        result_hvo = sandbox.MSA._MSAOperations__GetMsaObject(hvo)
+        result_hvo = sandbox.MSA._Resolve(hvo, "MoMorphSynAnalysis")
         assert result_hvo.ClassName == "MoStemMsa"
         # Direct read of a subtype-only member -- AttributeError here
         # (not merely a wrong value) is the cast-removed failure mode.
         assert result_hvo.MsFeaturesOA is None
 
-        result_guid = sandbox.MSA._MSAOperations__GetMsaObject(guid_str)
+        result_guid = sandbox.MSA._Resolve(guid_str, "MoMorphSynAnalysis")
         assert result_guid.ClassName == "MoStemMsa"
         assert result_guid.MsFeaturesOA is None
 
@@ -1082,11 +1042,11 @@ class TestMSASyncLiveGetMsaObjectCast:
 
         assert not hasattr(sandbox.Object(hvo), "InflFeatsOA")
 
-        result_hvo = sandbox.MSA._MSAOperations__GetMsaObject(hvo)
+        result_hvo = sandbox.MSA._Resolve(hvo, "MoMorphSynAnalysis")
         assert result_hvo.ClassName == "MoInflAffMsa"
         assert result_hvo.InflFeatsOA is None
 
-        result_guid = sandbox.MSA._MSAOperations__GetMsaObject(guid_str)
+        result_guid = sandbox.MSA._Resolve(guid_str, "MoMorphSynAnalysis")
         assert result_guid.ClassName == "MoInflAffMsa"
         assert result_guid.InflFeatsOA is None
 

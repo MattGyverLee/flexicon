@@ -5,7 +5,6 @@
 # ----------------------------------------------------------------------------
 
 import pathlib
-import re
 
 import pytest
 
@@ -29,19 +28,6 @@ def _get_syncable_properties_body(source: str) -> str:
                 break
             body.append(line)
     return "\n".join(body)
-
-
-class TestAnthropologyGetSyncablePropertiesResolve:
-    def test_get_syncable_properties_uses_get_item_object(self):
-        source = ANTHRO_OPS.read_text(encoding="utf-8")
-        body = _get_syncable_properties_body(source)
-        assert "__GetItemObject" in body
-        assert "__ResolveObject" not in body
-
-    def test_class_defines_get_item_object_helper(self):
-        source = ANTHRO_OPS.read_text(encoding="utf-8")
-        assert re.search(r"def __GetItemObject\s*\(", source)
-        assert not re.search(r"def __ResolveObject\s*\(", source)
 
 
 class TestAnthropologyGetSyncablePropertiesIssue359:

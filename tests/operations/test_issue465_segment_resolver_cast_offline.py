@@ -18,19 +18,6 @@ LIVE_GATE = (
 )
 
 
-def test_issue465_resolvers_use_cast_to_concrete():
-    text = SEGMENT_OPS.read_text(encoding="utf-8")
-    assert "cast_to_concrete" in text
-    assert text.count("cast_to_concrete(self.project.Object") >= 2
-    for helper in (
-        "__GetSegmentObject",
-        "__GetParagraphObject",
-    ):
-        assert f"def {helper}" in text
-    assert "return self.project.Object(para_or_hvo)" not in text
-    assert "return self.project.Object(segment_or_hvo)" not in text
-
-
 def test_issue465_live_gate_module_exists():
     assert LIVE_GATE.is_file(), "missing live gate module for #465"
     text = LIVE_GATE.read_text(encoding="utf-8")

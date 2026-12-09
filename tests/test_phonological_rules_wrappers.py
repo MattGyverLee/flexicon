@@ -369,7 +369,7 @@ class TestPhonologicalRuleDeprecation:
         from flexicon.code.Grammar.phonological_rule import PhonologicalRule
 
         with patch(
-            "flexicon.code.Shared.wrapper_base.cast_to_concrete",
+            "flexicon.code.Shared.wrapper_base.concrete",
             return_value=mock_lcm_rule,
         ):
             return PhonologicalRule(mock_lcm_rule)
@@ -423,7 +423,7 @@ class TestPhonologicalRuleMetathesisParts:
             return concrete if getattr(obj, "ClassName", None) == "PhMetathesisRule" else obj
 
         with patch(
-            "flexicon.code.Shared.wrapper_base.cast_to_concrete",
+            "flexicon.code.Shared.wrapper_base.concrete",
             side_effect=_fake_cast,
         ):
             return PhonologicalRule(base), concrete
@@ -472,17 +472,11 @@ class TestPhonologicalContext:
     """Offline tests for PhonologicalContext segment/natural_class links."""
 
     @pytest.fixture
-    def sil_module(self):
-        """Provide a fake SIL.LCModel module with phonology interfaces."""
-        import sys
-        import types
+    def sil_module(self, monkeypatch):
+        """Fake LCM interfaces: every cast returns its object."""
+        from tests.operations import fake_interfaces
 
-        mod = types.ModuleType("SIL.LCModel")
-        mod.IPhPhoneme = lambda obj: obj
-        mod.IPhNaturalClass = lambda obj: obj
-        sys.modules["SIL.LCModel"] = mod
-        yield mod
-        del sys.modules["SIL.LCModel"]
+        return fake_interfaces(monkeypatch)
 
     def _make_context_wrapper(self, class_name, fsra=None):
         """Build a PhonologicalContext with cast_to_concrete patched."""
@@ -499,14 +493,14 @@ class TestPhonologicalContext:
         base.ClassName = class_name
 
         with patch(
-            "flexicon.code.Shared.wrapper_base.cast_to_concrete",
+            "flexicon.code.Shared.wrapper_base.concrete",
             return_value=concrete,
         ):
             return PhonologicalContext(base), concrete
 
     def test_segment_returns_phoneme_via_feature_structure_ra(self, sil_module):
         """PhSimpleContextSeg.segment casts FeatureStructureRA to IPhPhoneme."""
-        fsra = Mock()
+        fsra = Mock(ClassName="PhPhoneme")
         wrapped, concrete = self._make_context_wrapper("PhSimpleContextSeg", fsra=fsra)
 
         result = wrapped.segment
@@ -526,7 +520,7 @@ class TestPhonologicalContext:
 
     def test_natural_class_returns_natural_class_via_feature_structure_ra(self, sil_module):
         """PhSimpleContextNC.natural_class casts FeatureStructureRA to IPhNaturalClass."""
-        fsra = Mock()
+        fsra = Mock(ClassName="PhNaturalClass")
         wrapped, concrete = self._make_context_wrapper("PhSimpleContextNC", fsra=fsra)
 
         result = wrapped.natural_class

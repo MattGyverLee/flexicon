@@ -82,7 +82,7 @@ def ops_and_pos():
 def _identity_cast_to_concrete():
     """Keep object resolution hermetic: real pythonnet casts cannot run
     on fakes, and the discrimination logic under test sits after them."""
-    with patch(_MODULE + ".cast_to_concrete", side_effect=lambda o: o):
+    with patch(_MODULE + ".concrete", side_effect=lambda o: o):
         yield
 
 

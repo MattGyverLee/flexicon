@@ -14,14 +14,13 @@
 import logging
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IConstChartClauseMarker,
+    IConstChartClauseMarker,  # kept for liblcm contract scan
     IConstChartClauseMarkerFactory,
-    IConstChartRow,
+    IConstChartRow,  # kept for liblcm contract scan
     IConstChartWordGroup,
 )
 
@@ -117,7 +116,7 @@ class ConstChartClauseMarkerOperations(BaseOperations):
         self._ValidateParam(row_or_hvo, "row_or_hvo")
         self._ValidateParam(word_group, "word_group")
 
-        row = self.__ResolveRow(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
 
         # Validate word group
         if not isinstance(word_group, IConstChartWordGroup):
@@ -178,7 +177,7 @@ class ConstChartClauseMarkerOperations(BaseOperations):
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
 
         # Resolve to marker object
-        marker = self.__ResolveObject(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "ConstChartClauseMarker")
 
         with self._TransactionCM("Delete clause marker"):
             # Delete the marker (LCM handles removal from repository)
@@ -216,7 +215,7 @@ class ConstChartClauseMarkerOperations(BaseOperations):
         """
         self._ValidateParam(row_or_hvo, "row_or_hvo")
 
-        row = self.__ResolveRow(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
 
         markers = self.__ClauseMarkersInRow(row)
         if index < 0 or index >= len(markers):
@@ -255,7 +254,7 @@ class ConstChartClauseMarkerOperations(BaseOperations):
         """
         self._ValidateParam(row_or_hvo, "row_or_hvo")
 
-        row = self.__ResolveRow(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
 
         return self.__ClauseMarkersInRow(row)
 
@@ -294,7 +293,7 @@ class ConstChartClauseMarkerOperations(BaseOperations):
         """
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
 
-        marker = self.__ResolveObject(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "ConstChartClauseMarker")
 
         return self.__WordGroupForClauseMarker(marker)
 
@@ -332,13 +331,13 @@ class ConstChartClauseMarkerOperations(BaseOperations):
         """
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
 
-        marker = self.__ResolveObject(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "ConstChartClauseMarker")
 
         if hasattr(marker, "DependentClausesRS"):
             rows = []
             for dep in marker.DependentClausesRS:
                 try:
-                    rows.append(IConstChartRow(dep))
+                    rows.append(self._Resolve(dep, "ConstChartRow"))
                 except Exception:
                     rows.append(dep)
             return rows
@@ -393,9 +392,9 @@ class ConstChartClauseMarkerOperations(BaseOperations):
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
         self._ValidateParam(row_or_hvo, "row_or_hvo")
 
-        row = self.__ResolveDependentRow(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
 
-        marker = self.__ResolveObject(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "ConstChartClauseMarker")
 
         # Add to dependent clauses collection. The capability check and the
         # membership test stay OUTSIDE the transaction so an already-dependent
@@ -451,9 +450,9 @@ class ConstChartClauseMarkerOperations(BaseOperations):
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
         self._ValidateParam(row_or_hvo, "row_or_hvo")
 
-        row = self.__ResolveDependentRow(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
 
-        marker = self.__ResolveObject(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "ConstChartClauseMarker")
 
         if not hasattr(marker, "DependentClausesRS"):
             raise FP_ParameterError(
@@ -493,7 +492,7 @@ class ConstChartClauseMarkerOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
 
-        marker = self.__ResolveObject(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "ConstChartClauseMarker")
 
         if not hasattr(marker, "DependentClausesRS"):
             raise FP_ParameterError(
@@ -548,63 +547,10 @@ class ConstChartClauseMarkerOperations(BaseOperations):
             elif cell_column != column:
                 continue
             try:
-                return IConstChartWordGroup(cell)
+                return self._Resolve(cell, "ConstChartWordGroup")
             except Exception:
                 return cell
         return None
-
-    def __ResolveObject(self, marker_or_hvo):
-        """
-        Resolve HVO or object to IConstChartClauseMarker.
-
-        Args:
-            marker_or_hvo: Either an IConstChartClauseMarker object or an HVO (int)
-
-        Returns:
-            IConstChartClauseMarker: The resolved marker object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a clause marker
-        """
-        if isinstance(marker_or_hvo, int):
-            obj = self.project.Object(marker_or_hvo)
-            if getattr(obj, "ClassName", None) == "ConstChartClauseMarker":
-                try:
-                    return IConstChartClauseMarker(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IConstChartClauseMarker):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a clause marker")
-        if getattr(marker_or_hvo, "ClassName", None) == "ConstChartClauseMarker":
-            try:
-                return IConstChartClauseMarker(marker_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(marker_or_hvo, "IConstChartClauseMarker")
-        return marker_or_hvo
-
-    def __ResolveDependentRow(self, row_or_hvo):
-        """
-        Resolve an element for DependentClausesRS to IConstChartRow (#832).
-
-        Raises:
-            FP_ParameterError: If the argument is not a ConstChartRow (for
-                example a clause marker passed the pre-#832 way).
-        """
-        obj = row_or_hvo
-        if isinstance(row_or_hvo, int):
-            obj = self.project.Object(row_or_hvo)
-        if getattr(obj, "ClassName", None) != "ConstChartRow":
-            raise FP_ParameterError(
-                "row_or_hvo must be an IConstChartRow object or the HVO of one "
-                "(DependentClausesRS holds chart rows, not clause markers); "
-                f"got {getattr(obj, 'ClassName', type(obj).__name__)!r}"
-            )
-        try:
-            return IConstChartRow(obj)
-        except Exception:
-            return obj
 
     def __WarnIfNormalRow(self, row):
         """Warn (never block) when a dependent-clause row is ClauseTypes.Normal."""
@@ -620,37 +566,6 @@ class ConstChartClauseMarkerOperations(BaseOperations):
                 "row fields through raw LCM (IConstChartRow.ClauseType).",
                 getattr(row, "Hvo", "?"),
             )
-
-    def __ResolveRow(self, row_or_hvo):
-        """
-        Resolve HVO or object to IConstChartRow.
-
-        Args:
-            row_or_hvo: Either an IConstChartRow object or an HVO (int)
-
-        Returns:
-            IConstChartRow: The resolved row object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a chart row
-        """
-        if isinstance(row_or_hvo, int):
-            obj = self.project.Object(row_or_hvo)
-            if getattr(obj, "ClassName", None) == "ConstChartRow":
-                try:
-                    return IConstChartRow(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IConstChartRow):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a chart row")
-        if getattr(row_or_hvo, "ClassName", None) == "ConstChartRow":
-            try:
-                return IConstChartRow(row_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(row_or_hvo, "IConstChartRow")
-        return row_or_hvo
 
     # --- Reordering Support ---
 

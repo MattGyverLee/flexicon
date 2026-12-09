@@ -92,7 +92,7 @@ def test_phoneme_getname_reads_the_name_multistring():
 
     self_obj = Mock()
     self_obj._ValidateParam = Mock()
-    self_obj._PhonemeOperations__GetPhonemeObject = Mock(return_value=phoneme)
+    self_obj._Resolve = Mock(return_value=phoneme)
     self_obj._PhonemeOperations__WSHandle = Mock(return_value=1)
 
     assert method(self_obj, phoneme) == "/p/"
@@ -121,7 +121,7 @@ def test_lexsense_getmsa_returns_morphosyntaxanalysisra():
 
     self_obj = Mock()
     self_obj._ValidateParam = Mock()
-    self_obj._LexSenseOperations__GetSenseObject = Mock(return_value=sense)
+    self_obj._Resolve = Mock(return_value=sense)
 
     assert method(self_obj, sense) is msa
     self_obj._ValidateParam.assert_called_once_with(sense, "sense_or_hvo")
@@ -140,6 +140,6 @@ def test_lexsense_getmsa_returns_none_when_missing():
 
     self_obj = Mock()
     self_obj._ValidateParam = Mock()
-    self_obj._LexSenseOperations__GetSenseObject = Mock(return_value=sense)
+    self_obj._Resolve = Mock(return_value=sense)
 
     assert method(self_obj, sense) is None

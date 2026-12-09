@@ -180,7 +180,7 @@ class TestItemBaseReads:
     def _ops(self, items=()):
         return _make(
             pub_mod.PublicationOperations,
-            _PossibilityItemOperations__ResolveObject=lambda o: o,
+            _Resolve=lambda o, *_a, **_k: o,
             GetAll=lambda *a, **k: list(items),
         )
 
@@ -229,7 +229,7 @@ class TestItemBaseReads:
     def test_translation_type_abbreviation_without_ws(self):
         ops = _make(
             tt_mod.TranslationTypeOperations,
-            _PossibilityItemOperations__ResolveObject=lambda o: o,
+            _Resolve=lambda o, *_a, **_k: o,
         )
         item = _catalog()
         assert ops.GetAbbreviation(item) == "Free"
@@ -254,8 +254,7 @@ class TestPossibilityListOperations:
             pl_mod.PossibilityListOperations,
             GetAllLists=lambda *a, **k: list(lists),
             GetItems=lambda *a, **k: list(items),
-            _PossibilityListOperations__ResolveList=lambda o: o,
-            _PossibilityListOperations__ResolveItem=lambda o: o,
+            _Resolve=lambda o, *_a, **_k: o,
         )
 
     def test_find_list_matches_non_default_alternative(self):
@@ -301,7 +300,7 @@ class TestAnthropologyOperations:
     def _ops(self, items=()):
         return _make(
             anthro_mod.AnthropologyOperations,
-            _AnthropologyOperations__GetItemObject=lambda o: o,
+            _Resolve=lambda o, *_a, **_k: o,
             GetAll=lambda *a, **k: list(items),
         )
 
@@ -326,7 +325,7 @@ class TestLocationOperations:
     def _ops(self, items=()):
         return _make(
             loc_mod.LocationOperations,
-            _LocationOperations__ResolveObject=lambda o: o,
+            _Resolve=lambda o, *_a, **_k: o,
             GetAll=lambda *a, **k: list(items),
         )
 
@@ -349,7 +348,7 @@ class TestPersonOperations:
     def _ops(self, items=()):
         return _make(
             person_mod.PersonOperations,
-            _PersonOperations__ResolveObject=lambda o: o,
+            _Resolve=lambda o, *_a, **_k: o,
             GetAll=lambda *a, **k: list(items),
         )
 

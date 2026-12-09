@@ -18,15 +18,6 @@ LIVE_GATE = (
 )
 
 
-def test_issue488_code_resolver_uses_cast_to_concrete():
-    text = PHONEME_OPS.read_text(encoding="utf-8")
-    assert "from ..lcm_casting import cast_to_concrete" in text
-    assert "def __GetCodeObject" in text
-    assert "return cast_to_concrete(self.project.Object(code_or_hvo))" in text
-    assert "return cast_to_concrete(code_or_hvo)" in text
-    assert "return self.project.Object(code_or_hvo)" not in text
-
-
 def test_issue488_live_gate_module_exists():
     assert LIVE_GATE.is_file(), "missing live gate module for #488"
     text = LIVE_GATE.read_text(encoding="utf-8")

@@ -437,15 +437,21 @@ class TestPart3NotebookRepositoryGroundTruth:
         print(object_src)
         assert "ServiceLocator.GetObject" in object_src
 
-        resolve_src = inspect.getsource(EnvironmentOperations)
-        assert "self.project.Object(env_or_hvo)" in resolve_src, (
-            "EnvironmentOperations __ResolveObject no longer routes "
+        # Operations resolvers (EnvironmentOperations included) now go
+        # through the shared BaseOperations._Resolve, whose repository is
+        # an adapter over project.Object (typed object resolution).
+        from flexicon.code.BaseOperations import _ProjectObjects
+
+        assert "_Resolve(" in inspect.getsource(EnvironmentOperations)
+        resolve_src = inspect.getsource(_ProjectObjects)
+        assert "self._project.Object(" in resolve_src, (
+            "BaseOperations._Resolve no longer routes HVO/GUID lookups "
             "through project.Object() -- re-derive the precedent"
         )
         print(
             "[3b] Precedent confirmed: "
-            "flexicon/code/Grammar/EnvironmentOperations.py __ResolveObject "
-            "calls self.project.Object(env_or_hvo), which is "
+            "BaseOperations._Resolve (used by EnvironmentOperations) "
+            "looks HVOs up through project.Object(), which is "
             "FLExProject.Object() -> self.project.ServiceLocator.GetObject(...) "
             "-- NOT the raw LcmCache.GetObject(hvo) that "
             "DataNotebookOperations.py:187 currently calls directly."

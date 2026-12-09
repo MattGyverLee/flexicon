@@ -12,14 +12,13 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IReversalIndex,
-    IReversalIndexEntry,
+    IReversalIndex,  # kept for liblcm contract scan
+    IReversalIndexEntry,  # kept for liblcm contract scan
     IReversalIndexEntryFactory,
     ILexSense,
 )
@@ -123,7 +122,7 @@ class ReversalIndexEntryOperations(BaseOperations):
         """
         self._ValidateParam(index_or_hvo, "index_or_hvo")
 
-        index = self.__GetIndexObject(index_or_hvo)
+        index = self._Resolve(index_or_hvo, "ReversalIndex")
 
         for entry in index.EntriesOC:
             yield entry
@@ -196,7 +195,7 @@ class ReversalIndexEntryOperations(BaseOperations):
         if not form or not form.strip():
             raise FP_ParameterError("Reversal entry form cannot be empty")
 
-        index = self.__GetIndexObject(index_or_hvo)
+        index = self._Resolve(index_or_hvo, "ReversalIndex")
 
         # Get writing system from index if not provided
         if wsHandle is None:
@@ -255,7 +254,7 @@ class ReversalIndexEntryOperations(BaseOperations):
 
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "ReversalIndexEntry")
 
         with self._TransactionCM("Delete reversal entry"):
             # Delete the entry (LCM handles removal from collections)
@@ -300,7 +299,7 @@ class ReversalIndexEntryOperations(BaseOperations):
         if not form or not form.strip():
             return None
 
-        index = self.__GetIndexObject(index_or_hvo)
+        index = self._Resolve(index_or_hvo, "ReversalIndex")
 
         # Get writing system from index if not provided
         if wsHandle is None:
@@ -347,7 +346,7 @@ class ReversalIndexEntryOperations(BaseOperations):
         self._ValidateParam(hvo, "hvo")
 
         try:
-            return self.__ResolveObject(hvo)
+            return self._Resolve(hvo, "ReversalIndexEntry")
         except Exception:
             return None
 
@@ -379,7 +378,7 @@ class ReversalIndexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "ReversalIndexEntry")
 
         # Use entry's index writing system if not provided
         if wsHandle is None:
@@ -420,7 +419,7 @@ class ReversalIndexEntryOperations(BaseOperations):
         if not text or not text.strip():
             raise FP_ParameterError("Reversal entry form cannot be empty")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "ReversalIndexEntry")
 
         # Use entry's index writing system if not provided
         if wsHandle is None:
@@ -466,7 +465,7 @@ class ReversalIndexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "ReversalIndexEntry")
 
         return list(entry.SensesRS)
 
@@ -502,7 +501,7 @@ class ReversalIndexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(sense, "sense")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "ReversalIndexEntry")
 
         # Add sense if not already linked. The membership test stays OUTSIDE
         # the transaction so an already-linked sense is a true no-op and does
@@ -546,7 +545,7 @@ class ReversalIndexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(sense, "sense")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "ReversalIndexEntry")
 
         # Remove sense if linked. The membership test stays OUTSIDE the
         # transaction so an unlinked sense is a true no-op and does not open
@@ -596,73 +595,11 @@ class ReversalIndexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "ReversalIndexEntry")
 
         return list(entry.SubentriesOS)
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, entry_or_hvo):
-        """
-        Resolve HVO or object to IReversalIndexEntry.
-
-        Args:
-            entry_or_hvo: Either an IReversalIndexEntry object or an HVO (int)
-
-        Returns:
-            IReversalIndexEntry: The resolved entry object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a reversal entry
-        """
-        if isinstance(entry_or_hvo, int):
-            obj = self.project.Object(entry_or_hvo)
-            if getattr(obj, "ClassName", None) == "ReversalIndexEntry":
-                try:
-                    return IReversalIndexEntry(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IReversalIndexEntry):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a reversal index entry")
-        if getattr(entry_or_hvo, "ClassName", None) == "ReversalIndexEntry":
-            try:
-                return IReversalIndexEntry(entry_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(entry_or_hvo, "IReversalIndexEntry")
-        return entry_or_hvo
-
-    def __GetIndexObject(self, index_or_hvo):
-        """
-        Resolve HVO or object to IReversalIndex.
-
-        Args:
-            index_or_hvo: Either an IReversalIndex object or an HVO (int)
-
-        Returns:
-            IReversalIndex: The resolved index object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a reversal index
-        """
-        if isinstance(index_or_hvo, int):
-            obj = self.project.Object(index_or_hvo)
-            if getattr(obj, "ClassName", None) == "ReversalIndex":
-                try:
-                    return IReversalIndex(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IReversalIndex):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a reversal index")
-        if getattr(index_or_hvo, "ClassName", None) == "ReversalIndex":
-            try:
-                return IReversalIndex(index_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(index_or_hvo, "IReversalIndex")
-        return index_or_hvo
 
     def __GetEntryWS(self, entry):
         """

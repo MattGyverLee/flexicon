@@ -18,14 +18,13 @@ import System
 logger = logging.getLogger(__name__)
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
     ILexSense,
     ILexSenseFactory,
-    ILexEntry,
+    ILexEntry,  # kept for liblcm contract scan
     ILexExampleSentenceFactory,
     ICmSemanticDomain,
     ICmPicture,
@@ -51,13 +50,14 @@ from ..FLExProject import (
 # two cannot silently diverge (issue #232 P1 followup). GetPartOfSpeechObject
 # uses it below to distinguish "no MSA" (normal, no log) from "unrecognized
 # MSA subtype" (logged, per issue #232).
-from ..lcm_casting import POS_BEARING_MSA_CLASSES, cast_to_concrete, get_pos_from_msa
+from ..lcm_casting import POS_BEARING_MSA_CLASSES, get_pos_from_msa
 
 # Import string utilities
 from ..Shared.string_utils import best_analysis_text, normalize_match_key, normalize_text
 
 # Import shared morph-type classification (issue #92, unified per #213/#214)
 from ..Shared.morph_type_utils import is_stem_morph_type
+from ..Shared.object_resolution import concrete, unwrap
 
 
 class LexSenseOperations(BaseOperations):
@@ -157,7 +157,7 @@ class LexSenseOperations(BaseOperations):
                         yield sense
             return
 
-        entry = self.__GetEntryObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         if not recursive:
             for sense in entry.SensesOS:
                 yield sense
@@ -227,7 +227,7 @@ class LexSenseOperations(BaseOperations):
 
         self._ValidateStringNotEmpty(gloss, "gloss")
 
-        owner, is_subsense = self.__GetSenseOwnerObject(entry_or_hvo)
+        owner, is_subsense = self.__SenseOwner(entry_or_hvo)
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         label = "Create subsense" if is_subsense else "Create sense"
@@ -282,7 +282,7 @@ class LexSenseOperations(BaseOperations):
 
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Cast owner to its concrete interface so SensesOS is reachable.
         # Both ILexEntry (top-level) and ILexSense (subsense parent) expose
@@ -367,15 +367,15 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source sense and parent
-        source = self.__GetSenseObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "LexSense")
         # SensesOS is declared on both ILexEntry (top-level) and ILexSense
         # (subsense). Disambiguate by ClassName so pythonnet can surface the
         # correct typed interface for collection access.
         raw_parent = source.Owner
         if raw_parent.ClassName == "LexEntry":
-            parent = ILexEntry(raw_parent)
+            parent = concrete(raw_parent)
         else:
-            parent = ILexSense(raw_parent)
+            parent = concrete(raw_parent)
 
         with self._TransactionCM("Duplicate sense"):
             # Create new sense using factory (auto-generates new GUID)
@@ -887,13 +887,13 @@ class LexSenseOperations(BaseOperations):
         if not sense_list:
             raise FP_ParameterError("Sense list cannot be empty")
 
-        entry = self.__GetEntryObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # Resolve HVOs to sense objects (validates each item exists).
         ordered_hvos = []
         seen_hvo = set()
         for sense_or_hvo in sense_list:
-            sense = self.__GetSenseObject(sense_or_hvo)
+            sense = self._Resolve(sense_or_hvo, "LexSense")
             hvo = sense.Hvo
             if hvo in seen_hvo:
                 raise FP_ParameterError("Duplicate sense in sense_list")
@@ -985,7 +985,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         gloss = ITsString(sense.Gloss.get_String(wsHandle)).Text
@@ -1032,7 +1032,7 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         # set_String handles building a tss for us
@@ -1074,7 +1074,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         # Definition is a MultiString
@@ -1118,7 +1118,7 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         # Definition is a MultiString - set_String handles building tss
@@ -1160,7 +1160,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         # Try definition first
@@ -1202,7 +1202,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return (
             sense.MorphoSyntaxAnalysisRA
             if sense.MorphoSyntaxAnalysisRA is not None
@@ -1240,7 +1240,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         msa = sense.MorphoSyntaxAnalysisRA
         if msa is None:
             return ""
@@ -1285,7 +1285,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         if sense.MorphoSyntaxAnalysisRA is None:
             return None
@@ -1332,7 +1332,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         msa = sense.MorphoSyntaxAnalysisRA
         if msa is None:
@@ -1487,7 +1487,7 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(pos, "pos")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Get POS object (handle both HVO and object)
         if isinstance(pos, int):
@@ -1512,7 +1512,7 @@ class LexSenseOperations(BaseOperations):
         _owner = sense.OwnerOfClass(LexEntryTags.kClassId)
         if _owner is None:
             raise FP_ParameterError("sense_or_hvo has no owning LexEntry")
-        entry = ILexEntry(_owner)
+        entry = concrete(_owner)
 
         # Decide which MSA family the entry's morph type calls for.
         # The bug from #33 was unconditional use of MoStemMsa even
@@ -1573,7 +1573,7 @@ class LexSenseOperations(BaseOperations):
                     # MoDerivAffMsa and fell through to recreate, breaking
                     # the docstring's "specific affix variant is preserved"
                     # contract. (issue #87)
-                    msa = cast_to_concrete(existing_msa)
+                    msa = concrete(existing_msa)
                     if existing_class == "MoDerivAffMsa":
                         msa.ToPartOfSpeechRA = pos_obj
                         return
@@ -1711,7 +1711,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return sense.MorphoSyntaxAnalysisRA
 
     @OperationsMethod
@@ -1752,8 +1752,8 @@ class LexSenseOperations(BaseOperations):
 
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
-        msa = self._UnwrapLcm(msa)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
+        msa = unwrap(msa)
 
         with self._TransactionCM("Set sense grammatical info"):
             sense.MorphoSyntaxAnalysisRA = msa
@@ -1795,7 +1795,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return list(sense.SemanticDomainsRC)
 
     @OperationsMethod
@@ -1835,8 +1835,8 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
-        domain = self.__GetSemanticDomainObject(domain_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
 
         target_hvo = domain.Hvo
         # Membership by HVO (issue #718). SemanticDomainsRC can yield bare
@@ -1880,8 +1880,8 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
-        domain = self.__GetSemanticDomainObject(domain_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
 
         # Membership by HVO (issue #718). SemanticDomainsRC can yield bare
         # interface views while callers pass cast handles from Object(hvo);
@@ -1930,7 +1930,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return list(sense.ExamplesOS)
 
     @OperationsMethod
@@ -1964,7 +1964,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return sense.ExamplesOS.Count
 
     @OperationsMethod
@@ -2009,7 +2009,7 @@ class LexSenseOperations(BaseOperations):
 
         self._ValidateStringNotEmpty(text, "text")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleVernacular(wsHandle)
 
         with self._TransactionCM("Add example"):
@@ -2059,7 +2059,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         if not recursive:
             return list(sense.SensesOS)
 
@@ -2166,7 +2166,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Cast owner to its concrete interface via _GetTypedOwner so typed
         # properties are reachable. Raw sense.Owner is ICmObject; ClassName
@@ -2218,7 +2218,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return sense.StatusRA
 
     @OperationsMethod
@@ -2257,7 +2257,7 @@ class LexSenseOperations(BaseOperations):
 
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         with self._TransactionCM("Set sense status"):
             sense.StatusRA = status
@@ -2297,7 +2297,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return sense.SenseTypeRA
 
     @OperationsMethod
@@ -2336,7 +2336,7 @@ class LexSenseOperations(BaseOperations):
 
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         with self._TransactionCM("Set sense type"):
             sense.SenseTypeRA = sense_type
@@ -2381,7 +2381,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Get all referring reversal entries
         reversal_entries = list(sense.ReferringReversalIndexEntries)
@@ -2431,7 +2431,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return len(list(sense.ReferringReversalIndexEntries))
 
     # --- Picture Operations ---
@@ -2470,7 +2470,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return list(sense.PicturesOS)
 
     @OperationsMethod
@@ -2504,7 +2504,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return sense.PicturesOS.Count
 
     @OperationsMethod
@@ -2566,7 +2566,7 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(image_path, "image_path")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Verify image file exists
         if not os.path.exists(image_path):
@@ -2643,7 +2643,7 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(picture, "picture")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Membership by HVO (issue #690). PicturesOS can yield bare interface
         # views while callers pass cast handles from Object(hvo); Python ``in``
@@ -2743,8 +2743,8 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(from_sense_or_hvo, "from_sense_or_hvo")
         self._ValidateParam(to_sense_or_hvo, "to_sense_or_hvo")
 
-        from_sense = self.__GetSenseObject(from_sense_or_hvo)
-        to_sense = self.__GetSenseObject(to_sense_or_hvo)
+        from_sense = self._Resolve(from_sense_or_hvo, "LexSense")
+        to_sense = self._Resolve(to_sense_or_hvo, "LexSense")
 
         # Can't move to same sense
         if from_sense == to_sense:
@@ -2998,7 +2998,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return sense.Guid
 
     @OperationsMethod
@@ -3034,7 +3034,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # OwnerOfClass walks the ownership chain directly to the nearest
         # ancestor with the given class ID, regardless of nesting depth.
@@ -3043,7 +3043,7 @@ class LexSenseOperations(BaseOperations):
         _owner = sense.OwnerOfClass(LexEntryTags.kClassId)
         if _owner is None:
             return None
-        return ILexEntry(_owner)
+        return concrete(_owner)
 
     @OperationsMethod
     def GetSenseNumber(self, sense_or_hvo):
@@ -3079,7 +3079,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # SenseNumber is not part of the interface ILexSense, but it
         # is a public member of LexSense, which we can access by reflection.
@@ -3119,7 +3119,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # SenseAnalysesCount is not part of the interface ILexSense, but it
         # is a public member of LexSense, which we can access by reflection.
@@ -3132,7 +3132,7 @@ class LexSenseOperations(BaseOperations):
     def GetBibliography(self, sense_or_hvo, wsHandle=None):
         """Get the bibliography of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         return self._NormalizeMultiString(ITsString(sense.Bibliography.get_String(wsHandle)).Text)
 
@@ -3142,7 +3142,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         mkstr = TsStringUtils.MakeString(text, wsHandle)
 
@@ -3153,7 +3153,7 @@ class LexSenseOperations(BaseOperations):
     def GetGeneralNote(self, sense_or_hvo, wsHandle=None):
         """Get the general note of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         return self._NormalizeMultiString(ITsString(sense.GeneralNote.get_String(wsHandle)).Text)
 
@@ -3163,7 +3163,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         mkstr = TsStringUtils.MakeString(text, wsHandle)
 
@@ -3174,7 +3174,7 @@ class LexSenseOperations(BaseOperations):
     def GetDiscourseNote(self, sense_or_hvo, wsHandle=None):
         """Get the discourse note of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         return self._NormalizeMultiString(ITsString(sense.DiscourseNote.get_String(wsHandle)).Text)
 
@@ -3184,7 +3184,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         mkstr = TsStringUtils.MakeString(text, wsHandle)
 
@@ -3195,7 +3195,7 @@ class LexSenseOperations(BaseOperations):
     def GetEncyclopedicInfo(self, sense_or_hvo, wsHandle=None):
         """Get the encyclopedic info of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         return self._NormalizeMultiString(ITsString(sense.EncyclopedicInfo.get_String(wsHandle)).Text)
 
@@ -3205,7 +3205,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         mkstr = TsStringUtils.MakeString(text, wsHandle)
 
@@ -3216,7 +3216,7 @@ class LexSenseOperations(BaseOperations):
     def GetGrammarNote(self, sense_or_hvo, wsHandle=None):
         """Get the grammar note of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         return self._NormalizeMultiString(ITsString(sense.GrammarNote.get_String(wsHandle)).Text)
 
@@ -3226,7 +3226,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         mkstr = TsStringUtils.MakeString(text, wsHandle)
 
@@ -3237,7 +3237,7 @@ class LexSenseOperations(BaseOperations):
     def GetPhonologyNote(self, sense_or_hvo, wsHandle=None):
         """Get the phonology note of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         return self._NormalizeMultiString(ITsString(sense.PhonologyNote.get_String(wsHandle)).Text)
 
@@ -3247,7 +3247,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         mkstr = TsStringUtils.MakeString(text, wsHandle)
 
@@ -3258,7 +3258,7 @@ class LexSenseOperations(BaseOperations):
     def GetSemanticsNote(self, sense_or_hvo, wsHandle=None):
         """Get the semantics note of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         return self._NormalizeMultiString(ITsString(sense.SemanticsNote.get_String(wsHandle)).Text)
 
@@ -3268,7 +3268,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         mkstr = TsStringUtils.MakeString(text, wsHandle)
 
@@ -3279,7 +3279,7 @@ class LexSenseOperations(BaseOperations):
     def GetSocioLinguisticsNote(self, sense_or_hvo, wsHandle=None):
         """Get the socio-linguistics note of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         return self._NormalizeMultiString(ITsString(sense.SocioLinguisticsNote.get_String(wsHandle)).Text)
 
@@ -3289,7 +3289,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         mkstr = TsStringUtils.MakeString(text, wsHandle)
 
@@ -3300,7 +3300,7 @@ class LexSenseOperations(BaseOperations):
     def GetAnthroNote(self, sense_or_hvo, wsHandle=None):
         """Get the anthropology note of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         return self._NormalizeMultiString(ITsString(sense.AnthroNote.get_String(wsHandle)).Text)
 
@@ -3310,7 +3310,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         mkstr = TsStringUtils.MakeString(text, wsHandle)
 
@@ -3321,7 +3321,7 @@ class LexSenseOperations(BaseOperations):
     def GetRestrictions(self, sense_or_hvo, wsHandle=None):
         """Get the restrictions of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         return self._NormalizeMultiString(ITsString(sense.Restrictions.get_String(wsHandle)).Text)
 
@@ -3331,7 +3331,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
         mkstr = TsStringUtils.MakeString(text, wsHandle)
 
@@ -3342,7 +3342,7 @@ class LexSenseOperations(BaseOperations):
     def GetSource(self, sense_or_hvo):
         """Get the source of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return self._ReadTsString(sense.Source)
 
     @OperationsMethod
@@ -3361,7 +3361,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         with self._TransactionCM("Set sense source"):
             sense.Source = self._MakeTsString(text, wsHandle)
 
@@ -3369,7 +3369,7 @@ class LexSenseOperations(BaseOperations):
     def GetScientificName(self, sense_or_hvo):
         """Get the scientific name of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return self._ReadTsString(sense.ScientificName)
 
     @OperationsMethod
@@ -3396,7 +3396,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         if wsHandle is None:
             wsHandle = self.project.project.DefaultVernWs
         with self._TransactionCM("Set sense scientific name"):
@@ -3406,7 +3406,7 @@ class LexSenseOperations(BaseOperations):
     def GetImportResidue(self, sense_or_hvo):
         """Get the import residue of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         return self._ReadTsString(sense.ImportResidue)
 
     @OperationsMethod
@@ -3425,7 +3425,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(text, "text")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         with self._TransactionCM("Set sense import residue"):
             sense.ImportResidue = self._MakeTsString(text, wsHandle)
 
@@ -3465,7 +3465,7 @@ class LexSenseOperations(BaseOperations):
     def GetUsageTypes(self, sense_or_hvo):
         """Get the usage types of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         result = []
         for item in sense.UsageTypesRC:
             name = best_analysis_text(item.Name) if item.Name else str(item.Guid)
@@ -3478,7 +3478,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(usage_type, "usage_type")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # If string, look it up
         if isinstance(usage_type, str):
@@ -3504,7 +3504,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(usage_type, "usage_type")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Membership by HVO (issue #720). UsageTypesRC can yield bare interface
         # views while callers pass cast handles from Object(hvo); Python ``in``
@@ -3520,7 +3520,7 @@ class LexSenseOperations(BaseOperations):
     def GetDomainTypes(self, sense_or_hvo):
         """Get the domain types of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         result = []
         for item in sense.DomainTypesRC:
             name = best_analysis_text(item.Name) if item.Name else str(item.Guid)
@@ -3533,7 +3533,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(domain_type, "domain_type")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # If string, look it up
         if isinstance(domain_type, str):
@@ -3556,7 +3556,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(domain_type, "domain_type")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Membership by HVO (issue #722). DomainTypesRC can yield bare interface
         # views while callers pass cast handles from Object(hvo); Python ``in``
@@ -3572,7 +3572,7 @@ class LexSenseOperations(BaseOperations):
     def GetAnthroCodes(self, sense_or_hvo):
         """Get the anthropology codes of a sense."""
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         result = []
         for item in sense.AnthroCodesRC:
             name = best_analysis_text(item.Name) if item.Name else str(item.Guid)
@@ -3585,7 +3585,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(anthro_code, "anthro_code")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # If string, look it up
         if isinstance(anthro_code, str):
@@ -3607,7 +3607,7 @@ class LexSenseOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(anthro_code, "anthro_code")
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         # Membership by HVO (issue #724). AnthroCodesRC can yield bare interface
         # views whose Python identity differs from the caller's object.
         target_hvo = anthro_code.Hvo
@@ -3640,7 +3640,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         result = []
         for pub in sense.DoNotPublishInRC:
@@ -3669,7 +3669,7 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(publication, "publication")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         publication = self.__ResolvePublication(publication)
 
         target_hvo = publication.Hvo
@@ -3701,7 +3701,7 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         self._ValidateParam(publication, "publication")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
         publication = self.__ResolvePublication(publication)
 
         # Membership by HVO (issue #726). DoNotPublishInRC can yield bare interface
@@ -3720,7 +3720,7 @@ class LexSenseOperations(BaseOperations):
             if pub_obj is None:
                 raise FP_ParameterError(f"Publication '{publication}' not found")
             return pub_obj
-        return self._UnwrapLcmObject(publication)
+        return unwrap(publication)
 
     # --- Private Helper Methods ---
 
@@ -3758,7 +3758,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Use the LCM property directly
         try:
@@ -3800,7 +3800,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Get all complex form back refs
         all_complex_forms = self.GetVisibleComplexFormBackRefs(sense)
@@ -3812,11 +3812,8 @@ class LexSenseOperations(BaseOperations):
         _raw_owner = sense.OwnerOfClass(LexEntryTags.kClassId)
         if _raw_owner is None:
             return result
-        try:
-            owner_entry = ILexEntry(_raw_owner)
-        except TypeError:
-            # _raw_owner is already the concrete entry (e.g. in tests with mocks)
-            owner_entry = _raw_owner
+        # Only the owner's Hvo is read below, which the base view exposes.
+        owner_entry = _raw_owner
 
         for lex_ref in all_complex_forms:
             try:
@@ -3865,7 +3862,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Use the LCM property directly
         try:
@@ -3912,7 +3909,7 @@ class LexSenseOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
 
-        sense = self.__GetSenseObject(sense_or_hvo)
+        sense = self._Resolve(sense_or_hvo, "LexSense")
 
         # Use the LCM property directly
         try:
@@ -4064,8 +4061,8 @@ class LexSenseOperations(BaseOperations):
         self._ValidateParam(survivor_or_hvo, "survivor_or_hvo")
         self._ValidateParam(victim_or_hvo, "victim_or_hvo")
 
-        survivor = self.__GetSenseObject(survivor_or_hvo)
-        victim = self.__GetSenseObject(victim_or_hvo)
+        survivor = self._Resolve(survivor_or_hvo, "LexSense")
+        victim = self._Resolve(victim_or_hvo, "LexSense")
 
         # Validate merge compatibility (same class, same concrete type if applicable)
         from ..lcm_casting import validate_merge_compatibility
@@ -4233,75 +4230,28 @@ class LexSenseOperations(BaseOperations):
 
     # --- Private Helper Methods ---
 
-    def __GetEntryObject(self, entry_or_hvo):
-        """
-        Resolve HVO or object to ILexEntry.
-
-        Args:
-            entry_or_hvo: Either an ILexEntry object or an HVO (int).
-
-        Returns:
-            ILexEntry: The resolved entry object.
-        """
-        if isinstance(entry_or_hvo, int):
-            return cast_to_concrete(self.project.Object(entry_or_hvo))
-        require_lcm_object(entry_or_hvo, "ILexEntry")
-        return cast_to_concrete(entry_or_hvo)
-
-    def __GetSenseObject(self, sense_or_hvo):
-        """
-        Resolve HVO or object to ILexSense.
-
-        Args:
-            sense_or_hvo: Either an ILexSense object or an HVO (int).
-
-        Returns:
-            ILexSense: The resolved sense object.
-        """
-        if isinstance(sense_or_hvo, int):
-            return cast_to_concrete(self.project.Object(sense_or_hvo))
-        require_lcm_object(sense_or_hvo, "ILexSense")
-        return cast_to_concrete(sense_or_hvo)
-
-    def __GetSenseOwnerObject(self, parent_or_hvo):
+    def __SenseOwner(self, parent_or_hvo):
         """
         Resolve the owner of a new sense: an ILexEntry (top-level sense)
         or an ILexSense (subsense), from an object or HVO.
 
         Discrimination is by ClassName: "LexSense" takes the subsense
-        path, "LexEntry" the entry path. A parent with no usable
-        ClassName (a non-LCM stand-in, or an HVO resolving outside the
-        LCM) takes the entry path, preserving Create's historical
-        behaviour; an HVO resolving to a provably different LCM class
-        raises.
+        path, "LexEntry" the entry path.
 
         Args:
-            parent_or_hvo: An ILexEntry or ILexSense object, or an HVO.
+            parent_or_hvo: An ILexEntry or ILexSense object, wrapper, HVO
+                or GUID.
 
         Returns:
             tuple: (owner, is_subsense) with the owner cast for SensesOS
             access and is_subsense True for a sense parent.
 
         Raises:
-            FP_ParameterError: If an HVO parent is provably neither an
-                entry nor a sense.
+            FP_ParameterError: If the parent is neither an entry nor a
+                sense.
         """
-        if isinstance(parent_or_hvo, int):
-            class_name = getattr(
-                self.project.Object(parent_or_hvo), "ClassName", None
-            )
-            if class_name == "LexSense":
-                return self.__GetSenseObject(parent_or_hvo), True
-            if class_name == "LexEntry" or not isinstance(class_name, str):
-                return self.__GetEntryObject(parent_or_hvo), False
-            raise FP_ParameterError(
-                "Create() parent must be a lexical entry or a sense "
-                f"(HVO resolves to ClassName {class_name!r})"
-            )
-        owner = cast_to_concrete(
-            require_lcm_object(parent_or_hvo, "ILexEntry or ILexSense")
-        )
-        return owner, getattr(owner, "ClassName", None) == "LexSense"
+        owner = self._Resolve(parent_or_hvo, ("LexEntry", "LexSense"))
+        return owner, owner.ClassName == "LexSense"
 
     def __IsSenseParent(self, parent_or_hvo):
         """
@@ -4319,21 +4269,6 @@ class LexSenseOperations(BaseOperations):
         else:
             class_name = getattr(parent_or_hvo, "ClassName", None)
         return not (isinstance(class_name, str) and class_name != "LexSense")
-
-    def __GetSemanticDomainObject(self, domain_or_hvo):
-        """
-        Resolve HVO or object to ICmSemanticDomain.
-
-        Args:
-            domain_or_hvo: Either an ICmSemanticDomain object or an HVO (int).
-
-        Returns:
-            ICmSemanticDomain: The resolved semantic domain object.
-        """
-        if isinstance(domain_or_hvo, int):
-            return cast_to_concrete(self.project.Object(domain_or_hvo))
-        require_lcm_object(domain_or_hvo, "ICmSemanticDomain")
-        return cast_to_concrete(domain_or_hvo)
 
     def __WSHandleAnalysis(self, wsHandle):
         """

@@ -21,7 +21,7 @@
 #
 
 # Import BaseOperations parent class and decorators
-from ..Shared.arg_checks import is_non_lcm_value, require_lcm_object
+from ..Shared.arg_checks import is_non_lcm_value
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
@@ -48,7 +48,7 @@ from ..FLExProject import (
 )
 
 # Import LCM casting utilities for pythonnet interface casting
-from ..lcm_casting import cast_to_concrete
+from ..Shared.object_resolution import concrete
 
 # Import string utilities
 from ..Shared.string_utils import best_analysis_text, normalize_match_key
@@ -172,7 +172,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
             str: The Name in the requested WS, or "" if not set.
         """
         self._ValidateParam(feature_or_hvo, "feature_or_hvo")
-        obj = self.__ResolveObject(feature_or_hvo)
+        obj = self._Resolve(feature_or_hvo, ("FsFeatDefn", "FsSymFeatVal"))
         wsHandle = self.__WSHandle(wsHandle)
         name = ITsString(obj.Name.get_String(wsHandle)).Text
         return name or ""
@@ -185,7 +185,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
         For values, the abbreviation is typically ``+`` or ``-``.
         """
         self._ValidateParam(feature_or_hvo, "feature_or_hvo")
-        obj = self.__ResolveObject(feature_or_hvo)
+        obj = self._Resolve(feature_or_hvo, ("FsFeatDefn", "FsSymFeatVal"))
         wsHandle = self.__WSHandle(wsHandle)
         abbr = ITsString(obj.Abbreviation.get_String(wsHandle)).Text
         return abbr or ""
@@ -198,7 +198,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
         Returns "" if the object has no Description property.
         """
         self._ValidateParam(feature_or_hvo, "feature_or_hvo")
-        obj = self.__ResolveObject(feature_or_hvo)
+        obj = self._Resolve(feature_or_hvo, ("FsFeatDefn", "FsSymFeatVal"))
         wsHandle = self.__WSHandle(wsHandle)
         if not hasattr(obj, "Description"):
             return ""
@@ -219,7 +219,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
             phonological features).
         """
         self._ValidateParam(feature_or_hvo, "feature_or_hvo")
-        feature = self.__Unwrap(self.__ResolveObject(feature_or_hvo))
+        feature = self.__Unwrap(self._Resolve(feature_or_hvo, "FsClosedFeature"))
         # Cast to IFsClosedFeature so ValuesOC is accessible. Only closed
         # phonological features own ValuesOC; wrong handles must not reach
         # the collection reader with opaque LCM errors (issue #866).
@@ -392,7 +392,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        obj = self.__ResolveObject(feature_or_hvo)
+        obj = self._Resolve(feature_or_hvo, ("FsFeatDefn", "FsSymFeatVal"))
         wsHandle = self.__WSHandle(wsHandle)
         mkstr = TsStringUtils.MakeString(name, wsHandle)
 
@@ -413,7 +413,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
         if not abbrev or not str(abbrev).strip():
             raise FP_ParameterError("Abbreviation cannot be empty")
 
-        obj = self.__ResolveObject(feature_or_hvo)
+        obj = self._Resolve(feature_or_hvo, ("FsFeatDefn", "FsSymFeatVal"))
         wsHandle = self.__WSHandle(wsHandle)
         mkstr = TsStringUtils.MakeString(abbrev, wsHandle)
 
@@ -432,7 +432,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
         self._ValidateParam(feature_or_hvo, "feature_or_hvo")
         self._ValidateParam(description, "description")
 
-        obj = self.__ResolveObject(feature_or_hvo)
+        obj = self._Resolve(feature_or_hvo, ("FsFeatDefn", "FsSymFeatVal"))
         if not hasattr(obj, "Description"):
             raise FP_ParameterError(
                 "Target object has no Description multistring property."
@@ -461,7 +461,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
         self._EnsureWriteEnabled()
         self._ValidateParam(feature_or_hvo, "feature_or_hvo")
 
-        feat = self.__Unwrap(self.__ResolveObject(feature_or_hvo))
+        feat = self.__Unwrap(self._Resolve(feature_or_hvo, "FsFeatDefn"))
         feature_system = self.project.lp.PhFeatureSystemOA
         if feature_system is not None:
             # Membership by HVO (issue #816). FeaturesOC can yield bare
@@ -515,7 +515,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
         if not abbreviation or not str(abbreviation).strip():
             raise FP_ParameterError("Abbreviation cannot be empty")
 
-        feature = self.__Unwrap(self.__ResolveObject(feature_or_hvo))
+        feature = self.__Unwrap(self._Resolve(feature_or_hvo, "FsClosedFeature"))
         # Cast to IFsClosedFeature so ValuesOC is accessible. Only closed
         # phonological features own ValuesOC; wrong handles must not reach
         # the collection mutator with opaque LCM errors (issue #852).
@@ -559,7 +559,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
         self._EnsureWriteEnabled()
         self._ValidateParam(value_or_hvo, "value_or_hvo")
 
-        val = self.__Unwrap(self.__ResolveObject(value_or_hvo))
+        val = self.__Unwrap(self._Resolve(value_or_hvo, "FsSymFeatVal"))
         owner = val.Owner
         if owner is not None:
             # ValuesOC is declared on IFsClosedFeature; cast so pythonnet
@@ -712,7 +712,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
                     f"IFsFeatStruc or a feature-structure owner; got "
                     f"{type(fs_or_owner).__name__}."
                 )
-            obj = self.__ResolveObject(fs_or_owner)
+            obj = self._Resolve(fs_or_owner, "CmObject")
             if not hasattr(obj, "ClassName"):
                 raise FP_ParameterError(
                     f"DescribeFeatStruc: expected a spec dict, an "
@@ -802,7 +802,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
                 f"feature-structure owner; got "
                 f"{type(fs_or_owner).__name__}."
             )
-        obj = self.__ResolveObject(fs_or_owner)
+        obj = self._Resolve(fs_or_owner, "CmObject")
         if not hasattr(obj, "ClassName"):
             raise FP_ParameterError(
                 f"GetFeatureSpecs: expected an IFsFeatStruc or a "
@@ -964,7 +964,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
             - Value string reads are guarded so a single malformed alt
               never aborts the whole extraction (issue #222).
         """
-        resolved = self.__Unwrap(self.__ResolveObject(item))
+        resolved = self.__Unwrap(self._Resolve(item, "FsClosedFeature"))
         # Cast to IFsClosedFeature before scalar/value reads. Only closed
         # phonological features own ValuesOC; wrong handles must not reach
         # ValuesOC iteration with opaque LCM errors (issue #860; cf.
@@ -1053,7 +1053,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
 
         # Resolve once so an HVO or wrapper input is handled uniformly by the
         # base loop and the value co-create below.
-        resolved = self.__Unwrap(self.__ResolveObject(item))
+        resolved = self.__Unwrap(self._Resolve(item, "FsClosedFeature"))
         # Cast to IFsClosedFeature before value sync. Only closed phonological
         # features own ValuesOC; wrong handles must not reach __ApplyValues with
         # opaque LCM errors (issue #854; cf. CreateValue #852 / inflection #850).
@@ -1080,7 +1080,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
         Co-create / update the IFsSymFeatVal children of a feature from a
         list of value dicts emitted by GetSyncableProperties.
         """
-        resolved = self.__Unwrap(self.__ResolveObject(item))
+        resolved = self.__Unwrap(self._Resolve(item, "FsClosedFeature"))
         # Cast to IFsClosedFeature before ValuesOC enumeration. Only closed
         # phonological features own ValuesOC; wrong handles must not reach
         # the GUID index with opaque LCM errors (issue #870; cf.
@@ -1164,11 +1164,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
                     new_val = None
                 if new_val is None:
                     # Path B: implementation-side Create(Guid) then Add().
-                    concrete_factory = (
-                        cast_to_concrete(factory)
-                        if hasattr(factory, "ClassName")
-                        else factory
-                    )
+                    concrete_factory = concrete(factory)
                     try:
                         new_val = concrete_factory.Create(guid)
                         feature.ValuesOC.Add(new_val)
@@ -1395,11 +1391,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
 
             if new_val is None:
                 # Path B: implementation-side Create(Guid) followed by Add().
-                concrete_factory = (
-                    cast_to_concrete(factory)
-                    if hasattr(factory, "ClassName")
-                    else factory
-                )
+                concrete_factory = concrete(factory)
                 try:
                     new_val = concrete_factory.Create(guid)
                 except Exception as e:
@@ -1484,17 +1476,6 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
         with self._TransactionCM(f"Overlay canonical labels '{name}'"):
             feat.Name.set_String(wsHandle, mkstr_name)
             feat.Abbreviation.set_String(wsHandle, mkstr_abbr)
-
-    def __ResolveObject(self, obj_or_hvo):
-        """
-        Resolve HVO or object to its LCM object. Wrappers are passed
-        through unchanged here; use __Unwrap() to peel them off if you
-        need to call LCM property setters on the result.
-        """
-        if isinstance(obj_or_hvo, int):
-            return cast_to_concrete(self.project.Object(obj_or_hvo))
-        require_lcm_object(obj_or_hvo, "an LCM")
-        return cast_to_concrete(obj_or_hvo)
 
     def __Unwrap(self, obj):
         """

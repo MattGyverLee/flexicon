@@ -49,9 +49,10 @@ Example::
 """
 
 from ..Shared.wrapper_base import LCMObjectWrapper
+from ..Shared.object_resolution import concrete
 
 try:
-    from SIL.LCModel import IPartOfSpeech, PartOfSpeechTags
+    from SIL.LCModel import IPartOfSpeech, PartOfSpeechTags  # IPartOfSpeech kept for liblcm contract scan
 except ImportError:
     # Mock for testing without FieldWorks installed
     IPartOfSpeech = None
@@ -189,7 +190,7 @@ class AffixSlot(LCMObjectWrapper):
         pos_lcm = self._concrete.OwnerOfClass(PartOfSpeechTags.kClassId)
         if pos_lcm is None:
             return None
-        return IPartOfSpeech(pos_lcm) if IPartOfSpeech is not None else pos_lcm
+        return concrete(pos_lcm)
 
     def __repr__(self):
         """String representation showing slot name."""

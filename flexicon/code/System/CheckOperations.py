@@ -23,10 +23,10 @@ from datetime import datetime
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmPossibility,
+    ICmPossibility,  # kept for liblcm contract scan
     ICmPossibilityFactory,
-    ICmPossibilityList,
-    ILexEntry,
+    ICmPossibilityList,  # kept for liblcm contract scan
+    ILexEntry,  # kept for liblcm contract scan
     IWfiWordform,
     IText,
 )
@@ -41,6 +41,7 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import string utilities
 from ..Shared.string_utils import normalize_text, normalize_match_key
+from ..Shared.object_resolution import concrete, is_a
 
 
 class CheckOperations(BaseOperations):
@@ -300,13 +301,14 @@ class CheckOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
 
         # Remove from check list
         check_list = self._GetCheckList()
         if check_list:
             # Membership by HVO (issue #676). PossibilitiesOS can yield bare
-            # interface views while __GetCheckObject returns cast handles;
+            # interface views while _Resolve returns cast handles;
             # Python ``in`` then false-negates for the same LCM check.
             members = self._Members(check_list, "PossibilitiesOS")
             member = members.get(check_obj)
@@ -443,7 +445,8 @@ class CheckOperations(BaseOperations):
         See Also:
             SetName, GetDescription, FindCheckType
         """
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         wsHandle = self.__WSHandle(wsHandle)
 
         name = ITsString(check_obj.Name.get_String(wsHandle)).Text
@@ -494,7 +497,8 @@ class CheckOperations(BaseOperations):
 
         self._ValidateStringNotEmpty(name, "name")
 
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM(f"Set check name '{name}'"):
@@ -531,7 +535,8 @@ class CheckOperations(BaseOperations):
         See Also:
             SetDescription, GetName
         """
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         wsHandle = self.__WSHandle(wsHandle)
 
         desc = ITsString(check_obj.Description.get_String(wsHandle)).Text
@@ -570,7 +575,8 @@ class CheckOperations(BaseOperations):
 
         self._ValidateParam(description, "description")
 
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM("Set check description"):
@@ -632,7 +638,8 @@ class CheckOperations(BaseOperations):
         See Also:
             GetCheckStatus, GetCheckResults, GetErrorCount, EnableCheck
         """
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
 
         # Verify check is enabled
         if not self.IsEnabled(check_obj):
@@ -693,7 +700,8 @@ class CheckOperations(BaseOperations):
         See Also:
             RunCheck, GetLastRun, IsEnabled
         """
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
         if not self.IsEnabled(check_obj):
@@ -736,7 +744,8 @@ class CheckOperations(BaseOperations):
         See Also:
             RunCheck, GetCheckStatus
         """
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
         return self._check_last_run.get(guid, None)
@@ -782,7 +791,8 @@ class CheckOperations(BaseOperations):
         See Also:
             RunCheck, GetErrorCount, GetWarningCount
         """
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
         return self._check_results.get(guid, None)
@@ -816,7 +826,8 @@ class CheckOperations(BaseOperations):
         See Also:
             GetWarningCount, GetCheckResults, RunCheck
         """
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
         results = self._check_results.get(guid, None)
@@ -853,7 +864,8 @@ class CheckOperations(BaseOperations):
         See Also:
             GetErrorCount, GetCheckResults, RunCheck
         """
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
         results = self._check_results.get(guid, None)
@@ -931,7 +943,8 @@ class CheckOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
         self._check_enabled[guid] = True
 
@@ -966,7 +979,8 @@ class CheckOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
         self._check_enabled[guid] = False
 
@@ -999,7 +1013,8 @@ class CheckOperations(BaseOperations):
         See Also:
             EnableCheck, DisableCheck, GetEnabledChecks
         """
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
         return self._check_enabled.get(guid, False)
 
@@ -1057,7 +1072,8 @@ class CheckOperations(BaseOperations):
         See Also:
             GetIssuesForObject, RunCheck, GetCheckResults
         """
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
         if issue_type not in ["all", "errors", "warnings"]:
@@ -1119,7 +1135,8 @@ class CheckOperations(BaseOperations):
         """
         self._ValidateParam(obj, "obj")
 
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         guid = check_obj.Guid
 
         results = self._check_results.get(guid, None)
@@ -1181,37 +1198,11 @@ class CheckOperations(BaseOperations):
         See Also:
             FindCheckType, GetName
         """
-        check_obj = self.__GetCheckObject(check_or_hvo)
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
         return check_obj.Guid
 
     # --- Private Helper Methods ---
-
-    def __GetCheckObject(self, check_or_hvo):
-        """
-        Internal function to get ICmPossibility check object from check_or_hvo.
-
-        Args:
-            check_or_hvo: Either an ICmPossibility object or its HVO (integer).
-
-        Returns:
-            ICmPossibility: The check object.
-
-        Raises:
-            FP_NullParameterError: If check_or_hvo is None.
-            FP_ParameterError: If the object doesn't exist or isn't a valid check.
-        """
-        self._ValidateParam(check_or_hvo, "check_or_hvo")
-
-        try:
-            # If it's an integer, get the object
-            if isinstance(check_or_hvo, int):
-                obj = self.project.Object(check_or_hvo)
-                return ICmPossibility(obj)
-            else:
-                # Already a possibility object
-                return ICmPossibility(check_or_hvo)
-        except Exception:
-            raise FP_ParameterError(f"Invalid check type object or HVO: {check_or_hvo}")
 
     def __WSHandle(self, wsHandle):
         """
@@ -1239,7 +1230,7 @@ class CheckOperations(BaseOperations):
         check_lists = lp.CheckListsOC
         if check_lists is None or check_lists.Count < 1:
             return None
-        return ICmPossibilityList(check_lists[0])
+        return concrete(check_lists[0])
 
     def _GetOrCreateCheckList(self):
         """
@@ -1312,15 +1303,12 @@ class CheckOperations(BaseOperations):
         for obj in target_objects:
             try:
                 # Ensure we're working with ILexEntry
-                if not isinstance(obj, ILexEntry):
-                    try:
-                        obj = ILexEntry(obj)
-                    except TypeError:
-                        # Object is not a lexical entry - skip it
-                        results["passed"].append(obj)
-                        continue
+                if not is_a(getattr(obj, "ClassName", None), "LexEntry"):
+                    # Object is not a lexical entry - skip it
+                    results["passed"].append(obj)
+                    continue
 
-                entry = obj
+                entry = concrete(obj)
                 has_issue = False
 
                 # Use exact name matching for check types (Craig's pattern)
@@ -1441,15 +1429,16 @@ class CheckOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        check_obj = self.__GetCheckObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        check_obj = self._Resolve(item_or_hvo, "CmPossibility")
         # PossibilitiesOS lives on ICmPossibilityList (top-level) and
         # SubPossibilitiesOS lives on ICmPossibility (sub-check). Disambiguate
         # by ClassName so pythonnet surfaces the typed collection accessor.
         raw_parent = check_obj.Owner
         if raw_parent.ClassName == "CmPossibilityList":
-            parent = ICmPossibilityList(raw_parent)
+            parent = concrete(raw_parent)
         else:
-            parent = ICmPossibility(raw_parent)
+            parent = concrete(raw_parent)
 
         # Create new check using factory (auto-generates new GUID)
         factory = self.project.project.ServiceLocator.GetService(ICmPossibilityFactory)
@@ -1512,7 +1501,8 @@ class CheckOperations(BaseOperations):
     @OperationsMethod
     def GetSyncableProperties(self, item):
         """Get syncable properties for cross-project synchronization."""
-        check_obj = self.__GetCheckObject(item)
+        self._ValidateParam(item, "item")
+        check_obj = self._Resolve(item, "CmPossibility")
         wsHandle = self.__WSHandle(None)
 
         props = {}

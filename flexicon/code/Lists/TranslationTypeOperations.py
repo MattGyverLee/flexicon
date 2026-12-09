@@ -108,7 +108,7 @@ class TranslationTypeOperations(PossibilityItemOperations):
         """
         self._ValidateParam(type_or_hvo, "type_or_hvo")
 
-        trans_type = self._PossibilityItemOperations__ResolveObject(type_or_hvo)
+        trans_type = self._Resolve(type_or_hvo, "CmPossibility")
         # No wsHandle: best analysis alternative (issue #624)
         return read_text(trans_type.Abbreviation, wsHandle)
 
@@ -148,7 +148,7 @@ class TranslationTypeOperations(PossibilityItemOperations):
         if not abbreviation or not abbreviation.strip():
             raise FP_ParameterError("Abbreviation cannot be empty")
 
-        trans_type = self._PossibilityItemOperations__ResolveObject(type_or_hvo)
+        trans_type = self._Resolve(type_or_hvo, "CmPossibility")
         wsHandle = self._PossibilityItemOperations__WSHandle(wsHandle)
 
         with self._TransactionCM(f"Set translation type abbreviation '{abbreviation}'"):
@@ -193,7 +193,7 @@ class TranslationTypeOperations(PossibilityItemOperations):
         """
         self._ValidateParam(type_or_hvo, "type_or_hvo")
 
-        trans_type = self._PossibilityItemOperations__ResolveObject(type_or_hvo)
+        trans_type = self._Resolve(type_or_hvo, "CmPossibility")
 
         # Get all writing systems where this type has content
         ws_list = []
@@ -247,7 +247,7 @@ class TranslationTypeOperations(PossibilityItemOperations):
         self._ValidateParam(type_or_hvo, "type_or_hvo")
         self._ValidateParam(wsHandle, "wsHandle")
 
-        trans_type = self._PossibilityItemOperations__ResolveObject(type_or_hvo)
+        trans_type = self._Resolve(type_or_hvo, "CmPossibility")
 
         with self._TransactionCM("Set translation type writing system"):
             # Set name if provided
@@ -301,7 +301,7 @@ class TranslationTypeOperations(PossibilityItemOperations):
         """
         self._ValidateParam(type_or_hvo, "type_or_hvo")
 
-        trans_type = self._PossibilityItemOperations__ResolveObject(type_or_hvo)
+        trans_type = self._Resolve(type_or_hvo, "CmPossibility")
         type_guid = trans_type.Guid
 
         # Search all texts
@@ -555,7 +555,7 @@ class TranslationTypeOperations(PossibilityItemOperations):
         """
         self._ValidateParam(type_or_hvo, "type_or_hvo")
 
-        trans_type = self._PossibilityItemOperations__ResolveObject(type_or_hvo)
+        trans_type = self._Resolve(type_or_hvo, "CmPossibility")
         guid = trans_type.Guid
 
         # Check against predefined GUIDs

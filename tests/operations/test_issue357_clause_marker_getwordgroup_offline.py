@@ -55,6 +55,9 @@ def _load_const_chart_clause_marker_ops(monkeypatch):
             if value is None:
                 raise flexicon_flex.FP_NullParameterError()
 
+        def _Resolve(self, obj, expected, allow_none=False):
+            return obj
+
         def _GetTypedElements(self, gen):
             return list(gen)
 
@@ -127,7 +130,7 @@ class TestIssue357GetWordGroupSourceRatchet:
     def test_wordgroup_helper_navigates_columnra_in_cellsos(self):
         source = _ops_module_path().read_text(encoding="utf-8")
         helper = source.split("def __WordGroupForClauseMarker")[1].split(
-            "def __ResolveObject"
+            "def __WarnIfNormalRow"
         )[0]
         assert "__WordGroupForClauseMarker" in source
         assert "ColumnRA" in helper

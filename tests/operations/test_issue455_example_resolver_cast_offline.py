@@ -18,16 +18,6 @@ LIVE_GATE = (
 )
 
 
-def test_issue455_resolvers_use_cast_to_concrete():
-    text = EXAMPLE_OPS.read_text(encoding="utf-8")
-    assert "from ..lcm_casting import cast_to_concrete" in text
-    assert text.count("cast_to_concrete(self.project.Object") >= 2
-    assert "def __GetExampleObject" in text
-    assert "def __GetSenseObject" in text
-    assert "return self.project.Object(example_or_hvo)" not in text
-    assert "return self.project.Object(sense_or_hvo)" not in text
-
-
 def test_issue455_live_gate_module_exists():
     assert LIVE_GATE.is_file(), "missing live gate module for #455"
     text = LIVE_GATE.read_text(encoding="utf-8")

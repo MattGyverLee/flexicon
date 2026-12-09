@@ -12,7 +12,6 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
@@ -20,8 +19,8 @@ from SIL.LCModel import (
     IConstChartMovedTextMarker,
     IConstChartMovedTextMarkerFactory,
     IConstChartRow,
-    IConstChartWordGroup,
-    IDsConstChart,
+    IConstChartWordGroup,  # kept for liblcm contract scan
+    IDsConstChart,  # kept for liblcm contract scan
 )
 
 # Import flexlibs exceptions
@@ -121,7 +120,7 @@ class ConstChartMovedTextOperations(BaseOperations):
 
         self._ValidateParam(word_group_or_hvo, "word_group_or_hvo")
 
-        word_group = self.__ResolveWordGroup(word_group_or_hvo)
+        word_group = self._Resolve(word_group_or_hvo, "ConstChartWordGroup")
 
         row = self.__RowFromWordGroup(word_group)
         if row is None:
@@ -178,7 +177,7 @@ class ConstChartMovedTextOperations(BaseOperations):
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
 
         # Resolve to marker object
-        marker = self.__ResolveObject(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "ConstChartMovedTextMarker")
 
         with self._TransactionCM("Delete moved text marker"):
             # Delete the marker (LCM handles removal from repository)
@@ -217,7 +216,7 @@ class ConstChartMovedTextOperations(BaseOperations):
         """
         self._ValidateParam(word_group_or_hvo, "word_group_or_hvo")
 
-        word_group = self.__ResolveWordGroup(word_group_or_hvo)
+        word_group = self._Resolve(word_group_or_hvo, "ConstChartWordGroup")
 
         row = self.__RowFromWordGroup(word_group)
         if row is None:
@@ -228,7 +227,7 @@ class ConstChartMovedTextOperations(BaseOperations):
                 if not isinstance(cell, IConstChartMovedTextMarker):
                     continue
             try:
-                marker = IConstChartMovedTextMarker(cell)
+                marker = self._Resolve(cell, "ConstChartMovedTextMarker")
             except Exception:
                 marker = cell
             wgra = getattr(marker, "WordGroupRA", None)
@@ -273,7 +272,7 @@ class ConstChartMovedTextOperations(BaseOperations):
         """
         self._ValidateParam(chart_or_hvo, "chart_or_hvo")
 
-        chart = self.__ResolveChart(chart_or_hvo)
+        chart = self._Resolve(chart_or_hvo, "DsConstChart")
 
         markers = []
         # Iterate CellsOS directly; markers are peer cells in the row.
@@ -283,7 +282,7 @@ class ConstChartMovedTextOperations(BaseOperations):
                     if not isinstance(cell, IConstChartMovedTextMarker):
                         continue
                 try:
-                    markers.append(IConstChartMovedTextMarker(cell))
+                    markers.append(self._Resolve(cell, "ConstChartMovedTextMarker"))
                 except Exception:
                     markers.append(cell)
 
@@ -323,7 +322,7 @@ class ConstChartMovedTextOperations(BaseOperations):
         """
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
 
-        marker = self.__ResolveObject(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "ConstChartMovedTextMarker")
 
         return marker.Preposed
 
@@ -359,7 +358,7 @@ class ConstChartMovedTextOperations(BaseOperations):
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
         self._ValidateParam(value, "value")
 
-        marker = self.__ResolveObject(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "ConstChartMovedTextMarker")
 
         with self._TransactionCM("Set moved-text preposed flag"):
             marker.Preposed = bool(value)
@@ -396,7 +395,7 @@ class ConstChartMovedTextOperations(BaseOperations):
         """
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
 
-        marker = self.__ResolveObject(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "ConstChartMovedTextMarker")
 
         # Navigate via WordGroupRA: marker -> word group reference.
         return marker.WordGroupRA if hasattr(marker, "WordGroupRA") else None
@@ -411,102 +410,9 @@ class ConstChartMovedTextOperations(BaseOperations):
         if isinstance(row, IConstChartRow):
             return row
         try:
-            return IConstChartRow(row)
+            return self._Resolve(row, "ConstChartRow")
         except Exception:
             return None
-
-    def __ResolveObject(self, marker_or_hvo):
-        """
-        Resolve HVO or object to IConstChartMovedTextMarker.
-
-        Args:
-            marker_or_hvo: Either an IConstChartMovedTextMarker object or an HVO (int)
-
-        Returns:
-            IConstChartMovedTextMarker: The resolved marker object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a moved text marker
-        """
-        if isinstance(marker_or_hvo, int):
-            obj = self.project.Object(marker_or_hvo)
-            if getattr(obj, "ClassName", None) == "ConstChartMovedTextMarker":
-                try:
-                    return IConstChartMovedTextMarker(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IConstChartMovedTextMarker):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a moved text marker")
-        if getattr(marker_or_hvo, "ClassName", None) == "ConstChartMovedTextMarker":
-            try:
-                return IConstChartMovedTextMarker(marker_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(marker_or_hvo, "IConstChartMovedTextMarker")
-        return marker_or_hvo
-
-    def __ResolveWordGroup(self, word_group_or_hvo):
-        """
-        Resolve HVO or object to IConstChartWordGroup.
-
-        Args:
-            word_group_or_hvo: Either an IConstChartWordGroup object or an HVO (int)
-
-        Returns:
-            IConstChartWordGroup: The resolved word group object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a word group
-        """
-        if isinstance(word_group_or_hvo, int):
-            obj = self.project.Object(word_group_or_hvo)
-            if getattr(obj, "ClassName", None) == "ConstChartWordGroup":
-                try:
-                    return IConstChartWordGroup(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IConstChartWordGroup):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a word group")
-        if getattr(word_group_or_hvo, "ClassName", None) == "ConstChartWordGroup":
-            try:
-                return IConstChartWordGroup(word_group_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(word_group_or_hvo, "IConstChartWordGroup")
-        return word_group_or_hvo
-
-    def __ResolveChart(self, chart_or_hvo):
-        """
-        Resolve HVO or object to IDsConstChart.
-
-        Args:
-            chart_or_hvo: Either an IDsConstChart object or an HVO (int)
-
-        Returns:
-            IDsConstChart: The resolved chart object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a constituent chart
-        """
-        if isinstance(chart_or_hvo, int):
-            obj = self.project.Object(chart_or_hvo)
-            if getattr(obj, "ClassName", None) == "DsConstChart":
-                try:
-                    return IDsConstChart(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IDsConstChart):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a constituent chart")
-        if getattr(chart_or_hvo, "ClassName", None) == "DsConstChart":
-            try:
-                return IDsConstChart(chart_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(chart_or_hvo, "IDsConstChart")
-        return chart_or_hvo
 
     # --- Reordering Support ---
 

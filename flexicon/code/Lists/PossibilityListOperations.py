@@ -15,7 +15,7 @@
 from SIL.LCModel import (
     ICmPossibility,
     ICmPossibilityFactory,
-    ICmPossibilityList,
+    ICmPossibilityList,  # kept for liblcm contract scan
     ICmPossibilityListFactory,
     ICmPossibilityRepository,
 )
@@ -24,14 +24,13 @@ from SIL.LCModel.Core.Text import TsStringUtils
 import System
 
 # Import flexlibs exceptions
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
     FP_ParameterError,
 )
 from ..BaseOperations import BaseOperations, OperationsMethod
-from ..lcm_casting import cast_to_concrete
 from ..Shared.string_utils import normalize_match_key, best_analysis_text
 from ..Shared.ws_text import read_text, name_matches
+from ..Shared.object_resolution import concrete
 
 
 class PossibilityListOperations(BaseOperations):
@@ -292,7 +291,7 @@ class PossibilityListOperations(BaseOperations):
 
         self._ValidateParam(list_or_hvo, "list_or_hvo")
 
-        poss_list = self.__ResolveList(list_or_hvo)
+        poss_list = self._Resolve(list_or_hvo, "CmPossibilityList")
 
         # Note: Actual deletion of system lists is dangerous and not implemented
         # Only custom lists should be deleted, and they need special handling
@@ -424,7 +423,7 @@ class PossibilityListOperations(BaseOperations):
         """
         self._ValidateParam(list_or_hvo, "list_or_hvo")
 
-        poss_list = self.__ResolveList(list_or_hvo)
+        poss_list = self._Resolve(list_or_hvo, "CmPossibilityList")
         return read_text(poss_list.Name, wsHandle)
 
     @OperationsMethod
@@ -462,7 +461,7 @@ class PossibilityListOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        poss_list = self.__ResolveList(list_or_hvo)
+        poss_list = self._Resolve(list_or_hvo, "CmPossibilityList")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM(f"Set list name '{name}'"):
@@ -502,7 +501,7 @@ class PossibilityListOperations(BaseOperations):
         """
         self._ValidateParam(list_or_hvo, "list_or_hvo")
 
-        poss_list = self.__ResolveList(list_or_hvo)
+        poss_list = self._Resolve(list_or_hvo, "CmPossibilityList")
 
         # PossibilitiesOS / SubPossibilitiesOS are declared over
         # ICmPossibility, so subtype-only surface (IPartOfSpeech,
@@ -571,13 +570,13 @@ class PossibilityListOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        poss_list = self.__ResolveList(list_or_hvo)
+        poss_list = self._Resolve(list_or_hvo, "CmPossibilityList")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Resolve and validate parent (if any) before any mutation.
         parent_obj = None
         if parent:
-            parent_obj = self.__ResolveItem(parent)
+            parent_obj = self._Resolve(parent, "CmPossibility")
             # Verify parent belongs to the same list
             parent_list = self.__GetListOwner(parent_obj)
             if parent_list.Guid != poss_list.Guid:
@@ -639,7 +638,7 @@ class PossibilityListOperations(BaseOperations):
 
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveItem(item_or_hvo)
+        item = self._Resolve(item_or_hvo, "CmPossibility")
         target_hvo = int(item.Hvo)
 
         # Get the parent or owning list
@@ -712,7 +711,7 @@ class PossibilityListOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source item
-        source = self.__ResolveItem(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "CmPossibility")
 
         # Get the parent item or owning list
         parent = self.GetParentItem(source)
@@ -792,7 +791,7 @@ class PossibilityListOperations(BaseOperations):
         """
         self._ValidateParam(item, "item")
 
-        poss_item = self.__ResolveItem(item)
+        poss_item = self._Resolve(item, "CmPossibility")
 
         props = {}
 
@@ -968,7 +967,7 @@ class PossibilityListOperations(BaseOperations):
         """
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveItem(item_or_hvo)
+        item = self._Resolve(item_or_hvo, "CmPossibility")
         return read_text(item.Name, wsHandle)
 
     @OperationsMethod
@@ -1003,7 +1002,7 @@ class PossibilityListOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        item = self.__ResolveItem(item_or_hvo)
+        item = self._Resolve(item_or_hvo, "CmPossibility")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM(f"Set list item name '{name}'"):
@@ -1037,7 +1036,7 @@ class PossibilityListOperations(BaseOperations):
         """
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveItem(item_or_hvo)
+        item = self._Resolve(item_or_hvo, "CmPossibility")
         return read_text(item.Abbreviation, wsHandle)
 
     @OperationsMethod
@@ -1072,7 +1071,7 @@ class PossibilityListOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
         self._ValidateParam(abbr, "abbr")
 
-        item = self.__ResolveItem(item_or_hvo)
+        item = self._Resolve(item_or_hvo, "CmPossibility")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM(f"Set list item abbreviation '{abbr}'"):
@@ -1106,7 +1105,7 @@ class PossibilityListOperations(BaseOperations):
         """
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveItem(item_or_hvo)
+        item = self._Resolve(item_or_hvo, "CmPossibility")
         # Description is a MultiString
         return read_text(item.Description, wsHandle)
 
@@ -1138,7 +1137,7 @@ class PossibilityListOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
         self._ValidateParam(description, "description")
 
-        item = self.__ResolveItem(item_or_hvo)
+        item = self._Resolve(item_or_hvo, "CmPossibility")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM("Set list item description"):
@@ -1182,7 +1181,7 @@ class PossibilityListOperations(BaseOperations):
         })
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveItem(item_or_hvo)
+        item = self._Resolve(item_or_hvo, "CmPossibility")
 
         # SubPossibilitiesOS is declared over ICmPossibility, so subtype-
         # only surface is invisible on the raw elements and they fail
@@ -1240,14 +1239,14 @@ class PossibilityListOperations(BaseOperations):
         """
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveItem(item_or_hvo)
+        item = self._Resolve(item_or_hvo, "CmPossibility")
         owner = item.Owner
 
         # Subitems are owned by another possibility (any CmPossibility
         # subclass -- PartOfSpeech, CmSemanticDomain, etc.), not only the
         # base ClassName "CmPossibility" (issue #448).
         if owner and self.__OwnerIsPossibilityItem(owner):
-            return ICmPossibility(owner)
+            return concrete(owner)
 
         return None
 
@@ -1296,12 +1295,12 @@ class PossibilityListOperations(BaseOperations):
 
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveItem(item_or_hvo)
+        item = self._Resolve(item_or_hvo, "CmPossibility")
         item_list = self.__GetListOwner(item)
 
         # Resolve new parent if provided
         if new_parent_or_hvo:
-            new_parent = self.__ResolveItem(new_parent_or_hvo)
+            new_parent = self._Resolve(new_parent_or_hvo, "CmPossibility")
             new_parent_list = self.__GetListOwner(new_parent)
 
             # Verify both items are in the same list
@@ -1361,7 +1360,7 @@ class PossibilityListOperations(BaseOperations):
         """
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveItem(item_or_hvo)
+        item = self._Resolve(item_or_hvo, "CmPossibility")
 
         # Count parents by traversing ownership chain
         depth = 0
@@ -1408,7 +1407,7 @@ class PossibilityListOperations(BaseOperations):
         """
         self._ValidateParam(list_or_hvo, "list_or_hvo")
 
-        poss_list = self.__ResolveList(list_or_hvo)
+        poss_list = self._Resolve(list_or_hvo, "CmPossibilityList")
         return poss_list.Guid
 
     @OperationsMethod
@@ -1449,7 +1448,7 @@ class PossibilityListOperations(BaseOperations):
         """
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        item = self.__ResolveItem(item_or_hvo)
+        item = self._Resolve(item_or_hvo, "CmPossibility")
         return item.Guid
 
     @OperationsMethod
@@ -1521,54 +1520,6 @@ class PossibilityListOperations(BaseOperations):
 
     # --- Private Helper Methods ---
 
-    def __ResolveList(self, list_or_hvo):
-        """
-        Resolve HVO or object to ICmPossibilityList.
-
-        Args:
-            list_or_hvo: Either an ICmPossibilityList object or an HVO (int).
-
-        Returns:
-            ICmPossibilityList: The resolved list object.
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a possibility list.
-        """
-        if isinstance(list_or_hvo, int):
-            obj = cast_to_concrete(self.project.Object(list_or_hvo))
-            if not (
-                isinstance(obj, ICmPossibilityList)
-                or getattr(obj, "ClassName", None) == "CmPossibilityList"
-            ):
-                raise FP_ParameterError("HVO does not refer to a possibility list")
-            return obj
-        require_lcm_object(list_or_hvo, "ICmPossibilityList")
-        return cast_to_concrete(list_or_hvo)
-
-    def __ResolveItem(self, item_or_hvo):
-        """
-        Resolve HVO or object to ICmPossibility.
-
-        Args:
-            item_or_hvo: Either an ICmPossibility object or an HVO (int).
-
-        Returns:
-            ICmPossibility: The resolved item object.
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a possibility item.
-        """
-        if isinstance(item_or_hvo, int):
-            obj = cast_to_concrete(self.project.Object(item_or_hvo))
-            if not (
-                isinstance(obj, ICmPossibility)
-                or getattr(obj, "ClassName", None) == "CmPossibility"
-            ):
-                raise FP_ParameterError("HVO does not refer to a possibility item")
-            return obj
-        require_lcm_object(item_or_hvo, "ICmPossibility")
-        return cast_to_concrete(item_or_hvo)
-
     def __WSHandle(self, wsHandle):
         """
         Get writing system handle, defaulting to analysis WS.
@@ -1599,7 +1550,7 @@ class PossibilityListOperations(BaseOperations):
         # ``.Owner`` is a bare ICmObject view with no SubPossibilitiesOS, so
         # probe the concrete interface (live-proven 2026-09-25: without the
         # cast GetParentItem always returned None).
-        return hasattr(cast_to_concrete(owner), "SubPossibilitiesOS")
+        return hasattr(concrete(owner), "SubPossibilitiesOS")
 
     def __GetListOwner(self, item):
         """
@@ -1618,9 +1569,9 @@ class PossibilityListOperations(BaseOperations):
         while current:
             owner = current.Owner
             if getattr(owner, "ClassName", None) == "CmPossibilityList":
-                return ICmPossibilityList(owner)
+                return concrete(owner)
             if self.__OwnerIsPossibilityItem(owner):
-                current = ICmPossibility(owner)
+                current = concrete(owner)
                 continue
             break
         return None

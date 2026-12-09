@@ -7,7 +7,7 @@
 #   HVOs and wrappers still resolve.
 #
 #   Representative resolvers across modules (Lexicon, TextsWords, Grammar,
-#   Discourse, and the shared BaseOperations._GetObject) run against real
+#   Discourse, and the shared BaseOperations._Resolve) run against real
 #   LCM objects in sandbox copies of the Sena 3 and Target .fwbackup
 #   fixtures, so nothing can leak into a real project.
 #
@@ -50,7 +50,8 @@ class TestResolversAcceptRealObjectsSena3:
         assert by_obj == by_hvo and by_obj, (by_obj, by_hvo)
         print(f"[EVIDENCE] entry hvo={entry.Hvo} headword(obj)={by_obj!r} headword(hvo)={by_hvo!r}")
 
-        resolve = entries._LexEntryOperations__ResolveObject
+        def resolve(x):
+            return entries._Resolve(x, "LexEntry")
         assert resolve(entry.Hvo).Hvo == entry.Hvo
         assert resolve(entry).ClassName == "LexEntry"
 
@@ -66,7 +67,8 @@ class TestResolversAcceptRealObjectsSena3:
         sense = entry.SensesOS[0]
 
         assert senses.GetGloss(sense) == senses.GetGloss(sense.Hvo)
-        resolve = senses._LexSenseOperations__GetSenseObject
+        def resolve(x):
+            return senses._Resolve(x, "LexSense")
         assert resolve(sense.Hvo).Hvo == sense.Hvo
 
         for bad in WRONG_TYPES:
@@ -80,7 +82,8 @@ class TestResolversAcceptRealObjectsSena3:
         assert text is not None, "Sena 3 sandbox has no texts"
 
         assert texts.GetName(text) == texts.GetName(text.Hvo)
-        resolve = texts._TextOperations__GetTextObject
+        def resolve(x):
+            return texts._Resolve(x, "Text")
         assert resolve(text.Hvo).Hvo == text.Hvo
         for bad in WRONG_TYPES:
             with pytest.raises(FP_ParameterError, match="got "):
@@ -110,8 +113,11 @@ class TestResolversAcceptRealObjectsSena3:
         assert wordform is not None, "Sena 3 sandbox has no analysed wordform"
         analysis = _first(wordform.AnalysesOC)
 
-        get_wf = analyses._WfiAnalysisOperations__GetWordformObject
-        get_an = analyses._WfiAnalysisOperations__GetAnalysisObject
+        def get_wf(x):
+            return analyses._Resolve(x, "WfiWordform")
+
+        def get_an(x):
+            return analyses._Resolve(x, "WfiAnalysis")
         assert get_wf(wordform.Hvo).Hvo == wordform.Hvo
         assert get_wf(wordform).ClassName == "WfiWordform"
         assert get_an(analysis.Hvo).Hvo == analysis.Hvo
@@ -124,30 +130,31 @@ class TestResolversAcceptRealObjectsSena3:
 
     @pytest.mark.live_phase("BaseOperations", "read")
     def test_shared_get_object_resolver(self, sena3_sandbox):
-        """BaseOperations._GetObject: the shared root of #618."""
+        """BaseOperations._Resolve(x, "CmObject"): the shared root of #618 (it replaced _GetObject)."""
         senses = sena3_sandbox.Senses
         entry = next(
             e for e in sena3_sandbox.LexEntry.GetAll() if e.SensesOS.Count > 0
         )
         sense = entry.SensesOS[0]
 
-        assert senses._GetObject(sense.Hvo).Hvo == sense.Hvo
-        print(f"[EVIDENCE] _GetObject(hvo={sense.Hvo}) -> Hvo={senses._GetObject(sense.Hvo).Hvo} ClassName={senses._GetObject(sense.Hvo).ClassName}")
+        assert senses._Resolve(sense.Hvo, "CmObject").Hvo == sense.Hvo
+        print(f"[EVIDENCE] _Resolve(hvo={sense.Hvo}) -> Hvo={senses._Resolve(sense.Hvo, 'CmObject').Hvo} ClassName={senses._Resolve(sense.Hvo, 'CmObject').ClassName}")
         for bad in WRONG_TYPES:
             try:
-                senses._GetObject(bad)
+                senses._Resolve(bad, "CmObject")
             except FP_ParameterError as e:
-                print(f"[EVIDENCE] _GetObject({bad!r}) -> FP_ParameterError: {e}")
-        assert senses._GetObject(sense) is sense
+                print(f"[EVIDENCE] _Resolve({bad!r}) -> FP_ParameterError: {e}")
+        # A cast hands back a new proxy, so compare by HVO.
+        assert senses._Resolve(sense, "CmObject").Hvo == sense.Hvo
         # Wrapper path: an Allomorph/MSA GetAll() item is an LCMObjectWrapper.
         for wrapped in sena3_sandbox.MSA.GetAll(entry):
-            raw = senses._GetObject(wrapped)
+            raw = senses._Resolve(wrapped, "CmObject")
             assert raw.Hvo == _raw(wrapped).Hvo
             break
         for bad in WRONG_TYPES + [None]:
-            with pytest.raises(FP_ParameterError, match="Expected an LCM object"):
-                senses._GetObject(bad)
-        # Public entry point that routes through _GetObject.
+            with pytest.raises(FP_ParameterError, match="Expected a CmObject"):
+                senses._Resolve(bad, "CmObject")
+        # Public entry point that routes through _Resolve.
         for bad in WRONG_TYPES:
             with pytest.raises(FP_ParameterError):
                 senses.Sort(bad)

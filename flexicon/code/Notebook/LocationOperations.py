@@ -36,13 +36,13 @@ from SIL.LCModel.Core.Text import TsStringUtils
 from System import DateTime
 
 # Import flexlibs exceptions
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
     FP_ParameterError,
 )
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key
 from ..Shared.ws_text import read_text, name_matches
+from ..Shared.object_resolution import concrete
 
 
 class LocationOperations(BaseOperations):
@@ -133,7 +133,7 @@ class LocationOperations(BaseOperations):
 
         if not recursive:
             # Top-level only; flat=False would interleave nested lists (#603).
-            return [ICmLocation(item) for item in location_list.PossibilitiesOS]
+            return [concrete(item) for item in location_list.PossibilitiesOS]
 
         return list(self.project.UnpackNestedPossibilityList(
             location_list.PossibilitiesOS, ICmLocation, True))
@@ -207,7 +207,7 @@ class LocationOperations(BaseOperations):
         parent_location = None
         if parent is not None:
             self._ValidateParam(parent, "parent")
-            parent_location = self.__ResolveObject(parent)
+            parent_location = self._Resolve(parent, "CmLocation")
             label = f"Create sublocation '{name}'"
         else:
             # Get the locations list (top-level creates only; a sublocation
@@ -284,7 +284,7 @@ class LocationOperations(BaseOperations):
 
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
         target_hvo = int(location.Hvo)
 
         # Get the parent or top-level list
@@ -438,7 +438,7 @@ class LocationOperations(BaseOperations):
         """
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
         return read_text(location.Name, wsHandle)
 
     @OperationsMethod
@@ -480,7 +480,7 @@ class LocationOperations(BaseOperations):
         self._ValidateParam(location_or_hvo, "location_or_hvo")
         self._ValidateParam(name, "name")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM(f"Set location name '{name}'"):
@@ -530,7 +530,7 @@ class LocationOperations(BaseOperations):
         """
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
         return read_text(location.Abbreviation, wsHandle)
 
     @OperationsMethod
@@ -571,7 +571,7 @@ class LocationOperations(BaseOperations):
         self._ValidateParam(location_or_hvo, "location_or_hvo")
         self._ValidateParam(alias, "alias")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM(f"Set location alias '{alias}'"):
@@ -624,7 +624,7 @@ class LocationOperations(BaseOperations):
         """
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        self.__ResolveObject(location_or_hvo)
+        self._Resolve(location_or_hvo, "CmLocation")
         return None
 
     @OperationsMethod
@@ -682,7 +682,7 @@ class LocationOperations(BaseOperations):
         if lon < -180 or lon > 180:
             raise FP_ParameterError(f"Longitude must be between -180 and +180 (got {lon})")
 
-        self.__ResolveObject(location_or_hvo)
+        self._Resolve(location_or_hvo, "CmLocation")
         raise FP_ParameterError(_LCM_LOCATION_GEO_UNSUPPORTED)
 
     @OperationsMethod
@@ -721,7 +721,7 @@ class LocationOperations(BaseOperations):
         """
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        self.__ResolveObject(location_or_hvo)
+        self._Resolve(location_or_hvo, "CmLocation")
         return None
 
     @OperationsMethod
@@ -779,7 +779,7 @@ class LocationOperations(BaseOperations):
         if elev < -500 or elev > 10000:
             logger.warning(f"Elevation {elev} is outside typical range (-500 to 10000m)")
 
-        self.__ResolveObject(location_or_hvo)
+        self._Resolve(location_or_hvo, "CmLocation")
         raise FP_ParameterError(_LCM_LOCATION_GEO_UNSUPPORTED)
 
     # --- Description ---
@@ -818,7 +818,7 @@ class LocationOperations(BaseOperations):
         """
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
         if hasattr(location, "Description"):
             return read_text(location.Description, wsHandle)
 
@@ -864,7 +864,7 @@ class LocationOperations(BaseOperations):
         self._ValidateParam(location_or_hvo, "location_or_hvo")
         self._ValidateParam(description, "description")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM("Set location description"):
@@ -918,7 +918,7 @@ class LocationOperations(BaseOperations):
         """
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
         owner = location.Owner
 
         # Check if owner is a location (sublocation) or the list (top-level).
@@ -928,7 +928,7 @@ class LocationOperations(BaseOperations):
         # Same Owner-without-cast bug class as #97/#98/#129/#151. (issue #157)
         if owner and hasattr(owner, "ClassName"):
             if owner.ClassName == "CmLocation":
-                return ICmLocation(owner)
+                return concrete(owner)
 
         return None
 
@@ -975,12 +975,12 @@ class LocationOperations(BaseOperations):
 
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
 
         # Resolve new parent
         new_parent = None
         if parent_location_or_hvo is not None:
-            new_parent = self.__ResolveObject(parent_location_or_hvo)
+            new_parent = self._Resolve(parent_location_or_hvo, "CmLocation")
 
             # Check for self-reference
             if new_parent == location:
@@ -1042,18 +1042,18 @@ class LocationOperations(BaseOperations):
         """
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
 
         if not hasattr(location, "SubPossibilitiesOS"):
             return []
 
         if not recursive:
-            return [ICmLocation(child) for child in location.SubPossibilitiesOS]
+            return [concrete(child) for child in location.SubPossibilitiesOS]
 
         result = []
         def walk(collection):
             for raw in collection:
-                child = ICmLocation(raw)
+                child = concrete(raw)
                 result.append(child)
                 if child.SubPossibilitiesOS.Count > 0:
                     walk(child.SubPossibilitiesOS)
@@ -1172,7 +1172,7 @@ class LocationOperations(BaseOperations):
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
         # Get source location
-        source = self.__ResolveObject(location_or_hvo)
+        source = self._Resolve(location_or_hvo, "CmLocation")
 
         # Determine parent (owner)
         parent = self.GetRegion(source)
@@ -1260,7 +1260,7 @@ class LocationOperations(BaseOperations):
         """
         self._ValidateParam(item, "item")
 
-        location = self.__ResolveObject(item)
+        location = self._Resolve(item, "CmLocation")
 
         props = {}
         props["Name"] = read_text(location.Name)
@@ -1347,7 +1347,7 @@ class LocationOperations(BaseOperations):
         """
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
         return location.Guid
 
     @OperationsMethod
@@ -1388,7 +1388,7 @@ class LocationOperations(BaseOperations):
         """
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
 
         if hasattr(location, "DateCreated"):
             return location.DateCreated
@@ -1436,7 +1436,7 @@ class LocationOperations(BaseOperations):
         """
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
 
         if hasattr(location, "DateModified"):
             return location.DateModified
@@ -1566,7 +1566,7 @@ class LocationOperations(BaseOperations):
         """
         self._ValidateParam(location_or_hvo, "location_or_hvo")
 
-        location = self.__ResolveObject(location_or_hvo)
+        location = self._Resolve(location_or_hvo, "CmLocation")
 
         # Get coordinates of reference location
         coords = self.GetCoordinates(location)
@@ -1584,37 +1584,6 @@ class LocationOperations(BaseOperations):
         return nearby
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, location_or_hvo):
-        """
-        Resolve HVO or object to ICmLocation.
-
-        Args:
-            location_or_hvo: Either an ICmLocation object or an HVO (int).
-
-        Returns:
-            ICmLocation: The resolved location object.
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a location.
-        """
-        if isinstance(location_or_hvo, int):
-            obj = self.project.Object(location_or_hvo)
-            if getattr(obj, "ClassName", None) == "CmLocation":
-                try:
-                    return ICmLocation(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, ICmLocation):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a location")
-        if getattr(location_or_hvo, "ClassName", None) == "CmLocation":
-            try:
-                return ICmLocation(location_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(location_or_hvo, "ICmLocation")
-        return location_or_hvo
 
     def __WSHandle(self, wsHandle):
         """

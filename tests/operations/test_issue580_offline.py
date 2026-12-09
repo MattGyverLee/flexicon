@@ -50,7 +50,7 @@ def test_580_get_stem_name_text_normalizes_placeholder():
 
 
 def test_580_get_stem_name_region_count_zero_when_absent():
-    block = _block(POS_OPS, "def GetStemNameRegionCount(", "def __ResolveStemName(")
+    block = _block(POS_OPS, "def GetStemNameRegionCount(", "def GetAffixSlots(")
     assert "RegionsOC" in block
     assert "return regions.Count if regions else 0" in block
 

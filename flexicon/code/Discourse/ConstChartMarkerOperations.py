@@ -12,16 +12,15 @@
 #   Copyright 2026
 #
 
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key
 
 from SIL.LCModel import (
-    ICmPossibility,
+    ICmPossibility,  # kept for liblcm contract scan
     ICmPossibilityFactory,
-    ICmPossibilityList,
+    ICmPossibilityList,  # kept for liblcm contract scan
     ICmPossibilityListFactory,
-    IDsDiscourseData,
+    IDsDiscourseData,  # kept for liblcm contract scan
     IDsDiscourseDataFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
@@ -126,7 +125,7 @@ class ConstChartMarkerOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
-        marker = self.__ResolveMarker(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "CmPossibility")
         with self._TransactionCM("Delete chart marker"):
             marker.Delete()
 
@@ -191,7 +190,7 @@ class ConstChartMarkerOperations(BaseOperations):
     def GetName(self, marker_or_hvo):
         """Return the marker's name in the default analysis WS (or "")."""
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
-        marker = self.__ResolveMarker(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "CmPossibility")
         ws_handle = self.__WSHandle(None)
         return ITsString(marker.Name.get_String(ws_handle)).Text or ""
 
@@ -204,7 +203,7 @@ class ConstChartMarkerOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Marker name cannot be empty")
 
-        marker = self.__ResolveMarker(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "CmPossibility")
         ws_handle = self.__WSHandle(None)
         with self._TransactionCM(f"Set chart marker name '{name}'"):
             marker.Name.set_String(
@@ -215,7 +214,7 @@ class ConstChartMarkerOperations(BaseOperations):
     def GetDescription(self, marker_or_hvo, wsHandle=None):
         """Return the marker's description (or "" if not set)."""
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
-        marker = self.__ResolveMarker(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "CmPossibility")
         ws_handle = self.__WSHandle(wsHandle)
         return ITsString(marker.Description.get_String(ws_handle)).Text or ""
 
@@ -225,7 +224,7 @@ class ConstChartMarkerOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(marker_or_hvo, "marker_or_hvo")
         self._ValidateParam(text, "text")
-        marker = self.__ResolveMarker(marker_or_hvo)
+        marker = self._Resolve(marker_or_hvo, "CmPossibility")
         ws_handle = self.__WSHandle(wsHandle)
         with self._TransactionCM("Set chart marker description"):
             marker.Description.set_String(
@@ -257,31 +256,6 @@ class ConstChartMarkerOperations(BaseOperations):
         )
 
     # --- Private Helpers -----------------------------------------------
-
-    def __ResolveMarker(self, marker_or_hvo):
-        # Casts by ClassName BEFORE returning (issue #275, generalising
-        # #269's fix): self.project.Object() returns a bare ICmObject, so
-        # isinstance(obj, ICmPossibility) is False even for a genuine
-        # marker. Strict widening over the bare isinstance check.
-        if isinstance(marker_or_hvo, int):
-            obj = self.project.Object(marker_or_hvo)
-            if getattr(obj, "ClassName", None) == "CmPossibility":
-                try:
-                    return ICmPossibility(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, ICmPossibility):
-                return obj
-            raise FP_ParameterError(
-                "HVO does not refer to a CmPossibility marker"
-            )
-        if getattr(marker_or_hvo, "ClassName", None) == "CmPossibility":
-            try:
-                return ICmPossibility(marker_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(marker_or_hvo, "ICmPossibility")
-        return marker_or_hvo
 
     def __WSHandle(self, ws):
         if ws is None:

@@ -43,6 +43,8 @@ class FakeAlternateCollection(list):
 
 
 class FakeEntry:
+    ClassName = "LexEntry"
+
     def __init__(self, hvo, lexeme=None, alternates=None):
         self.Hvo = hvo
         self.LexemeFormOA = lexeme

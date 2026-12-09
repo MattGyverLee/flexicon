@@ -29,7 +29,6 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..Shared.collection_membership import Members
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
@@ -46,7 +45,7 @@ from SIL.LCModel import (
     IMoEndoCompoundFactory,
     IMoExoCompoundFactory,
     IMoInflAffixTemplateFactory,
-    IPartOfSpeech,
+    IPartOfSpeech,  # kept for liblcm contract scan
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
@@ -57,6 +56,7 @@ from ..FLExProject import (
     FP_ParameterError,
     FP_ReadOnlyError,  # noqa: F401  -- raised by _EnsureWriteEnabled
 )
+from ..Shared.object_resolution import concrete
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +69,11 @@ _AFFIX_TEMPLATE_SLOT_SIDES = {
     "proclitic": "ProcliticSlotsRS",
     "enclitic": "EncliticSlotsRS",
 }
+
+
+# What a rule_or_hvo may be: a compound rule, an inflectional affix
+# template, or an ad hoc co-prohibition (each a base class in the model).
+_RULE_CLASSES = ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib")
 
 
 class MorphRuleOperations(BaseOperations):
@@ -254,7 +259,7 @@ class MorphRuleOperations(BaseOperations):
         pos_list = self.project.lp.PartsOfSpeechOA
         if pos_list is not None:
             for raw in pos_list.PossibilitiesOS:
-                pos = IPartOfSpeech(raw)
+                pos = concrete(raw)
                 templates.extend(self.__WalkPOSForTemplates(pos))
         wrapped = [AffixTemplate(t) for t in templates]
         return AffixTemplateCollection(wrapped)
@@ -296,7 +301,7 @@ class MorphRuleOperations(BaseOperations):
         """
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
         if hasattr(pos, "AffixTemplatesOS"):
             wrapped = [AffixTemplate(t) for t in pos.AffixTemplatesOS]
             return AffixTemplateCollection(wrapped)
@@ -437,7 +442,7 @@ class MorphRuleOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
         wsHandle = self.project.project.DefaultAnalWs
 
         factory = self.project.project.ServiceLocator.GetService(IMoInflAffixTemplateFactory)
@@ -510,12 +515,12 @@ class MorphRuleOperations(BaseOperations):
                 "side must be one of prefix, suffix, proclitic, enclitic"
             )
 
-        template = self.__ResolveObject(template)
-        slot = self.__ResolveObject(slot)
+        template = self._Resolve(template, "MoInflAffixTemplate")
+        slot = self._Resolve(slot, "MoInflAffixSlot")
 
-        # Owner can be a bare ICmObject. __ResolveObject casts a
+        # Owner can be a bare ICmObject. _Resolve casts a
         # PartOfSpeech to IPartOfSpeech so AllAffixSlots is visible.
-        pos = self.__ResolveObject(getattr(template, "Owner", None))
+        pos = self._Resolve(getattr(template, "Owner", None), "PartOfSpeech", allow_none=True)
         visible = None
         if getattr(pos, "ClassName", None) == "PartOfSpeech":
             visible = self.__AllAffixSlotHvos(pos)
@@ -597,8 +602,8 @@ class MorphRuleOperations(BaseOperations):
         if isinstance(new_index, bool) or not isinstance(new_index, int):
             raise FP_ParameterError("new_index must be an integer")
 
-        pos = self.__ResolveObject(pos_or_hvo)
-        template = self.__ResolveObject(template_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
+        template = self._Resolve(template_or_hvo, "MoInflAffixTemplate")
 
         templates = getattr(pos, "AffixTemplatesOS", None)
         if templates is None:
@@ -664,7 +669,7 @@ class MorphRuleOperations(BaseOperations):
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
         self._ValidateParam(ordered_templates, "ordered_templates")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         templates = getattr(pos, "AffixTemplatesOS", None)
         if templates is None:
@@ -676,7 +681,7 @@ class MorphRuleOperations(BaseOperations):
         ordered_hvos = []
         seen_hvo = set()
         for item in ordered_templates:
-            template = self.__ResolveObject(item)
+            template = self._Resolve(item, "MoInflAffixTemplate")
             hvo = template.Hvo
             if hvo in seen_hvo:
                 raise FP_ParameterError("Duplicate affix template in ordered_templates")
@@ -731,7 +736,7 @@ class MorphRuleOperations(BaseOperations):
 
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         class_name = rule.ClassName
 
         morph_data = self.project.lp.MorphologicalDataOA
@@ -797,7 +802,7 @@ class MorphRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
 
         name = ITsString(rule.Name.get_String(wsHandle)).Text
@@ -832,7 +837,7 @@ class MorphRuleOperations(BaseOperations):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
@@ -864,7 +869,7 @@ class MorphRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
 
         desc = ITsString(rule.Description.get_String(wsHandle)).Text
@@ -895,7 +900,7 @@ class MorphRuleOperations(BaseOperations):
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
         self._ValidateParam(description, "description")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(description, wsHandle)
@@ -932,7 +937,7 @@ class MorphRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
 
         if hasattr(rule, "StratumRA") and rule.StratumRA:
             return rule.StratumRA
@@ -967,7 +972,7 @@ class MorphRuleOperations(BaseOperations):
 
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
 
         if hasattr(rule, "StratumRA"):
             # Resolution hoisted out of both branches so an unresolvable HVO
@@ -1006,7 +1011,7 @@ class MorphRuleOperations(BaseOperations):
         """
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
 
         if hasattr(rule, "Disabled"):
             return rule.Disabled
@@ -1041,7 +1046,7 @@ class MorphRuleOperations(BaseOperations):
         self._ValidateParam(rule_or_hvo, "rule_or_hvo")
         self._ValidateParam(disabled, "disabled")
 
-        rule = self.__ResolveObject(rule_or_hvo)
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
 
         # hasattr guard stays OUTSIDE the bracket: a rule type without the
         # property is a genuine no-op and must not open an empty unit of work.
@@ -1103,7 +1108,7 @@ class MorphRuleOperations(BaseOperations):
 
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
-        source = self.__ResolveObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, _RULE_CLASSES)
         class_name = source.ClassName
 
         with self._TransactionCM(f"Duplicate {class_name}"):
@@ -1213,7 +1218,7 @@ class MorphRuleOperations(BaseOperations):
             - Returns Adjacency as int on ad hoc co-prohibitions only
               (MoAdhocProhib*; issue #874 / #826 slice)
         """
-        rule = self.__ResolveObject(item)
+        rule = self._Resolve(item, _RULE_CLASSES)
 
         # Get all writing systems for MultiString properties
         # Fix: ILgWritingSystemFactory does not expose a .WritingSystems
@@ -1309,47 +1314,6 @@ class MorphRuleOperations(BaseOperations):
 
     # ========== PRIVATE HELPERS ==========
 
-    def __ResolveObject(self, rule_or_hvo):
-        """Resolve an HVO or object to a concretely-typed LCM object.
-
-        Every resolved object is routed through ``cast_to_concrete``
-        (issue #561), replacing the previous ``ClassName ==
-        "PartOfSpeech"``-gated cast. That gate covered only one of the
-        four types this class resolves: ``PartOfSpeech``,
-        ``MoInflAffixTemplate``, ``MoEndoCompound`` and ``MoExoCompound``.
-        The other three came back as a bare ``ICmObject``, on which no
-        subtype-only member is reachable -- so a documented input shape
-        (HVO) raised ``AttributeError: 'ICmObject' object has no
-        attribute 'Name'`` on every call, e.g.
-        ``Duplicate(project.Object(hvo))``. The ``hasattr``-guarded
-        copies in ``Duplicate`` would likewise have been silently
-        skipped rather than reported.
-
-        ``cast_to_concrete`` is total -- an unrecognised ``ClassName`` (or
-        a failed cast) yields the original object unchanged -- and
-        ``lcm_casting``'s registry already carries all four ClassNames
-        above, so this is a strict widening of the old gate rather than a
-        behaviour change for any call that works today.
-
-        ``rule_or_hvo`` may also be a ``CompoundRule``/``AffixTemplate``
-        wrapper item from ``GetAll()``/``GetAllCompoundRules()``/
-        ``GetAllAffixTemplates()``/``GetAllAffixTemplatesForPOS()``
-        (issue #449); such wrappers are unwrapped to their raw LCM object
-        before any further processing, since a wrapper cannot be compared
-        against or removed/indexed within a raw LCM sequence, and
-        assigning through a wrapper's proxied setters (e.g.
-        ``rule.StratumRA = ...``) is a silent no-op.
-        """
-        from ..lcm_casting import cast_to_concrete
-
-        rule_or_hvo = self._UnwrapLcm(rule_or_hvo)
-        if isinstance(rule_or_hvo, int):
-            obj = self.project.Object(rule_or_hvo)
-        else:
-            obj = require_lcm_object(rule_or_hvo, "an IMoMorphRule")
-
-        return cast_to_concrete(obj)
-
     def __AllAffixSlotHvos(self, pos):
         """HVOs in ``IPartOfSpeech.AllAffixSlots``, or None if that property is absent.
 
@@ -1383,5 +1347,5 @@ class MorphRuleOperations(BaseOperations):
         for template in pos.AffixTemplatesOS:
             yield template
         for raw in pos.SubPossibilitiesOS:
-            sub = IPartOfSpeech(raw)
+            sub = concrete(raw)
             yield from self.__WalkPOSForTemplates(sub)

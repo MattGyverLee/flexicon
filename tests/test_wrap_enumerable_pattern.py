@@ -213,7 +213,7 @@ class TestSegmentOperationsGetAllPattern:
         from flexicon.code.TextsWords.SegmentOperations import SegmentOperations
 
         segments = [MockLCMObject(hvo=200 + i) for i in range(4)]
-        mock_paragraph = Mock()
+        mock_paragraph = Mock(ClassName="StTxtPara")
         mock_paragraph.SegmentsOS = segments
 
         ops = SegmentOperations(mock_flex_project)
@@ -236,7 +236,7 @@ class TestSegmentOperationsGetAnalysesGuard:
         from flexicon.code.TextsWords.SegmentOperations import SegmentOperations
 
         analyses = [MockLCMObject(hvo=300 + i) for i in range(2)]
-        mock_segment = Mock()
+        mock_segment = Mock(ClassName="Segment")
         mock_segment.AnalysesRS = analyses
 
         ops = SegmentOperations(mock_flex_project)

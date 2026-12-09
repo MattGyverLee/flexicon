@@ -32,15 +32,6 @@ def test_issue302_no_repository_records_oc():
     assert "ResearchNotebookOA.RecordsOC" in source
 
 
-def test_issue302_get_record_object_uses_flex_project_object():
-    """__GetRecordObject must use FLExProject.Object(), not LcmCache.GetObject (#302/#261)."""
-    source = _source()
-    block = source.split("def __GetRecordObject(self, record_or_hvo):", 1)[1]
-    block = block.split("\n    def ", 1)[0]
-    assert "self.project.Object(hvo)" in block
-    assert "self.project.project.GetObject" not in block
-
-
 def test_issue328_title_write_is_direct_assignment():
     """Title is bare ITsString -- assign, do not call set_String (#328)."""
     source = _source()

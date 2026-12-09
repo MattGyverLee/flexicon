@@ -20,7 +20,7 @@ import shutil
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmFile,
+    ICmFile,  # kept for liblcm contract scan
     ICmFileFactory,
     ICmFileRepository,
     ICmFolder,
@@ -30,7 +30,6 @@ from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
     FP_ParameterError,
 )
@@ -299,22 +298,7 @@ class MediaOperations(BaseOperations):
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
         # Resolve to media object
-        if isinstance(media_or_hvo, int):
-            media = self.project.Object(media_or_hvo)
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
-            elif not isinstance(media, ICmFile):
-                raise FP_ParameterError("HVO does not refer to a media file")
-        else:
-            media = require_lcm_object(media_or_hvo, "ICmFile")
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
+        media = self._Resolve(media_or_hvo, "CmFile")
 
         # Delete the object (this removes all references).
         # Note: LCModel handles cascading deletion of references.
@@ -387,22 +371,7 @@ class MediaOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Resolve to media object
-        if isinstance(item_or_hvo, int):
-            source_media = self.project.Object(item_or_hvo)
-            if getattr(source_media, "ClassName", None) == "CmFile":
-                try:
-                    source_media = ICmFile(source_media)
-                except Exception:
-                    pass
-            elif not isinstance(source_media, ICmFile):
-                raise FP_ParameterError("HVO does not refer to a media file")
-        else:
-            source_media = require_lcm_object(item_or_hvo, "ICmFile")
-            if getattr(source_media, "ClassName", None) == "CmFile":
-                try:
-                    source_media = ICmFile(source_media)
-                except Exception:
-                    pass
+        source_media = self._Resolve(item_or_hvo, "CmFile")
 
         # Get source properties
         wsHandle = self.__WSHandle(None)
@@ -673,22 +642,7 @@ class MediaOperations(BaseOperations):
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
         # Resolve to media object
-        if isinstance(media_or_hvo, int):
-            media = self.project.Object(media_or_hvo)
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
-            elif not isinstance(media, ICmFile):
-                raise FP_ParameterError("HVO does not refer to a media file")
-        else:
-            media = require_lcm_object(media_or_hvo, "ICmFile")
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
+        media = self._Resolve(media_or_hvo, "CmFile")
 
         return media.InternalPath or ""
 
@@ -734,22 +688,7 @@ class MediaOperations(BaseOperations):
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
         # Resolve to media object
-        if isinstance(media_or_hvo, int):
-            media = self.project.Object(media_or_hvo)
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
-            elif not isinstance(media, ICmFile):
-                raise FP_ParameterError("HVO does not refer to a media file")
-        else:
-            media = require_lcm_object(media_or_hvo, "ICmFile")
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
+        media = self._Resolve(media_or_hvo, "CmFile")
 
         internal_path = media.InternalPath or ""
 
@@ -806,22 +745,7 @@ class MediaOperations(BaseOperations):
             raise FP_ParameterError("Path cannot be empty")
 
         # Resolve to media object
-        if isinstance(media_or_hvo, int):
-            media = self.project.Object(media_or_hvo)
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
-            elif not isinstance(media, ICmFile):
-                raise FP_ParameterError("HVO does not refer to a media file")
-        else:
-            media = require_lcm_object(media_or_hvo, "ICmFile")
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
+        media = self._Resolve(media_or_hvo, "CmFile")
 
         with self._TransactionCM("Set media internal path"):
             media.InternalPath = path.strip()
@@ -905,22 +829,7 @@ class MediaOperations(BaseOperations):
             raise FP_ParameterError(f"New filename cannot contain path separators: {new_filename}")
 
         # Resolve to media object
-        if isinstance(media_or_hvo, int):
-            media = self.project.Object(media_or_hvo)
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
-            elif not isinstance(media, ICmFile):
-                raise FP_ParameterError("HVO does not refer to a media file")
-        else:
-            media = require_lcm_object(media_or_hvo, "ICmFile")
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
+        media = self._Resolve(media_or_hvo, "CmFile")
 
         # Get current paths
         old_internal_path = self.GetInternalPath(media)
@@ -1017,22 +926,7 @@ class MediaOperations(BaseOperations):
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
         # Resolve to media object
-        if isinstance(media_or_hvo, int):
-            media = self.project.Object(media_or_hvo)
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
-            elif not isinstance(media, ICmFile):
-                raise FP_ParameterError("HVO does not refer to a media file")
-        else:
-            media = require_lcm_object(media_or_hvo, "ICmFile")
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
+        media = self._Resolve(media_or_hvo, "CmFile")
 
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -1081,22 +975,7 @@ class MediaOperations(BaseOperations):
         self._ValidateParam(text, "text")
 
         # Resolve to media object
-        if isinstance(media_or_hvo, int):
-            media = self.project.Object(media_or_hvo)
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
-            elif not isinstance(media, ICmFile):
-                raise FP_ParameterError("HVO does not refer to a media file")
-        else:
-            media = require_lcm_object(media_or_hvo, "ICmFile")
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
+        media = self._Resolve(media_or_hvo, "CmFile")
 
         wsHandle = self.__WSHandle(wsHandle)
 
@@ -1152,22 +1031,7 @@ class MediaOperations(BaseOperations):
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
         # Resolve to media object
-        if isinstance(media_or_hvo, int):
-            media = self.project.Object(media_or_hvo)
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
-            elif not isinstance(media, ICmFile):
-                raise FP_ParameterError("HVO does not refer to a media file")
-        else:
-            media = require_lcm_object(media_or_hvo, "ICmFile")
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
+        media = self._Resolve(media_or_hvo, "CmFile")
 
         internal_path = media.InternalPath or ""
         if not internal_path:
@@ -1339,22 +1203,7 @@ class MediaOperations(BaseOperations):
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
         # Resolve to media object
-        if isinstance(media_or_hvo, int):
-            media = self.project.Object(media_or_hvo)
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
-            elif not isinstance(media, ICmFile):
-                raise FP_ParameterError("HVO does not refer to a media file")
-        else:
-            media = require_lcm_object(media_or_hvo, "ICmFile")
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
+        media = self._Resolve(media_or_hvo, "CmFile")
 
         # Get all incoming references
         # ICmFile objects track their owners via the Owner property.
@@ -1602,22 +1451,7 @@ class MediaOperations(BaseOperations):
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
         # Resolve to media object
-        if isinstance(media_or_hvo, int):
-            media = self.project.Object(media_or_hvo)
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
-            elif not isinstance(media, ICmFile):
-                raise FP_ParameterError("HVO does not refer to a media file")
-        else:
-            media = require_lcm_object(media_or_hvo, "ICmFile")
-            if getattr(media, "ClassName", None) == "CmFile":
-                try:
-                    media = ICmFile(media)
-                except Exception:
-                    pass
+        media = self._Resolve(media_or_hvo, "CmFile")
 
         return media.Guid
 

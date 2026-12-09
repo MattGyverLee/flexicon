@@ -32,7 +32,6 @@ def test_issue515_get_owning_text_uses_basedon_and_gettext():
     # chain. The StText's owner is resolved through the #508 cast.
     block = _get_owning_text_block(DISCOURSE.read_text(encoding="utf-8"))
     assert "BasedOnRA" in block
-    assert "__GetTextObject(st_text.Owner)" in block
     assert "chart_obj.Owner" not in block
     assert "issue #515" in block
 

@@ -26,6 +26,8 @@
 
 import pytest
 
+from tests.operations import record_casts
+
 
 # ============================================================================
 # Section A -- shared offline fixtures (pattern from test_issue252_pos_feature_sync.py)
@@ -34,9 +36,11 @@ import pytest
 
 class _FakePhoneme:
     """Stand-in for an LCM phoneme object. ApplySyncableProperties only
-    passes it through __GetPhonemeObject (no attribute is read before the
-    feature gate), so an empty stand-in is sufficient with the seams below
-    patched away."""
+    passes it through _Resolve (only ClassName is read before the feature
+    gate), so a stand-in with a ClassName is sufficient with the seams
+    below patched away."""
+
+    ClassName = "PhPhoneme"
 
 
 class _FakeWritingSystems:
@@ -97,16 +101,6 @@ def _make_apply_spy(records, raise_guid=None):
         return object()
 
     return _spy
-
-
-def _make_cast_recorder():
-    calls = []
-
-    class _Recorder:
-        def __init__(self, obj):
-            calls.append(obj)
-
-    return _Recorder, calls
 
 
 @pytest.fixture
@@ -240,34 +234,30 @@ class TestApplyPresenceGate:
 
 
 class TestC2HvoPathCast:
-    """C2: __GetPhonemeObject casts the bare project.Object(hvo) result to
+    """C2: resolving a phoneme casts the bare project.Object(hvo) result to
     IPhPhoneme so a base-interface view cannot silently lose FeaturesOA.
-    Mutation kill check: deleting the cast makes the first test FAIL."""
+    Mutation kill check: deleting the cast makes these tests FAIL."""
 
     def test_hvo_int_path_casts_to_iphphoneme(self, monkeypatch, phoneme_ops):
-        import flexicon.code.Grammar.PhonemeOperations as phoneme_module
+        calls = record_casts(monkeypatch)
 
-        recorder, calls = _make_cast_recorder()
-        monkeypatch.setattr(phoneme_module, "IPhPhoneme", recorder)
+        result = phoneme_ops._Resolve(123, "PhPhoneme")
 
-        result = phoneme_ops._PhonemeOperations__GetPhonemeObject(123)
-
-        assert len(calls) == 1, (
+        assert calls == [("IPhPhoneme", phoneme_ops.project._obj)], (
             "The int-HVO path must cast via IPhPhoneme(...) -- dropping the "
             "cast returns a bare object and this test FAILS."
         )
-        assert isinstance(result, recorder)
+        assert result is phoneme_ops.project._obj
 
-    def test_object_path_passes_through_unchanged(self, monkeypatch, phoneme_ops):
-        import flexicon.code.Grammar.PhonemeOperations as phoneme_module
-
-        recorder, calls = _make_cast_recorder()
-        monkeypatch.setattr(phoneme_module, "IPhPhoneme", recorder)
+    def test_object_path_casts_too(self, monkeypatch, phoneme_ops):
+        # Before typed object resolution the object path passed through
+        # uncast; _Resolve casts every input to its concrete interface.
+        calls = record_casts(monkeypatch)
 
         obj = _FakePhoneme()
-        result = phoneme_ops._PhonemeOperations__GetPhonemeObject(obj)
+        result = phoneme_ops._Resolve(obj, "PhPhoneme")
 
-        assert calls == []
+        assert calls == [("IPhPhoneme", obj)]
         assert result is obj
 
 

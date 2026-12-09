@@ -70,7 +70,7 @@ def _make_ops():
     ops._ValidateParam = lambda val, name: None
 
     # __GetSegmentObject (name-mangled) returns its argument directly.
-    ops._SegmentOperations__GetSegmentObject = lambda seg_or_hvo: seg_or_hvo
+    ops._Resolve = lambda seg_or_hvo, *_a, **_k: seg_or_hvo
 
     return ops
 
@@ -198,7 +198,7 @@ def _make_syncable_ops():
 
     ops = object.__new__(SegmentOperations)
     ops._ValidateParam = lambda val, name: None
-    ops._SegmentOperations__GetSegmentObject = lambda seg_or_hvo: seg_or_hvo
+    ops._Resolve = lambda seg_or_hvo, *_a, **_k: seg_or_hvo
     ops.project = MagicMock()
     # GetMultiStringDict is never called with None fields in these tests.
     ops.project.GetMultiStringDict.return_value = {}

@@ -235,8 +235,8 @@ class TestIssue473ScrSectionMoveToCrossBook:
         project = Mock(writeEnabled=True)
         ops = mod.ScrSectionOperations(project)
 
-        monkeypatch.setattr(ops, "_ScrSectionOperations__ResolveObject", lambda _x: section)
-        monkeypatch.setattr(ops, "_ScrSectionOperations__ResolveBook", lambda _x: book_b)
+        # The stub BaseOperations has no _Resolve; pass the objects through.
+        monkeypatch.setattr(ops, "_Resolve", lambda x, _expected, **_kw: x, raising=False)
 
         ops.MoveTo(section, book_b, 0)
 
@@ -256,8 +256,8 @@ class TestIssue473ConstChartRowMoveToCrossChart:
         project = Mock(writeEnabled=True)
         ops = mod.ConstChartRowOperations(project)
 
-        monkeypatch.setattr(ops, "_ConstChartRowOperations__ResolveObject", lambda _x: row)
-        monkeypatch.setattr(ops, "_ConstChartRowOperations__ResolveChart", lambda _x: target_chart)
+        # The stub BaseOperations has no _Resolve; pass the objects through.
+        monkeypatch.setattr(ops, "_Resolve", lambda x, _expected, **_kw: x, raising=False)
 
         ops.MoveTo(row, target_chart, 0)
 

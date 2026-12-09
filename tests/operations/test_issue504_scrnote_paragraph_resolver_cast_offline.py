@@ -18,19 +18,6 @@ LIVE_GATE = (
 )
 
 
-def test_issue504_paragraph_resolver_uses_cast_to_concrete():
-    text = SCRNOTE_OPS.read_text(encoding="utf-8")
-    assert "from ..lcm_casting import cast_to_concrete" in text
-    assert "def __ResolveParagraph" in text
-    helper_start = text.index("def __ResolveParagraph")
-    next_def = text.find("\n    def ", helper_start + 1)
-    block = text[helper_start:next_def] if next_def != -1 else text[helper_start:]
-    assert "cast_to_concrete(self.project.Object" in block
-    assert "return cast_to_concrete(para_or_hvo)" in block
-    assert "return self.project.Object(" not in block
-    assert 'ClassName", None) == "ScrTxtPara"' in block
-
-
 def test_issue504_live_gate_module_exists():
     assert LIVE_GATE.is_file(), "missing live gate module for #504"
     text = LIVE_GATE.read_text(encoding="utf-8")

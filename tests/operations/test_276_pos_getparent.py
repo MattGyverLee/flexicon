@@ -17,14 +17,15 @@
 #          `except (AttributeError, System.InvalidCastException)` while
 #          that module never imports `System` -- the except clause would
 #          raise NameError if it were ever reached. POSOperations.GetParent
-#          discriminates on ClassName instead, matching __ResolveObject's
-#          ClassName-gated shape (contract C2), so no cast failure is ever
+#          discriminates on ClassName instead, then resolves the owner
+#          through the shared _Resolve, so no cast failure is ever
 #          relied upon for control flow. TestPOSGetParentGuardShape pins
 #          that.
 #
-#          These tests use plain Python stand-ins and patch the module's
-#          IPartOfSpeech with a pass-through recorder, so the real
-#          pythonnet cast is not attempted. The live half of the
+#          These tests use plain Python stand-ins and swap the shared
+#          ClassName -> interface lookup for a pass-through recorder
+#          (tests.operations.record_casts), so the real pythonnet cast is
+#          not attempted. The live half of the
 #          contract -- GetParent round-tripping against AddSubcategory on
 #          a real project -- is task T11, not this file.
 #
@@ -37,6 +38,7 @@
 import inspect
 import os
 import sys
+
 from unittest.mock import Mock
 
 import pytest
@@ -46,7 +48,7 @@ _project_root = os.path.dirname(os.path.dirname(_test_dir))
 if _project_root not in sys.path:
     sys.path.insert(0, _project_root)
 
-from tests.operations import mock_flex_project  # noqa: F401
+from tests.operations import mock_flex_project, record_casts  # noqa: F401
 
 
 # ---------------------------------------------------------------------------
@@ -91,17 +93,13 @@ def _attach(parent, child):
 @pytest.fixture
 def cast_recorder(monkeypatch):
     """
-    Replace POSOperations' module-level IPartOfSpeech with a pass-through
-    recorder. The real symbol is a pythonnet interface whose call is a CLR
-    cast; it rejects plain Python objects. Patching it keeps the genuine
-    __ResolveObject / GetParent control flow intact while letting the test
-    assert that the owner really was routed through the cast.
+    Replace every concrete-interface cast with a pass-through recorder.
+    The real interfaces are pythonnet types whose call is a CLR cast; they
+    reject plain Python objects. Recording keeps the genuine _Resolve /
+    GetParent control flow intact while letting the test assert that the
+    owner really was routed through the IPartOfSpeech cast.
     """
-    import flexicon.code.Grammar.POSOperations as pos_module
-
-    recorder = Mock(side_effect=lambda obj: obj)
-    monkeypatch.setattr(pos_module, "IPartOfSpeech", recorder)
-    return recorder
+    return record_casts(monkeypatch)
 
 
 @pytest.fixture
@@ -177,7 +175,7 @@ class TestPOSGetParent:
         result = pos_ops.GetParent(proper)
 
         assert result is noun
-        assert noun in [call.args[0] for call in cast_recorder.call_args_list]
+        assert ("IPartOfSpeech", noun) in cast_recorder
 
     def test_hvo_input_is_resolved_before_the_owner_lookup(
         self, pos_ops, mock_flex_project

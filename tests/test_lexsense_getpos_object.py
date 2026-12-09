@@ -314,7 +314,7 @@ def _make_self(harness_module, sense):
     self_obj._ValidateParam = Mock()
     # Mirrors Python's compile-time name mangling of self.__GetSenseObject
     # inside a class literally named "LexSenseOperations".
-    self_obj._LexSenseOperations__GetSenseObject = Mock(return_value=sense)
+    self_obj._Resolve = Mock(return_value=sense)
     return self_obj
 
 

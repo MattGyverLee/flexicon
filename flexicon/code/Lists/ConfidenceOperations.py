@@ -146,7 +146,7 @@ class ConfidenceOperations(PossibilityItemOperations):
         """
         self._ValidateParam(level_or_hvo, "level_or_hvo")
 
-        level = self._PossibilityItemOperations__ResolveObject(level_or_hvo)
+        level = self._Resolve(level_or_hvo, "CmPossibility")
         level_hvo = level.Hvo
 
         records = []

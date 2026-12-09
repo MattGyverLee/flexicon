@@ -12,15 +12,14 @@
 #
 
 # Import BaseOperations parent class and decorators
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
     ILexEntryRepository,
-    IMoInflAffixSlot,
+    IMoInflAffixSlot,  # kept for liblcm contract scan
     IMoInflAffixSlotFactory,
-    IPartOfSpeech,
+    IPartOfSpeech,  # kept for liblcm contract scan
     IPartOfSpeechFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
@@ -34,7 +33,7 @@ from ..FLExProject import (
 )
 
 # Import LCM casting utilities for pythonnet interface casting
-from ..lcm_casting import cast_to_concrete, get_pos_from_msa
+from ..lcm_casting import get_pos_from_msa
 
 # Import string utilities
 from ..Shared.string_utils import normalize_match_key, normalize_text
@@ -45,6 +44,7 @@ from .affix_slot import AffixSlot
 # Catalog (GOLDEtic) parsing helpers
 from ..Shared.catalog import parse_etic_catalog
 from ..Shared.catalog_backed import CatalogBackedMixin
+from ..Shared.object_resolution import concrete
 
 
 class POSOperations(BaseOperations, CatalogBackedMixin):
@@ -148,7 +148,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
 
         def walk(collection):
             for raw in collection:
-                pos = IPartOfSpeech(raw)
+                pos = concrete(raw)
                 yield pos
                 if recursive and pos.SubPossibilitiesOS.Count > 0:
                     yield from walk(pos.SubPossibilitiesOS)
@@ -218,7 +218,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         parent_pos = None
         if parent is not None:
             self._ValidateParam(parent, "parent")
-            parent_pos = self.__ResolveObject(parent)
+            parent_pos = self._Resolve(parent, "PartOfSpeech")
 
         label = f"Add subcategory '{name}'" if parent_pos is not None else f"Create part of speech '{name}'"
 
@@ -305,7 +305,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
 
         # Resolve to POS object
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         # Remove from the POS list
         pos_list = self.project.lp.PartsOfSpeechOA
@@ -409,7 +409,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         # search_pos_list walks Possibilities/SubPossibilities collections
         # which are typed ICmPossibility; cast the result so callers can
         # access IPartOfSpeech-specific properties.
-        return IPartOfSpeech(found) if found is not None else None
+        return concrete(found) if found is not None else None
 
     @OperationsMethod
     def GetName(self, pos_or_hvo, wsHandle=None):
@@ -441,7 +441,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
         wsHandle = self.__WSHandle(wsHandle)
 
         name = ITsString(pos.Name.get_String(wsHandle)).Text
@@ -479,7 +479,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
@@ -514,7 +514,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
         wsHandle = self.__WSHandle(wsHandle)
 
         abbr = ITsString(pos.Abbreviation.get_String(wsHandle)).Text
@@ -551,7 +551,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         if not abbr or not abbr.strip():
             raise FP_ParameterError("Abbreviation cannot be empty")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(abbr, wsHandle)
@@ -595,17 +595,17 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         })
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         # SubPossibilitiesOS is typed ICmPossibility in C#; cast each child to
         # IPartOfSpeech so callers can access POS-specific properties.
         if not recursive:
-            return [IPartOfSpeech(p) for p in pos.SubPossibilitiesOS]
+            return [concrete(p) for p in pos.SubPossibilitiesOS]
 
         result = []
         def walk(collection):
             for raw in collection:
-                child = IPartOfSpeech(raw)
+                child = concrete(raw)
                 result.append(child)
                 if child.SubPossibilitiesOS.Count > 0:
                     walk(child.SubPossibilitiesOS)
@@ -649,9 +649,9 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
               possibility and therefore not a parent category.
             - The owner is discriminated by ``ClassName`` rather than by
               attempting a CLR cast and catching the failure, matching
-              ``__ResolveObject``'s ClassName-gated shape (contract C2).
+              ``_Resolve``'s ClassName-gated shape (contract C2).
               An owner that is a POS is routed back through
-              ``__ResolveObject`` so the returned object is cast to
+              ``_Resolve`` so the returned object is cast to
               ``IPartOfSpeech`` and exposes subtype-only members --
               ``Owner`` alone hands back a bare ``ICmObject``.
             - This is the inverse of GetSubcategories: for any subcategory
@@ -662,7 +662,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         owner = getattr(pos, "Owner", None)
         if owner is None:
@@ -676,7 +676,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         if getattr(owner, "ClassName", None) != "PartOfSpeech":
             return None
 
-        return self.__ResolveObject(owner)
+        return self._Resolve(owner, "PartOfSpeech")
 
     @OperationsMethod
     def AddSubcategory(self, pos_or_hvo, name, abbreviation, catalogSourceId=None):
@@ -772,8 +772,8 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
         self._ValidateParam(subcat_or_hvo, "subcat_or_hvo")
 
-        pos = self.__ResolveObject(pos_or_hvo)
-        subcat = self.__ResolveObject(subcat_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
+        subcat = self._Resolve(subcat_or_hvo, "PartOfSpeech")
         if not hasattr(pos, "SubPossibilitiesOS"):
             return
 
@@ -818,7 +818,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         return pos.CatalogSourceId or ""
 
@@ -868,7 +868,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         # IPartOfSpeech has InflectionClassesOC
         top_level = list(pos.InflectionClassesOC)
@@ -941,7 +941,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         # IPartOfSpeech has StemNamesOC
         return list(pos.StemNamesOC)
@@ -976,7 +976,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(stem_name_or_hvo, "stem_name_or_hvo")
 
-        stem_name = self.__ResolveStemName(stem_name_or_hvo)
+        stem_name = self._Resolve(stem_name_or_hvo, "MoStemName")
         wsHandle = self.__WSHandle(wsHandle)
 
         name_ms = getattr(stem_name, "Name", None)
@@ -1016,7 +1016,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(stem_name_or_hvo, "stem_name_or_hvo")
 
-        stem_name = self.__ResolveStemName(stem_name_or_hvo)
+        stem_name = self._Resolve(stem_name_or_hvo, "MoStemName")
         wsHandle = self.__WSHandle(wsHandle)
 
         abbr_ms = getattr(stem_name, "Abbreviation", None)
@@ -1052,27 +1052,10 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(stem_name_or_hvo, "stem_name_or_hvo")
 
-        stem_name = self.__ResolveStemName(stem_name_or_hvo)
+        stem_name = self._Resolve(stem_name_or_hvo, "MoStemName")
 
         regions = getattr(stem_name, "RegionsOC", None)
         return regions.Count if regions else 0
-
-    def __ResolveStemName(self, stem_name_or_hvo):
-        """Resolve HVO or object to an IMoStemName.
-
-        ``cast_to_concrete`` is total -- an unrecognized ``ClassName``
-        (or a non-LCM input) yields the original object unchanged, so
-        this resolver never raises on a miss, mirroring
-        ``__ResolveObject``'s shape. Read methods guard member access
-        with ``getattr`` instead.
-        """
-        if isinstance(stem_name_or_hvo, int):
-            obj = self.project.Object(stem_name_or_hvo)
-        else:
-            require_lcm_object(stem_name_or_hvo, "IMoStemName")
-            obj = self._UnwrapLcmObject(stem_name_or_hvo)
-
-        return cast_to_concrete(obj)
 
     @wrap_enumerable
     @OperationsMethod
@@ -1116,7 +1099,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         # IPartOfSpeech has AffixSlotsOC
         return [AffixSlot(slot) for slot in pos.AffixSlotsOC]
@@ -1169,7 +1152,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        pos = self.__ResolveObject(pos)
+        pos = self._Resolve(pos, "PartOfSpeech")
         wsHandle = self.project.project.DefaultAnalWs
 
         factory = self.project.project.ServiceLocator.GetService(IMoInflAffixSlotFactory)
@@ -1223,7 +1206,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(slot_or_hvo, "slot_or_hvo")
 
-        slot = self.__ResolveSlot(slot_or_hvo)
+        slot = self._Resolve(slot_or_hvo, "MoInflAffixSlot")
         wsHandle = self.__WSHandle(wsHandle)
 
         name = ITsString(slot.Name.get_String(wsHandle)).Text
@@ -1262,7 +1245,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         if not name or not name.strip():
             raise FP_ParameterError("Name cannot be empty")
 
-        slot = self.__ResolveSlot(slot_or_hvo)
+        slot = self._Resolve(slot_or_hvo, "MoInflAffixSlot")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
@@ -1299,7 +1282,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(slot_or_hvo, "slot_or_hvo")
 
-        slot = self.__ResolveSlot(slot_or_hvo)
+        slot = self._Resolve(slot_or_hvo, "MoInflAffixSlot")
         return bool(slot.Optional)
 
     @OperationsMethod
@@ -1331,7 +1314,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
 
         self._ValidateParam(slot_or_hvo, "slot_or_hvo")
 
-        slot = self.__ResolveSlot(slot_or_hvo)
+        slot = self._Resolve(slot_or_hvo, "MoInflAffixSlot")
 
         with self._TransactionCM(f"Set affix slot optional={bool(optional)}"):
             slot.Optional = bool(optional)
@@ -1378,7 +1361,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(slot_or_hvo, "slot_or_hvo")
 
-        slot = self.__ResolveSlot(slot_or_hvo)
+        slot = self._Resolve(slot_or_hvo, "MoInflAffixSlot")
 
         affixes = getattr(slot, "Affixes", None)
         if affixes is None:
@@ -1429,7 +1412,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
 
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         # Build the set of POS HVOs to match. With recursive=True this expands
         # to include every descendant POS, so callers don't miss entries that
@@ -1501,7 +1484,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source POS and parent
-        source = self.__ResolveObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "PartOfSpeech")
 
         # Create new POS using factory (auto-generates new GUID)
         factory = self.project.project.ServiceLocator.GetService(IPartOfSpeechFactory)
@@ -1512,14 +1495,14 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
             # Check if source is a subcategory or top-level
             parent_is_possibility = False
             try:
-                parent_pos = IPartOfSpeech(source.Owner)
+                parent_pos = self._Resolve(source.Owner, "PartOfSpeech")
                 parent_is_possibility = True
             except Exception:
                 parent_is_possibility = False
 
             if parent_is_possibility:
                 # Source is a subcategory
-                parent_pos = IPartOfSpeech(source.Owner)
+                parent_pos = concrete(source.Owner)
                 if insert_after:
                     # Index by HVO (issue #648). SubPossibilitiesOS can yield bare
                     # interface views whose Python identity differs from source.
@@ -1660,7 +1643,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
 
     def _cast_to_domain(self, raw):
         """Return the IPartOfSpeech view of a raw LCM POS object."""
-        return IPartOfSpeech(raw)
+        return concrete(raw)
 
     def _set_localized(self, obj, term, abbrev, def_, missing_ws_seen, warnings):
         """Per-WS multistring writes for Name/Abbreviation/Description."""
@@ -1681,7 +1664,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
 
         def _walk(collection, parent):
             for raw in collection:
-                pos = IPartOfSpeech(raw)
+                pos = concrete(raw)
                 yield pos, parent
                 if pos.SubPossibilitiesOS.Count > 0:
                     yield from _walk(pos.SubPossibilitiesOS, pos)
@@ -1697,83 +1680,6 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
 
     # --- Private Helper Methods ---
 
-    def __ResolveObject(self, pos_or_hvo):
-        """
-        Resolve HVO or object to IPartOfSpeech.
-
-        Args:
-            pos_or_hvo: Either an IPartOfSpeech object or an HVO (int).
-
-        Returns:
-            IPartOfSpeech: The resolved POS object, cast to the concrete
-            ``IPartOfSpeech`` interface when its ``ClassName`` is
-            ``"PartOfSpeech"`` (contract C2). ``self.project.Object(hvo)``
-            returns a bare ``ICmObject``; without this cast, a caller
-            reaching this method via an HVO (rather than an already-typed
-            object from, e.g., ``GetAll()``, which already casts via
-            ``IPartOfSpeech(raw)``) would silently lose access to every
-            subtype-only member -- including the four PRE-EXISTING
-            ``GetSyncableProperties`` fields (``Name``/``Abbreviation``/
-            ``Description``/``CatalogSourceId``), not just the two new
-            feature-struct properties T7 adds (see evidence/live-T7.md,
-            prediction P1).
-
-            Any ``ClassName`` other than ``"PartOfSpeech"`` (or a non-LCM
-            input with no ``ClassName`` at all, e.g. a GUID ``str`` --
-            OUT of scope for this method, folded into T12) is returned
-            UNCHANGED -- this method never raises on a miss, mirroring
-            ``MSAOperations.__GetMsaObject``'s ClassName-discriminated,
-            never-raising shape.
-        """
-        if isinstance(pos_or_hvo, int):
-            obj = self.project.Object(pos_or_hvo)
-        else:
-            require_lcm_object(pos_or_hvo, "IPartOfSpeech")
-            obj = self._UnwrapLcmObject(pos_or_hvo)
-
-        if getattr(obj, "ClassName", None) == "PartOfSpeech":
-            return IPartOfSpeech(obj)
-        return obj
-
-    def __ResolveSlot(self, slot_or_hvo):
-        """
-        Resolve HVO, raw LCM object, or AffixSlot wrapper to IMoInflAffixSlot.
-
-        Unlike ``__ResolveObject`` (which never raises on a ClassName
-        miss -- deliberately, per its own docstring), this resolver
-        *really casts*: it performs an actual pythonnet interface cast to
-        ``IMoInflAffixSlot`` and raises ``FP_ParameterError`` when the cast
-        fails, rather than silently handing back an object that is missing
-        the members every slot reader/writer method here needs (``Name``,
-        ``Optional``, ``Affixes``). The 4.10.0 live gate (commit
-        9218b3c) found resolvers "that never cast" across the #455-#508
-        series; this method exists specifically to not repeat that shape.
-
-        Args:
-            slot_or_hvo: An ``IMoInflAffixSlot`` object, its HVO (int), or
-                an ``AffixSlot`` wrapper (unwrapped via
-                ``_UnwrapLcmObject`` before casting).
-
-        Returns:
-            IMoInflAffixSlot: The resolved, cast slot object.
-
-        Raises:
-            FP_ParameterError: If the resolved object cannot be cast to
-                IMoInflAffixSlot (wrong type, or a stale/invalid HVO).
-        """
-        if isinstance(slot_or_hvo, int):
-            obj = self.project.Object(slot_or_hvo)
-        else:
-            obj = self._UnwrapLcmObject(slot_or_hvo)
-
-        try:
-            return IMoInflAffixSlot(obj)
-        except Exception:
-            raise FP_ParameterError(
-                "slot_or_hvo must be an IMoInflAffixSlot, its HVO, or an "
-                f"AffixSlot wrapper; got {obj!r}"
-            )
-
     # ========== SYNC INTEGRATION METHODS ==========
     #
     # Closes issue #252 (spec feature-structure-sync-gap, task T7):
@@ -1785,12 +1691,12 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
     # Name/Abbreviation/Description/CatalogSourceId but a permanently null
     # feature structure. Shape mirrors MSAOperations' #251 fix
     # (:841-1158), but T7 additionally fixes an independent C2 hole in
-    # __ResolveObject itself: unlike GetAll() (which already casts every
+    # _Resolve itself: unlike GetAll() (which already casts every
     # POS via `IPartOfSpeech(raw)`), a POS reached through this method via
     # a bare HVO was returned as an uncast `ICmObject`, silently dropping
     # even the four PRE-EXISTING scalar/multistring properties on that
     # entry path (evidence/live-T7.md, prediction P1). Both are fixed
-    # together since __ResolveObject is the single choke point both
+    # together since _Resolve is the single choke point both
     # methods route through.
 
     @OperationsMethod
@@ -1800,7 +1706,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
 
         Args:
             item: The IPartOfSpeech object, or its HVO (int) -- resolved
-                and cast via ``__ResolveObject`` (contract C2).
+                and cast via ``_Resolve`` (contract C2).
 
         Returns:
             dict: Dictionary mapping property names to their values.
@@ -1842,11 +1748,11 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
               either feature-struct property. The two ``hasattr`` calls
               below (on ``Name``/``Abbreviation``/``Description`` and
               ``CatalogSourceId``) are PRE-EXISTING and deliberately kept
-              (lead ruling 3): once ``__ResolveObject`` casts, they are
+              (lead ruling 3): once ``_Resolve`` casts, they are
               redundant but harmless, and removing them is out of this
               task's scope.
         """
-        pos = self.__ResolveObject(item)
+        pos = self._Resolve(item, "PartOfSpeech")
 
         # Get all writing systems for MultiString properties
         # Fix: ILgWritingSystemFactory does not expose a .WritingSystems
@@ -1895,7 +1801,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         Args:
             item: Target POS (already created + owned + GUID-assigned by
                 the caller), or its HVO (int) -- resolved and cast via
-                ``__ResolveObject`` (C2).
+                ``_Resolve`` (C2).
             props: dict produced by GetSyncableProperties (or built by a
                 caller following the same shape).
             ws_map: Optional source->target writing-system Id mapping.
@@ -1935,7 +1841,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
                 f"{type(props).__name__}"
             )
 
-        pos = self.__ResolveObject(item)
+        pos = self._Resolve(item, "PartOfSpeech")
 
         # Pop the two feature-struct key-pairs out of props BEFORE calling
         # super() (C6) -- BaseOperations._apply_props_loop dispatches a
@@ -1970,7 +1876,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         Args:
             props: The dict being built by GetSyncableProperties;
                 mutated in place.
-            pos: The POS object (already resolved via ``__ResolveObject``).
+            pos: The POS object (already resolved via ``_Resolve``).
             slot: ``"Default"`` | ``"InherFeatVal"`` -- REQUIRED (unlike
                 MoStemMsa's single-row ``None``, PartOfSpeech has TWO rows
                 in ``FEATURE_STRUC_OWNER_TABLE``) -- passed straight
@@ -2001,7 +1907,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         ``pos``, if present.
 
         Args:
-            pos: The POS object (already resolved via ``__ResolveObject``).
+            pos: The POS object (already resolved via ``_Resolve``).
             slot: ``"Default"`` | ``"InherFeatVal"``.
             key: The props key stem (e.g. ``"DefaultFeatures"``).
             props: The ORIGINAL (unfiltered) props dict passed to
@@ -2080,7 +1986,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
             ...     print(spec.get("specs", {}))
         """
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
         return self.__ReadPOSFeatureStrucSpec(pos, "Default")
 
     @OperationsMethod
@@ -2099,7 +2005,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._EnsureWriteEnabled()
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         with self._TransactionCM("Set POS DefaultFeatures"):
             self.__WritePOSFeatureStrucSpec(pos, "Default", spec, struct_guid=struct_guid)
@@ -2117,7 +2023,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
             when present, or ``None`` when ``InherFeatValOA`` is unset.
         """
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
         return self.__ReadPOSFeatureStrucSpec(pos, "InherFeatVal")
 
     @OperationsMethod
@@ -2136,7 +2042,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         """
         self._EnsureWriteEnabled()
         self._ValidateParam(pos_or_hvo, "pos_or_hvo")
-        pos = self.__ResolveObject(pos_or_hvo)
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         with self._TransactionCM("Set POS InherFeatVal"):
             self.__WritePOSFeatureStrucSpec(

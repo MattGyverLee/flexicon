@@ -189,7 +189,7 @@ class TestPhonFeatureCreateValueWithGuid:
             "IFsClosedFeature",
             lambda obj: obj,
         )
-        feature = SimpleNamespace(ValuesOC=[])
+        feature = SimpleNamespace(ClassName="FsClosedFeature", ValuesOC=[])
 
         with pytest.raises(FP_ParameterError, match="Empty 'Guid'"):
             ops._PhonFeatureOperations__ApplyValues(

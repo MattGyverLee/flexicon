@@ -33,6 +33,7 @@ class MockLCMObject:
     - Owner (parent object)
     - OwningFlid (field ID of owning property)
     """
+    ClassName = "CmObject"
 
     def __init__(self, hvo=1, guid=None, owner=None):
         self.Hvo = hvo
@@ -494,3 +495,74 @@ __all__ = [
     "skip_without_flex",
     "requires_flex_project",
 ]
+
+class _NoOpInterface:
+    """A stand-in concrete interface: "casting" returns the object itself."""
+
+    def __new__(cls, obj):
+        return obj
+
+
+def stub_interfaces(monkeypatch):
+    """
+    Make every LCM cast a no-op for an offline test.
+
+    ``Shared.object_resolution`` casts through one ClassName -> interface
+    lookup; this swaps it for one that maps every class name to the same
+    no-op interface. Casts return the object unchanged and every class
+    "is a" every other, so ``_Resolve`` checks only that a fake carries a
+    string ``ClassName``.
+    """
+    from flexicon.code.Shared import object_resolution
+
+    monkeypatch.setattr(object_resolution, "INTERFACES",
+                        lambda class_name: _NoOpInterface)
+
+
+class _AnyInterfaceMeta(type):
+    """Fake interfaces: every one "is a" every other (issubclass is True)."""
+
+    def __subclasscheck__(cls, subclass):
+        return True
+
+
+def fake_interfaces(monkeypatch, casts=None):
+    """
+    Swap every LCM cast an offline test makes for a Python stand-in.
+
+    Each class name gets its own fake interface ``"I" + ClassName``.
+    Calling it ("casting") appends ``(interface_name, obj)`` to the
+    returned list and returns ``casts[ClassName](obj)`` when ``casts``
+    names that class, else ``obj`` unchanged. Every fake interface "is a"
+    every other, so ``_Resolve`` checks only that a fake carries a string
+    ``ClassName``.
+    """
+    from flexicon.code.Shared import object_resolution
+
+    casts = casts or {}
+    calls = []
+    made = {}
+
+    def lookup(class_name):
+        if class_name not in made:
+            convert = casts.get(class_name, lambda obj: obj)
+
+            def cast(cls, obj, _convert=convert):
+                calls.append((cls.__name__, obj))
+                return _convert(obj)
+
+            made[class_name] = _AnyInterfaceMeta(
+                "I" + class_name, (), {"__new__": cast})
+        return made[class_name]
+
+    monkeypatch.setattr(object_resolution, "INTERFACES", lookup)
+    return calls
+
+
+def record_casts(monkeypatch):
+    """
+    Record every LCM cast an offline test makes; each returns its object.
+
+    Returns the list of ``(interface_name, obj)`` casts, in order.
+    """
+    return fake_interfaces(monkeypatch)

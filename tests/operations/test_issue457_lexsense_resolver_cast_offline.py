@@ -18,21 +18,6 @@ LIVE_GATE = (
 )
 
 
-def test_issue457_resolvers_use_cast_to_concrete():
-    text = LEX_SENSE_OPS.read_text(encoding="utf-8")
-    assert "cast_to_concrete" in text
-    assert text.count("cast_to_concrete(self.project.Object") >= 3
-    for helper in (
-        "__GetSenseObject",
-        "__GetEntryObject",
-        "__GetSemanticDomainObject",
-    ):
-        assert f"def {helper}" in text
-    assert "return self.project.Object(sense_or_hvo)" not in text
-    assert "return self.project.Object(entry_or_hvo)" not in text
-    assert "return self.project.Object(domain_or_hvo)" not in text
-
-
 def test_issue457_live_gate_module_exists():
     assert LIVE_GATE.is_file(), "missing live gate module for #457"
     text = LIVE_GATE.read_text(encoding="utf-8")

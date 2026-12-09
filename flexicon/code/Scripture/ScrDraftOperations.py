@@ -14,13 +14,12 @@
 import warnings
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrDraft,
+    IScrDraft,  # kept for liblcm contract scan
     IScrDraftFactory,
     IScripture,
 )
@@ -231,7 +230,7 @@ class ScrDraftOperations(BaseOperations):
         self._ValidateParam(draft_or_hvo, "draft_or_hvo")
 
         # Resolve to draft object
-        draft = self.__ResolveObject(draft_or_hvo)
+        draft = self._Resolve(draft_or_hvo, "ScrDraft")
 
         with self._TransactionCM("Delete scripture draft"):
             # Delete the draft (LCM handles removal from repository)
@@ -322,7 +321,7 @@ class ScrDraftOperations(BaseOperations):
         """
         self._ValidateParam(draft_or_hvo, "draft_or_hvo")
 
-        draft = self.__ResolveObject(draft_or_hvo)
+        draft = self._Resolve(draft_or_hvo, "ScrDraft")
 
         return draft.Description or ""
 
@@ -359,7 +358,7 @@ class ScrDraftOperations(BaseOperations):
         self._ValidateParam(draft_or_hvo, "draft_or_hvo")
         self._ValidateParam(text, "text")
 
-        draft = self.__ResolveObject(draft_or_hvo)
+        draft = self._Resolve(draft_or_hvo, "ScrDraft")
 
         with self._TransactionCM("Set draft description"):
             draft.Description = text
@@ -395,41 +394,10 @@ class ScrDraftOperations(BaseOperations):
         """
         self._ValidateParam(draft_or_hvo, "draft_or_hvo")
 
-        draft = self.__ResolveObject(draft_or_hvo)
+        draft = self._Resolve(draft_or_hvo, "ScrDraft")
         return list(draft.BooksOS)
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, draft_or_hvo):
-        """
-        Resolve HVO or object to IScrDraft.
-
-        Args:
-            draft_or_hvo: Either an IScrDraft object or an HVO (int)
-
-        Returns:
-            IScrDraft: The resolved draft object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a Scripture draft
-        """
-        if isinstance(draft_or_hvo, int):
-            obj = self.project.Object(draft_or_hvo)
-            if getattr(obj, "ClassName", None) == "ScrDraft":
-                try:
-                    return IScrDraft(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IScrDraft):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a Scripture draft")
-        if getattr(draft_or_hvo, "ClassName", None) == "ScrDraft":
-            try:
-                return IScrDraft(draft_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(draft_or_hvo, "IScrDraft")
-        return draft_or_hvo
 
     def __GetScripture(self):
         """

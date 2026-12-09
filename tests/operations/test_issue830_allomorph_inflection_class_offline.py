@@ -15,6 +15,7 @@ import pytest
 
 from flexicon.code.Lexicon import AllomorphOperations as mod
 from flexicon.code.FLExProject import FP_ParameterError
+from tests.operations import stub_interfaces
 
 
 class _RC(list):
@@ -44,10 +45,7 @@ def _allo(class_name, hvo=201, classes=()):
 
 @pytest.fixture
 def ops(monkeypatch):
-    identity = lambda x: x  # noqa: E731
-    for name in ("IMoStemAllomorph", "IMoAffixAllomorph", "IMoAffixForm"):
-        monkeypatch.setattr(mod, name, identity)
-    monkeypatch.setattr(mod, "cast_to_concrete", identity)
+    stub_interfaces(monkeypatch)
     project = SimpleNamespace(writeEnabled=True)
     project.Object = lambda hvo: project._objs[hvo]
     project._objs = {}

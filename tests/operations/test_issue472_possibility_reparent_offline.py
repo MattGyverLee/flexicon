@@ -235,7 +235,7 @@ class TestIssue472SetRegion:
         village = _FakeLocation(b"v")
         region_a.SubPossibilitiesOS.Add(village)
 
-        monkeypatch.setattr(ops, "_LocationOperations__ResolveObject", lambda x: x)
+        monkeypatch.setattr(ops, "_Resolve", lambda x, *_a, **_k: x, raising=False)
         monkeypatch.setattr(ops, "GetRegion", lambda loc: region_a if loc is village else None)
 
         ops.SetRegion(village, region_b)
@@ -302,8 +302,9 @@ class TestIssue472SetIsDefault:
         ops = mod.PublicationOperations(project)
         monkeypatch.setattr(
             ops,
-            "_PossibilityItemOperations__ResolveObject",
-            lambda x: pub_b,
+            "_Resolve",
+            lambda x, *_a, **_k: pub_b,
+            raising=False,
         )
 
         ops.SetIsDefault(pub_b, True)
@@ -324,8 +325,9 @@ class TestIssue472SetIsDefault:
         ops = mod.PublicationOperations(project)
         monkeypatch.setattr(
             ops,
-            "_PossibilityItemOperations__ResolveObject",
-            lambda x: pub_a,
+            "_Resolve",
+            lambda x, *_a, **_k: pub_a,
+            raising=False,
         )
 
         ops.SetIsDefault(pub_a, False)

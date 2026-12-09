@@ -102,7 +102,7 @@ def mock_cast_to_concrete(mock_base_interface, mock_concrete_interface, monkeypa
             return mock_concrete_interface
         return obj
 
-    monkeypatch.setattr("flexicon.code.Shared.wrapper_base.cast_to_concrete", _cast)
+    monkeypatch.setattr("flexicon.code.Shared.wrapper_base.concrete", _cast)
     return _cast
 
 
@@ -189,8 +189,8 @@ class TestLCMObjectWrapperGetAttr:
 
         import flexicon.code.Shared.wrapper_base as wrapper_module
 
-        original_cast = wrapper_module.cast_to_concrete
-        wrapper_module.cast_to_concrete = _cast_limited
+        original_cast = wrapper_module.concrete
+        wrapper_module.concrete = _cast_limited
 
         try:
             wrapper = LCMObjectWrapper(mock_base_interface_limited)
@@ -198,7 +198,7 @@ class TestLCMObjectWrapperGetAttr:
                 _ = wrapper.NonExistentProperty
             assert "NonExistentProperty" in str(exc_info.value)
         finally:
-            wrapper_module.cast_to_concrete = original_cast
+            wrapper_module.concrete = original_cast
 
     def test_getattr_prevents_infinite_recursion(
         self, mock_base_interface, mock_concrete_interface, mock_cast_to_concrete
@@ -498,8 +498,8 @@ class TestLCMObjectWrapperEdgeCases:
 
         import flexicon.code.Shared.wrapper_base as wrapper_module
 
-        original_cast = wrapper_module.cast_to_concrete
-        wrapper_module.cast_to_concrete = _cast
+        original_cast = wrapper_module.concrete
+        wrapper_module.concrete = _cast
 
         try:
             wrapper = LCMObjectWrapper(obj)
@@ -507,7 +507,7 @@ class TestLCMObjectWrapperEdgeCases:
             result = wrapper.get_property("NonExistent", "fallback")
             assert result == "fallback"
         finally:
-            wrapper_module.cast_to_concrete = original_cast
+            wrapper_module.concrete = original_cast
 
 
 # =============================================================================
@@ -591,7 +591,7 @@ class TestLCMObjectWrapperLcmObject:
 
     def test_lcm_object_none_when_obj_is_none(self, monkeypatch):
         """If the wrapper was constructed with None, lcm_object reflects that."""
-        monkeypatch.setattr("flexicon.code.Shared.wrapper_base.cast_to_concrete", lambda obj: obj)
+        monkeypatch.setattr("flexicon.code.Shared.wrapper_base.concrete", lambda obj: obj)
         wrapper = LCMObjectWrapper(None)
         assert wrapper.lcm_object is None
 
@@ -618,7 +618,7 @@ class TestLCMObjectWrapperAsICmObject:
     def test_as_icmobject_raises_fp_null_parameter_error_when_obj_is_none(self, monkeypatch):
         """AsICmObject() must raise FP_NullParameterError (not a raw TypeError) when there is
         no underlying LCM object to cast."""
-        monkeypatch.setattr("flexicon.code.Shared.wrapper_base.cast_to_concrete", lambda obj: obj)
+        monkeypatch.setattr("flexicon.code.Shared.wrapper_base.concrete", lambda obj: obj)
 
         from flexicon.code.FLExProject import FP_NullParameterError
 

@@ -12,13 +12,12 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..Shared.collection_membership import Members
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IMoStratum,
+    IMoStratum,  # kept for liblcm contract scan
     IMoStratumFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
@@ -89,25 +88,6 @@ class StratumOperations(BaseOperations):
                 "No MorphologicalDataOA on the language project"
             )
         return morph_data.StrataOS
-
-    def __ResolveObject(self, stratum_or_hvo):
-        # Casts by ClassName BEFORE returning (issue #275, generalising
-        # #269's fix): self.project.Object() returns a bare ICmObject, on
-        # which direct attribute access (stratum.Name / .Abbreviation /
-        # .Description, used by every accessor below) raises
-        # AttributeError -- pythonnet only surfaces the members of the
-        # method's declared static return type. Never raises on a miss,
-        # matching this resolver's original permissive contract.
-        if isinstance(stratum_or_hvo, int):
-            obj = self.project.Object(stratum_or_hvo)
-        else:
-            obj = require_lcm_object(stratum_or_hvo, "IMoStratum")
-        if getattr(obj, "ClassName", None) == "MoStratum":
-            try:
-                return IMoStratum(obj)
-            except Exception:
-                pass
-        return obj
 
     def __WSHandle(self, wsHandle):
         if wsHandle is None:
@@ -250,7 +230,7 @@ class StratumOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(stratum_or_hvo, "stratum_or_hvo")
 
-        stratum = self.__ResolveObject(stratum_or_hvo)
+        stratum = self._Resolve(stratum_or_hvo, "MoStratum")
 
         # Membership by HVO (issue #800). StrataOS can yield bare
         # interface views while callers pass cast handles from Object(hvo);
@@ -267,7 +247,7 @@ class StratumOperations(BaseOperations):
     def GetName(self, stratum_or_hvo, wsHandle=None):
         """Return the stratum's Name in the given WS, or "" if unset."""
         self._ValidateParam(stratum_or_hvo, "stratum_or_hvo")
-        stratum = self.__ResolveObject(stratum_or_hvo)
+        stratum = self._Resolve(stratum_or_hvo, "MoStratum")
         ws = self.__WSHandle(wsHandle)
         return normalize_text(ITsString(stratum.Name.get_String(ws)).Text) or ""
 
@@ -275,7 +255,7 @@ class StratumOperations(BaseOperations):
     def GetAbbreviation(self, stratum_or_hvo, wsHandle=None):
         """Return the stratum's Abbreviation in the given WS, or ""."""
         self._ValidateParam(stratum_or_hvo, "stratum_or_hvo")
-        stratum = self.__ResolveObject(stratum_or_hvo)
+        stratum = self._Resolve(stratum_or_hvo, "MoStratum")
         ws = self.__WSHandle(wsHandle)
         return (
             normalize_text(ITsString(stratum.Abbreviation.get_String(ws)).Text) or ""
@@ -285,7 +265,7 @@ class StratumOperations(BaseOperations):
     def GetDescription(self, stratum_or_hvo, wsHandle=None):
         """Return the stratum's Description in the given WS, or ""."""
         self._ValidateParam(stratum_or_hvo, "stratum_or_hvo")
-        stratum = self.__ResolveObject(stratum_or_hvo)
+        stratum = self._Resolve(stratum_or_hvo, "MoStratum")
         ws = self.__WSHandle(wsHandle)
         return (
             normalize_text(ITsString(stratum.Description.get_String(ws)).Text) or ""
@@ -304,7 +284,7 @@ class StratumOperations(BaseOperations):
         cross-project object resolution that the dict-driven sync path
         in ``BaseOperations.ApplySyncableProperties`` cannot perform.
         """
-        stratum = self.__ResolveObject(item)
+        stratum = self._Resolve(item, "MoStratum")
 
         all_ws = {ws.Id: ws.Handle for ws in self.project.WritingSystems.GetAll()}
 

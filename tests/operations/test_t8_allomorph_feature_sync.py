@@ -201,7 +201,6 @@ class TestAllomorphSyncStatic:
         for mangled in (
             "_AllomorphOperations__CaptureFeatureStrucProp",
             "_AllomorphOperations__ApplyFeatureStrucProp",
-            "_AllomorphOperations__GetAllomorphObject",
         ):
             src = _body_only(_private_method_source(mangled))
             assert "hasattr" not in src, (
@@ -209,31 +208,6 @@ class TestAllomorphSyncStatic:
                 f"hasattr call (D5 / C2 -- discrimination is via "
                 f".ClassName + explicit cast, not hasattr)."
             )
-
-    def test_get_allomorph_object_casts_on_classname_and_never_raises(self):
-        """
-        C2 (T8 defect ii): self.project.Object(hvo) returns a bare
-        ICmObject. __GetAllomorphObject must cast to IMoStemAllomorph /
-        IMoAffixAllomorph by ClassName, and must never raise on any
-        other input (mirrors MSAOperations.__GetMsaObject /
-        POSOperations.__ResolveObject -- lead ruling R16-4(ii)). This
-        differs from Duplicate, which DOES raise on an unrecognized
-        ClassName -- that raise is local to Duplicate; this SHARED
-        resolver must stay permissive since 11 other call sites depend
-        on it.
-        """
-        src = _body_only(
-            _private_method_source("_AllomorphOperations__GetAllomorphObject")
-        )
-        assert "self.project.Object(allomorph_or_hvo)" in src
-        assert 'class_name == "MoStemAllomorph"' in src
-        assert 'class_name == "MoAffixAllomorph"' in src
-        assert "IMoStemAllomorph(obj)" in src
-        assert "IMoAffixAllomorph(obj)" in src
-        assert "raise" not in src, (
-            "__GetAllomorphObject must never raise -- a ClassName miss "
-            "is returned UNCHANGED."
-        )
 
     def test_pop_before_super_source_shape(self):
         """
@@ -303,10 +277,14 @@ class TestAllomorphSyncResolveObjectStringOutOfScope:
         class _FakeProj:
             writeEnabled = True
 
+            def Object(self, key):
+                # FLExProject.Object raises when nothing has this GUID.
+                raise KeyError(key)
+
         allo_ops = AllomorphOperations(_FakeProj())
         guid_str = "11111111-1111-1111-1111-111111111111"
         with pytest.raises(FP_ParameterError):
-            allo_ops._AllomorphOperations__GetAllomorphObject(guid_str)
+            allo_ops._Resolve(guid_str, "MoForm")
 
 
 class TestGetSyncablePropertiesRealResolverGuard:
@@ -464,8 +442,8 @@ def allo_ops(monkeypatch):
 
     monkeypatch.setattr(
         AllomorphOperations,
-        "_AllomorphOperations__GetAllomorphObject",
-        lambda self, x: x,
+        "_Resolve",
+        lambda self, x, *_a, **_k: x,
     )
     return AllomorphOperations(_FakeProject())
 
@@ -875,7 +853,7 @@ class TestT8LiveDirectCast:
 
             assert not hasattr(sandbox.Object(hvo), "MsEnvFeaturesOA")
 
-            result = sandbox.Allomorphs._AllomorphOperations__GetAllomorphObject(hvo)
+            result = sandbox.Allomorphs._Resolve(hvo, "MoForm")
             assert result.ClassName == "MoAffixAllomorph"
             assert result.MsEnvFeaturesOA is None
         finally:

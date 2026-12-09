@@ -12,12 +12,11 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrBook,
+    IScrBook,  # kept for liblcm contract scan
     IScrBookFactory,
     IScrBookRepository,
     IScrSection,
@@ -227,7 +226,7 @@ class ScrBookOperations(BaseOperations):
         self._ValidateParam(book_or_hvo, "book_or_hvo")
 
         # Resolve to book object
-        book = self.__ResolveObject(book_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
 
         with self._TransactionCM("Delete scripture book"):
             # Delete the book (LCM handles removal from repository)
@@ -366,7 +365,7 @@ class ScrBookOperations(BaseOperations):
         """
         self._ValidateParam(book_or_hvo, "book_or_hvo")
 
-        book = self.__ResolveObject(book_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
         return book.CanonicalNum
 
     @OperationsMethod
@@ -404,7 +403,7 @@ class ScrBookOperations(BaseOperations):
         """
         self._ValidateParam(book_or_hvo, "book_or_hvo")
 
-        book = self.__ResolveObject(book_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
         wsHandle = self.__WSHandle(wsHandle)
 
         title = ITsString(book.Name.get_String(wsHandle)).Text
@@ -445,7 +444,7 @@ class ScrBookOperations(BaseOperations):
         self._ValidateParam(book_or_hvo, "book_or_hvo")
         self._ValidateParam(title, "title")
 
-        book = self.__ResolveObject(book_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM(f"Set book title '{title}'"):
@@ -485,41 +484,10 @@ class ScrBookOperations(BaseOperations):
         """
         self._ValidateParam(book_or_hvo, "book_or_hvo")
 
-        book = self.__ResolveObject(book_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
         return list(book.SectionsOS)
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, book_or_hvo):
-        """
-        Resolve HVO or object to IScrBook.
-
-        Args:
-            book_or_hvo: Either an IScrBook object or an HVO (int)
-
-        Returns:
-            IScrBook: The resolved book object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a Scripture book
-        """
-        if isinstance(book_or_hvo, int):
-            obj = self.project.Object(book_or_hvo)
-            if getattr(obj, "ClassName", None) == "ScrBook":
-                try:
-                    return IScrBook(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IScrBook):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a Scripture book")
-        if getattr(book_or_hvo, "ClassName", None) == "ScrBook":
-            try:
-                return IScrBook(book_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(book_or_hvo, "IScrBook")
-        return book_or_hvo
 
     def __WSHandle(self, wsHandle):
         """

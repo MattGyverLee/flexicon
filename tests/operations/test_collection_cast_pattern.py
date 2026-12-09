@@ -63,6 +63,7 @@ import pathlib
 import pytest
 
 from flexicon.code import lcm_casting
+from flexicon.code.Shared import object_resolution
 from flexicon.code.BaseOperations import BaseOperations
 
 
@@ -140,9 +141,9 @@ def stub_cast(monkeypatch):
         "ConstChartRow",
     )
     monkeypatch.setattr(
-        lcm_casting, "_interface_cache", {name: _Concrete for name in classes}
+        object_resolution, "INTERFACES",
+        lambda name: _Concrete if name in classes else None,
     )
-    monkeypatch.setattr(lcm_casting, "_interfaces_loaded", True)
     return classes
 
 
@@ -156,26 +157,28 @@ def _ops(cls, project=None):
 @pytest.fixture
 def pos_interface_cast(monkeypatch):
     """
-    Stand in for the CLR ``IPartOfSpeech(...)`` call POSOperations makes.
+    Stand in for the CLR ``IPartOfSpeech(...)`` cast POSOperations makes.
 
-    POSOperations casts each SubPossibilitiesOS child with the concrete
-    interface directly rather than through ``cast_to_concrete``, so a
-    pure-Python stub hierarchy cannot pass through it unpatched. The stub
+    POSOperations casts each SubPossibilitiesOS child through the shared
+    ClassName -> interface lookup, so a pure-Python stub hierarchy cannot
+    pass through it unpatched. The stub
     mirrors the real interface in the one respect the recursion depends
     on: an IPartOfSpeech ALWAYS exposes ``SubPossibilitiesOS`` -- empty
     when the category has no children -- which is exactly why casting
     cures the silent truncation issue #270 describes.
     """
-    from flexicon.code.Grammar import POSOperations as _pos_module
+    class _IPartOfSpeech:
+        def __new__(cls, raw):
+            if isinstance(raw, _Concrete):
+                return raw
+            concrete = _Concrete(raw)
+            if not hasattr(concrete, "SubPossibilitiesOS"):
+                concrete.SubPossibilitiesOS = _FakeSeq()
+            return concrete
 
-    def _cast(raw):
-        concrete = _Concrete(raw)
-        if not hasattr(concrete, "SubPossibilitiesOS"):
-            concrete.SubPossibilitiesOS = _FakeSeq()
-        return concrete
-
-    monkeypatch.setattr(_pos_module, "IPartOfSpeech", _cast)
-    return _cast
+    monkeypatch.setattr(object_resolution, "INTERFACES",
+                        lambda name: _IPartOfSpeech)
+    return _IPartOfSpeech
 
 
 # ---------------------------------------------------------------------------
@@ -222,13 +225,6 @@ class TestCastAllHelper:
             "collection-element cast (issue #270), mirroring "
             "_GetTypedOwner for scalar .Owner returns. Removing it "
             "un-fixes every collection getter listed in #270."
-        )
-
-    def test_base_operations_helper_delegates_to_cast_all(self):
-        src = inspect.getsource(BaseOperations._GetTypedElements)
-        assert "cast_all" in src, (
-            "_GetTypedElements must route through lcm_casting so the "
-            "ClassName->interface map stays the single source of truth."
         )
 
     def test_base_operations_helper_returns_a_real_list(self, stub_cast):
@@ -298,6 +294,8 @@ def _fake_complex_entry(components):
     from SIL.LCModel import LexEntryRefTags
 
     class _EntryRef:
+        ClassName = "LexEntryRef"
+
         def __init__(self):
             self.RefType = LexEntryRefTags.krtComplexForm
             self.ComponentLexemesRS = _FakeSeq(components)
@@ -473,9 +471,9 @@ class TestSubPossibilityRecursion:
 
     @staticmethod
     def _hierarchy():
-        grandchild = _Raw("CmPossibility", 3)
-        child = _Raw("CmPossibility", 2, children=[grandchild])
-        return _Concrete(_Raw("CmPossibility", 1, children=[child]))
+        grandchild = _Raw("PartOfSpeech", 3)
+        child = _Raw("PartOfSpeech", 2, children=[grandchild])
+        return _Concrete(_Raw("PartOfSpeech", 1, children=[child]))
 
     def test_pos_getsubcategories_descends(self, pos_interface_cast):
         """
@@ -568,12 +566,12 @@ class TestSubPossibilityRecursion:
 
         ops = _ops(AnthropologyOperations)
         hierarchy = self._hierarchy()
-        # __GetItemObject already casts via ICmAnthroItem(...); bypass it
+        # _Resolve already casts the item itself; bypass it
         # so the test stays pure-Python and targets the element cast.
         monkeypatch.setattr(
             ops,
-            "_AnthropologyOperations__GetItemObject",
-            lambda item_or_hvo: item_or_hvo,
+            "_Resolve",
+            lambda item_or_hvo, *_a, **_k: item_or_hvo,
             raising=False,
         )
         result = ops.GetSubitems(hierarchy)
@@ -690,8 +688,8 @@ class TestChartCellSubtypeFilters:
         ops = _ops(DiscourseOperations)
         monkeypatch.setattr(
             ops,
-            "_DiscourseOperations__GetRowObject",
-            lambda row_or_hvo: row_or_hvo,
+            "_Resolve",
+            lambda row_or_hvo, *_a, **_k: row_or_hvo,
             raising=False,
         )
         result = ops.GetCells(self._row())
@@ -807,40 +805,8 @@ _FIXED_SITES = [
 ]
 
 
-# A site whose collection is statically homogeneous may cast with the
-# concrete interface directly instead of the generic helper. That is
-# STRONGER than cast_to_concrete, not weaker: cast_to_concrete is total
-# and returns an unrecognised element unchanged, whereas a direct
-# interface call raises on a wrong-typed element. Listed explicitly, per
-# site, so the generic requirement stays the default everywhere else.
-_DIRECT_INTERFACE_CASTS = {
-    # POSOperations.GetSubcategories walks IPartOfSpeech.SubPossibilitiesOS,
-    # which cannot legally hold anything but IPartOfSpeech.
-    "POSOperations.GetSubcategories": "IPartOfSpeech(",
-}
-
-
 class TestCollectionCastSites:
     """Every site #270 confirmed broken must route elements through the cast."""
-
-    @pytest.mark.parametrize(
-        "label,import_path,class_name,method_name,collection", _FIXED_SITES
-    )
-    def test_site_casts_its_elements(
-        self, label, import_path, class_name, method_name, collection
-    ):
-        src = _method_source(import_path, class_name, method_name)
-        accepted = ["_GetTypedElements", "cast_to_concrete"]
-        direct = _DIRECT_INTERFACE_CASTS.get(label)
-        if direct:
-            accepted.append(direct)
-        assert any(token in src for token in accepted), (
-            f"{label} does not cast its elements. {collection} is declared "
-            f"over a BASE interface, so the raw elements expose no subtype "
-            f"surface, fail isinstance against their own interface, and "
-            f"cannot be round-tripped back into flexicon (issue #270). "
-            f"Use self._GetTypedElements(...)."
-        )
 
     @pytest.mark.parametrize(
         "label,import_path,class_name,method_name,collection", _FIXED_SITES
@@ -875,41 +841,12 @@ class TestCollectionCastSites:
         from flexicon.code.Notebook.annotation import Annotation
 
         src = inspect.getsource(Annotation.owner.fget)
-        assert "cast_to_concrete" in src, (
+        assert "concrete(" in src, (
             "Annotation.owner still returns a raw ICmObject .Owner "
             "(issue #270 Tier 2). It is a wrapper property, not an "
-            "Operations method, so it calls cast_to_concrete directly."
+            "Operations method, so it calls object_resolution.concrete "
+            "directly."
         )
-
-    def test_cast_registry_covers_the_new_subtypes(self):
-        """
-        The cast is only as good as the ClassName -> interface map.
-
-        Tier 3/4 needed possibility subtypes and the four chart cell-part
-        subtypes registered in lcm_casting; without them cast_to_concrete
-        is a no-op at exactly the sites #270 reports.
-        """
-        src = inspect.getsource(lcm_casting._ensure_interfaces)
-        for class_name in (
-            "CmSemanticDomain",
-            "CmLocation",
-            "CmPerson",
-            "MoMorphType",
-            "CmAnnotationDefn",
-            "LexEntryType",
-            "ConstChartRow",
-            "ConstChartTag",
-            "ConstChartWordGroup",
-            "ConstChartMovedTextMarker",
-            "ConstChartClauseMarker",
-        ):
-            assert f'"{class_name}"' in src, (
-                f"lcm_casting no longer registers {class_name}. "
-                f"cast_to_concrete() silently degrades to a no-op for that "
-                f"ClassName, which re-breaks the issue #270 sites that "
-                f"depend on it."
-            )
-
 
 # ---------------------------------------------------------------------------
 # 6. The one #270 claim that was never a casting bug:

@@ -12,15 +12,14 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IConstChartRow,
+    IConstChartRow,  # kept for liblcm contract scan
     IConstChartRowFactory,
-    IDsConstChart,
-    IConstChartWordGroup,
+    IDsConstChart,  # kept for liblcm contract scan
+    IConstChartWordGroup,  # kept for liblcm contract scan
 )
 # Import flexlibs exceptions
 from ..FLExProject import (
@@ -117,7 +116,7 @@ class ConstChartRowOperations(BaseOperations):
 
         self._ValidateParam(chart_or_hvo, "chart_or_hvo")
 
-        chart = self.__ResolveChart(chart_or_hvo)
+        chart = self._Resolve(chart_or_hvo, "DsConstChart")
         wsHandle = self.__WSHandleAnalysis()
 
         with self._TransactionCM("Create chart row"):
@@ -182,7 +181,7 @@ class ConstChartRowOperations(BaseOperations):
         self._ValidateParam(row_or_hvo, "row_or_hvo")
 
         # Resolve to row object
-        row = self.__ResolveObject(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
 
         with self._TransactionCM("Delete chart row"):
             # Delete the row (LCM handles removal from repository)
@@ -220,7 +219,7 @@ class ConstChartRowOperations(BaseOperations):
         """
         self._ValidateParam(chart_or_hvo, "chart_or_hvo")
 
-        chart = self.__ResolveChart(chart_or_hvo)
+        chart = self._Resolve(chart_or_hvo, "DsConstChart")
 
         if index < 0 or index >= chart.RowsOS.Count:
             return None
@@ -263,7 +262,7 @@ class ConstChartRowOperations(BaseOperations):
         """
         self._ValidateParam(chart_or_hvo, "chart_or_hvo")
 
-        chart = self.__ResolveChart(chart_or_hvo)
+        chart = self._Resolve(chart_or_hvo, "DsConstChart")
 
         return list(chart.RowsOS)
 
@@ -315,7 +314,7 @@ class ConstChartRowOperations(BaseOperations):
         """
         self._ValidateParam(row_or_hvo, "row_or_hvo")
 
-        row = self.__ResolveObject(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
 
         return self._ReadTsString(row.Label)
 
@@ -364,7 +363,7 @@ class ConstChartRowOperations(BaseOperations):
         self._ValidateParam(row_or_hvo, "row_or_hvo")
         self._ValidateParam(text, "text")
 
-        row = self.__ResolveObject(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
         wsHandle = self.__WSHandle(ws)
 
         with self._TransactionCM(f"Set chart row label '{text}'"):
@@ -417,7 +416,7 @@ class ConstChartRowOperations(BaseOperations):
         """
         self._ValidateParam(row_or_hvo, "row_or_hvo")
 
-        row = self.__ResolveObject(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
 
         return self._ReadTsString(row.Notes)
 
@@ -465,7 +464,7 @@ class ConstChartRowOperations(BaseOperations):
         self._ValidateParam(row_or_hvo, "row_or_hvo")
         self._ValidateParam(text, "text")
 
-        row = self.__ResolveObject(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
         wsHandle = self.__WSHandle(ws)
 
         with self._TransactionCM("Set chart row notes"):
@@ -503,7 +502,7 @@ class ConstChartRowOperations(BaseOperations):
         """
         self._ValidateParam(row_or_hvo, "row_or_hvo")
 
-        row = self.__ResolveObject(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
 
         # CellsOS is declared over IConstituentChartCellPart and holds
         # every cell-part subtype (word groups, tags, moved-text markers,
@@ -558,8 +557,8 @@ class ConstChartRowOperations(BaseOperations):
         self._ValidateParam(row_or_hvo, "row_or_hvo")
         self._ValidateParam(chart_or_hvo, "chart_or_hvo")
 
-        row = self.__ResolveObject(row_or_hvo)
-        target_chart = self.__ResolveChart(chart_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
+        target_chart = self._Resolve(chart_or_hvo, "DsConstChart")
 
         # Validate index
         if index < 0 or index > target_chart.RowsOS.Count:
@@ -594,68 +593,6 @@ class ConstChartRowOperations(BaseOperations):
                 target_chart.RowsOS.Insert(index, row)
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, row_or_hvo):
-        """
-        Resolve HVO or object to IConstChartRow.
-
-        Args:
-            row_or_hvo: Either an IConstChartRow object or an HVO (int)
-
-        Returns:
-            IConstChartRow: The resolved row object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a chart row
-        """
-        if isinstance(row_or_hvo, int):
-            obj = self.project.Object(row_or_hvo)
-            if getattr(obj, "ClassName", None) == "ConstChartRow":
-                try:
-                    return IConstChartRow(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IConstChartRow):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a chart row")
-        if getattr(row_or_hvo, "ClassName", None) == "ConstChartRow":
-            try:
-                return IConstChartRow(row_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(row_or_hvo, "IConstChartRow")
-        return row_or_hvo
-
-    def __ResolveChart(self, chart_or_hvo):
-        """
-        Resolve HVO or object to IDsConstChart.
-
-        Args:
-            chart_or_hvo: Either an IDsConstChart object or an HVO (int)
-
-        Returns:
-            IDsConstChart: The resolved chart object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a constituent chart
-        """
-        if isinstance(chart_or_hvo, int):
-            obj = self.project.Object(chart_or_hvo)
-            if getattr(obj, "ClassName", None) == "DsConstChart":
-                try:
-                    return IDsConstChart(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IDsConstChart):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a constituent chart")
-        if getattr(chart_or_hvo, "ClassName", None) == "DsConstChart":
-            try:
-                return IDsConstChart(chart_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(chart_or_hvo, "IDsConstChart")
-        return chart_or_hvo
 
     def __WSHandle(self, ws):
         """

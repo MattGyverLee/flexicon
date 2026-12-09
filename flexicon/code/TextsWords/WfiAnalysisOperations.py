@@ -17,25 +17,25 @@ clr.AddReference("System")
 import System
 
 from SIL.LCModel import (
-    IWfiAnalysis,
+    IWfiAnalysis,  # kept for liblcm contract scan
     IWfiAnalysisFactory,
     IWfiAnalysisRepository,
-    IWfiWordform,
+    IWfiWordform,  # kept for liblcm contract scan
     IWfiGlossFactory,
     IWfiMorphBundleFactory,
     IPartOfSpeech,
     ICmAgentEvaluation,
-    ICmAgent,
+    ICmAgent,  # kept for liblcm contract scan
     Opinions,
 )
 
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
     FP_ParameterError,
 )
+from ..Shared.object_resolution import concrete
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # --- Approval Status Enum ---
@@ -161,112 +161,7 @@ class WfiAnalysisOperations(BaseOperations):
             return self.project.project.DefaultAnalWs
         return self.project._FLExProject__WSHandle(wsHandle, self.project.project.DefaultAnalWs)
 
-    def __GetWordformObject(self, wordform_or_hvo):
-        """
-        Internal helper to get wordform object from HVO or object.
-
-        Args:
-            wordform_or_hvo: IWfiWordform object or HVO integer.
-
-        Returns:
-            IWfiWordform: The wordform object.
-
-        Raises:
-            FP_ParameterError: If parameter doesn't refer to a wordform.
-        """
-        # Casts by ClassName BEFORE returning (issue #275, generalising
-        # #269's fix): self.project.Object() returns a bare ICmObject, so
-        # isinstance(wf, IWfiWordform) is False even for a genuine
-        # wordform. Strict widening over the bare isinstance check.
-        if isinstance(wordform_or_hvo, int):
-            wf = self.project.Object(wordform_or_hvo)
-            if getattr(wf, "ClassName", None) == "WfiWordform":
-                try:
-                    return IWfiWordform(wf)
-                except Exception:
-                    pass
-            if isinstance(wf, IWfiWordform):
-                return wf
-            raise FP_ParameterError("HVO does not refer to a wordform")
-        if getattr(wordform_or_hvo, "ClassName", None) == "WfiWordform":
-            try:
-                return IWfiWordform(wordform_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(wordform_or_hvo, "IWfiWordform")
-        return wordform_or_hvo
-
-    def __GetAnalysisObject(self, analysis_or_hvo):
-        """
-        Internal helper to get analysis object from HVO or object.
-
-        Args:
-            analysis_or_hvo: IWfiAnalysis object or HVO integer.
-
-        Returns:
-            IWfiAnalysis: The analysis object.
-
-        Raises:
-            FP_ParameterError: If parameter doesn't refer to an analysis.
-        """
-        # Casts by ClassName BEFORE returning (issue #275, generalising
-        # #269's fix): self.project.Object() returns a bare ICmObject, so
-        # isinstance(analysis, IWfiAnalysis) is False even for a genuine
-        # analysis. Strict widening over the bare isinstance check.
-        if isinstance(analysis_or_hvo, int):
-            analysis = self.project.Object(analysis_or_hvo)
-            if getattr(analysis, "ClassName", None) == "WfiAnalysis":
-                try:
-                    return IWfiAnalysis(analysis)
-                except Exception:
-                    pass
-            if isinstance(analysis, IWfiAnalysis):
-                return analysis
-            raise FP_ParameterError("HVO does not refer to an analysis")
-        if getattr(analysis_or_hvo, "ClassName", None) == "WfiAnalysis":
-            try:
-                return IWfiAnalysis(analysis_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(analysis_or_hvo, "IWfiAnalysis")
-        return analysis_or_hvo
-
-    def __GetAgentObject(self, agent_or_hvo):
-        """
-        Internal helper to get agent object from HVO or object.
-
-        Args:
-            agent_or_hvo: ICmAgent object or HVO integer.
-
-        Returns:
-            ICmAgent: The agent object.
-
-        Raises:
-            FP_ParameterError: If parameter doesn't refer to an agent.
-        """
-        # Same ClassName-first cast pattern as __GetAnalysisObject
-        # (issue #275): self.project.Object() returns a bare ICmObject,
-        # so isinstance(agent, ICmAgent) is False even for a genuine
-        # agent. Strict widening over the bare isinstance check.
-        if isinstance(agent_or_hvo, int):
-            agent = self.project.Object(agent_or_hvo)
-            if getattr(agent, "ClassName", None) == "CmAgent":
-                try:
-                    return ICmAgent(agent)
-                except Exception:
-                    pass
-            if isinstance(agent, ICmAgent):
-                return agent
-            raise FP_ParameterError("HVO does not refer to an agent")
-        if getattr(agent_or_hvo, "ClassName", None) == "CmAgent":
-            try:
-                return ICmAgent(agent_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(agent_or_hvo, "ICmAgent")
-        return agent_or_hvo
-
-    def __ResolveOwningAnalysis(self, analysis_or_hvo):
+    def __OwningAnalysis(self, analysis_or_hvo):
         """
         Map any segment analysis token to its owning IWfiAnalysis.
 
@@ -287,20 +182,18 @@ class WfiAnalysisOperations(BaseOperations):
             IWfiAnalysis or None: The owning analysis, or None for token types
             that have none.
         """
-        if isinstance(analysis_or_hvo, int):
-            obj = self.project.Object(analysis_or_hvo)
-        else:
-            obj = require_lcm_object(analysis_or_hvo, "IAnalysis")
-
         # Dispatch on ClassName: pythonnet isinstance() against the concrete
         # IWfiGloss/IWfiAnalysis interfaces is False for the base IAnalysis-typed
         # tokens GetAnalyses returns (issue #212). WfiGloss is checked first
         # because its owner is the analysis we want, not the gloss itself.
-        class_name = getattr(obj, "ClassName", None)
-        if class_name == "WfiGloss":
-            return IWfiAnalysis(obj.Owner)
-        if class_name == "WfiAnalysis":
-            return IWfiAnalysis(obj)
+        obj = self._Resolve(
+            analysis_or_hvo,
+            ("WfiWordform", "WfiAnalysis", "WfiGloss", "PunctuationForm"),
+        )
+        if obj.ClassName == "WfiGloss":
+            return concrete(obj.Owner)
+        if obj.ClassName == "WfiAnalysis":
+            return obj
         return None
 
     # --- Core CRUD Operations ---
@@ -344,7 +237,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(wordform_or_hvo, "wordform_or_hvo")
 
-        wordform = self.__GetWordformObject(wordform_or_hvo)
+        wordform = self._Resolve(wordform_or_hvo, "WfiWordform")
         return list(wordform.AnalysesOC)
 
     @OperationsMethod
@@ -395,7 +288,7 @@ class WfiAnalysisOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(wordform_or_hvo, "wordform_or_hvo")
 
-        wordform = self.__GetWordformObject(wordform_or_hvo)
+        wordform = self._Resolve(wordform_or_hvo, "WfiWordform")
 
         with self._TransactionCM("Create analysis"):
             # Create the analysis using the factory
@@ -528,12 +421,12 @@ class WfiAnalysisOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Get the owning wordform and remove the analysis. pythonnet
         # returns analysis.Owner as the base ICmObject, which has no
         # AnalysesOC; cast to IWfiWordform first (issue #32).
-        wordform = IWfiWordform(analysis.Owner)
+        wordform = concrete(analysis.Owner)
         # Membership by HVO (issue #782). AnalysesOC can yield bare interface
         # views while callers pass cast handles from Object(hvo); Remove with
         # a non-member proxy can no-op and Delete retains the analysis.
@@ -597,8 +490,8 @@ class WfiAnalysisOperations(BaseOperations):
 
         # Get source analysis and parent; AnalysesOC is declared on IWfiWordform
         # so cast directly instead of doing a wasteful Hvo round-trip.
-        source = self.__GetAnalysisObject(item_or_hvo)
-        parent = IWfiWordform(source.Owner)
+        source = self._Resolve(item_or_hvo, "WfiAnalysis")
+        parent = concrete(source.Owner)
 
         with self._TransactionCM("Duplicate analysis"):
             # Create new analysis using factory (auto-generates new GUID)
@@ -697,7 +590,7 @@ class WfiAnalysisOperations(BaseOperations):
         self._ValidateParam(wordform_or_hvo, "wordform_or_hvo")
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        wordform = self.__GetWordformObject(wordform_or_hvo)
+        wordform = self._Resolve(wordform_or_hvo, "WfiWordform")
 
         # A stale HVO (e.g. just deleted) does not resolve: the answer to
         # "does it exist" is False, not an exception (issue #782). Only the
@@ -707,7 +600,7 @@ class WfiAnalysisOperations(BaseOperations):
                 self.project.Object(analysis_or_hvo)
             except FP_ParameterError:
                 return False
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Check if analysis is in wordform's analyses
         return self._Members(wordform, "AnalysesOC").contains(analysis)
@@ -757,7 +650,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Human evaluations take precedence over parser evaluations.
         # Within the human evaluations, a single approve outweighs
@@ -838,7 +731,7 @@ class WfiAnalysisOperations(BaseOperations):
         ):
             raise FP_ParameterError(f"Invalid approval status: {status}. Must be 0, 1, or 2.")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Get default human agent for evaluations
         # Import here to avoid circular dependency. AgentOperations lives in
@@ -946,7 +839,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # ICmAgentEvaluation always exposes Human (bool) and Approves
         # (bool) per LCM schema; the previous hasattr guards were dead
@@ -994,7 +887,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # ICmAgentEvaluation always exposes Human (bool) and Approves
         # (bool) per LCM schema; the previous hasattr guards were dead
@@ -1042,7 +935,7 @@ class WfiAnalysisOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Set to approved status
         self.SetApprovalStatus(analysis, ApprovalStatusTypes.APPROVED)
@@ -1085,7 +978,7 @@ class WfiAnalysisOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Set to disapproved status
         self.SetApprovalStatus(analysis, ApprovalStatusTypes.DISAPPROVED)
@@ -1129,7 +1022,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         return list(analysis.MeaningsOC)
 
@@ -1164,7 +1057,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         return analysis.MeaningsOC.Count
 
@@ -1215,7 +1108,7 @@ class WfiAnalysisOperations(BaseOperations):
         if not gloss_text or not gloss_text.strip():
             raise FP_ParameterError("Gloss text cannot be empty")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM("Add gloss"):
@@ -1271,7 +1164,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         return list(analysis.MorphBundlesOS)
 
@@ -1307,7 +1200,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         return analysis.MorphBundlesOS.Count
 
@@ -1344,7 +1237,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__ResolveOwningAnalysis(analysis_or_hvo)
+        analysis = self.__OwningAnalysis(analysis_or_hvo)
         if analysis is None:
             return []
 
@@ -1390,7 +1283,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         if hasattr(analysis, "CategoryRA") and analysis.CategoryRA:
             return analysis.CategoryRA
@@ -1431,7 +1324,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__ResolveOwningAnalysis(analysis_or_hvo)
+        analysis = self.__OwningAnalysis(analysis_or_hvo)
         if analysis is None:
             return ""
 
@@ -1482,7 +1375,7 @@ class WfiAnalysisOperations(BaseOperations):
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
         self._ValidateParam(category, "category")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Verify category is a valid IPartOfSpeech
         if not isinstance(category, IPartOfSpeech):
@@ -1536,7 +1429,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Return the first PARSER evaluation (Human == False). The
         # previous implementation returned EvaluationsRC[0], but
@@ -1587,7 +1480,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Return the first HUMAN evaluation (Human == True). The
         # previous implementation accepted any evaluation that exposed
@@ -1648,7 +1541,7 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         return list(analysis.EvaluationsRC)
 
@@ -1699,8 +1592,8 @@ class WfiAnalysisOperations(BaseOperations):
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
-        agent = self.__GetAgentObject(agent_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
+        agent = self._Resolve(agent_or_hvo, "CmAgent")
         agent_hvo = agent.Hvo
 
         return [
@@ -1755,8 +1648,8 @@ class WfiAnalysisOperations(BaseOperations):
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
         self._ValidateParam(agent_or_hvo, "agent_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
-        agent = self.__GetAgentObject(agent_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
+        agent = self._Resolve(agent_or_hvo, "CmAgent")
 
         # Opinions.noopinion is LCM's "no opinion" -- SetEvaluation with
         # it removes the agent's evaluation object (with ownership
@@ -1811,7 +1704,7 @@ class WfiAnalysisOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Import here to avoid circular dependency (same pattern as
         # SetApprovalStatus; AgentOperations lives in Lists/).
@@ -1864,12 +1757,12 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Cast to declared return type IWfiWordform. Raw analysis.Owner is
         # typed as ICmObject in LCM; pythonnet only surfaces IWfiWordform
         # properties (e.g. AnalysesOC, Form) after the explicit interface cast.
-        return IWfiWordform(analysis.Owner)
+        return concrete(analysis.Owner)
 
     @OperationsMethod
     def GetGuid(self, analysis_or_hvo):
@@ -1905,6 +1798,6 @@ class WfiAnalysisOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        analysis = self.__GetAnalysisObject(analysis_or_hvo)
+        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         return analysis.Guid

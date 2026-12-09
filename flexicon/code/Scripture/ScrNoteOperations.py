@@ -12,16 +12,15 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrBook,
+    IScrBook,  # kept for liblcm contract scan
     IScrBookAnnotations,
-    IScrScriptureNote,
+    IScrScriptureNote,  # kept for liblcm contract scan
     IScrScriptureNoteFactory,
-    IScrTxtPara,
+    IScrTxtPara,  # kept for liblcm contract scan
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
@@ -30,7 +29,6 @@ from SIL.LCModel.Core.Text import TsStringUtils
 from ..FLExProject import (
     FP_ParameterError,
 )
-from ..lcm_casting import cast_to_concrete
 
 
 class ScrNoteOperations(BaseOperations):
@@ -143,8 +141,8 @@ class ScrNoteOperations(BaseOperations):
         self._ValidateParam(text, "text")
 
         # Resolve to book and paragraph objects
-        book = self.__ResolveBook(book_or_hvo)
-        paragraph = self.__ResolveParagraph(paragraph_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
+        paragraph = self._Resolve(paragraph_or_hvo, "ScrTxtPara")
 
         with self._TransactionCM("Create note"):
             # Ensure book has annotations container
@@ -233,7 +231,7 @@ class ScrNoteOperations(BaseOperations):
         self._ValidateParam(note_or_hvo, "note_or_hvo")
 
         # Resolve to note object
-        note = self.__ResolveObject(note_or_hvo)
+        note = self._Resolve(note_or_hvo, "ScrScriptureNote")
 
         with self._TransactionCM("Delete scripture note"):
             # Delete the note (LCM handles removal from repository)
@@ -277,7 +275,7 @@ class ScrNoteOperations(BaseOperations):
         self._ValidateParam(index, "index")
 
         # Resolve to book object
-        book = self.__ResolveBook(book_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
 
         # Get annotations container
         if book.FootnotesOS.Count == 0:
@@ -326,7 +324,7 @@ class ScrNoteOperations(BaseOperations):
         self._ValidateParam(book_or_hvo, "book_or_hvo")
 
         # Resolve to book object
-        book = self.__ResolveBook(book_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
 
         # Get annotations container
         if book.FootnotesOS.Count == 0:
@@ -371,7 +369,7 @@ class ScrNoteOperations(BaseOperations):
         """
         self._ValidateParam(note_or_hvo, "note_or_hvo")
 
-        note = self.__ResolveObject(note_or_hvo)
+        note = self._Resolve(note_or_hvo, "ScrScriptureNote")
         wsHandle = self.__WSHandle(wsHandle)
 
         if not note.DiscussionOA:
@@ -427,7 +425,7 @@ class ScrNoteOperations(BaseOperations):
         self._ValidateParam(note_or_hvo, "note_or_hvo")
         self._ValidateParam(text, "text")
 
-        note = self.__ResolveObject(note_or_hvo)
+        note = self._Resolve(note_or_hvo, "ScrScriptureNote")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM("Set note text"):
@@ -481,7 +479,7 @@ class ScrNoteOperations(BaseOperations):
         """
         self._ValidateParam(note_or_hvo, "note_or_hvo")
 
-        note = self.__ResolveObject(note_or_hvo)
+        note = self._Resolve(note_or_hvo, "ScrScriptureNote")
 
         # Note type is typically stored in annotation definition
         # For simplicity, return generic "note" type
@@ -519,7 +517,7 @@ class ScrNoteOperations(BaseOperations):
 
         self._ValidateParam(note_or_hvo, "note_or_hvo")
 
-        note = self.__ResolveObject(note_or_hvo)
+        note = self._Resolve(note_or_hvo, "ScrScriptureNote")
 
         # Mark as resolved (set ResolutionStatus)
         # Note: The exact property for resolution may vary
@@ -560,7 +558,7 @@ class ScrNoteOperations(BaseOperations):
         """
         self._ValidateParam(note_or_hvo, "note_or_hvo")
 
-        note = self.__ResolveObject(note_or_hvo)
+        note = self._Resolve(note_or_hvo, "ScrScriptureNote")
 
         # Check resolution status
         if hasattr(note, "ResolutionStatus"):
@@ -569,88 +567,6 @@ class ScrNoteOperations(BaseOperations):
         return False
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, note_or_hvo):
-        """
-        Resolve HVO or object to IScrScriptureNote.
-
-        Args:
-            note_or_hvo: Either an IScrScriptureNote object or an HVO (int)
-
-        Returns:
-            IScrScriptureNote: The resolved note object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a Scripture note
-        """
-        if isinstance(note_or_hvo, int):
-            obj = self.project.Object(note_or_hvo)
-            if getattr(obj, "ClassName", None) == "ScrScriptureNote":
-                try:
-                    return IScrScriptureNote(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IScrScriptureNote):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a Scripture note")
-        if getattr(note_or_hvo, "ClassName", None) == "ScrScriptureNote":
-            try:
-                return IScrScriptureNote(note_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(note_or_hvo, "IScrScriptureNote")
-        return note_or_hvo
-
-    def __ResolveBook(self, book_or_hvo):
-        """
-        Resolve HVO or object to IScrBook.
-
-        Args:
-            book_or_hvo: Either an IScrBook object or an HVO (int)
-
-        Returns:
-            IScrBook: The resolved book object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a Scripture book
-        """
-        if isinstance(book_or_hvo, int):
-            obj = cast_to_concrete(self.project.Object(book_or_hvo))
-            if not (
-                isinstance(obj, IScrBook)
-                or getattr(obj, "ClassName", None) == "ScrBook"
-            ):
-                raise FP_ParameterError("HVO does not refer to a Scripture book")
-            return obj
-        require_lcm_object(book_or_hvo, "IScrBook")
-        return cast_to_concrete(book_or_hvo)
-
-    def __ResolveParagraph(self, para_or_hvo):
-        """
-        Resolve HVO or object to IScrTxtPara.
-
-        Args:
-            para_or_hvo: Either an IScrTxtPara object or an HVO (int)
-
-        Returns:
-            ``IScrTxtPara``: The resolved paragraph. The HVO path validates
-            with ``isinstance(obj, IScrTxtPara)`` but does not call
-            ``cast_to_concrete``; the sole caller binds the result without
-            reading subtype-only members (issue #494 contract-only row).
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a Scripture paragraph
-        """
-        if isinstance(para_or_hvo, int):
-            obj = cast_to_concrete(self.project.Object(para_or_hvo))
-            if not (
-                isinstance(obj, IScrTxtPara)
-                or getattr(obj, "ClassName", None) == "ScrTxtPara"
-            ):
-                raise FP_ParameterError("HVO does not refer to a Scripture paragraph")
-            return obj
-        require_lcm_object(para_or_hvo, "IScrTxtPara")
-        return cast_to_concrete(para_or_hvo)
 
     def __WSHandle(self, wsHandle):
         """

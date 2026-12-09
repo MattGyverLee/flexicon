@@ -12,15 +12,14 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IConstChartWordGroup,
+    IConstChartWordGroup,  # kept for liblcm contract scan
     IConstChartWordGroupFactory,
-    IConstChartRow,
-    IAnalysis,
+    IConstChartRow,  # kept for liblcm contract scan
+    IAnalysis,  # kept for liblcm contract scan
     ISegment,
 )
 
@@ -123,7 +122,7 @@ class ConstChartWordGroupOperations(BaseOperations):
         self._ValidateParam(begin_segment, "begin_segment")
         self._ValidateParam(end_segment, "end_segment")
 
-        row = self.__ResolveRow(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
 
         # Validate segments
         if not isinstance(begin_segment, ISegment):
@@ -179,7 +178,7 @@ class ConstChartWordGroupOperations(BaseOperations):
         self._ValidateParam(group_or_hvo, "group_or_hvo")
 
         # Resolve to word group object
-        group = self.__ResolveObject(group_or_hvo)
+        group = self._Resolve(group_or_hvo, "ConstChartWordGroup")
 
         with self._TransactionCM("Delete chart word group"):
             # Delete the word group (LCM handles removal from repository)
@@ -217,7 +216,7 @@ class ConstChartWordGroupOperations(BaseOperations):
         """
         self._ValidateParam(row_or_hvo, "row_or_hvo")
 
-        row = self.__ResolveRow(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
 
         if index < 0 or index >= row.CellsOS.Count:
             return None
@@ -255,7 +254,7 @@ class ConstChartWordGroupOperations(BaseOperations):
         """
         self._ValidateParam(row_or_hvo, "row_or_hvo")
 
-        row = self.__ResolveRow(row_or_hvo)
+        row = self._Resolve(row_or_hvo, "ConstChartRow")
 
         # CellsOS is declared over IConstituentChartCellPart and holds
         # every cell-part subtype (word groups, tags, moved-text markers,
@@ -300,7 +299,7 @@ class ConstChartWordGroupOperations(BaseOperations):
         """
         self._ValidateParam(group_or_hvo, "group_or_hvo")
 
-        group = self.__ResolveObject(group_or_hvo)
+        group = self._Resolve(group_or_hvo, "ConstChartWordGroup")
 
         return group.BeginSegmentRA if hasattr(group, "BeginSegmentRA") else None
 
@@ -338,7 +337,7 @@ class ConstChartWordGroupOperations(BaseOperations):
         if segment is not None and not isinstance(segment, ISegment):
             raise FP_ParameterError("segment must be an ISegment object or None")
 
-        group = self.__ResolveObject(group_or_hvo)
+        group = self._Resolve(group_or_hvo, "ConstChartWordGroup")
 
         with self._TransactionCM("Set word group begin segment"):
             group.BeginSegmentRA = segment
@@ -373,7 +372,7 @@ class ConstChartWordGroupOperations(BaseOperations):
         """
         self._ValidateParam(group_or_hvo, "group_or_hvo")
 
-        group = self.__ResolveObject(group_or_hvo)
+        group = self._Resolve(group_or_hvo, "ConstChartWordGroup")
 
         return group.EndSegmentRA if hasattr(group, "EndSegmentRA") else None
 
@@ -411,7 +410,7 @@ class ConstChartWordGroupOperations(BaseOperations):
         if segment is not None and not isinstance(segment, ISegment):
             raise FP_ParameterError("segment must be an ISegment object or None")
 
-        group = self.__ResolveObject(group_or_hvo)
+        group = self._Resolve(group_or_hvo, "ConstChartWordGroup")
 
         with self._TransactionCM("Set word group end segment"):
             group.EndSegmentRA = segment
@@ -447,7 +446,7 @@ class ConstChartWordGroupOperations(BaseOperations):
         """
         self._ValidateParam(group_or_hvo, "group_or_hvo")
 
-        group = self.__ResolveObject(group_or_hvo)
+        group = self._Resolve(group_or_hvo, "ConstChartWordGroup")
 
         return group.ColumnRA if hasattr(group, "ColumnRA") else None
 
@@ -483,74 +482,12 @@ class ConstChartWordGroupOperations(BaseOperations):
 
         self._ValidateParam(group_or_hvo, "group_or_hvo")
 
-        group = self.__ResolveObject(group_or_hvo)
+        group = self._Resolve(group_or_hvo, "ConstChartWordGroup")
 
         with self._TransactionCM("Set word group column"):
             group.ColumnRA = column
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, group_or_hvo):
-        """
-        Resolve HVO or object to IConstChartWordGroup.
-
-        Args:
-            group_or_hvo: Either an IConstChartWordGroup object or an HVO (int)
-
-        Returns:
-            IConstChartWordGroup: The resolved word group object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a word group
-        """
-        if isinstance(group_or_hvo, int):
-            obj = self.project.Object(group_or_hvo)
-            if getattr(obj, "ClassName", None) == "ConstChartWordGroup":
-                try:
-                    return IConstChartWordGroup(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IConstChartWordGroup):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a word group")
-        if getattr(group_or_hvo, "ClassName", None) == "ConstChartWordGroup":
-            try:
-                return IConstChartWordGroup(group_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(group_or_hvo, "IConstChartWordGroup")
-        return group_or_hvo
-
-    def __ResolveRow(self, row_or_hvo):
-        """
-        Resolve HVO or object to IConstChartRow.
-
-        Args:
-            row_or_hvo: Either an IConstChartRow object or an HVO (int)
-
-        Returns:
-            IConstChartRow: The resolved row object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a chart row
-        """
-        if isinstance(row_or_hvo, int):
-            obj = self.project.Object(row_or_hvo)
-            if getattr(obj, "ClassName", None) == "ConstChartRow":
-                try:
-                    return IConstChartRow(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IConstChartRow):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a chart row")
-        if getattr(row_or_hvo, "ClassName", None) == "ConstChartRow":
-            try:
-                return IConstChartRow(row_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(row_or_hvo, "IConstChartRow")
-        return row_or_hvo
 
     # --- Reordering Support ---
 

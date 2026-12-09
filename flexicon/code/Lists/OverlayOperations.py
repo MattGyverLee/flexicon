@@ -20,7 +20,7 @@ import System
 from SIL.LCModel import (
     IDsConstChart,
     IDsConstChartFactory,
-    ICmOverlay,
+    ICmOverlay,  # kept for liblcm contract scan
     ICmOverlayFactory,
     ICmPossibility,
     ICmPossibilityFactory,
@@ -36,7 +36,6 @@ except ImportError:
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
     FP_ParameterError,
     FP_NullParameterError,
@@ -44,6 +43,7 @@ from ..FLExProject import (
 from ..BaseOperations import OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key
 from .possibility_item_base import PossibilityItemOperations
+from ..Shared.object_resolution import concrete
 
 
 class OverlayOperations(PossibilityItemOperations):
@@ -143,44 +143,6 @@ class OverlayOperations(PossibilityItemOperations):
             "ILcmOwningCollection with no user-visible order."
         )
 
-    def __ResolveOverlay(self, overlay_or_hvo):
-        """Resolve an overlay object or HVO to ``ICmOverlay``."""
-        if isinstance(overlay_or_hvo, int):
-            obj = self.project.Object(overlay_or_hvo)
-            if obj is None:
-                raise FP_ParameterError(
-                    f"HVO {overlay_or_hvo} does not refer to a valid Overlay"
-                )
-            # Cast directly: CmOverlay is not in cast_to_concrete's map, so
-            # that call returned the bare ICmObject and GetName(hvo) raised
-            # "'ICmObject' object has no attribute 'Name'".
-            if obj.ClassName != "CmOverlay":
-                raise FP_ParameterError(
-                    f"HVO {overlay_or_hvo} is a {obj.ClassName}, not an Overlay"
-                )
-            return ICmOverlay(obj)
-        require_lcm_object(overlay_or_hvo, "ICmOverlay")
-        return overlay_or_hvo
-
-    def __ResolvePossList(self, poss_list_or_hvo):
-        """Resolve a possibility list (or HVO) for ``PossListRA``."""
-        if poss_list_or_hvo is None:
-            raise FP_ParameterError(
-                "poss_list is required when creating an overlay "
-                "(sets PossListRA -- the source list for overlay items)"
-            )
-        if isinstance(poss_list_or_hvo, int):
-            obj = self.project.Object(poss_list_or_hvo)
-            if obj is None:
-                raise FP_ParameterError(
-                    f"HVO {poss_list_or_hvo} does not refer to a valid possibility list"
-                )
-            from ..lcm_casting import cast_to_concrete
-
-            return cast_to_concrete(obj)
-        require_lcm_object(poss_list_or_hvo, "ICmPossibilityList")
-        return poss_list_or_hvo
-
     # --- CRUD (ICmOverlay-specific; issue #309) ---
 
     @wrap_enumerable
@@ -218,7 +180,12 @@ class OverlayOperations(PossibilityItemOperations):
         if not name or not str(name).strip():
             raise FP_ParameterError("Overlay name cannot be empty")
 
-        poss_list_obj = self.__ResolvePossList(poss_list)
+        if poss_list is None:
+            raise FP_ParameterError(
+                "poss_list is required when creating an overlay "
+                "(sets PossListRA -- the source list for overlay items)"
+            )
+        poss_list_obj = self._Resolve(poss_list, "CmPossibilityList")
         factory = self.project.project.ServiceLocator.GetService(ICmOverlayFactory)
 
         with self._TransactionCM(f"Create Overlay {name!r}"):
@@ -237,7 +204,7 @@ class OverlayOperations(PossibilityItemOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
 
-        overlay = self.__ResolveOverlay(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
         # Membership by HVO (issue #772). OverlaysOC can yield bare interface
         # views while callers pass cast handles from Object(hvo); Python ``in``
         # then false-negates and Delete becomes a silent no-op.
@@ -272,7 +239,7 @@ class OverlayOperations(PossibilityItemOperations):
     def GetName(self, overlay_or_hvo, wsHandle=None):
         """Return the overlay name (``ICmOverlay.Name`` is a plain string)."""
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
-        overlay = self.__ResolveOverlay(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
         return str(overlay.Name or "")
 
     @OperationsMethod
@@ -282,7 +249,7 @@ class OverlayOperations(PossibilityItemOperations):
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
         self._ValidateParam(name, "name")
 
-        overlay = self.__ResolveOverlay(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
         with self._TransactionCM(f"Set Overlay name {name!r}"):
             overlay.Name = str(name or "")
 
@@ -292,7 +259,7 @@ class OverlayOperations(PossibilityItemOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
 
-        source = self.__ResolveOverlay(overlay_or_hvo)
+        source = self._Resolve(overlay_or_hvo, "CmOverlay")
         factory = self.project.project.ServiceLocator.GetService(ICmOverlayFactory)
 
         with self._TransactionCM("Duplicate Overlay"):
@@ -320,7 +287,7 @@ class OverlayOperations(PossibilityItemOperations):
     def GetGuid(self, overlay_or_hvo):
         """Return the overlay GUID."""
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
-        overlay = self.__ResolveOverlay(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
         return str(overlay.Guid)
 
     @OperationsMethod
@@ -343,7 +310,7 @@ class OverlayOperations(PossibilityItemOperations):
         """Syncable snapshot for project-scoped ``ICmOverlay`` (#303)."""
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
 
-        overlay = self.__ResolveOverlay(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
         props = {"Guid": str(overlay.Guid)}
 
         name = overlay.Name
@@ -382,7 +349,7 @@ class OverlayOperations(PossibilityItemOperations):
         """
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
 
-        overlay = self._PossibilityItemOperations__ResolveObject(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
 
         # ICmOverlay has no visibility member (issue #364 / live #277 surface).
         if hasattr(overlay, "Hidden"):
@@ -412,7 +379,7 @@ class OverlayOperations(PossibilityItemOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
 
-        overlay = self._PossibilityItemOperations__ResolveObject(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
 
         if not hasattr(overlay, "Hidden"):
             logger.debug(
@@ -451,7 +418,7 @@ class OverlayOperations(PossibilityItemOperations):
         """
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
 
-        overlay = self._PossibilityItemOperations__ResolveObject(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
 
         # Display order is typically in a numeric field
         if hasattr(overlay, "SortSpec"):
@@ -485,7 +452,7 @@ class OverlayOperations(PossibilityItemOperations):
         if order < 0:
             raise FP_ParameterError("Display order cannot be negative")
 
-        overlay = self._PossibilityItemOperations__ResolveObject(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
 
         # Set display order. hasattr guard outside the bracket -- an overlay
         # without SortSpec is a true no-op and must not open a unit of work.
@@ -520,7 +487,7 @@ class OverlayOperations(PossibilityItemOperations):
         """
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
 
-        overlay = self._PossibilityItemOperations__ResolveObject(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
 
         # ICmOverlay's complete own-declared property surface is
         # Name, PossItemsRC, PossListRA (confirmed by live reflection,
@@ -567,7 +534,7 @@ class OverlayOperations(PossibilityItemOperations):
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
         self._ValidateParam(element, "element")
 
-        overlay = self._PossibilityItemOperations__ResolveObject(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
 
         # --- Membership guard (issue #320, team lead ruling, cycle 3) ---
         # PossItemsRC is a reference collection: Add/Remove are pure
@@ -651,7 +618,7 @@ class OverlayOperations(PossibilityItemOperations):
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
         self._ValidateParam(element, "element")
 
-        overlay = self._PossibilityItemOperations__ResolveObject(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
 
         # Remove element from the reference collection. PossItemsRC is the
         # only element-holding property on ICmOverlay (see GetElements above
@@ -699,14 +666,14 @@ class OverlayOperations(PossibilityItemOperations):
         """
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
 
-        overlay = self._PossibilityItemOperations__ResolveObject(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
 
         # ICmOverlay has no ChartRA/Chart (issue #364). Overlays are project-
         # scoped at ILangProject.OverlaysOC (#303); OwnerOfClass usually None.
         chart_lcm = overlay.OwnerOfClass(DsConstChartTags.kClassId)
         if chart_lcm is None:
             return None
-        return IDsConstChart(chart_lcm) if IDsConstChart is not None else chart_lcm
+        return concrete(chart_lcm) if IDsConstChart is not None else chart_lcm
 
     @OperationsMethod
     def GetPossItems(self, overlay_or_hvo):
@@ -732,7 +699,7 @@ class OverlayOperations(PossibilityItemOperations):
         """
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
 
-        overlay = self._PossibilityItemOperations__ResolveObject(overlay_or_hvo)
+        overlay = self._Resolve(overlay_or_hvo, "CmOverlay")
 
         # ICmOverlay's complete own-declared property surface is
         # Name, PossItemsRC, PossListRA (confirmed by live reflection,

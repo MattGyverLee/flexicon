@@ -40,15 +40,17 @@
 #
 #          Claim 2 is deliberately NOT extended to the HVO-parent entry
 #          path. TestP4 measures, live, whether
-#          `BaseOperations._GetObject` resolves a genuine `IPhPhonData`
-#          HVO into something that still exposes `EnvironmentsOS` --
-#          per the flexicon#260 lesson, a bare `project.Object(hvo)`
-#          view is pythonnet's static-wrapper-gated `ICmObject`, which
-#          does not surface interface-specific members without a cast.
-#          `_GetObject` (BaseOperations.py:1673-1675) performs no such
-#          cast. TestP4 documents whatever this codebase's ACTUAL live
-#          behaviour is; it does not assume the HVO path works just
-#          because the object path does.
+#          `BaseOperations._Resolve(hvo, "CmObject")` resolves a genuine
+#          `IPhPhonData` HVO into something that still exposes
+#          `EnvironmentsOS` -- per the flexicon#260 lesson, a bare
+#          `project.Object(hvo)` view is pythonnet's static-wrapper-gated
+#          `ICmObject`, which does not surface interface-specific members
+#          without a cast. The old `_GetObject` performed no such cast
+#          (the finding was False); `_Resolve` casts every object to its
+#          concrete interface (typed object resolution, decision 02), so
+#          the finding is now True. TestP4 documents whatever this
+#          codebase's ACTUAL live behaviour is; it does not assume the
+#          HVO path works just because the object path does.
 #
 #   Platform: Python.NET
 #             FieldWorks Version 9+
@@ -161,7 +163,7 @@ class TestP3ReorderEndToEndViaTypedParent:
             )
 
             # THE PATH UNDER TEST: MoveUp -> BaseOperations.MoveUp ->
-            # self._GetObject(phon_data) [already an object, passthrough]
+            # self._Resolve(phon_data, "CmObject") [object, cast]
             # -> self._GetSequence(parent) [the fixed line].
             moved = sandbox.Environments.MoveUp(phon_data, env_c, positions=1)
             assert moved == 1, f"expected MoveUp to move exactly 1 position, got {moved}"
@@ -188,7 +190,7 @@ class TestP3ReorderEndToEndViaTypedParent:
 class TestP4ParentHvoContractFinding:
     """
     P4 (finding, not a fix): measures live whether
-    `BaseOperations._GetObject` resolving a genuine IPhPhonData HVO
+    `BaseOperations._Resolve` resolving a genuine IPhPhonData HVO
     (int) yields an object that still exposes `EnvironmentsOS`, per the
     flexicon#260 lesson that a bare `project.Object(hvo)` view is
     pythonnet's static-wrapper-gated `ICmObject` and does not surface
@@ -214,20 +216,17 @@ class TestP4ParentHvoContractFinding:
             "actually exercised."
         )
 
-        resolved = sandbox.Environments._GetObject(phon_data_hvo)
+        resolved = sandbox.Environments._Resolve(phon_data_hvo, "CmObject")
 
-        # This is the MEASURED finding, not an assumption: record
-        # whatever pythonnet actually does with a bare-resolved
-        # IPhPhonData HVO. If this assertion ever flips to True on an
-        # unmodified BaseOperations._GetObject, the HVO-parent path has
-        # started working for free and the finding in the task report
-        # is stale -- re-derive it.
+        # This is the MEASURED finding, not an assumption. Under the old
+        # uncast _GetObject it was False; _Resolve casts to the concrete
+        # interface (IPhPhonData), so the HVO-parent path now reaches
+        # EnvironmentsOS. If this ever flips back to False, the cast in
+        # Shared.object_resolution has regressed.
         has_environments_os = hasattr(resolved, "EnvironmentsOS")
-        assert has_environments_os is False, (
-            "_GetObject(phon_data_hvo) now exposes EnvironmentsOS on the "
-            "resolved object -- the HVO-parent reorder path may now work "
-            "end-to-end where it previously would not; re-verify and "
-            "update the #277 report/finding before relying on this "
-            "result. (Measured value: "
+        assert has_environments_os is True, (
+            "_Resolve(phon_data_hvo, 'CmObject') no longer exposes "
+            "EnvironmentsOS on the resolved object -- the concrete cast "
+            "is missing. (Measured value: "
             f"hasattr(resolved, 'EnvironmentsOS') = {has_environments_os!r})"
         )

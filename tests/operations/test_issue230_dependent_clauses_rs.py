@@ -115,7 +115,7 @@ class TestIssue230DependentClausesRSWriteMethods:
         ops, _cls = writable_ops
         marker = self._make_marker([])
 
-        with pytest.raises(FP_ParameterError, match="IConstChartRow"):
+        with pytest.raises(FP_ParameterError, match="Expected a ConstChartRow"):
             ops.InsertDependentClause(marker, 0, object())
 
     def test_InsertDependentClause_raises_on_readonly(self, readonly_ops):

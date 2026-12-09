@@ -31,23 +31,22 @@ from collections import namedtuple
 logger = logging.getLogger(__name__)
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..Shared.collection_membership import Members
 from ..BaseOperations import BaseOperations, OperationsMethod
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmPossibility,
-    IMoStemMsa,
+    ICmPossibility,  # kept for liblcm contract scan
+    IMoStemMsa,  # kept for liblcm contract scan
     IMoStemMsaFactory,
-    IMoDerivAffMsa,
+    IMoDerivAffMsa,  # kept for liblcm contract scan
     IMoDerivAffMsaFactory,
-    IMoInflAffMsa,
+    IMoInflAffMsa,  # kept for liblcm contract scan
     IMoInflAffMsaFactory,
-    IMoUnclassifiedAffixMsa,
+    IMoUnclassifiedAffixMsa,  # kept for liblcm contract scan
     IMoUnclassifiedAffixMsaFactory,
-    ILexSense,
-    ILexEntry,
+    ILexSense,  # kept for liblcm contract scan
+    ILexEntry,  # kept for liblcm contract scan
     ILexEntryRepository,
     IWfiMorphBundleRepository,
     LexEntryTags,
@@ -77,7 +76,7 @@ from ..Shared.feature_struc_utils import c4_to_feat_struc_spec
 # Concrete-interface cast for HVO/object resolution of inflection classes
 # (issue #573): project.Object(hvo) returns a bare ICmObject; InflectionClassRA
 # membership checks and the ClassName gate need the MoInflClass view.
-from ..lcm_casting import cast_to_concrete
+from ..Shared.object_resolution import concrete, unwrap
 
 
 # --- Structured result for RemoveOrphaned (issue #206) ----------------------
@@ -296,7 +295,7 @@ class MSAOperations(BaseOperations):
         if entry_or_hvo is None:
             entries = self.project.ObjectsIn(ILexEntryRepository)
         else:
-            entries = [self.__ResolveEntry(entry_or_hvo)]
+            entries = [self._Resolve(entry_or_hvo, "LexEntry")]
 
         for entry_obj in entries:
             for msa in entry_obj.MorphoSyntaxAnalysesOC:
@@ -335,8 +334,8 @@ class MSAOperations(BaseOperations):
         self._ValidateParam(sense, "sense")
         # pos intentionally not validated -- None is a legal "unset" value.
 
-        sense_obj = self.__ResolveSense(sense)
-        pos_obj = self.__Resolve(pos) if pos is not None else None
+        sense_obj = self._Resolve(sense, "LexSense")
+        pos_obj = self._Resolve(pos, "CmObject") if pos is not None else None
 
         sandbox = SandboxGenericMSA()
         sandbox.MsaType = MsaType.kStem
@@ -345,7 +344,7 @@ class MSAOperations(BaseOperations):
         new_msa = self.__CreateAndAttach(
             sense_obj, sandbox, IMoStemMsaFactory
         )
-        return IMoStemMsa(new_msa)
+        return concrete(new_msa)
 
     @OperationsMethod
     def CreateDerivAff(self, sense, from_pos, to_pos=None):
@@ -374,9 +373,9 @@ class MSAOperations(BaseOperations):
         self._ValidateParam(from_pos, "from_pos")
         # to_pos intentionally not validated -- None is a legal "unset" value.
 
-        sense_obj = self.__ResolveSense(sense)
-        from_pos_obj = self.__Resolve(from_pos)
-        to_pos_obj = self.__Resolve(to_pos) if to_pos is not None else None
+        sense_obj = self._Resolve(sense, "LexSense")
+        from_pos_obj = self._Resolve(from_pos, "CmObject")
+        to_pos_obj = self._Resolve(to_pos, "CmObject") if to_pos is not None else None
 
         sandbox = SandboxGenericMSA()
         sandbox.MsaType = MsaType.kDeriv
@@ -386,7 +385,7 @@ class MSAOperations(BaseOperations):
         new_msa = self.__CreateAndAttach(
             sense_obj, sandbox, IMoDerivAffMsaFactory
         )
-        deriv = IMoDerivAffMsa(new_msa)
+        deriv = concrete(new_msa)
         # Explicitly set ToPartOfSpeechRA after creation: SandboxGenericMSA's
         # SecondaryPOS mapping may not reliably clear the field when None is
         # passed, so we set it directly to ensure the unset state is stored.
@@ -433,8 +432,8 @@ class MSAOperations(BaseOperations):
         # pos intentionally not validated -- None is a legal "unset" value
         # (a category-less inflectional affix). Mirrors CreateUnclassifiedAffix.
 
-        sense_obj = self.__ResolveSense(sense)
-        pos_obj = self.__Resolve(pos) if pos is not None else None
+        sense_obj = self._Resolve(sense, "LexSense")
+        pos_obj = self._Resolve(pos, "CmObject") if pos is not None else None
 
         sandbox = SandboxGenericMSA()
         sandbox.MsaType = MsaType.kInfl
@@ -444,11 +443,11 @@ class MSAOperations(BaseOperations):
             new_msa = self.__CreateAndAttach(
                 sense_obj, sandbox, IMoInflAffMsaFactory
             )
-            new_msa = IMoInflAffMsa(new_msa)
+            new_msa = concrete(new_msa)
 
             if slots:
                 for slot in slots:
-                    resolved = self.__Resolve(slot)
+                    resolved = self._Resolve(slot, "CmObject")
                     new_msa.SlotsRC.Add(resolved)
 
             return new_msa
@@ -473,8 +472,8 @@ class MSAOperations(BaseOperations):
         self._ValidateParam(sense, "sense")
         # pos intentionally not validated -- None is a legal "unset" value.
 
-        sense_obj = self.__ResolveSense(sense)
-        pos_obj = self.__Resolve(pos) if pos is not None else None
+        sense_obj = self._Resolve(sense, "LexSense")
+        pos_obj = self._Resolve(pos, "CmObject") if pos is not None else None
 
         sandbox = SandboxGenericMSA()
         sandbox.MsaType = MsaType.kUnclassified
@@ -483,7 +482,7 @@ class MSAOperations(BaseOperations):
         new_msa = self.__CreateAndAttach(
             sense_obj, sandbox, IMoUnclassifiedAffixMsaFactory
         )
-        return IMoUnclassifiedAffixMsa(new_msa)
+        return concrete(new_msa)
 
     @OperationsMethod
     def SetStemMsaPos(self, sense, pos, keep_inflection_class=True):
@@ -513,14 +512,14 @@ class MSAOperations(BaseOperations):
         self._ValidateParam(sense, "sense")
         self._ValidateParam(pos, "pos")
 
-        sense_obj = self.__ResolveSense(sense)
+        sense_obj = self._Resolve(sense, "LexSense")
         existing = sense_obj.MorphoSyntaxAnalysisRA
         if existing is None:
             raise FP_ParameterError(
                 "Sense has no MSA; use CreateStem to create one."
             )
         try:
-            stem = IMoStemMsa(existing)
+            stem = self._Resolve(existing, "MoStemMsa")
         except Exception:
             raise FP_ParameterError(
                 "Sense's existing MSA is not a stem MSA. To change MSA "
@@ -529,7 +528,7 @@ class MSAOperations(BaseOperations):
 
         # Resolution stays outside the bracket so an unresolvable POS raises
         # before a named undo entry is opened (D5).
-        pos_obj = self.__Resolve(pos)
+        pos_obj = self._Resolve(pos, "CmObject")
 
         # Capture the old inflection class before the POS change drops it
         # (issue #573). Validation against the NEW POS happens inside the
@@ -579,14 +578,14 @@ class MSAOperations(BaseOperations):
                 "At least one of from_pos or to_pos must be supplied."
             )
 
-        sense_obj = self.__ResolveSense(sense)
+        sense_obj = self._Resolve(sense, "LexSense")
         existing = sense_obj.MorphoSyntaxAnalysisRA
         if existing is None:
             raise FP_ParameterError(
                 "Sense has no MSA; use CreateDerivAff to create one."
             )
         try:
-            deriv = IMoDerivAffMsa(existing)
+            deriv = self._Resolve(existing, "MoDerivAffMsa")
         except Exception:
             raise FP_ParameterError(
                 "Sense's existing MSA is not a derivational-affix MSA. To "
@@ -596,9 +595,9 @@ class MSAOperations(BaseOperations):
 
         with self._TransactionCM("Set derivational affix MSA POS"):
             if from_pos is not None:
-                deriv.FromPartOfSpeechRA = self.__Resolve(from_pos)
+                deriv.FromPartOfSpeechRA = self._Resolve(from_pos, "CmObject")
             if to_pos is not None:
-                deriv.ToPartOfSpeechRA = self.__Resolve(to_pos)
+                deriv.ToPartOfSpeechRA = self._Resolve(to_pos, "CmObject")
 
     @OperationsMethod
     def SetInflAffMsaSlots(self, sense, slots, replace=True):
@@ -626,14 +625,14 @@ class MSAOperations(BaseOperations):
         self._ValidateParam(sense, "sense")
         self._ValidateParam(slots, "slots")
 
-        sense_obj = self.__ResolveSense(sense)
+        sense_obj = self._Resolve(sense, "LexSense")
         existing = sense_obj.MorphoSyntaxAnalysisRA
         if existing is None:
             raise FP_ParameterError(
                 "Sense has no MSA; use CreateInflAff to create one."
             )
         try:
-            infl = IMoInflAffMsa(existing)
+            infl = self._Resolve(existing, "MoInflAffMsa")
         except Exception:
             raise FP_ParameterError(
                 "Sense's existing MSA is not an inflectional-affix MSA. To "
@@ -641,7 +640,7 @@ class MSAOperations(BaseOperations):
                 "Create* method."
             )
 
-        resolved_slots = [self.__Resolve(slot) for slot in slots]
+        resolved_slots = [self._Resolve(slot, "CmObject") for slot in slots]
 
         with self._TransactionCM("Set inflectional affix MSA slots"):
             if replace:
@@ -710,7 +709,7 @@ class MSAOperations(BaseOperations):
 
         Args:
             msa_or_hvo: An MSA object, HVO, or GUID (resolved via the
-                internal ``__GetMsaObject``).
+                internal ``_Resolve``).
 
         Returns:
             str: The MSA's ``LongName``; ``""`` when it is unset
@@ -731,7 +730,7 @@ class MSAOperations(BaseOperations):
         """
         self._ValidateParam(msa_or_hvo, "msa_or_hvo")
 
-        msa = self.__GetMsaObject(msa_or_hvo)
+        msa = self._Resolve(msa_or_hvo, "MoMorphSynAnalysis")
         long_name = getattr(msa, "LongName", None)
         if not long_name:
             return ""
@@ -753,7 +752,7 @@ class MSAOperations(BaseOperations):
 
         Args:
             msa_or_hvo: An MSA object, HVO, or GUID (resolved via the
-                internal ``__GetMsaObject``).
+                internal ``_Resolve``).
 
         Returns:
             str: One of ``"stem"``, ``"inflectional"``, ``"derivational"``,
@@ -774,7 +773,7 @@ class MSAOperations(BaseOperations):
         """
         self._ValidateParam(msa_or_hvo, "msa_or_hvo")
 
-        msa = self.__GetMsaObject(msa_or_hvo)
+        msa = self._Resolve(msa_or_hvo, "MoMorphSynAnalysis")
         class_name = getattr(msa, "ClassName", None)
         return {
             "MoStemMsa": "stem",
@@ -803,7 +802,7 @@ class MSAOperations(BaseOperations):
 
         Args:
             msa_or_hvo: An MSA object, HVO, or GUID (resolved via the
-                internal ``__GetMsaObject``).
+                internal ``_Resolve``).
 
         Returns:
             IMoInflClass | None: The stem MSA's inflection class, or
@@ -826,7 +825,7 @@ class MSAOperations(BaseOperations):
         """
         self._ValidateParam(msa_or_hvo, "msa_or_hvo")
 
-        msa = self.__GetMsaObject(msa_or_hvo)
+        msa = self._Resolve(msa_or_hvo, "MoMorphSynAnalysis")
         if getattr(msa, "ClassName", None) != "MoStemMsa":
             return None
         return getattr(msa, "InflectionClassRA", None)
@@ -845,7 +844,7 @@ class MSAOperations(BaseOperations):
 
         Args:
             msa_or_hvo: An MSA object, HVO, or GUID (resolved via the
-                internal ``__GetMsaObject``).
+                internal ``_Resolve``).
             infl_class_or_hvo_or_None: An ``IMoInflClass`` object or its
                 HVO, or ``None`` to clear the inflection class.
 
@@ -871,7 +870,7 @@ class MSAOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(msa_or_hvo, "msa_or_hvo")
 
-        msa = self.__GetMsaObject(msa_or_hvo)
+        msa = self._Resolve(msa_or_hvo, "MoMorphSynAnalysis")
         if getattr(msa, "ClassName", None) != "MoStemMsa":
             raise FP_ParameterError(
                 "SetInflectionClass requires a stem MSA (MoStemMsa); "
@@ -880,35 +879,12 @@ class MSAOperations(BaseOperations):
 
         # Resolution stays outside the bracket so an unresolvable or
         # invalid class raises before a named undo entry is opened (D5).
-        target = self.__ResolveInflectionClass(infl_class_or_hvo_or_None)
+        target = self._Resolve(infl_class_or_hvo_or_None, "MoInflClass", allow_none=True)
         if target is not None:
             self.__ValidateInflectionClassForMsa(target, msa)
 
         with self._TransactionCM("Set stem MSA inflection class"):
             msa.InflectionClassRA = target
-
-    def __ResolveInflectionClass(self, infl_class_or_hvo_or_None):
-        """Resolve an inflection-class argument to an IMoInflClass or None.
-
-        Accepts an object, HVO (int), or GUID (str). Casts to the concrete
-        interface via ``cast_to_concrete`` because
-        ``project.Object(hvo)`` returns a bare ``ICmObject``. Raises
-        ``FP_ParameterError`` when the argument resolves to a non-MoInflClass
-        object rather than silently accepting it.
-        """
-        if infl_class_or_hvo_or_None is None:
-            return None
-        if isinstance(infl_class_or_hvo_or_None, (int, str)):
-            obj = self.project.Object(infl_class_or_hvo_or_None)
-        else:
-            obj = self._UnwrapLcm(infl_class_or_hvo_or_None)
-        obj = cast_to_concrete(obj)
-        if getattr(obj, "ClassName", None) != "MoInflClass":
-            raise FP_ParameterError(
-                "infl_class must be an IMoInflClass (or its HVO); "
-                f"got ClassName {getattr(obj, 'ClassName', None)!r}."
-            )
-        return obj
 
     def __ValidateInflectionClassForMsa(self, infl_class, msa):
         """Raise FP_ParameterError unless the class fits the MSA's POS chain.
@@ -1020,7 +996,7 @@ class MSAOperations(BaseOperations):
             )
         class_name = getattr(msa, "ClassName", None)
         if class_name == "MoStemMsa":
-            return IMoStemMsa(msa).ProdRestrictRC
+            return concrete(msa).ProdRestrictRC
         if class_name == "MoInflAffMsa":
             if side == "to":
                 raise FP_ParameterError(
@@ -1028,9 +1004,9 @@ class MSAOperations(BaseOperations):
                     "(FromProdRestrictRC); side='to' is not available. "
                     "Only MoDerivAffMsa has ToProdRestrictRC."
                 )
-            return IMoInflAffMsa(msa).FromProdRestrictRC
+            return concrete(msa).FromProdRestrictRC
         if class_name == "MoDerivAffMsa":
-            deriv = IMoDerivAffMsa(msa)
+            deriv = concrete(msa)
             if side == "to":
                 return deriv.ToProdRestrictRC
             return deriv.FromProdRestrictRC
@@ -1045,28 +1021,6 @@ class MSAOperations(BaseOperations):
         rc = getattr(msa, rc_name, None)
         count = getattr(rc, "Count", 0)
         return isinstance(count, int) and count > 0
-
-    def __ResolveExceptionFeature(self, feature_or_hvo):
-        """
-        Resolve an exception-feature parameter to ``ICmPossibility``.
-
-        Accepts an ``ICmPossibility`` object (or a subclass instance),
-        an HVO (int), or a GUID (str).
-
-        Raises:
-            FP_ParameterError: If the resolved object is not a
-            ``CmPossibility``.
-        """
-        obj = self._UnwrapLcm(feature_or_hvo)
-        if isinstance(obj, (int, str)):
-            obj = self.project.Object(obj)
-        try:
-            return ICmPossibility(obj)
-        except Exception:
-            raise FP_ParameterError(
-                "feature must be an ICmPossibility (or its HVO/GUID); "
-                f"got {obj!r}"
-            )
 
     @OperationsMethod
     def GetExceptionFeatures(self, msa_or_hvo, side="from"):
@@ -1088,7 +1042,7 @@ class MSAOperations(BaseOperations):
 
         Args:
             msa_or_hvo: An MSA object, HVO, or GUID (resolved via the
-                internal ``__GetMsaObject``).
+                internal ``_Resolve``).
             side: ``"from"`` (default) or ``"to"``. Only meaningful for
                 ``MoDerivAffMsa``; stem MSAs (``MoStemMsa``) ignore
                 ``side`` entirely.
@@ -1133,7 +1087,7 @@ class MSAOperations(BaseOperations):
         """
         self._ValidateParam(msa_or_hvo, "msa_or_hvo")
 
-        msa = self.__GetMsaObject(msa_or_hvo)
+        msa = self._Resolve(msa_or_hvo, "MoMorphSynAnalysis")
         # Lenient read path: nothing to read on these, so warn and return
         # an empty list rather than raising (Add/Remove still raise).
         # side is still validated first.
@@ -1157,7 +1111,7 @@ class MSAOperations(BaseOperations):
             )
             return []
         rc = self.__ExceptionFeatureRC(msa, side)
-        return [ICmPossibility(item) for item in rc]
+        return [concrete(item) for item in rc]
 
     @OperationsMethod
     def AddExceptionFeature(self, msa_or_hvo, feature_or_hvo, side="from"):
@@ -1176,7 +1130,7 @@ class MSAOperations(BaseOperations):
         Args:
             msa_or_hvo: A stem, inflectional-affix, or
                 derivational-affix MSA object, HVO, or GUID (resolved via
-                the internal ``__GetMsaObject``).
+                the internal ``_Resolve``).
             feature_or_hvo: An ``ICmPossibility`` object, HVO, or GUID.
             side: ``"from"`` (default) or ``"to"``; see above.
 
@@ -1210,9 +1164,9 @@ class MSAOperations(BaseOperations):
         self._ValidateParam(msa_or_hvo, "msa_or_hvo")
         self._ValidateParam(feature_or_hvo, "feature_or_hvo")
 
-        msa = self.__GetMsaObject(msa_or_hvo)
+        msa = self._Resolve(msa_or_hvo, "MoMorphSynAnalysis")
         rc = self.__ExceptionFeatureRC(msa, side)
-        poss = self.__ResolveExceptionFeature(feature_or_hvo)
+        poss = self._Resolve(feature_or_hvo, "CmPossibility")
 
         # Membership by HVO (issue #770). ProdRestrictRC and siblings can yield
         # bare interface views; Python ``in`` false-negates against cast handles.
@@ -1236,7 +1190,7 @@ class MSAOperations(BaseOperations):
         Args:
             msa_or_hvo: A stem, inflectional-affix, or
                 derivational-affix MSA object, HVO, or GUID (resolved via
-                the internal ``__GetMsaObject``).
+                the internal ``_Resolve``).
             feature_or_hvo: An ``ICmPossibility`` object, HVO, or GUID.
             side: ``"from"`` (default) or ``"to"``; see above.
 
@@ -1269,9 +1223,9 @@ class MSAOperations(BaseOperations):
         self._ValidateParam(msa_or_hvo, "msa_or_hvo")
         self._ValidateParam(feature_or_hvo, "feature_or_hvo")
 
-        msa = self.__GetMsaObject(msa_or_hvo)
+        msa = self._Resolve(msa_or_hvo, "MoMorphSynAnalysis")
         rc = self.__ExceptionFeatureRC(msa, side)
-        poss = self.__ResolveExceptionFeature(feature_or_hvo)
+        poss = self._Resolve(feature_or_hvo, "CmPossibility")
 
         # Membership by HVO (issue #770). Locate the RC member to pass to Remove.
         members = Members(rc, kind="RC")
@@ -1329,7 +1283,7 @@ class MSAOperations(BaseOperations):
         """
         return c4_to_feat_struc_spec(c4)
 
-    def __ResolveMsaForFeatures(self, sense_or_msa):
+    def __MsaForFeatures(self, sense_or_msa):
         """
         Resolve ``sense_or_msa`` to a concrete, ``ClassName``-cast MSA
         object for the feature-structure getters, or ``None``.
@@ -1338,27 +1292,20 @@ class MSAOperations(BaseOperations):
         ``MorphoSyntaxAnalysisRA`` -- or an MSA (object/HVO/GUID/wrapper)
         directly, of ANY of the four concrete MSA classes (unlike
         ``__TryResolveInflAffMsa``, which only recognizes
-        ``MoInflAffMsa``). Delegates the concrete cast to
-        ``__GetMsaObject`` (C2) so every downstream getter receives a
-        properly typed object regardless of entry path.
+        ``MoInflAffMsa``). Every downstream getter receives the MSA cast
+        to its concrete interface regardless of entry path.
 
         Returns:
             The concrete MSA object, or ``None`` when ``sense_or_msa`` is
             a sense with no ``MorphoSyntaxAnalysisRA``.
         """
-        obj = self.__Resolve(sense_or_msa)
-        try:
-            sense = ILexSense(obj)
-        except Exception:
-            sense = None
-
-        if sense is not None:
-            existing = sense.MorphoSyntaxAnalysisRA
+        obj = self._Resolve(sense_or_msa, ("LexSense", "MoMorphSynAnalysis"))
+        if obj.ClassName == "LexSense":
+            existing = obj.MorphoSyntaxAnalysisRA
             if existing is None:
                 return None
-            return self.__GetMsaObject(existing)
-
-        return self.__GetMsaObject(obj)
+            return self._Resolve(existing, "MoMorphSynAnalysis")
+        return obj
 
     def __ReadMsaFeatureStrucSpec(self, msa, expected_class_name, slot):
         """
@@ -1412,7 +1359,7 @@ class MSAOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_msa, "sense_or_msa")
 
-        msa = self.__ResolveMsaForFeatures(sense_or_msa)
+        msa = self.__MsaForFeatures(sense_or_msa)
         if msa is None:
             return None
         return self.__ReadMsaFeatureStrucSpec(msa, "MoStemMsa", slot=None)
@@ -1449,7 +1396,7 @@ class MSAOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_msa, "sense_or_msa")
 
-        msa = self.__ResolveMsaForFeatures(sense_or_msa)
+        msa = self.__MsaForFeatures(sense_or_msa)
         if msa is None:
             return None
         return self.__ReadMsaFeatureStrucSpec(msa, "MoInflAffMsa", slot=None)
@@ -1487,7 +1434,7 @@ class MSAOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_msa, "sense_or_msa")
 
-        msa = self.__ResolveMsaForFeatures(sense_or_msa)
+        msa = self.__MsaForFeatures(sense_or_msa)
         if msa is None:
             return None
         return self.__ReadMsaFeatureStrucSpec(msa, "MoDerivAffMsa", slot="From")
@@ -1525,7 +1472,7 @@ class MSAOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_msa, "sense_or_msa")
 
-        msa = self.__ResolveMsaForFeatures(sense_or_msa)
+        msa = self.__MsaForFeatures(sense_or_msa)
         if msa is None:
             return None
         return self.__ReadMsaFeatureStrucSpec(msa, "MoDerivAffMsa", slot="To")
@@ -1575,7 +1522,7 @@ class MSAOperations(BaseOperations):
         """
         self._ValidateParam(sense_or_msa, "sense_or_msa")
 
-        msa = self.__ResolveMsaForFeatures(sense_or_msa)
+        msa = self.__MsaForFeatures(sense_or_msa)
         if msa is None:
             return None
 
@@ -1648,7 +1595,7 @@ class MSAOperations(BaseOperations):
         """
         self._ValidateParam(msa_or_hvo, "msa_or_hvo")
 
-        msa = self.__GetMsaObject(msa_or_hvo)
+        msa = self._Resolve(msa_or_hvo, "MoMorphSynAnalysis")
 
         # Template: AllomorphOperations.GetOwningEntry -- OwnerOfClass
         # walks Owner recursively and answers null when no ancestor of
@@ -1661,7 +1608,7 @@ class MSAOperations(BaseOperations):
         # Cast to the declared return type only after the null guard.
         # Raw OwnerOfClass output is typed ICmObject; pythonnet surfaces
         # ILexEntry members only after the explicit interface cast.
-        return ILexEntry(_owner)
+        return concrete(_owner)
 
     # ------------------------------------------------------------------
     # Affix MSA variant conversion
@@ -1724,7 +1671,7 @@ class MSAOperations(BaseOperations):
               field).
         """
         self._EnsureWriteEnabled()
-        msa = self._UnwrapLcm(msa)
+        msa = unwrap(msa)
         self._ValidateParam(msa, "msa")
 
         _VALID_KINDS = {"infl", "deriv", "unclassified"}
@@ -1751,7 +1698,7 @@ class MSAOperations(BaseOperations):
             return msa
 
         # Resolve the owning entry via the MSA's Owner.
-        entry = ILexEntry(msa.Owner)
+        entry = concrete(msa.Owner)
 
         # Build a temporary sense proxy to satisfy __CreateAndAttach's
         # interface: we need a sense that owns the entry so the factory
@@ -1774,13 +1721,13 @@ class MSAOperations(BaseOperations):
         #   Unclass-> Infl:        PartOfSpeechRA      -> PartOfSpeechRA
         #   Unclass-> Deriv:       PartOfSpeechRA      -> ToPartOfSpeechRA
         if source_kind == "infl":
-            concrete_src = IMoInflAffMsa(msa)
+            concrete_src = concrete(msa)
             src_pos = concrete_src.PartOfSpeechRA
         elif source_kind == "deriv":
-            concrete_src = IMoDerivAffMsa(msa)
+            concrete_src = concrete(msa)
             src_pos = concrete_src.ToPartOfSpeechRA
         else:  # unclassified
-            concrete_src = IMoUnclassifiedAffixMsa(msa)
+            concrete_src = concrete(msa)
             src_pos = concrete_src.PartOfSpeechRA
 
         # --- Warn about fields that will be lost (only if populated) ---
@@ -1851,7 +1798,7 @@ class MSAOperations(BaseOperations):
             sandbox.MsaType = MsaType.kInfl
             sandbox.MainPOS = src_pos
             raw_new = self.__CreateAndAttach(any_sense, sandbox, IMoInflAffMsaFactory)
-            new_msa = IMoInflAffMsa(raw_new)
+            new_msa = concrete(raw_new)
             # Unclass->Infl: PartOfSpeechRA is already set via MainPOS.
             # No additional field copies needed.
             # Deriv->Infl: ToPartOfSpeechRA -> PartOfSpeechRA (done via MainPOS).
@@ -1866,7 +1813,7 @@ class MSAOperations(BaseOperations):
                 sandbox.MainPOS = None
                 sandbox.SecondaryPOS = src_pos
             raw_new = self.__CreateAndAttach(any_sense, sandbox, IMoDerivAffMsaFactory)
-            new_msa = IMoDerivAffMsa(raw_new)
+            new_msa = concrete(raw_new)
             # Patch the POS fields directly after creation since the
             # sandbox MainPOS/SecondaryPOS mapping may not be symmetric.
             # __CreateAndAttach's own bracket has already committed, so this
@@ -1884,7 +1831,7 @@ class MSAOperations(BaseOperations):
             sandbox.MsaType = MsaType.kUnclassified
             sandbox.MainPOS = src_pos
             raw_new = self.__CreateAndAttach(any_sense, sandbox, IMoUnclassifiedAffixMsaFactory)
-            new_msa = IMoUnclassifiedAffixMsa(raw_new)
+            new_msa = concrete(raw_new)
 
         # --- Carry the "from" exception features across (issue 630) ---
         # infl <-> deriv both have FromProdRestrictRC; the possibilities
@@ -2024,7 +1971,7 @@ class MSAOperations(BaseOperations):
         self._EnsureWriteEnabled()
 
         if entry is not None:
-            entries = [self.__ResolveEntry(entry)]
+            entries = [self._Resolve(entry, "LexEntry")]
         else:
             entries = list(self.project.ObjectsIn(ILexEntryRepository))
 
@@ -2135,7 +2082,7 @@ class MSAOperations(BaseOperations):
         Args:
             item: An IMoStemMsa / IMoInflAffMsa / IMoDerivAffMsa /
                 IMoUnclassifiedAffixMsa (or its HVO/GUID -- resolved and
-                cast to the concrete interface via ``__GetMsaObject``,
+                cast to the concrete interface via ``_Resolve``,
                 contract C2).
 
         Returns:
@@ -2182,7 +2129,7 @@ class MSAOperations(BaseOperations):
               to ``BaseOperations._ResolveFeatureStrucOwner`` (cast) and
               ``_GetFeatureStruc`` (recursive C4 serialize).
         """
-        msa = self.__GetMsaObject(item)
+        msa = self._Resolve(item, "MoMorphSynAnalysis")
         props = {}
         class_name = msa.ClassName
 
@@ -2227,7 +2174,7 @@ class MSAOperations(BaseOperations):
 
         Args:
             item: Target MSA (already created + owned + GUID-assigned by
-                the caller), or its HVO/GUID (cast via ``__GetMsaObject``,
+                the caller), or its HVO/GUID (cast via ``_Resolve``,
                 C2).
             props: dict produced by GetSyncableProperties (or built by a
                 caller following the same shape).
@@ -2277,7 +2224,7 @@ class MSAOperations(BaseOperations):
                 f"{type(props).__name__}"
             )
 
-        msa = self.__GetMsaObject(item)
+        msa = self._Resolve(item, "MoMorphSynAnalysis")
         class_name = msa.ClassName
 
         # Pop the four feature-struct key-pairs out of props BEFORE
@@ -2395,69 +2342,6 @@ class MSAOperations(BaseOperations):
                 label=f"MSA ({msa.ClassName}, {prop_name})",
             )
 
-    def __GetMsaObject(self, msa_or_hvo):
-        """
-        Internal helper to resolve an MSA parameter to a concrete LCM
-        object, accepting an object, HVO (int), or GUID (str).
-
-        Casts to the concrete MSA interface -- ``IMoStemMsa`` /
-        ``IMoInflAffMsa`` / ``IMoDerivAffMsa`` / ``IMoUnclassifiedAffixMsa``
-        -- by ``ClassName`` BEFORE returning (contract C2).
-        ``FLExProject.Object(hvo_or_guid)`` returns a bare ``ICmObject``;
-        without this cast, a caller reaching ``GetSyncableProperties``/
-        ``ApplySyncableProperties`` via an HVO or GUID string (rather than
-        an already-typed object from, e.g., ``sense.MorphoSyntaxAnalysisRA``)
-        would silently omit the feature-struct keys downstream wherever a
-        subtype-only member were read directly -- this module avoids that
-        specific failure mode by routing all subtype access through
-        ``_ResolveFeatureStrucOwner`` (which casts internally regardless),
-        so the eager cast here gives every downstream caller a properly
-        concrete-typed object regardless of entry path.
-
-        CORRECTION (2026-09-08, cycle 2 of spec
-        260-environment-resolver-cast, task T5): this docstring previously
-        claimed ``Grammar/NaturalClassOperations.py``'s
-        ``__GetNaturalClassObject``/``__GetPhonemeObject`` were "sibling C2
-        fix sites" implying they already cast the way this resolver does.
-        They do NOT -- both are plain ``isinstance(x, int)`` HVO/object
-        resolvers with no ``ClassName`` cast at all (confirmed by reading
-        ``Grammar/NaturalClassOperations.py`` directly). That was a false
-        "already fixed" marker; do not rely on it. Those two resolvers are
-        part of the Class-A caller-usage re-triage tracked in
-        ``specs/_archive/closed/260-environment-resolver-cast/STATUS.md`` and have not been
-        fixed as of this correction.
-
-        Args:
-            msa_or_hvo: An MSA object, an ``LCMObjectWrapper``/
-                ``PythonicWrapper`` wrapper (e.g. a ``MorphosyntaxAnalysis``
-                item from ``GetAll()``, unwrapped via ``_UnwrapLcm``, issue
-                #449), an HVO (``int``), or a GUID (``str``).
-
-        Returns:
-            The resolved MSA, cast to its concrete interface when its
-            ``ClassName`` is one of the four recognised MSA subtypes.
-            Any other ``ClassName`` (e.g. ``MoDerivStepMsa``) is returned
-            unchanged -- ``.ClassName`` stays readable either way, and the
-            dispatching callers above treat an unrecognised ClassName as
-            a no-op, never a cast attempt.
-        """
-        msa_or_hvo = self._UnwrapLcm(msa_or_hvo)
-        if isinstance(msa_or_hvo, (int, str)):
-            obj = self.project.Object(msa_or_hvo)
-        else:
-            obj = msa_or_hvo
-
-        class_name = getattr(obj, "ClassName", None)
-        cast_iface = {
-            "MoStemMsa": IMoStemMsa,
-            "MoInflAffMsa": IMoInflAffMsa,
-            "MoDerivAffMsa": IMoDerivAffMsa,
-            "MoUnclassifiedAffixMsa": IMoUnclassifiedAffixMsa,
-        }.get(class_name)
-        if cast_iface is not None:
-            return cast_iface(obj)
-        return obj
-
     def __CreateAndAttach(self, sense, sandbox, factory_interface):
         """
         Common MSA-creation flow: resolve service, create with sandbox
@@ -2482,7 +2366,7 @@ class MSAOperations(BaseOperations):
         # OwnerOfClass(LexEntryTags.kClassId). Same idiom that
         # LexSenseOperations.SetPartOfSpeech uses to resolve the owning
         # entry. (issue #129)
-        entry = ILexEntry(sense.OwnerOfClass(LexEntryTags.kClassId))
+        entry = concrete(sense.OwnerOfClass(LexEntryTags.kClassId))
         with self._TransactionCM("Create and attach MSA"):
             new_msa = factory.Create(entry, sandbox)
             sense.MorphoSyntaxAnalysisRA = new_msa
@@ -2495,9 +2379,9 @@ class MSAOperations(BaseOperations):
         Accepts a sense (object/HVO/wrapper) or an inflectional-affix MSA
         directly. Non-inflectional MSAs and senses with no MSA yield None.
         """
-        obj = self.__Resolve(sense_or_msa)
+        obj = self._Resolve(sense_or_msa, "CmObject")
         try:
-            sense = ILexSense(obj)
+            sense = self._Resolve(obj, "LexSense")
         except Exception:
             sense = None
 
@@ -2506,44 +2390,12 @@ class MSAOperations(BaseOperations):
             if existing is None:
                 return None
             try:
-                return IMoInflAffMsa(existing)
+                return self._Resolve(existing, "MoInflAffMsa")
             except Exception:
                 return None
 
         try:
-            return IMoInflAffMsa(obj)
+            return self._Resolve(obj, "MoInflAffMsa")
         except Exception:
             return None
 
-    def __ResolveSense(self, sense_or_hvo):
-        """Resolve a sense parameter, accepting either an object or HVO."""
-        if isinstance(sense_or_hvo, int):
-            obj = self.project.Object(sense_or_hvo)
-            return ILexSense(obj)
-        # Pass through; assume the caller gave us a usable sense object
-        # or wrapper. Wrappers' _obj is unwrapped lazily by LCM via the
-        # operations they pass through to.
-        if hasattr(sense_or_hvo, "_obj"):
-            return sense_or_hvo._obj
-        require_lcm_object(sense_or_hvo, "ILexSense")
-        return sense_or_hvo
-
-    def __Resolve(self, obj_or_hvo):
-        """Generic resolve -- HVO -> object, wrapper -> unwrapped."""
-        if isinstance(obj_or_hvo, int):
-            return self.project.Object(obj_or_hvo)
-        if hasattr(obj_or_hvo, "_obj"):
-            return obj_or_hvo._obj
-        require_lcm_object(obj_or_hvo, "an LCM")
-        return obj_or_hvo
-
-    def __ResolveEntry(self, entry_or_hvo):
-        """Resolve an entry parameter, accepting either an object or HVO."""
-        obj = self.__Resolve(entry_or_hvo)
-        try:
-            return ILexEntry(obj)
-        except Exception:
-            raise FP_ParameterError(
-                "entry must be an ILexEntry (or its HVO); "
-                f"got {obj!r}"
-            )

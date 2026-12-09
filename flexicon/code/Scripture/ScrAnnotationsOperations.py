@@ -12,13 +12,12 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrBook,
-    IScrBookAnnotations,
+    IScrBook,  # kept for liblcm contract scan
+    IScrBookAnnotations,  # kept for liblcm contract scan
     IScrBookAnnotationsFactory,
     IScrScriptureNote,
 )
@@ -27,7 +26,6 @@ from SIL.LCModel import (
 from ..FLExProject import (
     FP_ParameterError,
 )
-from ..lcm_casting import cast_to_concrete
 
 
 class ScrAnnotationsOperations(BaseOperations):
@@ -115,7 +113,7 @@ class ScrAnnotationsOperations(BaseOperations):
         self._ValidateParam(book_or_hvo, "book_or_hvo")
 
         # Resolve to book object
-        book = self.__ResolveBook(book_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
 
         # Check if annotations already exist
         if book.FootnotesOS.Count > 0:
@@ -165,7 +163,7 @@ class ScrAnnotationsOperations(BaseOperations):
         self._ValidateParam(annotations_or_hvo, "annotations_or_hvo")
 
         # Resolve to annotations object
-        annotations = self.__ResolveObject(annotations_or_hvo)
+        annotations = self._Resolve(annotations_or_hvo, "ScrBookAnnotations")
 
         with self._TransactionCM("Delete scripture annotations"):
             # Delete the annotations (LCM handles removal from repository)
@@ -203,7 +201,7 @@ class ScrAnnotationsOperations(BaseOperations):
         self._ValidateParam(book_or_hvo, "book_or_hvo")
 
         # Resolve to book object
-        book = self.__ResolveBook(book_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
 
         # Get first annotations (typically there's only one per book)
         if book.FootnotesOS.Count > 0:
@@ -245,62 +243,8 @@ class ScrAnnotationsOperations(BaseOperations):
         """
         self._ValidateParam(annotations_or_hvo, "annotations_or_hvo")
 
-        annotations = self.__ResolveObject(annotations_or_hvo)
+        annotations = self._Resolve(annotations_or_hvo, "ScrBookAnnotations")
         return list(annotations.NotesOS)
 
     # --- Private Helper Methods ---
 
-    def __ResolveObject(self, annotations_or_hvo):
-        """
-        Resolve HVO or object to IScrBookAnnotations.
-
-        Args:
-            annotations_or_hvo: Either an IScrBookAnnotations object or an HVO (int)
-
-        Returns:
-            IScrBookAnnotations: The resolved annotations object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to Scripture annotations
-        """
-        if isinstance(annotations_or_hvo, int):
-            obj = self.project.Object(annotations_or_hvo)
-            if getattr(obj, "ClassName", None) == "ScrBookAnnotations":
-                try:
-                    return IScrBookAnnotations(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IScrBookAnnotations):
-                return obj
-            raise FP_ParameterError("HVO does not refer to Scripture annotations")
-        if getattr(annotations_or_hvo, "ClassName", None) == "ScrBookAnnotations":
-            try:
-                return IScrBookAnnotations(annotations_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(annotations_or_hvo, "IScrBookAnnotations")
-        return annotations_or_hvo
-
-    def __ResolveBook(self, book_or_hvo):
-        """
-        Resolve HVO or object to IScrBook.
-
-        Args:
-            book_or_hvo: Either an IScrBook object or an HVO (int)
-
-        Returns:
-            IScrBook: The resolved book object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a Scripture book
-        """
-        if isinstance(book_or_hvo, int):
-            obj = cast_to_concrete(self.project.Object(book_or_hvo))
-            if not (
-                isinstance(obj, IScrBook)
-                or getattr(obj, "ClassName", None) == "ScrBook"
-            ):
-                raise FP_ParameterError("HVO does not refer to a Scripture book")
-            return obj
-        require_lcm_object(book_or_hvo, "IScrBook")
-        return cast_to_concrete(book_or_hvo)

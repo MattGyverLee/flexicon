@@ -92,6 +92,9 @@ def _load_possibility_list_ops():
         def _GetTypedElements(self, gen):
             return list(gen)
 
+        def _Resolve(self, obj, expected, allow_none=False):
+            return obj
+
         def _TransactionCM(self, _label):
             cm = MagicMock()
             cm.__enter__ = Mock(return_value=None)
@@ -216,8 +219,9 @@ class TestIssue448MoveItem:
 
         monkeypatch.setattr(
             ops,
-            "_PossibilityListOperations__ResolveItem",
-            lambda _x: child,
+            "_Resolve",
+            lambda _x, *_a, **_k: child,
+            raising=False,
         )
         monkeypatch.setattr(
             ops,
@@ -248,8 +252,9 @@ class TestIssue448MoveItem:
 
         monkeypatch.setattr(
             ops,
-            "_PossibilityListOperations__ResolveItem",
-            lambda x: parent_b if x is parent_b else child,
+            "_Resolve",
+            lambda x, *_a, **_k: parent_b if x is parent_b else child,
+            raising=False,
         )
         monkeypatch.setattr(
             ops,
@@ -310,7 +315,7 @@ class TestIssue448MoveItemInPlaceAndGuards:
     def _ops(self, monkeypatch, pos_list, resolve, descendant=False):
         mod = _load_possibility_list_ops()
         ops = mod.PossibilityListOperations(Mock(writeEnabled=True))
-        monkeypatch.setattr(ops, "_PossibilityListOperations__ResolveItem", resolve)
+        monkeypatch.setattr(ops, "_Resolve", lambda x, *_a, **_k: resolve(x), raising=False)
         monkeypatch.setattr(
             ops, "_PossibilityListOperations__GetListOwner", lambda _i: pos_list
         )

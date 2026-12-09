@@ -187,8 +187,8 @@ class TestStratumOperationsResolver:
 
 
 class TestReversalIndexOperationsResolvers:
-    """__ResolveObject (Reversal/ReversalIndexOperations.py) and
-    __ResolveObject / __GetIndexObject (Reversal/ReversalIndexEntryOperations.py)."""
+    """Index and entry resolution in Reversal/ReversalIndexOperations.py and
+    Reversal/ReversalIndexEntryOperations.py (now _Resolve)."""
 
     @pytest.mark.live_phase("ReversalIndexOperations", "add")
     def test_index_hvo_and_raw_object_resolve(self, target_sandbox):
@@ -209,7 +209,7 @@ class TestReversalIndexOperationsResolvers:
         en_ws = target_sandbox.WSHandle("en")
         index = _get_or_create_index(target_sandbox, f"{TEST_PREFIX}Idx2", en_ws)
 
-        # Defect 2 on __GetIndexObject: index HVO accepted by Create.
+        # Defect 2 on the index resolver: index HVO accepted by Create.
         # wsHandle is passed explicitly here (rather than left to
         # Create's index.WritingSystem-derived default) to isolate the
         # #275 resolver fix from an unrelated pre-existing defect in

@@ -108,7 +108,7 @@ def test_add_phoneme_error_names_discoverability_helpers():
 
     ops = NaturalClassOperations(_FakeProject())
     feat = _FakeFeaturesNC()
-    phoneme = object()
+    phoneme = types.SimpleNamespace(Hvo=2, ClassName="PhPhoneme")
 
     with pytest.raises(FP_ParameterError) as exc:
         ops.AddPhoneme(feat, phoneme)
@@ -128,7 +128,7 @@ def test_is_feature_based_allows_branch_before_add_phoneme():
     ops = NaturalClassOperations(_FakeProject())
     seg = _FakeSegmentsNC()
     feat = _FakeFeaturesNC()
-    phoneme = types.SimpleNamespace(Hvo=1)
+    phoneme = types.SimpleNamespace(Hvo=1, ClassName="PhPhoneme")
 
     for nc in (seg, feat):
         if ops.IsFeatureBased(nc):

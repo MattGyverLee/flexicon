@@ -65,7 +65,7 @@ class FakeQuestion:
 
 
 class FakeDomain:
-    ClassName = "CmSemanticDomain-fake"
+    ClassName = "CmSemanticDomain"
 
     def __init__(self, name=None, abbr=None, desc=None, questions=()):
         self.Name = FakeMulti(name)

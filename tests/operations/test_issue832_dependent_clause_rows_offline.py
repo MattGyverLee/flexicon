@@ -98,20 +98,20 @@ class TestIssue832DependentClauseRows:
         assert _hvos(marker) == [second.Hvo, first.Hvo, third.Hvo]
 
     def test_add_marker_raises_parameter_error(self, ops):
-        with pytest.raises(FP_ParameterError, match="IConstChartRow"):
+        with pytest.raises(FP_ParameterError, match="Expected a ConstChartRow"):
             ops.AddDependentClause(_Marker(), _Marker())
 
     def test_insert_marker_raises_parameter_error(self, ops):
-        with pytest.raises(FP_ParameterError, match="IConstChartRow"):
+        with pytest.raises(FP_ParameterError, match="Expected a ConstChartRow"):
             ops.InsertDependentClause(_Marker(), 0, _Marker())
 
     def test_add_other_object_raises_parameter_error(self, ops):
-        with pytest.raises(FP_ParameterError, match="IConstChartRow"):
+        with pytest.raises(FP_ParameterError, match="Expected a ConstChartRow"):
             ops.AddDependentClause(_Marker(), object())
 
     def test_add_hvo_of_wrong_class_raises(self, ops):
         ops.project.Object.return_value = _Marker()
-        with pytest.raises(FP_ParameterError, match="IConstChartRow"):
+        with pytest.raises(FP_ParameterError, match="Expected a ConstChartRow"):
             ops.AddDependentClause(_Marker(), 123)
 
     def test_add_twice_is_idempotent(self, ops):

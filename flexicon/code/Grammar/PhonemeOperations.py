@@ -12,7 +12,6 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import (
     BaseOperations,
     OperationsMethod,
@@ -22,14 +21,14 @@ from ..BaseOperations import (
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IPhPhoneme,
+    IPhPhoneme,  # kept for liblcm contract scan
     IPhPhonemeFactory,
     IPhCode,
     IPhCodeFactory,
     IFsFeatStruc,
     IFsFeatStrucFactory,
-    IFsClosedFeature,
-    IFsClosedValue,
+    IFsClosedFeature,  # kept for liblcm contract scan
+    IFsClosedValue,  # kept for liblcm contract scan
     IFsClosedValueFactory,
     ICmObjectRepository,
 )
@@ -48,8 +47,6 @@ from ..FLExProject import (
 # Import string utilities
 from ..Shared.string_utils import normalize_text, normalize_match_key
 
-from ..lcm_casting import cast_to_concrete
-
 # Catalog parsing helpers (Phase 6d)
 from ..Shared.catalog import (
     CatalogImportResult,
@@ -58,6 +55,7 @@ from ..Shared.catalog import (
     parse_basic_ipa_info,
     parse_etic_gloss_list,
 )
+from ..Shared.object_resolution import concrete
 
 
 # Canonical relative subdir for the BasicIPAInfo catalog under FWCodeDir.
@@ -285,7 +283,7 @@ class PhonemeOperations(BaseOperations):
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
 
         # Resolve to phoneme object
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
 
         # Get phoneme set and remove
         phon_data = self.project.lp.PhonologicalDataOA
@@ -354,7 +352,7 @@ class PhonemeOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Get source phoneme
-        source = self.__GetPhonemeObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "PhPhoneme")
 
         # Get phoneme set
         phon_data = self.project.lp.PhonologicalDataOA
@@ -534,7 +532,7 @@ class PhonemeOperations(BaseOperations):
         """
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
         wsHandle = self.__WSHandle(wsHandle)
 
         name = normalize_text(ITsString(phoneme.Name.get_String(wsHandle)).Text)
@@ -571,7 +569,7 @@ class PhonemeOperations(BaseOperations):
         """
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
         wsHandle = self.__WSHandle(wsHandle)
 
         representation = normalize_text(ITsString(phoneme.Name.get_String(wsHandle)).Text)
@@ -613,7 +611,7 @@ class PhonemeOperations(BaseOperations):
         if not representation or not representation.strip():
             raise FP_ParameterError("Representation cannot be empty")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(representation, wsHandle)
@@ -662,7 +660,7 @@ class PhonemeOperations(BaseOperations):
         """
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
 
         # Use analysis WS for description (not vernacular)
         if wsHandle is None:
@@ -714,7 +712,7 @@ class PhonemeOperations(BaseOperations):
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
         self._ValidateParam(description, "description")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
 
         # Use analysis WS for description (not vernacular)
         if wsHandle is None:
@@ -762,7 +760,7 @@ class PhonemeOperations(BaseOperations):
         """
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
         return phoneme.FeaturesOA if phoneme.FeaturesOA else None
 
     # --- Advanced Operations ---
@@ -811,7 +809,7 @@ class PhonemeOperations(BaseOperations):
         """
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
         return list(phoneme.CodesOS)
 
     @OperationsMethod
@@ -868,7 +866,7 @@ class PhonemeOperations(BaseOperations):
         if not representation or not representation.strip():
             raise FP_ParameterError("Representation cannot be empty")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
         wsHandle = self.__WSHandle(wsHandle)
         mkstr = TsStringUtils.MakeString(representation, wsHandle)
 
@@ -935,8 +933,8 @@ class PhonemeOperations(BaseOperations):
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
         self._ValidateParam(code_or_hvo, "code_or_hvo")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
-        code = self.__GetCodeObject(code_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
+        code = self._Resolve(code_or_hvo, "PhCode")
 
         # Membership by HVO (issue #746). CodesOS can yield bare interface views
         # while callers pass cast handles from Object(hvo); Python ``in`` then
@@ -992,7 +990,7 @@ class PhonemeOperations(BaseOperations):
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
         self._ValidateParam(representation, "representation")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
         ws = self.__WSHandle(wsHandle)
 
         target = normalize_match_key(representation, casefold=False)
@@ -1050,7 +1048,7 @@ class PhonemeOperations(BaseOperations):
         self._ValidateParam(old_code_or_repr, "old_code_or_repr")
         self._ValidateParam(new_representation, "new_representation")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
 
         if isinstance(old_code_or_repr, str):
             target = self.FindCode(phoneme, old_code_or_repr, wsHandle)
@@ -1115,7 +1113,7 @@ class PhonemeOperations(BaseOperations):
         """
         self._ValidateParam(code_or_hvo, "code_or_hvo")
 
-        code = self.__GetCodeObject(code_or_hvo)
+        code = self._Resolve(code_or_hvo, "PhCode")
         wsHandle = self.__WSHandle(wsHandle)
 
         representation = normalize_text(ITsString(code.Representation.get_String(wsHandle)).Text)
@@ -1169,7 +1167,7 @@ class PhonemeOperations(BaseOperations):
         """
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
         ws = self.__WSHandle(wsHandle)
 
         if not hasattr(phoneme, "BasicIPASymbol") or not phoneme.BasicIPASymbol:
@@ -1225,7 +1223,7 @@ class PhonemeOperations(BaseOperations):
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
         self._ValidateParam(ipa, "ipa")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
         ws = self.__WSHandle(wsHandle)
 
         tss = TsStringUtils.MakeString(ipa, ws)
@@ -1242,7 +1240,7 @@ class PhonemeOperations(BaseOperations):
                 # Scalar ITsString shape: assign via the property setter on
                 # the interface view. Cast to IPhPhoneme to surface the
                 # explicit-interface setter if pythonnet hid it on the base.
-                IPhPhoneme(phoneme).set_BasicIPASymbol(tss)
+                concrete(phoneme).set_BasicIPASymbol(tss)
 
     @OperationsMethod
     def IsVowel(self, phoneme_or_hvo):
@@ -1286,7 +1284,7 @@ class PhonemeOperations(BaseOperations):
         """
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
 
         # Check feature structure for vowel features
         if not hasattr(phoneme, "FeaturesOA") or not phoneme.FeaturesOA:
@@ -1356,7 +1354,7 @@ class PhonemeOperations(BaseOperations):
         """
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
 
-        phoneme = self.__GetPhonemeObject(phoneme_or_hvo)
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
 
         # Check feature structure for consonant features
         if not hasattr(phoneme, "FeaturesOA") or not phoneme.FeaturesOA:
@@ -1384,40 +1382,6 @@ class PhonemeOperations(BaseOperations):
         return False
 
     # --- Private Helper Methods ---
-
-    def __GetPhonemeObject(self, phoneme_or_hvo):
-        """
-        Resolve HVO or object to IPhPhoneme.
-
-        An int HVO is resolved via ``project.Object()`` and then cast to the
-        concrete ``IPhPhoneme`` interface (C2): a bare base-interface view
-        has no ``FeaturesOA`` for the feature-sync path to write through.
-
-        Args:
-            phoneme_or_hvo: Either an IPhPhoneme object or an HVO (int).
-
-        Returns:
-            IPhPhoneme: The resolved phoneme object.
-        """
-        if isinstance(phoneme_or_hvo, int):
-            return IPhPhoneme(self.project.Object(phoneme_or_hvo))
-        require_lcm_object(phoneme_or_hvo, "IPhPhoneme")
-        return phoneme_or_hvo
-
-    def __GetCodeObject(self, code_or_hvo):
-        """
-        Resolve HVO or object to IPhCode.
-
-        Args:
-            code_or_hvo: Either an IPhCode object or an HVO (int).
-
-        Returns:
-            IPhCode: The resolved code object.
-        """
-        if isinstance(code_or_hvo, int):
-            return cast_to_concrete(self.project.Object(code_or_hvo))
-        require_lcm_object(code_or_hvo, "IPhCode")
-        return cast_to_concrete(code_or_hvo)
 
     # ========== SYNC INTEGRATION METHODS ==========
 
@@ -1460,7 +1424,7 @@ class PhonemeOperations(BaseOperations):
             - Does not include CodesOS (owned allophonic codes).
             - Does not include the phoneme's own GUID or HVO.
         """
-        phoneme = self.__GetPhonemeObject(item)
+        phoneme = self._Resolve(item, "PhPhoneme")
 
         # Enumerate writing systems via WritingSystemOperations.GetAll()
         # (ILgWritingSystemFactory has no .WritingSystems property).
@@ -1486,7 +1450,7 @@ class PhonemeOperations(BaseOperations):
             if hasattr(features, "FeatureSpecsOC"):
                 for spec in features.FeatureSpecsOC:
                     try:
-                        cv = IFsClosedValue(spec)
+                        cv = self._Resolve(spec, "FsClosedValue")
                         feat_ra = cv.FeatureRA
                         val_ra = cv.ValueRA
                     except Exception:
@@ -1543,7 +1507,7 @@ class PhonemeOperations(BaseOperations):
 
         # Resolve once so an HVO or wrapper input is handled uniformly by the
         # base loop and the dedicated handlers below.
-        phoneme = self.__GetPhonemeObject(item)
+        phoneme = self._Resolve(item, "PhPhoneme")
 
         # BasicIPASymbol and Features need dedicated handling; everything
         # else (Name, Description, and any future plain scalars) goes through
@@ -1587,7 +1551,7 @@ class PhonemeOperations(BaseOperations):
         """
         import logging
 
-        phoneme = self.__GetPhonemeObject(item)
+        phoneme = self._Resolve(item, "PhPhoneme")
         target_ws_by_id = {
             ws.Id: ws.Handle for ws in self.project.WritingSystems.GetAll()
         }
@@ -1961,7 +1925,7 @@ class PhonemeOperations(BaseOperations):
         features_by_source_id = {}
         for raw_feat in feature_system.FeaturesOC:
             try:
-                cf = IFsClosedFeature(raw_feat)
+                cf = self._Resolve(raw_feat, "FsClosedFeature")
             except Exception:
                 continue
             src_id = cf.CatalogSourceId or ""

@@ -234,7 +234,7 @@ def test_set_null_msa_raises(ops_and_project):
 def _make_sense_with_stem_msa(stem_msa):
     # SimpleNamespace (not Mock) so __ResolveSense's hasattr(_obj) probe
     # does not misfire.
-    return SimpleNamespace(MorphoSyntaxAnalysisRA=stem_msa)
+    return SimpleNamespace(ClassName="LexSense", MorphoSyntaxAnalysisRA=stem_msa)
 
 
 class _StemMsaStub:

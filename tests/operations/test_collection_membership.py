@@ -95,6 +95,8 @@ class FakeCollection:
 
 
 class FakeOwner:
+    ClassName = "LexEntry"
+
     def __init__(self, **collections):
         for name, coll in collections.items():
             setattr(self, name, coll)

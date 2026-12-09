@@ -16,12 +16,11 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ILexEntry,
+    ILexEntry,  # kept for liblcm contract scan
     ILexEntryFactory,
     ILexEntryRepository,
     ILexSense,
@@ -57,6 +56,7 @@ from ..Shared.morph_type_utils import (
     is_stem_morph_type,
     morph_type_not_found_error,
 )
+from ..Shared.object_resolution import concrete
 
 
 class LexEntryOperations(BaseOperations):
@@ -292,7 +292,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
         # Resolve to entry object
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # Delete the entry (LCM handles removal from repository)
         with self._TransactionCM("Delete lexical entry"):
@@ -375,7 +375,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(item_or_hvo, "item_or_hvo")
 
         # Resolve to entry object
-        source_entry = self.__ResolveObject(item_or_hvo)
+        source_entry = self._Resolve(item_or_hvo, "LexEntry")
 
         # Get source properties
         wsHandle = self.project.project.DefaultVernWs
@@ -435,12 +435,11 @@ class LexEntryOperations(BaseOperations):
                     self.project.Senses._deep_copy_sense_to(sense, new_entry)
 
                 # Duplicate alternate forms (allomorphs) using correct factory type
-                from ..lcm_casting import cast_to_concrete
 
                 for allomorph in source_entry.AlternateFormsOS:
                     # AlternateFormsOS yields the base IMoForm view, which has
                     # no PhoneEnvRC; cast so the environment copy below works.
-                    allomorph = cast_to_concrete(allomorph)
+                    allomorph = concrete(allomorph)
                     class_name = allomorph.ClassName
                     if class_name == "MoAffixAllomorph":
                         allomorph_factory = self.project.project.ServiceLocator.GetService(IMoAffixAllomorphFactory)
@@ -872,7 +871,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         if entry.HeadWord:
             return self._NormalizeMultiString(normalize_text(entry.HeadWord.Text))
@@ -954,7 +953,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandle(wsHandle)
 
         if not entry.LexemeFormOA:
@@ -1004,7 +1003,7 @@ class LexEntryOperations(BaseOperations):
 
         self._ValidateStringNotEmpty(text, "text")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandle(wsHandle)
 
         if not entry.LexemeFormOA:
@@ -1057,7 +1056,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandle(wsHandle)
 
         form = ITsString(entry.CitationForm.get_String(wsHandle)).Text
@@ -1101,7 +1100,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(text, "text")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -1146,7 +1145,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         ws_handle = self.project.project.DefaultVernWs
 
         # Try citation form first
@@ -1197,7 +1196,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # Short name is typically the headword
         return self.GetHeadword(entry)
@@ -1234,7 +1233,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         # Start with headword
@@ -1280,7 +1279,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # LIFT id is the GUID as string
         return str(entry.Guid)
@@ -1326,7 +1325,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         return entry.HomographNumber
 
@@ -1375,7 +1374,7 @@ class LexEntryOperations(BaseOperations):
         if number < 0:
             raise FP_ParameterError("Homograph number cannot be negative")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         with self._TransactionCM(f"Set homograph number to {number}"):
             entry.HomographNumber = number
@@ -1417,7 +1416,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         return entry.DateCreated
 
@@ -1458,7 +1457,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         return entry.DateModified
 
@@ -1506,7 +1505,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         if not entry.LexemeFormOA:
             return None
@@ -1557,7 +1556,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(morph_type_or_name, "morph_type_or_name")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         if not entry.LexemeFormOA:
             raise FP_ParameterError("Entry has no lexeme form object")
@@ -1854,7 +1853,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         return list(entry.SensesOS)
 
@@ -1892,7 +1891,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         return entry.SensesOS.Count
 
@@ -1945,11 +1944,11 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
         # Narrow contract: the parent must be an entry. The HVO leg keeps
-        # __ResolveObject's strict union (isinstance or ClassName); an
+        # _Resolve's strict union (isinstance or ClassName); an
         # object with no usable ClassName flows through to
         # Senses.Create, which applies the entry-path default.
         if isinstance(entry_or_hvo, int):
-            self.__ResolveObject(entry_or_hvo)
+            self._Resolve(entry_or_hvo, "LexEntry")
         else:
             class_name = getattr(entry_or_hvo, "ClassName", None)
             if isinstance(class_name, str) and class_name != "LexEntry":
@@ -2009,7 +2008,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         return entry.Guid
 
@@ -2047,7 +2046,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # ILexEntry.ImportResidue is ITsString (single-string), not a plain
         # Python str -- it must be unwrapped via _ReadTsString, not passed
@@ -2089,7 +2088,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(residue, "residue")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # ILexEntry.ImportResidue is ITsString (single-string); assigning a
         # raw Python str raises TypeError at the pythonnet boundary. Wrap
@@ -2119,7 +2118,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         return self._NormalizeMultiString(ITsString(entry.Bibliography.get_String(wsHandle)).Text)
@@ -2138,7 +2137,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(text, "text")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -2160,7 +2159,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         return self._NormalizeMultiString(ITsString(entry.Comment.get_String(wsHandle)).Text)
@@ -2179,7 +2178,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(text, "text")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -2201,7 +2200,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         return self._NormalizeMultiString(ITsString(entry.LiteralMeaning.get_String(wsHandle)).Text)
@@ -2220,7 +2219,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(text, "text")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -2242,7 +2241,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         return self._NormalizeMultiString(ITsString(entry.Restrictions.get_String(wsHandle)).Text)
@@ -2261,7 +2260,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(text, "text")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -2283,7 +2282,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         return self._NormalizeMultiString(ITsString(entry.SummaryDefinition.get_String(wsHandle)).Text)
@@ -2302,7 +2301,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(text, "text")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -2325,7 +2324,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         return entry.DoNotUseForParsing
 
     @OperationsMethod
@@ -2341,7 +2340,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(value, "value")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         with self._TransactionCM("Set entry do-not-use-for-parsing flag"):
             entry.DoNotUseForParsing = bool(value)
 
@@ -2358,7 +2357,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         return entry.ExcludeAsHeadword
 
     @OperationsMethod
@@ -2374,7 +2373,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(value, "value")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         with self._TransactionCM("Set entry exclude-as-headword flag"):
             entry.ExcludeAsHeadword = bool(value)
 
@@ -2399,7 +2398,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         result = []
         for pub in entry.DoNotPublishInRC:
@@ -2420,7 +2419,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(publication, "publication")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # Find publication object if string provided
         if isinstance(publication, str):
@@ -2449,7 +2448,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(publication, "publication")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # Find publication object if string provided
         if isinstance(publication, str):
@@ -2480,7 +2479,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         result = []
         for pub in entry.DoNotShowMainEntryInRC:
@@ -2501,7 +2500,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(publication, "publication")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # Find publication object if string provided
         if isinstance(publication, str):
@@ -2530,7 +2529,7 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(publication, "publication")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # Find publication object if string provided
         if isinstance(publication, str):
@@ -2549,63 +2548,6 @@ class LexEntryOperations(BaseOperations):
                 members.remove(linked)
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, entry_or_hvo):
-        """
-        Resolve HVO or object to ILexEntry.
-
-        Both inputs are routed through ``cast_to_concrete`` (issue #269).
-        pythonnet only surfaces the attributes of an object's *static*
-        type, so an entry that arrives typed as ``ICmObject`` -- from a
-        polymorphic collection such as ``ComponentLexemesRS`` /
-        ``GetComplexFormComponents``, or from ``FLExProject.Object()``,
-        whose ``ServiceLocator.GetObject()`` is declared to return
-        ``ICmObject`` -- exposes no ``HeadWord``, ``LexemeFormOA`` or
-        ``SensesOS`` and does not satisfy ``isinstance(obj, ILexEntry)``
-        until it is explicitly downcast. See the same mechanism
-        documented at ``Lexicon/VariantOperations.py:690-694`` and
-        ``Lexicon/LexSenseOperations.py:2000-2003``.
-
-        ``cast_to_concrete`` is total: an unrecognised ``ClassName`` (or
-        a failed cast) yields the original object, so no call that works
-        today can be made worse by the cast.
-
-        Args:
-            entry_or_hvo: Either an ILexEntry object or an HVO (int)
-
-        Returns:
-            ILexEntry: The resolved entry object, cast to its concrete
-                interface where the ClassName is recognised
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a lexical entry
-                (``ComponentLexemesRS`` may legitimately hold an
-                ILexSense, and a sense's HVO must still be refused)
-        """
-        from ..lcm_casting import cast_to_concrete
-
-        if isinstance(entry_or_hvo, int):
-            obj = cast_to_concrete(self.project.Object(entry_or_hvo))
-            # The guard is the UNION of the two checks, never just the
-            # ClassName comparison. `isinstance` alone is the #269
-            # false negative (an ICmObject-typed view of a real entry
-            # fails it), but `ClassName == "LexEntry"` alone would be
-            # narrower than today's behaviour in two cases:
-            #   * a hypothetical LexEntry subclass, whose ClassName is
-            #     its own name and is absent from cast_to_concrete's
-            #     registry (lcm_casting.py:325 registers only
-            #     "LexEntry" -> ILexEntry), yet which still satisfies
-            #     isinstance(ILexEntry);
-            #   * an already-ILexEntry-typed object whose ClassName is
-            #     unavailable, where cast_to_concrete returns it
-            #     unchanged (lcm_casting.py's `hasattr` early-out).
-            # Keeping the isinstance leg makes this a strict widening.
-            if not (isinstance(obj, ILexEntry)
-                    or getattr(obj, "ClassName", None) == "LexEntry"):
-                raise FP_ParameterError("HVO does not refer to a lexical entry")
-            return obj
-        require_lcm_object(entry_or_hvo, "ILexEntry")
-        return cast_to_concrete(entry_or_hvo)
 
     def __WSHandle(self, wsHandle):
         """
@@ -2654,7 +2596,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # Use the LCM property directly (it handles all the complexity)
         # This is a virtual property that loads incoming references
@@ -2698,7 +2640,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # Get all complex form back refs
         all_complex_forms = self.GetVisibleComplexFormBackRefs(entry)
@@ -2771,7 +2713,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # Use the LCM property directly
         try:
@@ -2818,7 +2760,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__ResolveObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # Use the LCM property directly
         try:
@@ -2887,13 +2829,11 @@ class LexEntryOperations(BaseOperations):
         if lexdb is None or lexdb.ComplexEntryTypesOA is None:
             return
 
-        from ..lcm_casting import cast_to_concrete
-
         for ctype in lexdb.ComplexEntryTypesOA.PossibilitiesOS:
-            yield cast_to_concrete(ctype)
+            yield concrete(ctype)
             if ctype.SubPossibilitiesOS.Count > 0:
                 for subtype in ctype.SubPossibilitiesOS:
-                    yield cast_to_concrete(subtype)
+                    yield concrete(subtype)
 
     @OperationsMethod
     def FindComplexFormType(self, name):
@@ -2971,8 +2911,9 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(complex_entry_or_hvo, "complex_entry_or_hvo")
         self._ValidateParam(component_or_hvo, "component_or_hvo")
 
-        complex_entry = self.__ResolveObject(complex_entry_or_hvo)
-        component = self.__ResolveObject(component_or_hvo)
+        complex_entry = self._Resolve(complex_entry_or_hvo, "LexEntry")
+        # A component is an entry or a sense (ComponentLexemesRS holds both).
+        component = self._Resolve(component_or_hvo, ("LexEntry", "LexSense"))
 
         # Validate component is entry or sense.
         #
@@ -3045,8 +2986,9 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(complex_entry_or_hvo, "complex_entry_or_hvo")
         self._ValidateParam(component_or_hvo, "component_or_hvo")
 
-        complex_entry = self.__ResolveObject(complex_entry_or_hvo)
-        component = self.__ResolveObject(component_or_hvo)
+        complex_entry = self._Resolve(complex_entry_or_hvo, "LexEntry")
+        # A component is an entry or a sense (ComponentLexemesRS holds both).
+        component = self._Resolve(component_or_hvo, ("LexEntry", "LexSense"))
 
         with self._TransactionCM("Remove complex form component"):
             # Find complex form EntryRef
@@ -3095,7 +3037,7 @@ class LexEntryOperations(BaseOperations):
         """
         self._ValidateParam(complex_entry_or_hvo, "complex_entry_or_hvo")
 
-        complex_entry = self.__ResolveObject(complex_entry_or_hvo)
+        complex_entry = self._Resolve(complex_entry_or_hvo, "LexEntry")
 
         # Find complex form EntryRef
         for entry_ref in complex_entry.EntryRefsOS:
@@ -3178,8 +3120,8 @@ class LexEntryOperations(BaseOperations):
         self._ValidateParam(survivor_or_hvo, "survivor_or_hvo")
         self._ValidateParam(victim_or_hvo, "victim_or_hvo")
 
-        survivor = self.__ResolveObject(survivor_or_hvo)
-        victim = self.__ResolveObject(victim_or_hvo)
+        survivor = self._Resolve(survivor_or_hvo, "LexEntry")
+        victim = self._Resolve(victim_or_hvo, "LexEntry")
 
         # Validate merge compatibility (same class, same concrete type if applicable)
         from ..lcm_casting import validate_merge_compatibility

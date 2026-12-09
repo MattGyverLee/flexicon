@@ -8,9 +8,8 @@
 #          when passed back into another Operations method.
 #
 #          Uses plain Python stand-ins (fake LCM objects with a ClassName
-#          attribute) and monkeypatches each module's pythonnet cast
-#          symbol with a pass-through recorder, following the pattern in
-#          tests/operations/test_allomorph_owner.py. This proves each
+#          attribute) and swaps the shared ClassName -> interface lookup
+#          for a pass-through recorder (tests.operations.record_casts). This proves each
 #          resolver unwraps the wrapper to the raw fake LCM object BEFORE
 #          doing anything else with it -- the shape of the bug (equality/
 #          IndexOf/Remove/cast against a wrapper instance instead of the
@@ -39,11 +38,11 @@ if _project_root not in sys.path:
 from flexicon.code.BaseOperations import BaseOperations
 from flexicon.code.Shared.wrapper_base import LCMObjectWrapper
 from flexicon.code.PythonicWrapper import PythonicWrapper
+from flexicon.code.Shared.object_resolution import unwrap
+from tests.operations import record_casts
 
-from flexicon.code.Lexicon import AllomorphOperations as allomorph_module
 from flexicon.code.Lexicon.AllomorphOperations import AllomorphOperations
 
-from flexicon.code.Lexicon import MSAOperations as msa_module
 from flexicon.code.Lexicon.MSAOperations import MSAOperations
 
 from flexicon.code.Grammar import MorphRuleOperations as morph_rule_module
@@ -52,7 +51,6 @@ from flexicon.code.Grammar.MorphRuleOperations import MorphRuleOperations
 from flexicon.code.Grammar import PhonologicalRuleOperations as phon_rule_module
 from flexicon.code.Grammar.PhonologicalRuleOperations import PhonologicalRuleOperations
 
-from flexicon.code.TextsWords import WfiMorphBundleOperations as morph_bundle_module
 from flexicon.code.TextsWords.WfiMorphBundleOperations import WfiMorphBundleOperations
 
 
@@ -80,12 +78,12 @@ class _FakeProject:
 
 
 # ---------------------------------------------------------------------------
-# T2: BaseOperations._UnwrapLcm unit tests
+# T2: object_resolution.unwrap unit tests (it replaced BaseOperations._UnwrapLcm)
 # ---------------------------------------------------------------------------
 
 
 class TestUnwrapLcmHelper:
-    """BaseOperations._UnwrapLcm in isolation."""
+    """object_resolution.unwrap in isolation."""
 
     def _ops(self):
         return BaseOperations(_FakeProject())
@@ -94,7 +92,7 @@ class TestUnwrapLcmHelper:
         raw = _FakeLcmObject("SomeUnrecognisedClass")
         wrapped = LCMObjectWrapper(raw)
 
-        result = self._ops()._UnwrapLcm(wrapped)
+        result = unwrap(wrapped)
 
         assert result is raw
 
@@ -102,32 +100,32 @@ class TestUnwrapLcmHelper:
         raw = _FakeLcmObject("SomeUnrecognisedClass")
         wrapped = PythonicWrapper(raw)
 
-        result = self._ops()._UnwrapLcm(wrapped)
+        result = unwrap(wrapped)
 
         assert result is raw
 
     def test_passes_through_raw_object(self):
         raw = _FakeLcmObject("SomeUnrecognisedClass")
 
-        assert self._ops()._UnwrapLcm(raw) is raw
+        assert unwrap(raw) is raw
 
     @pytest.mark.parametrize("value", [1, 0, -5, "some-guid", "", None])
     def test_passes_through_int_str_and_none(self, value):
-        assert self._ops()._UnwrapLcm(value) is value
+        assert unwrap(value) is value
 
     def test_idempotent_on_already_unwrapped_value(self):
         raw = _FakeLcmObject("SomeUnrecognisedClass")
         wrapped = LCMObjectWrapper(raw)
 
-        once = self._ops()._UnwrapLcm(wrapped)
-        twice = self._ops()._UnwrapLcm(once)
+        once = unwrap(wrapped)
+        twice = unwrap(once)
 
         assert once is raw
         assert twice is raw
 
 
 # ---------------------------------------------------------------------------
-# T2 continued: BaseOperations._GetObject / reorder methods unwrap wrappers
+# T2 continued: BaseOperations._Resolve / reorder methods unwrap wrappers
 # ---------------------------------------------------------------------------
 
 
@@ -181,10 +179,10 @@ class TestBaseOperationsResolversUnwrap:
         wrapped = LCMObjectWrapper(raw)
 
         ops = BaseOperations(_FakeProject())
-        result = ops._GetObject(wrapped)
+        result = ops._Resolve(wrapped, "LexEntry")
 
         assert result is raw, (
-            "_GetObject must unwrap a wrapper to its raw LCM object "
+            "_Resolve must unwrap a wrapper to its raw LCM object "
             "(issue #449); it must not return the wrapper unchanged."
         )
 
@@ -201,7 +199,7 @@ class TestBaseOperationsResolversUnwrap:
         # the shape of an item taken from a wrapper-returning GetAll().
         wrapped_item = LCMObjectWrapper(raw2)
 
-        moved = ops.MoveToIndex(parent_or_hvo=object(), item=wrapped_item, new_index=0)
+        moved = ops.MoveToIndex(parent_or_hvo=_FakeLcmObject("LexEntry"), item=wrapped_item, new_index=0)
 
         assert moved is True
         assert list(sequence) == [raw2, raw0, raw1], (
@@ -238,7 +236,7 @@ class TestBaseOperationsResolversUnwrap:
                 return [_PropInfo("AlternateFormsOS", self.AlternateFormsOS)]
 
         ops = BaseOperations(_FakeProject())
-        ops._GetObject = lambda hvo: _OwnerWithSequence()
+        ops._Resolve = lambda x, expected, allow_none=False: _OwnerWithSequence()
 
         wrapped1 = LCMObjectWrapper(raw1)
         wrapped2 = LCMObjectWrapper(raw2)
@@ -255,28 +253,18 @@ class TestBaseOperationsResolversUnwrap:
 
 @pytest.fixture
 def allomorph_cast_recorder(monkeypatch):
-    """Pass-through recorders for IMoStemAllomorph / IMoAffixAllomorph."""
-    calls = []
-
-    def _record(name):
-        def _cast(obj):
-            calls.append((name, obj))
-            return obj
-
-        return _cast
-
-    monkeypatch.setattr(allomorph_module, "IMoStemAllomorph", _record("IMoStemAllomorph"))
-    monkeypatch.setattr(allomorph_module, "IMoAffixAllomorph", _record("IMoAffixAllomorph"))
-    return calls
+    """Pass-through recorder for every concrete-interface cast."""
+    return record_casts(monkeypatch)
 
 
 class TestAllomorphOperationsResolverUnwraps:
     def test_get_allomorph_object_unwraps_before_casting(self, allomorph_cast_recorder):
         raw = _FakeLcmObject("MoStemAllomorph", hvo=42)
         wrapped = LCMObjectWrapper(raw)
+        allomorph_cast_recorder.clear()  # the wrapper casts on construction
 
         ops = AllomorphOperations(_FakeProject())
-        result = ops._AllomorphOperations__GetAllomorphObject(wrapped)
+        result = ops._Resolve(wrapped, "MoForm")
 
         assert result is raw, (
             "__GetAllomorphObject must resolve a GetAll() wrapper to the "
@@ -291,7 +279,7 @@ class TestAllomorphOperationsResolverUnwraps:
         wrapped = PythonicWrapper(raw)
 
         ops = AllomorphOperations(_FakeProject())
-        result = ops._AllomorphOperations__GetAllomorphObject(wrapped)
+        result = ops._Resolve(wrapped, "MoForm")
 
         assert result is raw
         assert allomorph_cast_recorder == [("IMoAffixAllomorph", raw)]
@@ -299,33 +287,21 @@ class TestAllomorphOperationsResolverUnwraps:
 
 @pytest.fixture
 def msa_cast_recorder(monkeypatch):
-    calls = []
-
-    def _record(name):
-        def _cast(obj):
-            calls.append((name, obj))
-            return obj
-
-        return _cast
-
-    monkeypatch.setattr(msa_module, "IMoStemMsa", _record("IMoStemMsa"))
-    monkeypatch.setattr(msa_module, "IMoInflAffMsa", _record("IMoInflAffMsa"))
-    monkeypatch.setattr(msa_module, "IMoDerivAffMsa", _record("IMoDerivAffMsa"))
-    monkeypatch.setattr(msa_module, "IMoUnclassifiedAffixMsa", _record("IMoUnclassifiedAffixMsa"))
-    return calls
+    return record_casts(monkeypatch)
 
 
 class TestMSAOperationsResolverUnwraps:
     def test_get_msa_object_unwraps_before_casting(self, msa_cast_recorder):
         raw = _FakeLcmObject("MoInflAffMsa", hvo=9)
         wrapped = LCMObjectWrapper(raw)
+        msa_cast_recorder.clear()  # the wrapper casts on construction
 
         ops = MSAOperations(_FakeProject())
-        result = ops._MSAOperations__GetMsaObject(wrapped)
+        result = ops._Resolve(wrapped, "MoMorphSynAnalysis")
 
         assert result is raw, (
             "__GetMsaObject's ad-hoc `._obj` branch has been replaced with "
-            "the shared _UnwrapLcm helper (issue #449); it must still "
+            "the shared unwrap helper (issue #449); it must still "
             "unwrap an LCMObjectWrapper."
         )
         assert msa_cast_recorder == [("IMoInflAffMsa", raw)]
@@ -337,10 +313,10 @@ class TestMorphRuleOperationsResolverUnwraps:
         wrapped = LCMObjectWrapper(raw)
 
         ops = MorphRuleOperations(_FakeProject())
-        result = ops._MorphRuleOperations__ResolveObject(wrapped)
+        result = ops._Resolve(wrapped, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
 
         assert result is raw, (
-            "__ResolveObject must unwrap a CompoundRule/AffixTemplate "
+            "_Resolve must unwrap a CompoundRule/AffixTemplate "
             "wrapper before any downstream sequence membership check "
             "(IndexOf/Remove) or attribute assignment (StratumRA, "
             "Disabled), both of which silently fail against the wrapper "
@@ -352,7 +328,7 @@ class TestMorphRuleOperationsResolverUnwraps:
         wrapped = PythonicWrapper(raw)
 
         ops = MorphRuleOperations(_FakeProject())
-        result = ops._MorphRuleOperations__ResolveObject(wrapped)
+        result = ops._Resolve(wrapped, ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib"))
 
         assert result is raw
 
@@ -363,12 +339,12 @@ class TestPhonologicalRuleOperationsResolverUnwraps:
         wrapped = LCMObjectWrapper(raw)
 
         ops = PhonologicalRuleOperations(_FakeProject())
-        result = ops._PhonologicalRuleOperations__ResolveObject(wrapped)
+        result = ops._Resolve(wrapped, "PhSegmentRule")
 
         assert result is raw, (
             "The old ad-hoc `hasattr(rule_or_hvo, '_obj') and "
             "hasattr(rule_or_hvo, '_concrete')` duck-typed check has been "
-            "replaced with the shared _UnwrapLcm isinstance check; it must "
+            "replaced with the shared unwrap() isinstance check; it must "
             "still unwrap an LCMObjectWrapper the same way."
         )
 
@@ -382,21 +358,14 @@ class TestPhonologicalRuleOperationsResolverUnwraps:
         wrapped = PythonicWrapper(raw)
 
         ops = PhonologicalRuleOperations(_FakeProject())
-        result = ops._PhonologicalRuleOperations__ResolveObject(wrapped)
+        result = ops._Resolve(wrapped, "PhSegmentRule")
 
         assert result is raw
 
 
 @pytest.fixture
 def morph_bundle_cast_recorder(monkeypatch):
-    calls = []
-
-    def _record(obj):
-        calls.append(obj)
-        return obj
-
-    monkeypatch.setattr(morph_bundle_module, "cast_to_concrete", _record)
-    return calls
+    return record_casts(monkeypatch)
 
 
 class TestWfiMorphBundleOperationsResolversUnwrap:
@@ -405,20 +374,22 @@ class TestWfiMorphBundleOperationsResolversUnwrap:
         wrapped = LCMObjectWrapper(raw)
 
         ops = WfiMorphBundleOperations(_FakeProject())
-        result = ops._WfiMorphBundleOperations__GetMorphObject(wrapped)
+        morph_bundle_cast_recorder.clear()  # the wrapper casts on construction
+        result = ops._Resolve(wrapped, "MoForm")
 
         assert result is raw
-        assert morph_bundle_cast_recorder == [raw]
+        assert morph_bundle_cast_recorder == [("IMoStemAllomorph", raw)]
 
     def test_get_msa_object_unwraps_before_cast_to_concrete(self, morph_bundle_cast_recorder):
         raw = _FakeLcmObject("MoDerivAffMsa", hvo=12)
         wrapped = LCMObjectWrapper(raw)
 
         ops = WfiMorphBundleOperations(_FakeProject())
-        result = ops._WfiMorphBundleOperations__GetMSAObject(wrapped)
+        morph_bundle_cast_recorder.clear()  # the wrapper casts on construction
+        result = ops._Resolve(wrapped, "MoMorphSynAnalysis")
 
         assert result is raw
-        assert morph_bundle_cast_recorder == [raw]
+        assert morph_bundle_cast_recorder == [("IMoDerivAffMsa", raw)]
 
 
 class TestLexSenseSetGrammaticalInfoUnwraps:
@@ -453,7 +424,7 @@ class TestLexSenseSetGrammaticalInfoUnwraps:
 
                 return _cm()
 
-            def _LexSenseOperations__GetSenseObject(self, sense_or_hvo):
+            def _Resolve(self, sense_or_hvo, expected=None, allow_none=False):
                 return sense
 
         _Ops().SetGrammaticalInfo(sense, wrapped_msa)

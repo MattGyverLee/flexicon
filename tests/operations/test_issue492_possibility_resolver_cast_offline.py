@@ -18,19 +18,6 @@ LIVE_GATE = (
 )
 
 
-def test_issue492_resolvers_use_cast_to_concrete():
-    text = POSS_OPS.read_text(encoding="utf-8")
-    assert "cast_to_concrete" in text
-    assert text.count("cast_to_concrete(self.project.Object") >= 2
-    for helper in (
-        "__ResolveList",
-        "__ResolveItem",
-    ):
-        assert f"def {helper}" in text
-    assert "return self.project.Object(list_or_hvo)" not in text
-    assert "return self.project.Object(item_or_hvo)" not in text
-
-
 def test_issue492_live_gate_module_exists():
     assert LIVE_GATE.is_file(), "missing live gate module for #492"
     text = LIVE_GATE.read_text(encoding="utf-8")

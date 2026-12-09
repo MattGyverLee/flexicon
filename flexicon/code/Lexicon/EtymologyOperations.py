@@ -12,14 +12,13 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ILexEtymology,
+    ILexEtymology,  # kept for liblcm contract scan
     ILexEtymologyFactory,
-    ILexEntry,
+    ILexEntry,  # kept for liblcm contract scan
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
@@ -31,6 +30,7 @@ from ..FLExProject import (
 
 # Import string utilities
 from ..Shared.string_utils import normalize_text
+from ..Shared.object_resolution import concrete
 
 
 class EtymologyOperations(BaseOperations):
@@ -151,7 +151,7 @@ class EtymologyOperations(BaseOperations):
                     yield etymology
         else:
             # Iterate etymologies for specific entry
-            entry = self.__GetEntryObject(entry_or_hvo)
+            entry = self._Resolve(entry_or_hvo, "LexEntry")
 
             for etymology in entry.EtymologyOS:
                 yield etymology
@@ -206,7 +206,7 @@ class EtymologyOperations(BaseOperations):
 
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
-        entry = self.__GetEntryObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(ws)
 
         with self._TransactionCM("Create etymology"):
@@ -278,7 +278,7 @@ class EtymologyOperations(BaseOperations):
 
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
 
         # Get the owning entry. etymology.Owner is typed as ICmObject
         # and does not expose EtymologyOS; cast to ILexEntry so the
@@ -356,7 +356,7 @@ class EtymologyOperations(BaseOperations):
         # ICmObject; cast to ILexEntry so EtymologyOS is reachable.
         # Without this cast the previous `hasattr(parent, "EtymologyOS")`
         # silently returned False and the duplicate was orphaned.
-        source = self.__GetEtymologyObject(item_or_hvo)
+        source = self._Resolve(item_or_hvo, "LexEtymology")
         parent = self._GetTypedOwner(source)
         if parent is None:
             raise FP_ParameterError("Etymology has no owning entry")
@@ -645,7 +645,7 @@ class EtymologyOperations(BaseOperations):
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
         self._ValidateParam(etymology_list, "etymology_list")
 
-        entry = self.__GetEntryObject(entry_or_hvo)
+        entry = self._Resolve(entry_or_hvo, "LexEntry")
 
         # Convert to list if it's an iterator
         etymology_list = list(etymology_list)
@@ -654,7 +654,7 @@ class EtymologyOperations(BaseOperations):
         ordered_hvos = []
         seen_hvo = set()
         for etym in etymology_list:
-            etymology = self.__GetEtymologyObject(etym)
+            etymology = self._Resolve(etym, "LexEtymology")
             hvo = etymology.Hvo
             if hvo in seen_hvo:
                 raise FP_ParameterError("Duplicate etymology in etymology_list")
@@ -716,7 +716,7 @@ class EtymologyOperations(BaseOperations):
         """
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
         wsHandle = self.__WSHandleAnalysis(ws)
 
         # ILexEtymology has no "Source" field in the installed LCM
@@ -768,7 +768,7 @@ class EtymologyOperations(BaseOperations):
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
         self._ValidateParam(text, "text")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
         wsHandle = self.__WSHandleAnalysis(ws)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -816,7 +816,7 @@ class EtymologyOperations(BaseOperations):
         """
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
         wsHandle = self.__WSHandleAnalysis(ws)
 
         form = ITsString(etymology.Form.get_String(wsHandle)).Text
@@ -861,7 +861,7 @@ class EtymologyOperations(BaseOperations):
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
         self._ValidateParam(text, "text")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
         wsHandle = self.__WSHandleAnalysis(ws)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -905,7 +905,7 @@ class EtymologyOperations(BaseOperations):
         """
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
         wsHandle = self.__WSHandleAnalysis(ws)
 
         gloss = ITsString(etymology.Gloss.get_String(wsHandle)).Text
@@ -947,7 +947,7 @@ class EtymologyOperations(BaseOperations):
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
         self._ValidateParam(text, "text")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
         wsHandle = self.__WSHandleAnalysis(ws)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -992,7 +992,7 @@ class EtymologyOperations(BaseOperations):
         """
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
         wsHandle = self.__WSHandleAnalysis(ws)
 
         comment = ITsString(etymology.Comment.get_String(wsHandle)).Text
@@ -1043,7 +1043,7 @@ class EtymologyOperations(BaseOperations):
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
         self._ValidateParam(text, "text")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
         wsHandle = self.__WSHandleAnalysis(ws)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -1086,7 +1086,7 @@ class EtymologyOperations(BaseOperations):
         """
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
 
         # Bibliography can be stored as a string property or Unicode accessor
         # Check both possibilities
@@ -1150,7 +1150,7 @@ class EtymologyOperations(BaseOperations):
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
         self._ValidateParam(bibliography_text, "bibliography_text")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
         wsHandle = self.project.project.DefaultAnalWs
 
         # Bibliography might be stored as string or ITsString
@@ -1206,8 +1206,8 @@ class EtymologyOperations(BaseOperations):
         """
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
-        return ILexEntry(etymology.Owner)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
+        return concrete(etymology.Owner)
 
     @OperationsMethod
     def GetGuid(self, etymology_or_hvo):
@@ -1244,7 +1244,7 @@ class EtymologyOperations(BaseOperations):
         """
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
         return etymology.Guid
 
     # --- Additional Properties ---
@@ -1277,7 +1277,7 @@ class EtymologyOperations(BaseOperations):
         """
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
         if hasattr(etymology, "LanguageRS"):
             return list(etymology.LanguageRS)
         return []
@@ -1311,7 +1311,7 @@ class EtymologyOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
 
-        etymology = self.__GetEtymologyObject(etymology_or_hvo)
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
 
         if not hasattr(etymology, "LanguageRS"):
             _lg.getLogger(__name__).warning(
@@ -1393,86 +1393,6 @@ class EtymologyOperations(BaseOperations):
         self.SetLanguages(etymology_or_hvo, [language] if language is not None else [])
 
     # --- Private Helper Methods ---
-
-    def __GetEntryObject(self, entry_or_hvo):
-        """
-        Resolve HVO or object to ILexEntry.
-
-        Casts by ``ClassName`` BEFORE returning (issue #275, generalising
-        #269's fix). ``self.project.Object(hvo)`` returns a bare
-        ``ICmObject``; without this cast, ``isinstance(obj, ILexEntry)``
-        is False even for a genuine entry (pythonnet binds on the
-        method's declared static return type, not the runtime type), so
-        the HVO path rejected every real entry. The explicit
-        ``ILexEntry(obj)`` cast is a strict widening over the bare
-        ``isinstance`` check: it accepts everything the old guard did,
-        plus every genuine entry the old guard falsely rejected.
-
-        Args:
-            entry_or_hvo: Either an ILexEntry object or an HVO (int).
-
-        Returns:
-            ILexEntry: The resolved entry object.
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a lexical entry.
-        """
-        if isinstance(entry_or_hvo, int):
-            obj = self.project.Object(entry_or_hvo)
-            if getattr(obj, "ClassName", None) == "LexEntry":
-                try:
-                    return ILexEntry(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, ILexEntry):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a lexical entry")
-        if getattr(entry_or_hvo, "ClassName", None) == "LexEntry":
-            try:
-                return ILexEntry(entry_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(entry_or_hvo, "ILexEntry")
-        return entry_or_hvo
-
-    def __GetEtymologyObject(self, etymology_or_hvo):
-        """
-        Resolve HVO or object to ILexEtymology.
-
-        Casts by ``ClassName`` BEFORE returning (issue #275, generalising
-        #269's fix). Same mechanism as ``__GetEntryObject`` above: a bare
-        ``ICmObject`` from ``self.project.Object(hvo)`` fails
-        ``isinstance(obj, ILexEtymology)`` even for a genuine etymology,
-        so the HVO path rejected every real etymology. Strict widening:
-        accepts everything the old guard did, plus every genuine
-        etymology the old guard falsely rejected.
-
-        Args:
-            etymology_or_hvo: Either an ILexEtymology object or an HVO (int).
-
-        Returns:
-            ILexEtymology: The resolved etymology object.
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to an etymology.
-        """
-        if isinstance(etymology_or_hvo, int):
-            obj = self.project.Object(etymology_or_hvo)
-            if getattr(obj, "ClassName", None) == "LexEtymology":
-                try:
-                    return ILexEtymology(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, ILexEtymology):
-                return obj
-            raise FP_ParameterError("HVO does not refer to an etymology")
-        if getattr(etymology_or_hvo, "ClassName", None) == "LexEtymology":
-            try:
-                return ILexEtymology(etymology_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(etymology_or_hvo, "ILexEtymology")
-        return etymology_or_hvo
 
     def __WSHandleAnalysis(self, ws):
         """

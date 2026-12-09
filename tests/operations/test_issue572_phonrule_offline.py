@@ -51,6 +51,7 @@ def _ops(write_enabled=True):
 
 def _fake_rule(disabled=True):
     return SimpleNamespace(
+        ClassName="PhRegularRule",
         Name=_FakeMultiString({1: "TEST_Rule"}),
         Description=_FakeMultiString({1: "TEST_Desc"}),
         Direction=1,

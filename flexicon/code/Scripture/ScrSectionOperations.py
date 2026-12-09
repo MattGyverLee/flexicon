@@ -12,13 +12,12 @@
 #
 
 # Import BaseOperations parent class
-from ..Shared.arg_checks import require_lcm_object
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrBook,
-    IScrSection,
+    IScrBook,  # kept for liblcm contract scan
+    IScrSection,  # kept for liblcm contract scan
     IScrSectionFactory,
     IScrTxtPara,
     IStText,
@@ -31,7 +30,6 @@ from SIL.LCModel.Core.Text import TsStringUtils
 from ..FLExProject import (
     FP_ParameterError,
 )
-from ..lcm_casting import cast_to_concrete
 
 
 class ScrSectionOperations(BaseOperations):
@@ -124,7 +122,7 @@ class ScrSectionOperations(BaseOperations):
         self._ValidateParam(book_or_hvo, "book_or_hvo")
 
         # Resolve to book object
-        book = self.__ResolveBook(book_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
 
         with self._TransactionCM("Create scripture section"):
             # Create the new section using the factory
@@ -173,7 +171,7 @@ class ScrSectionOperations(BaseOperations):
         self._ValidateParam(section_or_hvo, "section_or_hvo")
 
         # Resolve to section object
-        section = self.__ResolveObject(section_or_hvo)
+        section = self._Resolve(section_or_hvo, "ScrSection")
 
         with self._TransactionCM("Delete scripture section"):
             # Delete the section (LCM handles removal from repository)
@@ -217,7 +215,7 @@ class ScrSectionOperations(BaseOperations):
         self._ValidateParam(index, "index")
 
         # Resolve to book object
-        book = self.__ResolveBook(book_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
 
         # Check if index is valid
         if index < 0 or index >= book.SectionsOS.Count:
@@ -261,7 +259,7 @@ class ScrSectionOperations(BaseOperations):
         self._ValidateParam(book_or_hvo, "book_or_hvo")
 
         # Resolve to book object
-        book = self.__ResolveBook(book_or_hvo)
+        book = self._Resolve(book_or_hvo, "ScrBook")
 
         return list(book.SectionsOS)
 
@@ -301,7 +299,7 @@ class ScrSectionOperations(BaseOperations):
         """
         self._ValidateParam(section_or_hvo, "section_or_hvo")
 
-        section = self.__ResolveObject(section_or_hvo)
+        section = self._Resolve(section_or_hvo, "ScrSection")
         wsHandle = self.__WSHandle(wsHandle)
 
         if not section.HeadingOA:
@@ -351,7 +349,7 @@ class ScrSectionOperations(BaseOperations):
         self._ValidateParam(section_or_hvo, "section_or_hvo")
         self._ValidateParam(text, "text")
 
-        section = self.__ResolveObject(section_or_hvo)
+        section = self._Resolve(section_or_hvo, "ScrSection")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM("Set section heading"):
@@ -404,7 +402,7 @@ class ScrSectionOperations(BaseOperations):
         """
         self._ValidateParam(section_or_hvo, "section_or_hvo")
 
-        section = self.__ResolveObject(section_or_hvo)
+        section = self._Resolve(section_or_hvo, "ScrSection")
 
         if not section.ContentOA:
             return []
@@ -449,8 +447,8 @@ class ScrSectionOperations(BaseOperations):
         self._ValidateParam(target_book_or_hvo, "target_book_or_hvo")
         self._ValidateParam(index, "index")
 
-        section = self.__ResolveObject(section_or_hvo)
-        target_book = self.__ResolveBook(target_book_or_hvo)
+        section = self._Resolve(section_or_hvo, "ScrSection")
+        target_book = self._Resolve(target_book_or_hvo, "ScrBook")
 
         if index < 0 or index > target_book.SectionsOS.Count:
             raise FP_ParameterError(f"Index {index} out of range (0-{target_book.SectionsOS.Count})")
@@ -479,61 +477,6 @@ class ScrSectionOperations(BaseOperations):
                 )
 
     # --- Private Helper Methods ---
-
-    def __ResolveObject(self, section_or_hvo):
-        """
-        Resolve HVO or object to IScrSection.
-
-        Args:
-            section_or_hvo: Either an IScrSection object or an HVO (int)
-
-        Returns:
-            IScrSection: The resolved section object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a Scripture section
-        """
-        if isinstance(section_or_hvo, int):
-            obj = self.project.Object(section_or_hvo)
-            if getattr(obj, "ClassName", None) == "ScrSection":
-                try:
-                    return IScrSection(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IScrSection):
-                return obj
-            raise FP_ParameterError("HVO does not refer to a Scripture section")
-        if getattr(section_or_hvo, "ClassName", None) == "ScrSection":
-            try:
-                return IScrSection(section_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(section_or_hvo, "IScrSection")
-        return section_or_hvo
-
-    def __ResolveBook(self, book_or_hvo):
-        """
-        Resolve HVO or object to IScrBook.
-
-        Args:
-            book_or_hvo: Either an IScrBook object or an HVO (int)
-
-        Returns:
-            IScrBook: The resolved book object
-
-        Raises:
-            FP_ParameterError: If HVO doesn't refer to a Scripture book
-        """
-        if isinstance(book_or_hvo, int):
-            obj = cast_to_concrete(self.project.Object(book_or_hvo))
-            if not (
-                isinstance(obj, IScrBook)
-                or getattr(obj, "ClassName", None) == "ScrBook"
-            ):
-                raise FP_ParameterError("HVO does not refer to a Scripture book")
-            return obj
-        require_lcm_object(book_or_hvo, "IScrBook")
-        return cast_to_concrete(book_or_hvo)
 
     def __WSHandle(self, wsHandle):
         """

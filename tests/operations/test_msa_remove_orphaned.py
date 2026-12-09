@@ -64,6 +64,8 @@ class FakeSense:
 
 
 class FakeEntry:
+    ClassName = "LexEntry"
+
     def __init__(self, hvo, senses=None, msas=None):
         self.Hvo = hvo
         self.SensesOS = senses or []

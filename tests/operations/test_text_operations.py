@@ -233,7 +233,7 @@ class TestTextOperationsDeleteMechanism:
         from flexicon.code.TextsWords.TextOperations import TextOperations
 
         ops = TextOperations(mock_flex_project)
-        text = Mock()
+        text = Mock(ClassName="Text")
 
         ops.Delete(text)
 
@@ -250,7 +250,7 @@ class TestTextOperationsDeleteMechanism:
 
         ops = TextOperations(mock_flex_project)
 
-        ops.Delete(Mock())
+        ops.Delete(Mock(ClassName="Text"))
 
         mock_flex_project.lp.Texts.Remove.assert_not_called()
 

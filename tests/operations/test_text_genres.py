@@ -132,7 +132,7 @@ class _Ops(TextOperations):
         self._text = text
 
     # Name-mangled to match the private resolver GetGenres calls.
-    def _TextOperations__GetTextObject(self, text_or_hvo):
+    def _Resolve(self, text_or_hvo, expected=None, allow_none=False):
         if text_or_hvo is None:
             raise AssertionError(
                 "GetGenres passed None through to the resolver; the null "

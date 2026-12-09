@@ -732,7 +732,18 @@ class TestSegmentAnalysesRSWriteMethods:
     fake AnalysesRS collection standing in for the real LCM reference
     sequence, mirroring the pattern used by TestReadOnlyGuard and
     TestMergeSegmentsNullAndPolicy elsewhere in this module.
+
+    The tokens are plain stand-ins, so resolution is a pass-through here;
+    typed resolution itself is covered by test_object_resolution.
     """
+
+    @pytest.fixture(autouse=True)
+    def _passthrough_resolve(self, monkeypatch):
+        from flexicon.code.TextsWords.SegmentOperations import SegmentOperations
+
+        monkeypatch.setattr(
+            SegmentOperations, "_Resolve",
+            lambda self, x, *_a, **_k: x, raising=False)
 
     @pytest.fixture
     def writable_ops(self):
@@ -820,8 +831,8 @@ class TestSegmentAnalysesRSWriteMethods:
     def test_ReplaceAnalysis_finds_and_replaces_old_token(self, writable_ops):
         from unittest.mock import Mock
 
-        old_tok = Mock(Hvo=101)
-        new_tok = Mock(Hvo=202)
+        old_tok = Mock(Hvo=101, ClassName="WfiWordform")
+        new_tok = Mock(Hvo=202, ClassName="WfiWordform")
         seg = self._make_segment(["a", old_tok, "b"])
 
         writable_ops.ReplaceAnalysis(seg, old_tok, new_tok)
@@ -831,9 +842,9 @@ class TestSegmentAnalysesRSWriteMethods:
     def test_ReplaceAnalysis_finds_by_hvo_not_python_identity(self, writable_ops):
         from unittest.mock import Mock
 
-        old_tok = Mock(Hvo=101)
-        new_tok = Mock(Hvo=202)
-        alias = Mock(Hvo=101)
+        old_tok = Mock(Hvo=101, ClassName="WfiWordform")
+        new_tok = Mock(Hvo=202, ClassName="WfiWordform")
+        alias = Mock(Hvo=101, ClassName="WfiWordform")
         seg = self._make_segment(["a", old_tok, "b"])
 
         writable_ops.ReplaceAnalysis(seg, alias, new_tok)
@@ -847,7 +858,7 @@ class TestSegmentAnalysesRSWriteMethods:
 
         seg = self._make_segment(["a", "b"])
         with pytest.raises(FP_ParameterError):
-            writable_ops.ReplaceAnalysis(seg, Mock(Hvo=999), Mock(Hvo=1000))
+            writable_ops.ReplaceAnalysis(seg, Mock(Hvo=999, ClassName="WfiWordform"), Mock(Hvo=1000, ClassName="WfiWordform"))
 
     def test_ReplaceAnalysis_raises_on_none_old(self, writable_ops):
         from flexicon.code.FLExProject import FP_NullParameterError

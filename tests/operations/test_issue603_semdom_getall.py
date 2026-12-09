@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from flexicon.code.Lexicon import SemanticDomainOperations as sdo_mod
+from flexicon.code.Shared import object_resolution
 from flexicon.code.Notebook import AnthropologyOperations as anth_mod
 from flexicon.code.Notebook import LocationOperations as loc_mod
 
@@ -42,6 +43,8 @@ def _unpack_like_flexproject(items, cls, flat=False):
 
 
 class _Item:
+    ClassName = "CmPossibility"
+
     def __init__(self, name, subs=()):
         self.name = name
         self.Subs = list(subs)
@@ -77,7 +80,10 @@ class TestGetAllRecursiveFalse:
 
     def test_non_recursive_returns_only_top_level_items(self, mod, cls_name, iface, list_attr):
         ops = self._ops(mod, cls_name, iface, list_attr)
-        with patch.object(mod, iface, _Cast):
+        # Top-level items go through the module cast (concrete) or,
+        # until a folder is migrated, through its interface directly.
+        with patch.object(mod, iface, _Cast), \
+                patch.object(object_resolution, "INTERFACES", lambda name: _Cast):
             result = ops.GetAll(recursive=False)
         assert len(result) == 2
         assert all(isinstance(r, _Cast) for r in result)

@@ -25,7 +25,6 @@
       "DsConstChartTags",
       "FileSelection",
       "IAnalysis",
-      "IChkTerm",
       "ICmAgent",
       "ICmAgentEvaluation",
       "ICmAgentFactory",
@@ -37,7 +36,6 @@
       "ICmBaseAnnotation",
       "ICmBaseAnnotationFactory",
       "ICmBaseAnnotationRepository",
-      "ICmCustomItem",
       "ICmDomainQ",
       "ICmDomainQFactory",
       "ICmFile",
@@ -49,7 +47,6 @@
       "ICmFolderFactory",
       "ICmLocation",
       "ICmLocationFactory",
-      "ICmMedia",
       "ICmMediaFactory",
       "ICmObject",
       "ICmObjectRepository",
@@ -79,7 +76,6 @@
       "IConstChartTagFactory",
       "IConstChartWordGroup",
       "IConstChartWordGroupFactory",
-      "IConstituentChartCellPart",
       "IDsChart",
       "IDsConstChart",
       "IDsConstChartFactory",
@@ -99,7 +95,6 @@
       "IFsFeatStrucFactory",
       "IFsFeatStrucType",
       "IFsFeatStrucTypeFactory",
-      "IFsFeatureSystem",
       "IFsSymFeatVal",
       "IFsSymFeatValFactory",
       "ILangProject",
@@ -168,7 +163,6 @@
       "IPhEnvironmentFactory",
       "IPhFeatureConstraint",
       "IPhFeatureConstraintFactory",
-      "IPhIterationContext",
       "IPhIterationContextFactory",
       "IPhMetathesisRule",
       "IPhMetathesisRuleFactory",
@@ -186,7 +180,6 @@
       "IPhSegmentRuleFactory",
       "IPhSequenceContext",
       "IPhSequenceContextFactory",
-      "IPhSimpleContextBdry",
       "IPhSimpleContextBdryFactory",
       "IPhSimpleContextNC",
       "IPhSimpleContextNCFactory",
@@ -199,7 +192,6 @@
       "IReversalIndexRepository",
       "IRnGenericRec",
       "IRnGenericRecFactory",
-      "IRnResearchNbk",
       "IScrBook",
       "IScrBookAnnotations",
       "IScrBookAnnotationsFactory",
@@ -713,19 +705,16 @@
   "interfaces": [
     "IActionHandler",
     "IAnalysis",
-    "IChkTerm",
     "ICmAgent",
     "ICmAgentEvaluation",
     "ICmAnnotationDefn",
     "ICmAnthroItem",
     "ICmBaseAnnotation",
-    "ICmCustomItem",
     "ICmDomainQ",
     "ICmFile",
     "ICmFilter",
     "ICmFolder",
     "ICmLocation",
-    "ICmMedia",
     "ICmObject",
     "ICmOverlay",
     "ICmPerson",
@@ -739,7 +728,6 @@
     "IConstChartRow",
     "IConstChartTag",
     "IConstChartWordGroup",
-    "IConstituentChartCellPart",
     "IDsChart",
     "IDsConstChart",
     "IDsDiscourseData",
@@ -750,7 +738,6 @@
     "IFsFeatDefn",
     "IFsFeatStruc",
     "IFsFeatStrucType",
-    "IFsFeatureSystem",
     "IFsSymFeatVal",
     "IFwMetaDataCacheManaged",
     "ILangProject",
@@ -791,7 +778,6 @@
     "IPhCode",
     "IPhEnvironment",
     "IPhFeatureConstraint",
-    "IPhIterationContext",
     "IPhMetathesisRule",
     "IPhNCFeatures",
     "IPhNCSegments",
@@ -800,13 +786,11 @@
     "IPhRegularRule",
     "IPhSegRuleRHS",
     "IPhSequenceContext",
-    "IPhSimpleContextBdry",
     "IPhSimpleContextNC",
     "IPhSimpleContextSeg",
     "IReversalIndex",
     "IReversalIndexEntry",
     "IRnGenericRec",
-    "IRnResearchNbk",
     "IScrBook",
     "IScrBookAnnotations",
     "IScrDraft",
@@ -1314,6 +1298,53 @@
         }
       }
     },
+    "code/Grammar/affix_slot.py": {
+      "imports": {
+        "SIL.LCModel": [
+          "IPartOfSpeech",
+          "PartOfSpeechTags"
+        ],
+        "SIL.LCModel.Core.KernelInterfaces": [
+          "ITsString"
+        ]
+      },
+      "type_usage": {
+        "PartOfSpeechTags": {
+          "properties": [
+            "kClassId"
+          ],
+          "methods": []
+        }
+      }
+    },
+    "code/Grammar/affix_template.py": {
+      "imports": {
+        "SIL.LCModel": [
+          "IPartOfSpeech",
+          "PartOfSpeechTags"
+        ],
+        "SIL.LCModel.Core.KernelInterfaces": [
+          "ITsString",
+          "ITsString"
+        ]
+      },
+      "type_usage": {
+        "PartOfSpeechTags": {
+          "properties": [
+            "kClassId"
+          ],
+          "methods": []
+        }
+      }
+    },
+    "code/Grammar/compound_rule.py": {
+      "imports": {
+        "SIL.LCModel.Core.KernelInterfaces": [
+          "ITsString"
+        ]
+      },
+      "type_usage": {}
+    },
     "code/Grammar/EnvironmentOperations.py": {
       "imports": {
         "SIL.LCModel": [
@@ -1438,14 +1469,19 @@
         }
       }
     },
-    "code/Grammar/POSOperations.py": {
+    "code/Grammar/PhonemeOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ILexEntryRepository",
-          "IMoInflAffixSlot",
-          "IMoInflAffixSlotFactory",
-          "IPartOfSpeech",
-          "IPartOfSpeechFactory"
+          "ICmObjectRepository",
+          "IFsClosedFeature",
+          "IFsClosedValue",
+          "IFsClosedValueFactory",
+          "IFsFeatStruc",
+          "IFsFeatStrucFactory",
+          "IPhCode",
+          "IPhCodeFactory",
+          "IPhPhoneme",
+          "IPhPhonemeFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -1496,19 +1532,30 @@
         }
       }
     },
-    "code/Grammar/PhonemeOperations.py": {
+    "code/Grammar/phonological_rule.py": {
+      "imports": {
+        "SIL.LCModel.Core.KernelInterfaces": [
+          "ITsString"
+        ]
+      },
+      "type_usage": {}
+    },
+    "code/Grammar/PhonologicalRuleOperations.py": {
       "imports": {
         "SIL.LCModel": [
           "ICmObjectRepository",
-          "IFsClosedFeature",
-          "IFsClosedValue",
-          "IFsClosedValueFactory",
-          "IFsFeatStruc",
-          "IFsFeatStrucFactory",
-          "IPhCode",
-          "IPhCodeFactory",
-          "IPhPhoneme",
-          "IPhPhonemeFactory"
+          "IPhFeatureConstraint",
+          "IPhFeatureConstraintFactory",
+          "IPhIterationContextFactory",
+          "IPhRegularRuleFactory",
+          "IPhSegRuleRHSFactory",
+          "IPhSegmentRuleFactory",
+          "IPhSequenceContext",
+          "IPhSequenceContextFactory",
+          "IPhSimpleContextBdryFactory",
+          "IPhSimpleContextNC",
+          "IPhSimpleContextNCFactory",
+          "IPhSimpleContextSegFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -1528,22 +1575,14 @@
         }
       }
     },
-    "code/Grammar/PhonologicalRuleOperations.py": {
+    "code/Grammar/POSOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmObjectRepository",
-          "IPhFeatureConstraint",
-          "IPhFeatureConstraintFactory",
-          "IPhIterationContextFactory",
-          "IPhRegularRuleFactory",
-          "IPhSegRuleRHSFactory",
-          "IPhSegmentRuleFactory",
-          "IPhSequenceContext",
-          "IPhSequenceContextFactory",
-          "IPhSimpleContextBdryFactory",
-          "IPhSimpleContextNC",
-          "IPhSimpleContextNCFactory",
-          "IPhSimpleContextSegFactory"
+          "ILexEntryRepository",
+          "IMoInflAffixSlot",
+          "IMoInflAffixSlotFactory",
+          "IPartOfSpeech",
+          "IPartOfSpeechFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -1587,56 +1626,57 @@
         }
       }
     },
-    "code/Grammar/affix_slot.py": {
+    "code/headless_ui.py": {
       "imports": {
         "SIL.LCModel": [
-          "IPartOfSpeech",
-          "PartOfSpeechTags"
+          "FileSelection",
+          "ILcmUI",
+          "MessageType",
+          "YesNoCancel"
         ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
+        "SIL.LCModel.Utils": [
+          "IThreadedProgress",
+          "SingleThreadedSynchronizeInvoke"
         ]
       },
       "type_usage": {
-        "PartOfSpeechTags": {
+        "MessageType": {
           "properties": [
-            "kClassId"
+            "Error",
+            "Warning"
+          ],
+          "methods": []
+        },
+        "FileSelection": {
+          "properties": [
+            "OkKeepNewer"
+          ],
+          "methods": []
+        },
+        "YesNoCancel": {
+          "properties": [
+            "OkNo"
           ],
           "methods": []
         }
       }
     },
-    "code/Grammar/affix_template.py": {
+    "code/lcm_casting.py": {
       "imports": {
         "SIL.LCModel": [
-          "IPartOfSpeech",
-          "PartOfSpeechTags"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString",
-          "ITsString"
-        ]
-      },
-      "type_usage": {
-        "PartOfSpeechTags": {
-          "properties": [
-            "kClassId"
-          ],
-          "methods": []
-        }
-      }
-    },
-    "code/Grammar/compound_rule.py": {
-      "imports": {
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
+          "IPhMetathesisRuleFactory",
+          "IPhRegularRuleFactory",
+          "IPhSegRuleRHSFactory",
+          "IPhSimpleContextNCFactory",
+          "IPhSimpleContextSegFactory"
         ]
       },
       "type_usage": {}
     },
-    "code/Grammar/phonological_rule.py": {
+    "code/Lexicon/allomorph.py": {
       "imports": {
         "SIL.LCModel.Core.KernelInterfaces": [
+          "ITsString",
           "ITsString"
         ]
       },
@@ -1973,10 +2013,12 @@
       "imports": {
         "SIL.LCModel": [
           "ILexEntry",
+          "ILexEntryInflType",
           "ILexEntryRef",
           "ILexEntryRefFactory",
           "ILexEntryType",
           "ILexEntryTypeRepository",
+          "IMoInflAffixSlot",
           "IVariantComponentLexeme"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -1996,15 +2038,6 @@
           ]
         }
       }
-    },
-    "code/Lexicon/allomorph.py": {
-      "imports": {
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString",
-          "ITsString"
-        ]
-      },
-      "type_usage": {}
     },
     "code/Lists/AgentOperations.py": {
       "imports": {
@@ -2073,6 +2106,29 @@
             "kClassId"
           ],
           "methods": []
+        }
+      }
+    },
+    "code/Lists/possibility_item_base.py": {
+      "imports": {
+        "SIL.LCModel": [
+          "ICmPossibilityFactory"
+        ],
+        "SIL.LCModel.Core.KernelInterfaces": [
+          "ITsString"
+        ],
+        "SIL.LCModel.Core.Text": [
+          "TsStringUtils"
+        ]
+      },
+      "type_usage": {
+        "TsStringUtils": {
+          "properties": [
+            "MakeString"
+          ],
+          "methods": [
+            "MakeString"
+          ]
         }
       }
     },
@@ -2151,28 +2207,17 @@
         }
       }
     },
-    "code/Lists/possibility_item_base.py": {
+    "code/Notebook/annotation.py": {
       "imports": {
-        "SIL.LCModel": [
-          "ICmPossibilityFactory"
-        ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
         ],
-        "SIL.LCModel.Core.Text": [
-          "TsStringUtils"
+        "SIL.LCModel": [
+          "ICmBaseAnnotation",
+          "IScrScriptureNote"
         ]
       },
-      "type_usage": {
-        "TsStringUtils": {
-          "properties": [
-            "MakeString"
-          ],
-          "methods": [
-            "MakeString"
-          ]
-        }
-      }
+      "type_usage": {}
     },
     "code/Notebook/AnthropologyOperations.py": {
       "imports": {
@@ -2318,18 +2363,6 @@
           ]
         }
       }
-    },
-    "code/Notebook/annotation.py": {
-      "imports": {
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
-        ],
-        "SIL.LCModel": [
-          "ICmBaseAnnotation",
-          "IScrScriptureNote"
-        ]
-      },
-      "type_usage": {}
     },
     "code/Reversal/ReversalIndexEntryOperations.py": {
       "imports": {
@@ -2521,6 +2554,29 @@
         }
       }
     },
+    "code/Shared/catalog_backed.py": {
+      "imports": {
+        "SIL.LCModel.Core.KernelInterfaces": [
+          "ITsString"
+        ],
+        "SIL.LCModel.Core.Text": [
+          "TsStringUtils"
+        ],
+        "SIL.LCModel.Application.ApplicationServices": [
+          "XmlList"
+        ]
+      },
+      "type_usage": {
+        "TsStringUtils": {
+          "properties": [
+            "MakeString"
+          ],
+          "methods": [
+            "MakeString"
+          ]
+        }
+      }
+    },
     "code/Shared/FilterOperations.py": {
       "imports": {
         "SIL.LCModel": [
@@ -2540,6 +2596,21 @@
         ]
       },
       "type_usage": {}
+    },
+    "code/Shared/gendate_utils.py": {
+      "imports": {
+        "SIL.LCModel.Core.Cellar": [
+          "GenDate"
+        ]
+      },
+      "type_usage": {
+        "GenDate": {
+          "properties": [
+            "PrecisionType"
+          ],
+          "methods": []
+        }
+      }
     },
     "code/Shared/MediaOperations.py": {
       "imports": {
@@ -2568,44 +2639,6 @@
         }
       }
     },
-    "code/Shared/catalog_backed.py": {
-      "imports": {
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
-        ],
-        "SIL.LCModel.Core.Text": [
-          "TsStringUtils"
-        ],
-        "SIL.LCModel.Application.ApplicationServices": [
-          "XmlList"
-        ]
-      },
-      "type_usage": {
-        "TsStringUtils": {
-          "properties": [
-            "MakeString"
-          ],
-          "methods": [
-            "MakeString"
-          ]
-        }
-      }
-    },
-    "code/Shared/gendate_utils.py": {
-      "imports": {
-        "SIL.LCModel.Core.Cellar": [
-          "GenDate"
-        ]
-      },
-      "type_usage": {
-        "GenDate": {
-          "properties": [
-            "PrecisionType"
-          ],
-          "methods": []
-        }
-      }
-    },
     "code/Shared/morph_type_utils.py": {
       "imports": {
         "SIL.LCModel": [
@@ -2629,6 +2662,12 @@
           "methods": []
         }
       }
+    },
+    "code/Shared/object_resolution.py": {
+      "imports": {
+        "SIL.LCModel": []
+      },
+      "type_usage": {}
     },
     "code/Shared/wrapper_base.py": {
       "imports": {
@@ -2779,6 +2818,16 @@
         }
       }
     },
+    "code/System/phonological_context.py": {
+      "imports": {
+        "SIL.LCModel": [
+          "IPhBdryMarker",
+          "IPhNaturalClass",
+          "IPhPhoneme"
+        ]
+      },
+      "type_usage": {}
+    },
     "code/System/ProjectSettingsOperations.py": {
       "imports": {
         "SIL.LCModel": [
@@ -2835,16 +2884,6 @@
           ]
         }
       }
-    },
-    "code/System/phonological_context.py": {
-      "imports": {
-        "SIL.LCModel": [
-          "IPhBdryMarker",
-          "IPhNaturalClass",
-          "IPhPhoneme"
-        ]
-      },
-      "type_usage": {}
     },
     "code/TextsWords/DiscourseOperations.py": {
       "imports": {
@@ -3085,131 +3124,6 @@
         }
       }
     },
-    "code/headless_ui.py": {
-      "imports": {
-        "SIL.LCModel": [
-          "FileSelection",
-          "ILcmUI",
-          "MessageType",
-          "YesNoCancel"
-        ],
-        "SIL.LCModel.Utils": [
-          "IThreadedProgress",
-          "SingleThreadedSynchronizeInvoke"
-        ]
-      },
-      "type_usage": {
-        "MessageType": {
-          "properties": [
-            "Error",
-            "Warning"
-          ],
-          "methods": []
-        },
-        "FileSelection": {
-          "properties": [
-            "OkKeepNewer"
-          ],
-          "methods": []
-        },
-        "YesNoCancel": {
-          "properties": [
-            "OkNo"
-          ],
-          "methods": []
-        }
-      }
-    },
-    "code/lcm_casting.py": {
-      "imports": {
-        "SIL.LCModel": [
-          "IChkTerm",
-          "ICmAnnotationDefn",
-          "ICmAnthroItem",
-          "ICmBaseAnnotation",
-          "ICmCustomItem",
-          "ICmLocation",
-          "ICmMedia",
-          "ICmPerson",
-          "ICmPossibility",
-          "ICmPossibilityList",
-          "ICmSemanticDomain",
-          "IConstChartClauseMarker",
-          "IConstChartMovedTextMarker",
-          "IConstChartRow",
-          "IConstChartTag",
-          "IConstChartWordGroup",
-          "IConstituentChartCellPart",
-          "IDsConstChart",
-          "IDsDiscourseData",
-          "IFsClosedFeature",
-          "IFsClosedValue",
-          "IFsComplexFeature",
-          "IFsComplexValue",
-          "IFsFeatStruc",
-          "IFsFeatureSystem",
-          "ILangProject",
-          "ILexEntry",
-          "ILexEntryInflType",
-          "ILexEntryRef",
-          "ILexEntryType",
-          "ILexEtymology",
-          "ILexExampleSentence",
-          "ILexPronunciation",
-          "ILexRefType",
-          "ILexReference",
-          "ILexSense",
-          "IMoAdhocProhibGr",
-          "IMoAffixAllomorph",
-          "IMoAffixForm",
-          "IMoAlloAdhocProhib",
-          "IMoDerivAffMsa",
-          "IMoEndoCompound",
-          "IMoExoCompound",
-          "IMoInflAffMsa",
-          "IMoInflAffixTemplate",
-          "IMoInflClass",
-          "IMoMorphAdhocProhib",
-          "IMoMorphType",
-          "IMoStemAllomorph",
-          "IMoStemMsa",
-          "IMoUnclassifiedAffixMsa",
-          "IPartOfSpeech",
-          "IPhCode",
-          "IPhFeatureConstraint",
-          "IPhIterationContext",
-          "IPhMetathesisRule",
-          "IPhMetathesisRuleFactory",
-          "IPhNCFeatures",
-          "IPhNCSegments",
-          "IPhPhoneme",
-          "IPhRegularRule",
-          "IPhRegularRuleFactory",
-          "IPhSegRuleRHS",
-          "IPhSegRuleRHSFactory",
-          "IPhSequenceContext",
-          "IPhSimpleContextBdry",
-          "IPhSimpleContextNC",
-          "IPhSimpleContextNCFactory",
-          "IPhSimpleContextSeg",
-          "IPhSimpleContextSegFactory",
-          "IRnGenericRec",
-          "IRnResearchNbk",
-          "IScrBook",
-          "IScrScriptureNote",
-          "IScrSection",
-          "IScrTxtPara",
-          "ISegment",
-          "IStText",
-          "IStTxtPara",
-          "IText",
-          "IWfiAnalysis",
-          "IWfiMorphBundle",
-          "IWfiWordform"
-        ]
-      },
-      "type_usage": {}
-    },
     "code/transaction.py": {
       "imports": {
         "SIL.LCModel.Infrastructure": [
@@ -3234,6 +3148,18 @@
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "IActionHandler"
+        ],
+        "SIL.LCModel": [
+          "IMoAdhocProhibGr",
+          "IMoAlloAdhocProhib",
+          "IMoEndoCompound",
+          "IMoExoCompound",
+          "IMoInflAffixTemplate",
+          "IMoMorphAdhocProhib",
+          "IPhMetathesisRule",
+          "IPhRegularRule",
+          "IPhSegRuleRHS",
+          "IPhSimpleContextSeg"
         ]
       },
       "type_usage": {
@@ -3284,12 +3210,12 @@
     }
   },
   "summary": {
-    "total_files_with_lcm_deps": 84,
-    "total_unique_imports": 277,
+    "total_files_with_lcm_deps": 85,
+    "total_unique_imports": 269,
     "total_modules": 14,
     "total_factories": 84,
     "total_repositories": 18,
-    "total_interfaces": 118,
+    "total_interfaces": 110,
     "total_classes": 57,
     "total_type_usages_tracked": 37
   }

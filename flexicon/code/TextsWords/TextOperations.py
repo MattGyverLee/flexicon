@@ -11,27 +11,26 @@
 import clr
 
 clr.AddReference("System")
-import System
 
 from SIL.LCModel import (
-    IText,
+    IText,  # kept for liblcm contract scan
     ITextFactory,
     IStTextFactory,
     IStTxtParaFactory,
     ITextRepository,
-    IStTxtPara,
-    ICmPossibility,
+    IStTxtPara,  # kept for liblcm contract scan
+    ICmPossibility,  # kept for liblcm contract scan
 )
 
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
-from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
     FP_ParameterError,
 )
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key, normalize_text
+from ..Shared.object_resolution import concrete
 
 
 class TextOperations(BaseOperations):
@@ -74,44 +73,6 @@ class TextOperations(BaseOperations):
         if wsHandle is None:
             return self.project.project.DefaultAnalWs
         return self.project._FLExProject__WSHandle(wsHandle, self.project.project.DefaultAnalWs)
-
-    def __GetTextObject(self, text_or_hvo):
-        """
-        Resolve text_or_hvo to IText object.
-
-        Args:
-            text_or_hvo: Either an IText object or its HVO (integer).
-
-        Returns:
-            IText: The text object.
-
-        Raises:
-            FP_NullParameterError: If text_or_hvo is None.
-            FP_ParameterError: If the HVO doesn't refer to a text object.
-        """
-        self._ValidateParam(text_or_hvo, "text_or_hvo")
-
-        # Casts by ClassName BEFORE returning (issue #275, generalising
-        # #269's fix): self.project.Object() returns a bare ICmObject, so
-        # isinstance(obj, IText) is False even for a genuine text. Strict
-        # widening over the bare isinstance check.
-        if isinstance(text_or_hvo, int):
-            obj = self.project.Object(text_or_hvo)
-            if getattr(obj, "ClassName", None) == "Text":
-                try:
-                    return IText(obj)
-                except Exception:
-                    pass
-            if isinstance(obj, IText):
-                return obj
-            raise FP_ParameterError(f"HVO {text_or_hvo} does not refer to a text object")
-        if getattr(text_or_hvo, "ClassName", None) == "Text":
-            try:
-                return IText(text_or_hvo)
-            except Exception:
-                pass
-        require_lcm_object(text_or_hvo, "IText")
-        return text_or_hvo
 
     # --- Core CRUD Operations ---
 
@@ -228,7 +189,8 @@ class TextOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
 
         # LCM Delete() removes the object from the repository. Texts are
         # UNOWNED in LCM 11 -- ILangProject.Texts is a derived read-only
@@ -299,7 +261,8 @@ class TextOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        text_obj = self.__GetTextObject(item_or_hvo)
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        text_obj = self._Resolve(item_or_hvo, "Text")
 
         # Get source properties
         wsHandle = self.__WSHandle(None)
@@ -375,8 +338,6 @@ class TextOperations(BaseOperations):
         IText interface; cast_to_concrete() is required. Access path:
         MediaFilesOA -> MediaURIsOC (same path as GetMediaFiles/AddMediaFile).
         """
-        from ..lcm_casting import cast_to_concrete
-
         props = {}
 
         # MultiString properties.
@@ -407,9 +368,9 @@ class TextOperations(BaseOperations):
         # needed because MediaFilesOA itself may be None (no container).
         # Access path: concrete_text -> MediaFilesOA (None-safe) ->
         # MediaURIsOC -> iterate ICmMediaURI elements.
-        concrete = cast_to_concrete(item)
-        if concrete is not None and hasattr(concrete, "MediaFilesOA"):
-            container = concrete.MediaFilesOA
+        concrete_text = concrete(item)
+        if concrete_text is not None and hasattr(concrete_text, "MediaFilesOA"):
+            container = concrete_text.MediaFilesOA
             if container is not None and hasattr(container, "MediaURIsOC"):
                 media_uris = []
                 for uri_obj in container.MediaURIsOC:
@@ -495,11 +456,10 @@ class TextOperations(BaseOperations):
             #   as ConstChartMovedText / issue #290).
             media_uris_data = special_props.get("media_uris")
             if media_uris_data:
-                from ..lcm_casting import cast_to_concrete
                 from System import Type as _ClrType
 
-                concrete = cast_to_concrete(item)
-                if concrete is None or not hasattr(concrete, "MediaFilesOA"):
+                concrete_text = concrete(item)
+                if concrete_text is None or not hasattr(concrete_text, "MediaFilesOA"):
                     _log.warning(
                         "[WARN] ApplySyncableProperties: media_uris present but "
                         "MediaFilesOA not accessible on concrete text -- skipping"
@@ -522,9 +482,9 @@ class TextOperations(BaseOperations):
                     )
 
                     # Ensure container exists.
-                    if concrete.MediaFilesOA is None:
-                        concrete.MediaFilesOA = cont_fac.Create()
-                    container = concrete.MediaFilesOA
+                    if concrete_text.MediaFilesOA is None:
+                        concrete_text.MediaFilesOA = cont_fac.Create()
+                    container = concrete_text.MediaFilesOA
 
                     # Build set of existing URIs to avoid duplicates.
                     existing_uris = set()
@@ -752,7 +712,8 @@ class TextOperations(BaseOperations):
         See Also:
             SetName, Exists
         """
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Get the name string
@@ -814,7 +775,8 @@ class TextOperations(BaseOperations):
         name.strip()
         self._ValidateParam(name, "name")
 
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
         wsHandle = self.__WSHandle(wsHandle)
 
         # Set the name
@@ -846,7 +808,8 @@ class TextOperations(BaseOperations):
         See Also:
             SetSource
         """
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
         wsHandle = self.__WSHandle(wsHandle)
         src = ITsString(text_obj.Source.get_String(wsHandle)).Text
         return normalize_text(src) or ""
@@ -877,7 +840,8 @@ class TextOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._ValidateParam(source, "source")
 
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM("Set text source"):
@@ -915,7 +879,8 @@ class TextOperations(BaseOperations):
         See Also:
             SetGenre, Create
         """
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
 
         # Get the first genre (if any)
         if text_obj.GenresRC.Count > 0:
@@ -970,7 +935,8 @@ class TextOperations(BaseOperations):
         See Also:
             GetGenre, SetGenre, Create
         """
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
 
         return list(text_obj.GenresRC)
 
@@ -1011,20 +977,20 @@ class TextOperations(BaseOperations):
         """
         self._EnsureWriteEnabled()
 
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
+
+        # Resolve before the transaction: an invalid genre must raise
+        # without clearing the existing genres.
+        genre_poss = self._Resolve(genre, "CmPossibility", allow_none=True)
 
         with self._TransactionCM("Set text genre"):
             # Clear existing genres
             text_obj.GenresRC.Clear()
 
             # Add new genre if provided
-            if genre is not None:
-                try:
-                    # Validate it's a possibility
-                    genre_poss = ICmPossibility(genre)
-                    text_obj.GenresRC.Add(genre_poss)
-                except (TypeError, System.InvalidCastException, AttributeError):
-                    raise FP_ParameterError("genre must be a valid ICmPossibility object")
+            if genre_poss is not None:
+                text_obj.GenresRC.Add(genre_poss)
 
     # --- Advanced Text Content Operations ---
 
@@ -1059,7 +1025,8 @@ class TextOperations(BaseOperations):
         See Also:
             GetParagraphs, GetParagraphCount, Create
         """
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
         return text_obj.ContentsOA if text_obj.ContentsOA else None
 
     @OperationsMethod
@@ -1091,10 +1058,11 @@ class TextOperations(BaseOperations):
         See Also:
             GetContents, GetParagraphCount
         """
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
         if text_obj.ContentsOA:
             # Cast each paragraph to IStTxtPara to ensure SegmentsOS is accessible
-            return [IStTxtPara(para) for para in text_obj.ContentsOA.ParagraphsOS]
+            return [concrete(para) for para in text_obj.ContentsOA.ParagraphsOS]
         return []
 
     @OperationsMethod
@@ -1124,7 +1092,8 @@ class TextOperations(BaseOperations):
         See Also:
             GetParagraphs, GetContents
         """
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
         if text_obj.ContentsOA:
             return text_obj.ContentsOA.ParagraphsOS.Count
         return 0
@@ -1160,12 +1129,11 @@ class TextOperations(BaseOperations):
         See Also:
             AddMediaFile
         """
-        from ..lcm_casting import cast_to_concrete
-
-        text_obj = self.__GetTextObject(text_or_hvo)
-        concrete = cast_to_concrete(text_obj)
-        if concrete is not None and getattr(concrete, "MediaFilesOA", None):
-            container = concrete.MediaFilesOA
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
+        concrete_text = concrete(text_obj)
+        if concrete_text is not None and getattr(concrete_text, "MediaFilesOA", None):
+            container = concrete_text.MediaFilesOA
             if container is not None and hasattr(container, "MediaURIsOC"):
                 return list(container.MediaURIsOC)
         return []
@@ -1210,7 +1178,6 @@ class TextOperations(BaseOperations):
         See Also:
             GetMediaFiles, project.Media.CopyToProject
         """
-        from ..lcm_casting import cast_to_concrete
         from System import Type as _ClrType
 
         self._EnsureWriteEnabled()
@@ -1220,9 +1187,10 @@ class TextOperations(BaseOperations):
         filepath = filepath.strip()
         self._ValidateParam(filepath, "filepath")
 
-        text_obj = self.__GetTextObject(text_or_hvo)
-        concrete = cast_to_concrete(text_obj)
-        if concrete is None or not hasattr(concrete, "MediaFilesOA"):
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
+        concrete_text = concrete(text_obj)
+        if concrete_text is None or not hasattr(concrete_text, "MediaFilesOA"):
             raise FP_ParameterError(
                 "Text object does not expose MediaFilesOA on its concrete type"
             )
@@ -1246,9 +1214,9 @@ class TextOperations(BaseOperations):
                 filepath, internal_subdir="AudioVisual", label=label
             )
 
-            if concrete.MediaFilesOA is None:
-                concrete.MediaFilesOA = cont_fac.Create()
-            container = concrete.MediaFilesOA
+            if concrete_text.MediaFilesOA is None:
+                concrete_text.MediaFilesOA = cont_fac.Create()
+            container = concrete_text.MediaFilesOA
 
             media_uri = uri_fac.Create()
             container.MediaURIsOC.Add(media_uri)
@@ -1296,7 +1264,8 @@ class TextOperations(BaseOperations):
         See Also:
             GetName, SetName
         """
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
         wsHandle = self.__WSHandle(wsHandle)
 
         abbr_str = ITsString(text_obj.Abbreviation.get_String(wsHandle)).Text
@@ -1337,7 +1306,8 @@ class TextOperations(BaseOperations):
         See Also:
             SetIsTranslated
         """
-        text_obj = self.__GetTextObject(text_or_hvo)
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
         return bool(text_obj.IsTranslated)
 
     @OperationsMethod
@@ -1387,6 +1357,6 @@ class TextOperations(BaseOperations):
         if not isinstance(value, bool):
             raise FP_ParameterError("value must be a boolean (True or False)")
 
-        text_obj = self.__GetTextObject(text_or_hvo)
+        text_obj = self._Resolve(text_or_hvo, "Text")
         with self._TransactionCM("Set text is-translated flag"):
             text_obj.IsTranslated = value
