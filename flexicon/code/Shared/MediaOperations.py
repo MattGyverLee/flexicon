@@ -32,6 +32,7 @@ from SIL.LCModel.Core.Text import TsStringUtils
 # Import flexlibs exceptions
 from ..FLExProject import (
     FP_ParameterError,
+    FP_NullParameterError,
 )
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
