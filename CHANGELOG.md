@@ -106,6 +106,16 @@ repairs to surfaces that never worked (#828, #829, #830, #831, #832).
 
 ### Fixed
 
+- **`flexicon.sync.HierarchicalImporter` can be constructed again (#892).**
+  `__init__` passed two arguments to `MergeOperations`, which takes only the
+  target project, so construction always raised `TypeError`. Source and
+  target objects are now resolved through `project.Object(guid)` (the
+  operations classes have no `Object` method), and an unknown GUID, for
+  which `FLExProject.Object` raises `FP_ParameterError`, is reported as a
+  "not found" result error. `import_related` now honours
+  `validate_references`. Creating objects through the importer is still
+  broken for owned objects and several types; see #932.
+
 - **Owning/reference collection access now matches by HVO, not Python
   identity.** pythonnet can yield bare interface views from `...OS` / `...OC`
   / `...RS` collections whose identity differs from the object a caller
