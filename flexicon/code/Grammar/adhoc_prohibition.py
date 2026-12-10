@@ -17,8 +17,8 @@ Wrapper class for ad hoc morphosyntactic prohibition objects.
 This module provides AdhocProhibition, a wrapper class that transparently
 handles the three concrete types of morphosyntactic prohibitions:
 - MoAdhocProhibGr: Grammatical feature prohibitions
-- MoAdhocProhibMorph: Morpheme co-occurrence prohibitions
-- MoAdhocProhibAllomorph: Allomorph co-occurrence prohibitions
+- MoMorphAdhocProhib: Morpheme co-occurrence prohibitions
+- MoAlloAdhocProhib: Allomorph co-occurrence prohibitions
 
 The wrapper exposes a unified interface for accessing common properties
 and provides convenience methods for checking type-specific capabilities
@@ -28,8 +28,8 @@ Problem:
     Morphosyntactic prohibitions have different properties depending on
     their concrete type:
     - MoAdhocProhibGr: Feature-based restrictions
-    - MoAdhocProhibMorph: Morpheme-based restrictions
-    - MoAdhocProhibAllomorph: Allomorph-based restrictions
+    - MoMorphAdhocProhib: Morpheme-based restrictions
+    - MoAlloAdhocProhib: Allomorph-based restrictions
 
     All have GUID and ClassName, but differ in restriction properties.
 
@@ -76,14 +76,14 @@ class AdhocProhibition(LCMObjectWrapper):
     Wrapper for ad hoc morphosyntactic prohibition objects.
 
     Handles the three concrete types of prohibitions (MoAdhocProhibGr,
-    MoAdhocProhibMorph, MoAdhocProhibAllomorph) transparently, providing
+    MoMorphAdhocProhib, MoAlloAdhocProhib) transparently, providing
     common properties and capability checks without exposing ClassName
     or casting.
 
     Attributes:
         _obj: The base interface object (IMoAdhocProhib)
         _concrete: The concrete type object (IMoAdhocProhibGr,
-                  IMoAdhocProhibMorph, or IMoAdhocProhibAllomorph)
+                  IMoMorphAdhocProhib, or IMoAlloAdhocProhib)
 
     Example::
 
@@ -130,8 +130,8 @@ class AdhocProhibition(LCMObjectWrapper):
 
         Returns the prohibition type as a friendly string:
         - "Grammatical" for MoAdhocProhibGr
-        - "Morpheme" for MoAdhocProhibMorph
-        - "Allomorph" for MoAdhocProhibAllomorph
+        - "Morpheme" for MoMorphAdhocProhib
+        - "Allomorph" for MoAlloAdhocProhib
         - "Unknown" if type is not recognized
 
         Returns:
@@ -145,9 +145,9 @@ class AdhocProhibition(LCMObjectWrapper):
 
         if class_name == "MoAdhocProhibGr":
             return "Grammatical"
-        elif class_name == "MoAdhocProhibMorph":
+        elif class_name == "MoMorphAdhocProhib":
             return "Morpheme"
-        elif class_name == "MoAdhocProhibAllomorph":
+        elif class_name == "MoAlloAdhocProhib":
             return "Allomorph"
         else:
             return "Unknown"
@@ -177,7 +177,7 @@ class AdhocProhibition(LCMObjectWrapper):
         Morpheme prohibitions restrict which morphemes can combine together.
 
         Returns:
-            bool: True if this is a MoAdhocProhibMorph, False otherwise.
+            bool: True if this is a MoMorphAdhocProhib, False otherwise.
 
         Example::
 
@@ -185,7 +185,7 @@ class AdhocProhibition(LCMObjectWrapper):
                 morph = wrapped.MorphemeRA
                 prohibited = wrapped.ProhibitedMorphemeRA
         """
-        return self.class_type == "MoAdhocProhibMorph"
+        return self.class_type == "MoMorphAdhocProhib"
 
     @property
     def is_allomorph_prohibition(self):
@@ -195,7 +195,7 @@ class AdhocProhibition(LCMObjectWrapper):
         Allomorph prohibitions restrict which allomorph variants can combine.
 
         Returns:
-            bool: True if this is a MoAdhocProhibAllomorph, False otherwise.
+            bool: True if this is a MoAlloAdhocProhib, False otherwise.
 
         Example::
 
@@ -203,7 +203,7 @@ class AdhocProhibition(LCMObjectWrapper):
                 allo = wrapped.AllomorphRA
                 prohibited = wrapped.ProhibitedAllomorphRA
         """
-        return self.class_type == "MoAdhocProhibAllomorph"
+        return self.class_type == "MoAlloAdhocProhib"
 
     def as_grammatical_prohibition(self):
         """
@@ -235,7 +235,7 @@ class AdhocProhibition(LCMObjectWrapper):
         directly via the C# interface.
 
         Returns:
-            IMoAdhocProhibMorph: The concrete interface if this is a morpheme
+            IMoMorphAdhocProhib: The concrete interface if this is a morpheme
                 prohibition, None otherwise.
 
         Example::
@@ -257,7 +257,7 @@ class AdhocProhibition(LCMObjectWrapper):
         directly via the C# interface.
 
         Returns:
-            IMoAdhocProhibAllomorph: The concrete interface if this is an
+            IMoAlloAdhocProhib: The concrete interface if this is an
                 allomorph prohibition, None otherwise.
 
         Example::
@@ -276,7 +276,7 @@ class AdhocProhibition(LCMObjectWrapper):
         Technical representation showing prohibition type.
 
         Returns:
-            str: Representation like "AdhocProhibition(MoAdhocProhibMorph)"
+            str: Representation like "AdhocProhibition(MoMorphAdhocProhib)"
         """
         return f"{type(self).__name__}({self.class_type})"
 

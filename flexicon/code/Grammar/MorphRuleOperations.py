@@ -315,8 +315,8 @@ class MorphRuleOperations(BaseOperations):
 
         These have a different property interface from compound rules and
         affix templates (no Name/Description). Use rule.ClassName to
-        determine the subtype: MoAdhocProhibGr, MoAdhocProhibMorph,
-        or MoAdhocProhibAllomorph.
+        determine the subtype: MoAdhocProhibGr, MoMorphAdhocProhib,
+        or MoAlloAdhocProhib.
 
         Returns:
             EnumerableWrapper[IMoAdhocProhib]: Each co-occurrence prohibition.
@@ -759,7 +759,7 @@ class MorphRuleOperations(BaseOperations):
             if owner is not None and hasattr(owner, "AffixTemplatesOS"):
                 members = self._Members(owner, "AffixTemplatesOS")
                 label = "Delete affix template"
-        elif class_name in ("MoAdhocProhibGr", "MoAdhocProhibMorph", "MoAdhocProhibAllomorph"):
+        elif class_name in ("MoAdhocProhibGr", "MoMorphAdhocProhib", "MoAlloAdhocProhib"):
             if morph_data is not None:
                 members = self._Members(morph_data, "AdhocCoProhibitionsOC")
                 label = "Delete ad hoc prohibition"

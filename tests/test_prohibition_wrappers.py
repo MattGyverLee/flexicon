@@ -65,7 +65,7 @@ def mock_grammatical_prohibition():
 def mock_morpheme_prohibition():
     """Create a mock morpheme co-occurrence prohibition."""
     prohib = Mock()
-    prohib.ClassName = "MoAdhocProhibMorph"
+    prohib.ClassName = "MoMorphAdhocProhib"
     prohib.Guid = "87654321-4321-4321-4321-210987654321"
     prohib.Owner = Mock()
     prohib.MorphemeRA = Mock()
@@ -77,7 +77,7 @@ def mock_morpheme_prohibition():
 def mock_allomorph_prohibition():
     """Create a mock allomorph variant prohibition."""
     prohib = Mock()
-    prohib.ClassName = "MoAdhocProhibAllomorph"
+    prohib.ClassName = "MoAlloAdhocProhib"
     prohib.Guid = "abcdefab-cdef-abcd-efab-cdefabcdefab"
     prohib.Owner = Mock()
     prohib.AllomorphRA = Mock()
@@ -113,13 +113,13 @@ class TestAdhocProhibitionInitialization:
         """Test initialization with morpheme prohibition."""
         wrapped = AdhocProhibition(mock_morpheme_prohibition)
         assert wrapped is not None
-        assert wrapped.class_type == "MoAdhocProhibMorph"
+        assert wrapped.class_type == "MoMorphAdhocProhib"
 
     def test_init_with_allomorph_prohibition(self, mock_allomorph_prohibition):
         """Test initialization with allomorph prohibition."""
         wrapped = AdhocProhibition(mock_allomorph_prohibition)
         assert wrapped is not None
-        assert wrapped.class_type == "MoAdhocProhibAllomorph"
+        assert wrapped.class_type == "MoAlloAdhocProhib"
 
 
 class TestAdhocProhibitionGuid:
@@ -255,7 +255,7 @@ class TestAdhocProhibitionRepresentation:
         wrapped = AdhocProhibition(mock_morpheme_prohibition)
         repr_str = repr(wrapped)
         assert "AdhocProhibition" in repr_str
-        assert "MoAdhocProhibMorph" in repr_str
+        assert "MoMorphAdhocProhib" in repr_str
 
     def test_str_grammatical(self, mock_grammatical_prohibition):
         """Test __str__ for grammatical prohibition."""

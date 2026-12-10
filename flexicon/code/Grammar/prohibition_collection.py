@@ -18,8 +18,8 @@ This module provides ProhibitionCollection, a smart collection that manages
 ad hoc prohibitions while showing type diversity and supporting unified
 operations across the three concrete types:
 - MoAdhocProhibGr (Grammatical feature prohibitions)
-- MoAdhocProhibMorph (Morpheme co-occurrence prohibitions)
-- MoAdhocProhibAllomorph (Allomorph co-occurrence prohibitions)
+- MoMorphAdhocProhib (Morpheme co-occurrence prohibitions)
+- MoAlloAdhocProhib (Allomorph co-occurrence prohibitions)
 
 Problem:
     GetAllAdhocCoProhibitions() returns objects with multiple concrete
@@ -50,8 +50,8 @@ Example::
     print(prohibitions)  # Shows type breakdown
     # ProhibitionCollection (12 total)
     #   MoAdhocProhibGr: 5 (42%)
-    #   MoAdhocProhibMorph: 4 (33%)
-    #   MoAdhocProhibAllomorph: 3 (25%)
+    #   MoMorphAdhocProhib: 4 (33%)
+    #   MoAlloAdhocProhib: 3 (25%)
 
     # Filter by type
     morph_only = prohibitions.morpheme_prohibitions()
@@ -249,10 +249,10 @@ class ProhibitionCollection(SmartCollection):
         """
         Get only the morpheme co-occurrence prohibitions from the collection.
 
-        Convenience method for filtering to MoAdhocProhibMorph objects only.
+        Convenience method for filtering to MoMorphAdhocProhib objects only.
 
         Returns:
-            ProhibitionCollection: New collection with only MoAdhocProhibMorph
+            ProhibitionCollection: New collection with only MoMorphAdhocProhib
                 objects.
 
         Example::
@@ -275,12 +275,12 @@ class ProhibitionCollection(SmartCollection):
         """
         Get only the allomorph variant prohibitions from the collection.
 
-        Convenience method for filtering to MoAdhocProhibAllomorph objects
+        Convenience method for filtering to MoAlloAdhocProhib objects
         only.
 
         Returns:
             ProhibitionCollection: New collection with only
-                MoAdhocProhibAllomorph objects.
+                MoAlloAdhocProhib objects.
 
         Example::
 

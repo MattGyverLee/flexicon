@@ -107,6 +107,23 @@ def test_issue802_delete_adhoc_prohibition_by_hvo():
     assert brackets == ["Delete ad hoc prohibition"]
 
 
+import pytest
+
+
+@pytest.mark.parametrize(
+    "class_name", ["MoAdhocProhibGr", "MoMorphAdhocProhib", "MoAlloAdhocProhib"]
+)
+def test_issue923_delete_removes_each_adhoc_prohibition_kind(class_name):
+    # Real LCM class names (issue #923): Delete used to match the non-existent
+    # MoAdhocProhibMorph / MoAdhocProhibAllomorph and silently do nothing.
+    other, target = _Obj(7, "MoAdhocProhibGr"), _Obj(8, class_name)
+    md = _MorphData([], [other, target])
+    ops, brackets = _make_ops(md, _Obj(8, class_name))
+    ops.Delete(_Obj(8, class_name))
+    assert md.AdhocCoProhibitionsOC == [other]
+    assert brackets == ["Delete ad hoc prohibition"]
+
+
 def test_issue802_live_gate_module_exists():
     assert LIVE_GATE.is_file(), "missing live gate module for #802"
     body = LIVE_GATE.read_text(encoding="utf-8")
