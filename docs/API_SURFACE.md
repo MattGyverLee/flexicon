@@ -257,8 +257,8 @@ These interfaces represent the core data model objects.
 | IMoExoCompound | 1 | Exocentric compound rule |
 | IMoInflAffixTemplate | 1 | Inflectional affix template |
 | IMoAdhocProhibGr | 1 | Ad-hoc co-occurrence prohibition group |
-| IMoAdhocProhibMorph | 1 | Morpheme-level co-occurrence prohibition |
-| IMoAdhocProhibAllomorph | 1 | Allomorph-level co-occurrence prohibition |
+| IMoMorphAdhocProhib | 1 | Morpheme-level co-occurrence prohibition |
+| IMoAlloAdhocProhib | 1 | Allomorph-level co-occurrence prohibition |
 | IMoMorphSynAnalysis | 1 | Morph-syntactic analysis |
 | IMoStemMsa | 1 | Stem MSA |
 | IMoDerivAffMsa | 1 | Derivational affix MSA |

@@ -394,7 +394,7 @@ IPhSimpleContextSeg, IPhSimpleContextNC, IPhSegRuleRHS
 IMoEndoCompound, IMoExoCompound
 
 # Morphosyntactic prohibition types
-(MoAdhocProhibGr, MoAdhocProhibMorph, MoAdhocProhibAllomorph - partially listed)
+(MoAdhocProhibGr, MoMorphAdhocProhib, MoAlloAdhocProhib - partially listed)
 ```
 
 **Usage Pattern:**

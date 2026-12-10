@@ -27,15 +27,15 @@ FLEx stores ad hoc prohibitions with three different concrete types:
 ```python
 # Before v2.3 - Raw FLEx API
 for prohib in project.MorphRules.GetAllAdhocCoProhibitions():
-    class_name = prohib.ClassName  # "MoAdhocProhibGr", "MoAdhocProhibMorph", etc.
+    class_name = prohib.ClassName  # "MoAdhocProhibGr", "MoMorphAdhocProhib", etc.
 
     if class_name == "MoAdhocProhibGr":
         # Access grammatical prohibition properties
         feature = prohib.FeatureRA
-    elif class_name == "MoAdhocProhibMorph":
+    elif class_name == "MoMorphAdhocProhib":
         # Access morpheme prohibition properties
         morph = prohib.MorphemeRA
-    elif class_name == "MoAdhocProhibAllomorph":
+    elif class_name == "MoAlloAdhocProhib":
         # Access allomorph prohibition properties
         allo = prohib.AllomorphRA
 ```
@@ -101,7 +101,7 @@ if prohib.is_grammatical_prohibition:
     print(f"Cannot combine: {feature_value.Name} + {prohibited_value.Name}")
 ```
 
-### 2. Morpheme Prohibitions (MoAdhocProhibMorph)
+### 2. Morpheme Prohibitions (MoMorphAdhocProhib)
 
 Restrict which morphemes can combine together.
 
@@ -115,7 +115,7 @@ if prohib.is_morpheme_prohibition:
     print(f"Cannot combine with: {prohibited.ShortName}")
 ```
 
-### 3. Allomorph Prohibitions (MoAdhocProhibAllomorph)
+### 3. Allomorph Prohibitions (MoAlloAdhocProhib)
 
 Restrict which allomorph variants can combine.
 
@@ -208,8 +208,8 @@ print(prohibitions)
 # Output:
 # ProhibitionCollection (12 items)
 #   MoAdhocProhibGr: 5 (42%)
-#   MoAdhocProhibMorph: 4 (33%)
-#   MoAdhocProhibAllomorph: 3 (25%)
+#   MoMorphAdhocProhib: 4 (33%)
+#   MoAlloAdhocProhib: 3 (25%)
 ```
 
 This helps you understand the composition of your prohibition set at a glance.
@@ -243,7 +243,7 @@ prohibs = project.MorphRules.GetAllAdhocCoProhibitions()
 # Manual type checking needed
 morpheme_count = 0
 for prohib in prohibs:
-    if prohib.ClassName == "MoAdhocProhibMorph":
+    if prohib.ClassName == "MoMorphAdhocProhib":
         morpheme_count += 1
         morph = prohib.MorphemeRA  # Manual casting conceptually
         prohibited = prohib.ProhibitedMorphemeRA
@@ -274,8 +274,8 @@ for prohib in morpheme_prohibitions:
 print(prohibitions)
 # ProhibitionCollection (12 items)
 #   MoAdhocProhibGr: 5 (42%)
-#   MoAdhocProhibMorph: 4 (33%)
-#   MoAdhocProhibAllomorph: 3 (25%)
+#   MoMorphAdhocProhib: 4 (33%)
+#   MoAlloAdhocProhib: 3 (25%)
 ```
 
 ---
@@ -407,7 +407,7 @@ allomorph = collection.allomorph_prohibitions()
 Get the ClassName (concrete type identifier).
 
 ```python
-prohib.class_type  # "MoAdhocProhibGr", "MoAdhocProhibMorph", etc.
+prohib.class_type  # "MoAdhocProhibGr", "MoMorphAdhocProhib", etc.
 ```
 
 ### `guid`
@@ -438,8 +438,8 @@ prohib.is_allomorph_prohibition    # bool
 
 ```python
 concrete_gr = prohib.as_grammatical_prohibition()    # IMoAdhocProhibGr or None
-concrete_m = prohib.as_morpheme_prohibition()        # IMoAdhocProhibMorph or None
-concrete_a = prohib.as_allomorph_prohibition()       # IMoAdhocProhibAllomorph or None
+concrete_m = prohib.as_morpheme_prohibition()        # IMoMorphAdhocProhib or None
+concrete_a = prohib.as_allomorph_prohibition()       # IMoAlloAdhocProhib or None
 ```
 
 ---
@@ -453,7 +453,7 @@ The wrapper is fully backward compatible. Existing code continues to work unchan
 for prohib in project.MorphRules.GetAllAdhocCoProhibitions():
     # Now returns AdhocProhibition wrapper instead of raw object
     # But supports the same properties
-    if prohib.ClassName == "MoAdhocProhibMorph":
+    if prohib.ClassName == "MoMorphAdhocProhib":
         # This still works
         pass
 ```
