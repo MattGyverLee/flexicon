@@ -122,10 +122,12 @@
       "ILexSenseFactory",
       "ILexSenseRepository",
       "IMoAdhocProhibGr",
+      "IMoAdhocProhibGrFactory",
       "IMoAffixAllomorph",
       "IMoAffixAllomorphFactory",
       "IMoAffixForm",
       "IMoAlloAdhocProhib",
+      "IMoAlloAdhocProhibFactory",
       "IMoDerivAffMsa",
       "IMoDerivAffMsaFactory",
       "IMoEndoCompound",
@@ -142,6 +144,7 @@
       "IMoInflClass",
       "IMoInflClassFactory",
       "IMoMorphAdhocProhib",
+      "IMoMorphAdhocProhibFactory",
       "IMoMorphSynAnalysis",
       "IMoMorphType",
       "IMoStemAllomorph",
@@ -156,7 +159,6 @@
       "IMultiUnicode",
       "IPartOfSpeech",
       "IPartOfSpeechFactory",
-      "IPhBdryMarker",
       "IPhCode",
       "IPhCodeFactory",
       "IPhEnvironment",
@@ -636,7 +638,9 @@
     "ILexRefTypeFactory",
     "ILexReferenceFactory",
     "ILexSenseFactory",
+    "IMoAdhocProhibGrFactory",
     "IMoAffixAllomorphFactory",
+    "IMoAlloAdhocProhibFactory",
     "IMoDerivAffMsaFactory",
     "IMoEndoCompoundFactory",
     "IMoExoCompoundFactory",
@@ -644,6 +648,7 @@
     "IMoInflAffixSlotFactory",
     "IMoInflAffixTemplateFactory",
     "IMoInflClassFactory",
+    "IMoMorphAdhocProhibFactory",
     "IMoStemAllomorphFactory",
     "IMoStemMsaFactory",
     "IMoStratumFactory",
@@ -774,7 +779,6 @@
     "IMultiString",
     "IMultiUnicode",
     "IPartOfSpeech",
-    "IPhBdryMarker",
     "IPhCode",
     "IPhEnvironment",
     "IPhFeatureConstraint",
@@ -1413,9 +1417,12 @@
     "code/Grammar/MorphRuleOperations.py": {
       "imports": {
         "SIL.LCModel": [
+          "IMoAdhocProhibGrFactory",
+          "IMoAlloAdhocProhibFactory",
           "IMoEndoCompoundFactory",
           "IMoExoCompoundFactory",
           "IMoInflAffixTemplateFactory",
+          "IMoMorphAdhocProhibFactory",
           "IPartOfSpeech",
           "IPartOfSpeech"
         ],
@@ -2818,16 +2825,6 @@
         }
       }
     },
-    "code/System/phonological_context.py": {
-      "imports": {
-        "SIL.LCModel": [
-          "IPhBdryMarker",
-          "IPhNaturalClass",
-          "IPhPhoneme"
-        ]
-      },
-      "type_usage": {}
-    },
     "code/System/ProjectSettingsOperations.py": {
       "imports": {
         "SIL.LCModel": [
@@ -3210,12 +3207,12 @@
     }
   },
   "summary": {
-    "total_files_with_lcm_deps": 85,
-    "total_unique_imports": 269,
+    "total_files_with_lcm_deps": 84,
+    "total_unique_imports": 271,
     "total_modules": 14,
-    "total_factories": 84,
+    "total_factories": 87,
     "total_repositories": 18,
-    "total_interfaces": 110,
+    "total_interfaces": 109,
     "total_classes": 57,
     "total_type_usages_tracked": 37
   }

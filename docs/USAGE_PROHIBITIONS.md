@@ -131,6 +131,41 @@ if prohib.is_allomorph_prohibition:
 
 ---
 
+## Creating Prohibitions
+
+`project.MorphRules.CreateAdhocProhibition(kind, ...)` creates one in
+`MoMorphData.AdhocCoProhibitionsOC` and returns the new LCM object. `kind`
+is `"Grammatical"`, `"Morpheme"` or `"Allomorph"` (or the real LCM class
+names `MoAdhocProhibGr`, `MoMorphAdhocProhib`, `MoAlloAdhocProhib`).
+
+```python
+# Morpheme prohibition: items are morpheme ANALYSES (IMoMorphSynAnalysis,
+# i.e. an entry's MSAs). First item -> FirstMorphemeRA, rest -> RestOfMorphsRS.
+prohib = project.MorphRules.CreateAdhocProhibition(
+    "Morpheme", items=[msa1, msa2], adjacency=1, disabled=False)
+
+# Allomorph prohibition: items are allomorph forms (IMoForm).
+prohib = project.MorphRules.CreateAdhocProhibition("Allomorph", items=[form1, form2])
+
+# Grammatical prohibition: only this kind has Name/Description.
+prohib = project.MorphRules.CreateAdhocProhibition(
+    "Grammatical", name="No double plural", description="...")
+
+project.MorphRules.Delete(prohib)   # pairs with Delete
+```
+
+Member fields differ per kind (verified by live reflection): only
+`MoAdhocProhibGr` has `Name`/`Description`/`MembersOC`; the morpheme kind
+uses `FirstMorphemeRA` / `RestOfMorphsRS` (`IMoMorphSynAnalysis`); the
+allomorph kind uses `FirstAllomorphRA` / `RestOfAllosRS` (`IMoForm`).
+`MorphemesRS` / `AllomorphsRS` are read-only and read back empty after
+creation -- read the `First*` / `RestOf*` fields. Items and kind-specific
+arguments are validated before anything is written. Empty `items` is allowed for
+the Morpheme and Allomorph kinds but logs a warning, since the rule is
+incomplete until members are set.
+
+---
+
 ## Filtering Collections
 
 ### Filter by Type
