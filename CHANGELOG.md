@@ -67,6 +67,24 @@ Targets 4.14.0.
   (`tests/object_resolution/test_resolution_contract.py`) rejects new
   private resolvers and hand-written interface casts.
 
+### Fixed
+
+- **Sync writes each writing-system alternative to its own writing
+  system (#891).** `MergeOperations.copy_properties` (reached from
+  `SyncEngine.sync`, `SelectiveImport` and `HierarchicalImporter`) wrote
+  every alternative of Form, Name, Gloss, Definition, Comment and
+  CitationForm into the target's default writing system, so the target
+  kept whichever alternative was copied last, under the wrong language.
+  Each alternative now goes to the target writing system with the same
+  Id: exact match first, then case/separator-tolerant. An alternative
+  whose writing system the target lacks is skipped and logged at WARNING;
+  it is never written to the default. An Id that matches two distinct
+  target writing systems raises `FP_ParameterError`, which
+  `create_object` / `update_object` surface as `RuntimeError`. A property
+  that cannot be copied is now logged at WARNING instead of DEBUG, and
+  `update_object` no longer retries the copy when it fails. Alternatives
+  that are already equal are no longer rewritten.
+
 ---
 
 ## [4.13.1] - 2026-11-02
