@@ -18,23 +18,18 @@ pytestmark = pytest.mark.requires_live_project
 class TestIssue923MorphRuleDeleteAdhocLive:
     @pytest.mark.live_phase("MorphRuleOperations", "delete")
     @pytest.mark.parametrize(
-        "factory_name,class_name",
+        "kind,class_name",
         [
-            ("IMoAdhocProhibGrFactory", "MoAdhocProhibGr"),
-            ("IMoMorphAdhocProhibFactory", "MoMorphAdhocProhib"),
-            ("IMoAlloAdhocProhibFactory", "MoAlloAdhocProhib"),
+            ("Grammatical", "MoAdhocProhibGr"),
+            ("Morpheme", "MoMorphAdhocProhib"),
+            ("Allomorph", "MoAlloAdhocProhib"),
         ],
     )
-    def test_delete_removes_adhoc_prohibition(self, target_sandbox, factory_name, class_name):
-        import SIL.LCModel as lcm
-
+    def test_delete_removes_adhoc_prohibition(self, target_sandbox, kind, class_name):
         rule_ops = target_sandbox.MorphRules
-        morph_data = target_sandbox.project.LangProject.MorphologicalDataOA
-        assert morph_data is not None, "Target has no MorphologicalDataOA"
 
-        factory = target_sandbox.GetFactory(getattr(lcm, factory_name))
-        created = factory.Create()
-        morph_data.AdhocCoProhibitionsOC.Add(created)
+        # Created through the #935 wrapper rather than raw factories.
+        created = rule_ops.CreateAdhocProhibition(kind)
         hvo = int(created.Hvo)
 
         def hvos():

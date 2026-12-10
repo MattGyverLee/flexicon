@@ -45,6 +45,9 @@ from SIL.LCModel import (
     IMoEndoCompoundFactory,
     IMoExoCompoundFactory,
     IMoInflAffixTemplateFactory,
+    IMoAdhocProhibGrFactory,
+    IMoMorphAdhocProhibFactory,
+    IMoAlloAdhocProhibFactory,
     IPartOfSpeech,  # kept for liblcm contract scan
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
@@ -703,6 +706,156 @@ class MorphRuleOperations(BaseOperations):
         with self._TransactionCM("Reorder affix templates"):
             self._ApplySequenceOrder(templates, desired_order)
         return pos
+
+    # Accepted ``kind`` spellings -> (LCM class name, factory interface name).
+    # Real LCM class names are MoAdhocProhibGr / MoMorphAdhocProhib /
+    # MoAlloAdhocProhib (issues #923, #935).
+    _ADHOC_KINDS = {
+        "grammatical": "MoAdhocProhibGr",
+        "morpheme": "MoMorphAdhocProhib",
+        "allomorph": "MoAlloAdhocProhib",
+        "moadhocprohibgr": "MoAdhocProhibGr",
+        "momorphadhocprohib": "MoMorphAdhocProhib",
+        "moalloadhocprohib": "MoAlloAdhocProhib",
+    }
+
+    @OperationsMethod
+    def CreateAdhocProhibition(self, kind, items=None, adjacency=None,
+                               disabled=None, name=None, description=None):
+        """
+        Create an ad hoc co-occurrence prohibition in
+        MoMorphData.AdhocCoProhibitionsOC.
+
+        Args:
+            kind (str): Which concrete type to create. Case-insensitive; either
+                a friendly name or the real LCM class name:
+                ``"Grammatical"`` / ``"MoAdhocProhibGr"``,
+                ``"Morpheme"`` / ``"MoMorphAdhocProhib"``,
+                ``"Allomorph"`` / ``"MoAlloAdhocProhib"``.
+            items (list, optional): The ordered members of the prohibition.
+                For ``"Morpheme"``: morpheme *analyses* (IMoMorphSynAnalysis,
+                i.e. an entry's MSAs -- not the entry or the allomorph);
+                for ``"Allomorph"``: allomorph forms (IMoForm). Each may be an
+                LCM object, wrapper, HVO or GUID. The first item is stored as
+                FirstMorphemeRA / FirstAllomorphRA and the rest as
+                RestOfMorphsRS / RestOfAllosRS. Not accepted for
+                ``"Grammatical"``.
+            adjacency (int, optional): The Adjacency value (an int in the LCM).
+                Left at the LCM default when None.
+            disabled (bool, optional): Set Disabled. Left at default when None.
+            name (str, optional): ``"Grammatical"`` only (the only kind that
+                has Name); written to the default analysis writing system.
+            description (str, optional): ``"Grammatical"`` only; as ``name``.
+
+        Returns:
+            The newly created prohibition (IMoAdhocProhibGr, IMoMorphAdhocProhib
+            or IMoAlloAdhocProhib). Remove it again with ``Delete``.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If kind is None.
+            FP_ParameterError: If kind is unknown, items/name/description are
+                given for a kind that does not have them, an item is not the
+                right class, or the project has no morphological data.
+
+        Example:
+            >>> msa = entry.MorphoSyntaxAnalysesOC[0]
+            >>> prohib = project.MorphRules.CreateAdhocProhibition(
+            ...     "Morpheme", items=[msa, other_msa], adjacency=1)
+            >>> project.MorphRules.Delete(prohib)
+
+        Notes:
+            - Per-kind members were confirmed by live reflection: Gr has
+              Name (IMultiUnicode), Description (IMultiString) and MembersOC;
+              Morph has FirstMorphemeRA (IMoMorphSynAnalysis) and
+              RestOfMorphsRS; Allo has FirstAllomorphRA (IMoForm) and
+              RestOfAllosRS. MorphemesRS / AllomorphsRS are read-only and read
+              back empty after this call (live, issue #935); read the
+              First*/RestOf* fields instead.
+            - Items are validated before anything is written.
+            - Empty items is allowed for Morpheme/Allomorph but logs a
+              warning (the rule is incomplete).
+
+        See Also:
+            GetAllAdhocCoProhibitions, Delete
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(kind, "kind")
+
+        class_name = self._ADHOC_KINDS.get(str(kind).strip().lower())
+        if class_name is None:
+            raise FP_ParameterError(
+                f"Unknown ad hoc prohibition kind {kind!r}; expected one of "
+                "'Grammatical', 'Morpheme', 'Allomorph' or the LCM class "
+                "names MoAdhocProhibGr, MoMorphAdhocProhib, MoAlloAdhocProhib"
+            )
+
+        is_gr = class_name == "MoAdhocProhibGr"
+        if not is_gr and (name is not None or description is not None):
+            raise FP_ParameterError(
+                f"{class_name} has no Name/Description; only Grammatical "
+                "prohibitions do"
+            )
+        if is_gr and items:
+            raise FP_ParameterError(
+                "items are not supported for Grammatical (MoAdhocProhibGr) "
+                "prohibitions"
+            )
+        if adjacency is not None and (isinstance(adjacency, bool)
+                                      or not isinstance(adjacency, int)):
+            raise FP_ParameterError("adjacency must be an int")
+
+        morph_data = self.project.lp.MorphologicalDataOA
+        if morph_data is None:
+            raise FP_ParameterError("Project has no morphological data defined")
+
+        if not is_gr and not items:
+            logger.warning(
+                "CreateAdhocProhibition: %s created with no items; the rule is "
+                "incomplete until members are set", class_name)
+
+        # Resolve every item before the transaction opens.
+        item_class = "MoMorphSynAnalysis" if class_name == "MoMorphAdhocProhib" else "MoForm"
+        resolved = []
+        if not is_gr:
+            for i, item in enumerate(items or []):
+                self._ValidateParam(item, f"items[{i}]")
+                resolved.append(self._Resolve(item, item_class))
+
+        factory_interface = {
+            "MoAdhocProhibGr": IMoAdhocProhibGrFactory,
+            "MoMorphAdhocProhib": IMoMorphAdhocProhibFactory,
+            "MoAlloAdhocProhib": IMoAlloAdhocProhibFactory,
+        }[class_name]
+        factory = self.project.project.ServiceLocator.GetService(factory_interface)
+
+        with self._TransactionCM(f"Create ad hoc prohibition ({class_name})"):
+            new_prohib = factory.Create()
+            morph_data.AdhocCoProhibitionsOC.Add(new_prohib)
+
+            if adjacency is not None:
+                new_prohib.Adjacency = adjacency
+            if disabled is not None:
+                new_prohib.Disabled = bool(disabled)
+
+            if is_gr:
+                wsHandle = self.project.project.DefaultAnalWs
+                if name:
+                    new_prohib.Name.set_String(wsHandle, TsStringUtils.MakeString(name, wsHandle))
+                if description:
+                    new_prohib.Description.set_String(
+                        wsHandle, TsStringUtils.MakeString(description, wsHandle))
+            elif resolved:
+                if class_name == "MoMorphAdhocProhib":
+                    new_prohib.FirstMorphemeRA = resolved[0]
+                    for extra in resolved[1:]:
+                        new_prohib.RestOfMorphsRS.Add(extra)
+                else:
+                    new_prohib.FirstAllomorphRA = resolved[0]
+                    for extra in resolved[1:]:
+                        new_prohib.RestOfAllosRS.Add(extra)
+
+            return new_prohib
 
     # ========== DELETION ==========
 
