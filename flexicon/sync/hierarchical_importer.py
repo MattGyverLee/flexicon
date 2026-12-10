@@ -16,6 +16,7 @@ from .dependency_resolver import DependencyResolver, DependencyConfig
 from .validation import LinguisticValidator, ValidationError, ValidationResult
 from .merge_ops import MergeOperations, SyncError
 from .engine import SyncResult
+from ..code.exceptions import FP_ParameterError
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,7 @@ class HierarchicalImporter:
         # Initialize components
         self.resolver = DependencyResolver(source_project, target_project)
         self.validator = LinguisticValidator(target_project)
-        self.merger = MergeOperations(source_project, target_project)
+        self.merger = MergeOperations(target_project)
 
     def import_with_dependencies(
         self,
@@ -93,7 +94,7 @@ class HierarchicalImporter:
 
             for guid in guids:
                 # Get object from source
-                obj = self._get_operations(self.source_project, object_type).Object(guid)
+                obj = self._lookup(self.source_project, guid)
                 if obj is None:
                     logger.warning(f"Object {guid} not found in source project")
                     result.add_error(
@@ -113,7 +114,7 @@ class HierarchicalImporter:
 
             if progress_callback:
                 progress_callback(f"Dependency graph: {len(graph)} objects")
-                logger.info(graph.summary())
+            logger.info(graph.summary())
 
             # Detect cycles
             cycles = graph.detect_cycles()
@@ -206,8 +207,7 @@ class HierarchicalImporter:
                 progress_callback(f"Finding objects that reference {guid}...")
 
             # Get the main object
-            ops = self._get_operations(self.source_project, object_type)
-            obj = ops.Object(guid)
+            obj = self._lookup(self.source_project, guid)
 
             if obj is None:
                 result.add_error(
@@ -247,6 +247,16 @@ class HierarchicalImporter:
             # Get import order
             import_order = graph.get_import_order()
 
+            # Validate all objects (same policy as import_with_dependencies)
+            if validate_references:
+                validation_issues = self._validate_all(graph, import_order, progress_callback)
+                if validation_issues and not dry_run:
+                    consolidated = ValidationResult()
+                    for validation in validation_issues:
+                        for issue in validation.issues:
+                            consolidated.add_issue(issue)
+                    raise ValidationError(consolidated)
+
             # Import objects
             imported_count = self._import_objects(
                 graph=graph,
@@ -262,6 +272,8 @@ class HierarchicalImporter:
                 else:
                     progress_callback(f"Imported {imported_count} objects")
 
+        except ValidationError:
+            raise
         except Exception as e:
             logger.error(f"Import failed: {e}")
             result.add_error(SyncError(operation="import", object_guid=None, error_message=str(e)))
@@ -387,7 +399,7 @@ class HierarchicalImporter:
                         if dep_type == DependencyType.CROSS_REFERENCE:
                             # Break this link
                             graph.remove_dependency(from_guid, to_guid)
-                            logger.info(f"Broke cycle at {from_guid} → {to_guid}")
+                            logger.info(f"Broke cycle at {from_guid} -> {to_guid}")
                             broken = True
                             break
 
@@ -403,14 +415,14 @@ class HierarchicalImporter:
                             dep_type = node.dependency_types[to_guid]
                             if dep_type == DependencyType.REFERENCE:
                                 graph.remove_dependency(from_guid, to_guid)
-                                logger.info(f"Broke cycle at {from_guid} → {to_guid}")
+                                logger.info(f"Broke cycle at {from_guid} -> {to_guid}")
                                 broken = True
                                 break
 
             if not broken:
                 # Last resort: break first link
                 graph.remove_dependency(cycle[0], cycle[1])
-                logger.warning(f"Broke cycle at ownership link {cycle[0]} → {cycle[1]}")
+                logger.warning(f"Broke cycle at ownership link {cycle[0]} -> {cycle[1]}")
 
             # Re-detect cycles
             cycles = graph.detect_cycles()
@@ -454,10 +466,23 @@ class HierarchicalImporter:
             raise AttributeError(f"Project does not have operations for {object_type}")
         return getattr(project, object_type)
 
+    @staticmethod
+    def _lookup(project: Any, guid: str) -> Optional[Any]:
+        """
+        Resolve a GUID to an object, or None if the project does not have it.
+
+        FLExProject.Object() raises FP_ParameterError for an unknown GUID
+        rather than returning None (verified live), so both outcomes are
+        mapped to None here.
+        """
+        try:
+            return project.Object(guid)
+        except FP_ParameterError:
+            return None
+
     def _exists_in_target(self, guid: str) -> bool:
         """Check if object exists in target project."""
         try:
-            obj = self.target_project.Object(guid)
-            return obj is not None
+            return self._lookup(self.target_project, guid) is not None
         except Exception:
             return False
