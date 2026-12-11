@@ -21,6 +21,37 @@ class FP_ProjectError(Exception):
         super().__init__(message)
 
 
+class FP_FieldWorksNotFoundError(FP_ProjectError):
+    """FieldWorks could not be located or is not usable.
+
+    Raised during initialisation when no FieldWorks 9 installation can be
+    found, or when ``FLEXICON_FW_DIR`` / the registry ``RootCodeDir`` names
+    a directory that does not exist, cannot be read, or is not a FieldWorks
+    build.
+
+    Attributes:
+        - message -- explanation of the error, with a fix hint
+        - path -- the directory that was tried (``None`` if none was found)
+        - source -- where the path came from: ``"FLEXICON_FW_DIR"``,
+          ``"registry"`` or ``None``
+    """
+
+    def __init__(self, reason, path=None, source=None, hint=None):
+        self.path = path
+        self.source = source
+        parts = [reason]
+        if path is not None:
+            origin = f" (from {source})" if source else ""
+            parts.append(f"Path tried: {path}{origin}.")
+        parts.append(
+            hint
+            or "Set the FLEXICON_FW_DIR environment variable to your FieldWorks 9 "
+            "install directory (the folder containing FieldWorks.exe), e.g. "
+            "C:\\Program Files\\SIL\\FieldWorks 9."
+        )
+        super().__init__(" ".join(parts))
+
+
 class FP_FileNotFoundError(FP_ProjectError):
     def __init__(self, projectName, e):
         # Normally this will be a mispelled/wrong project name...

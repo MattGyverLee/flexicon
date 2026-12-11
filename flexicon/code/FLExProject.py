@@ -25,6 +25,7 @@ from .exceptions import (
     FP_ProjectError,
     FP_FileNotFoundError,
     FP_FileLockedError,
+    FP_FieldWorksNotFoundError,
     FP_MigrationRequired,
     FP_RuntimeError,
     FP_ReadOnlyError,
@@ -1103,19 +1104,21 @@ class FLExProject(object):
           same session re-logs it), rather than on every ``Transaction()``
           call. See
           `docs/EXCEPTION_HANDLING.md`.
-        * ``undoable=True``: this method itself is unchanged by the B1
-          rewrite -- calling ``project.Transaction(label)`` directly still
-          always returns the Phase 1, no-rollback ``_FLExTransaction``
-          above (see ``test_transaction_body_always_passes_none_none``,
-          which locks this). What changed under B1 is the internal
-          ``BaseOperations._TransactionCM()`` wrapper that most Operations
-          methods use: it no longer calls this method at all in
-          ``undoable=True`` mode, and instead delegates to
-          ``_NestingAwareTransaction``, which is genuinely transactional --
-          backed directly by liblcm's ``UndoableUnitOfWorkHelper``, an
-          exception rolls back everything written inside the block. See
-          ``UndoableOperation()`` for the equivalent public, directly
-          callable entry point in this mode.
+        * ``undoable=True`` (the default) on a write-enabled project: this
+          opens a real liblcm unit of work (``UndoableUnitOfWorkHelper``,
+          via ``_NestingAwareTransaction``), like ``UndoableOperation()``.
+          The block commits as ONE named operation in the FLEx Ctrl+Z menu
+          when it exits cleanly, and an exception raised inside it rolls
+          back everything written inside the block before re-raising. A
+          ``Transaction()`` entered while a unit of work is already open
+          (inside another ``Transaction()``/``UndoableOperation()`` block
+          or an Operations method) joins it; rollback authority belongs to
+          the outermost block. Earlier versions returned the no-rollback
+          label here, so a raw LCM write inside ``with
+          project.Transaction(...)`` failed with ``InvalidOperationException:
+          Not in the right state to register a change``. On a read-only
+          project the block opens nothing. `strict_transactions` is not
+          consulted on this path; it applies only to the no-rollback class above.
 
         The name is kept (see D4 in `specs/_archive/closed/write-path-transactions/tasks.md`):
         an earlier draft of this spec preferred renaming this method to
@@ -1128,7 +1131,8 @@ class FLExProject(object):
             label (str): Human-readable description for logging. Default: "transaction"
 
         Returns:
-            _FLExTransaction: Context manager
+            Context manager: ``_NestingAwareTransaction`` when undoable and
+            write-enabled, otherwise ``_FLExTransaction``.
 
         Raises:
             FP_ReadOnlyError: If project is not open (raised at write time, not here)
@@ -1146,7 +1150,10 @@ class FLExProject(object):
         See Also:
             UndoableOperation() - the ``undoable=True`` path; adds to FLEx Ctrl+Z menu.
         """
-        from .transaction import _FLExTransaction
+        from .transaction import _FLExTransaction, _NestingAwareTransaction
+
+        if getattr(self, "_undoable", False) and self.writeEnabled:
+            return _NestingAwareTransaction(self, label)
 
         # No LCM rollback API is reachable in this mode (see docstring and
         # issue #236) -- there is no discovery left to perform. Passing

@@ -193,9 +193,13 @@ class PhonemeOperations(BaseOperations):
             - Standard convention is to enclose in slashes: /p/
             - Phoneme must be unique within the phoneme set
             - Requires at least one phoneme set to exist in the project
+            - The phoneme gets one code whose representation is
+              ``representation`` (as FieldWorks' UI does). Call ``AddCode``
+              only for further allophones; adding the same string again
+              creates a duplicate code.
 
         See Also:
-            Delete, Exists, Find
+            Delete, Exists, Find, AddCode
         """
         self._EnsureWriteEnabled()
 
@@ -223,6 +227,7 @@ class PhonemeOperations(BaseOperations):
 
         # Create the new phoneme using the factory
         factory = self.project.project.ServiceLocator.GetService(IPhPhonemeFactory)
+        factory_code = self.project.project.ServiceLocator.GetService(IPhCodeFactory)
 
         with self._TransactionCM(f"Create phoneme {representation}"):
             new_phoneme = factory.Create()
@@ -235,15 +240,19 @@ class PhonemeOperations(BaseOperations):
             new_phoneme.Name.set_String(wsHandle, mkstr)
 
             # The IPhPhoneme factory autocreates one IPhCode whose Representation
-            # is the FLEx null marker ('***'). Clean it up here so that Create()
-            # always returns a phoneme with no junk placeholder allophone.
-            # AddCode reuses the placeholder slot on the first call, but if the
-            # caller never calls AddCode the phoneme would otherwise carry a
-            # spurious '***' code that breaks HermitCrab parser loading.
-            # (issue #113 -- cleanup moved here from AddCode)
+            # is the FLEx null marker ('***'). Remove it first: left in place it
+            # would be a spurious '***' code that breaks HermitCrab parser loading.
+            # The default code is added below. (issue #113)
             existing_codes = list(new_phoneme.CodesOS)
             if len(existing_codes) == 1 and self.__is_placeholder_code(existing_codes[0]):
                 self._Members(new_phoneme, "CodesOS").remove(existing_codes[0])
+
+            # FieldWorks' UI gives a new phoneme a code equal to the string
+            # the user typed; that code is the grapheme HermitCrab matches
+            # words against, so a phoneme with no code is invisible to it.
+            code = factory_code.Create()
+            new_phoneme.CodesOS.Add(code)
+            code.Representation.set_String(wsHandle, mkstr)
 
             return new_phoneme
 
@@ -870,10 +879,10 @@ class PhonemeOperations(BaseOperations):
         wsHandle = self.__WSHandle(wsHandle)
         mkstr = TsStringUtils.MakeString(representation, wsHandle)
 
-        # Create + append a new IPhCode. The factory-autocreated placeholder
-        # code ('***') is now removed by Create() before it returns, so
-        # AddCode always operates on a clean CodesOS and can unconditionally
-        # append. (issue #113 -- placeholder cleanup moved to Create)
+        # Create + append a new IPhCode. Create() removes the factory-autocreated
+        # placeholder code ('***') and gives the phoneme one default code equal to
+        # its representation, so AddCode always appends an allophone after that
+        # default code. (issue #113 -- placeholder cleanup lives in Create)
         factory = self.project.project.ServiceLocator.GetService(IPhCodeFactory)
 
         with self._TransactionCM("Add phoneme code"):
