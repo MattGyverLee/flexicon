@@ -214,7 +214,7 @@ def InitialiseFWGlobals():
         else:
             # This can happen if there is a ghost registry entry for
             # an uninstalled FLEx
-            source = FW_DIR_ENV_VAR if rKey is None else "registry RootCodeDir"
+            source = FW_DIR_ENV_VAR if rKey is None else "registry"
             err = FP_FieldWorksNotFoundError(
                 "FieldWorks.exe not found.", path=FWCodeDir, source=source
             )
