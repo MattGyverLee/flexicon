@@ -15,6 +15,7 @@
 import os
 import subprocess
 import sys
+import types
 
 import pytest
 
@@ -51,7 +52,10 @@ class TestFwDirOverrideErrors:
         monkeypatch.setenv("FLEXICON_FW_DIR", str(tmp_path))
         # os.access is the readability probe; chmod does not restrict a
         # Windows directory, so make the probe itself report no access.
-        monkeypatch.setattr(FLExGlobals.os, "access", lambda *a, **k: False)
+        # Patch a copy of `os` on FLExGlobals so the global module is untouched.
+        no_access_os = types.SimpleNamespace(**vars(os))
+        no_access_os.access = lambda *a, **k: False
+        monkeypatch.setattr(FLExGlobals, "os", no_access_os)
 
         with pytest.raises(FP_FieldWorksNotFoundError) as info:
             FLExGlobals.GetFWDirOverride()
