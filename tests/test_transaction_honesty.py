@@ -193,6 +193,37 @@ class TestTransactionHonesty:
                 raise RuntimeError("boom")
         assert ran == [True]
 
+    @pytest.mark.parametrize(
+        "undoable, write_enabled, expected",
+        [
+            (True, True, "_NestingAwareTransaction"),
+            (True, False, "_FLExTransaction"),
+            (False, True, "_FLExTransaction"),
+            (False, False, "_FLExTransaction"),
+        ],
+    )
+    def test_transaction_class_selected_by_undoable_and_write_enabled(
+        self, undoable, write_enabled, expected
+    ):
+        """
+        Transaction() returns the real unit-of-work class only for an
+        undoable, write-enabled project; every other combination keeps the
+        Phase 1 no-rollback label. Constructing either class touches no LCM.
+        """
+        FLExProject, _ = _import_flexproject()
+        project = _bare_project(FLExProject)
+        project._undoable = undoable
+        project.writeEnabled = write_enabled
+
+        assert type(project.Transaction("t")).__name__ == expected
+
+    def test_transaction_without_undoable_attribute_keeps_phase1_class(self):
+        FLExProject, _ = _import_flexproject()
+        project = _bare_project(FLExProject)
+        project.writeEnabled = True
+
+        assert type(project.Transaction("t")).__name__ == "_FLExTransaction"
+
     def test_baseoperations_transactioncm_docstring_no_longer_claims_rollback(self):
         """
         BaseOperations._TransactionCM's Notes section made the same false
