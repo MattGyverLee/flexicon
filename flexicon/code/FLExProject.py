@@ -1117,7 +1117,8 @@ class FLExProject(object):
           label here, so a raw LCM write inside ``with
           project.Transaction(...)`` failed with ``InvalidOperationException:
           Not in the right state to register a change``. On a read-only
-          project the block opens nothing.
+          project the block opens nothing. `strict_transactions` is not
+          consulted on this path; it applies only to the no-rollback class above.
 
         The name is kept (see D4 in `specs/_archive/closed/write-path-transactions/tasks.md`):
         an earlier draft of this spec preferred renaming this method to
