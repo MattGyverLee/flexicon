@@ -193,9 +193,13 @@ class PhonemeOperations(BaseOperations):
             - Standard convention is to enclose in slashes: /p/
             - Phoneme must be unique within the phoneme set
             - Requires at least one phoneme set to exist in the project
+            - The phoneme gets one code whose representation is
+              ``representation`` (as FieldWorks' UI does). Call ``AddCode``
+              only for further allophones; adding the same string again
+              creates a duplicate code.
 
         See Also:
-            Delete, Exists, Find
+            Delete, Exists, Find, AddCode
         """
         self._EnsureWriteEnabled()
 
@@ -223,6 +227,7 @@ class PhonemeOperations(BaseOperations):
 
         # Create the new phoneme using the factory
         factory = self.project.project.ServiceLocator.GetService(IPhPhonemeFactory)
+        factory_code = self.project.project.ServiceLocator.GetService(IPhCodeFactory)
 
         with self._TransactionCM(f"Create phoneme {representation}"):
             new_phoneme = factory.Create()
@@ -244,6 +249,13 @@ class PhonemeOperations(BaseOperations):
             existing_codes = list(new_phoneme.CodesOS)
             if len(existing_codes) == 1 and self.__is_placeholder_code(existing_codes[0]):
                 self._Members(new_phoneme, "CodesOS").remove(existing_codes[0])
+
+            # FieldWorks' UI gives a new phoneme a code equal to the string
+            # the user typed; that code is the grapheme HermitCrab matches
+            # words against, so a phoneme with no code is invisible to it.
+            code = factory_code.Create()
+            new_phoneme.CodesOS.Add(code)
+            code.Representation.set_String(wsHandle, mkstr)
 
             return new_phoneme
 

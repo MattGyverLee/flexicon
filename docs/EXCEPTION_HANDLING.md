@@ -19,6 +19,7 @@ These are raised during project opening and initialization:
 
 - **`FP_ProjectError`** - Base exception for all project-related errors
 - **`FP_FileNotFoundError`** - Project file does not exist or path is invalid
+- **`FP_FieldWorksNotFoundError`** - FieldWorks 9 not found, or `FLEXICON_FW_DIR` / the registry `RootCodeDir` names a missing, unreadable or non-FieldWorks directory; carries `.path` (the directory tried), `.source` and a fix hint
 - **`FP_FileLockedError`** - Project is locked by another FLEx instance
 - **`FP_MigrationRequired`** - Project needs migration in FLEx first
 

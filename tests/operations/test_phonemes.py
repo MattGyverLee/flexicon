@@ -512,10 +512,9 @@ class TestPhonemeAddCodePlaceholderRegression:
     ended up carrying a junk placeholder code that broke HermitCrab
     parser loading.
 
-    The Option B fix in AddCode reuses the autocreated placeholder code
-    when the phoneme has exactly one code and its representation in the
-    target WS is empty or '***'. Subsequent AddCode calls append
-    normally, so multi-code workflows still behave.
+    Create() removes the autocreated placeholder and gives the phoneme one
+    code equal to its representation (as the FieldWorks UI does); AddCode
+    calls then append further codes, so multi-code workflows still behave.
     """
 
     def test_add_code_reuses_placeholder_on_first_call(self, writable_project):
@@ -551,10 +550,12 @@ class TestPhonemeAddCodePlaceholderRegression:
                 for c in codes
             ]
 
-            # Core assertion: exactly 3 codes, all user-provided.
-            assert len(codes) == 3, (
-                f"Expected 3 codes after 3 AddCode calls, got {len(codes)}: "
-                f"{reprs!r}. The placeholder code wasn't reused (issue #17)."
+            # Core assertion: Create() gave the phoneme one code equal to its
+            # representation, and the three AddCode calls appended three more.
+            # Exactly 4, none of them a placeholder.
+            assert len(codes) == 4, (
+                f"Expected 4 codes (Create + 3 AddCode calls), got {len(codes)}: "
+                f"{reprs!r}. A placeholder code leaked through (issue #17)."
             )
 
             # No placeholder leaked through.
@@ -565,8 +566,8 @@ class TestPhonemeAddCodePlaceholderRegression:
                 f"Stray empty-representation code found: {reprs!r}"
             )
 
-            # All three user-provided reprs are present.
-            assert set(reprs) == {"ch", "Ch", "CH"}, (
+            # Create()'s default code and all three user-provided reprs.
+            assert set(reprs) == {representation, "ch", "Ch", "CH"}, (
                 f"Code representations don't match input: {reprs!r}"
             )
         finally:
@@ -593,18 +594,21 @@ class TestPhonemeAddCodePlaceholderRegression:
         phoneme = writable_project.Phonemes.Create(representation)
 
         try:
-            # First AddCode reuses placeholder => 1 code with 'first'.
+            # Create() already gave the phoneme its default code.
+            assert len(writable_project.Phonemes.GetCodes(phoneme)) == 1
+
+            # First AddCode appends => 2 codes (default + 'first').
             first = writable_project.Phonemes.AddCode(phoneme, "first")
             codes_after_first = writable_project.Phonemes.GetCodes(phoneme)
-            assert len(codes_after_first) == 1, (
-                f"After first AddCode: expected 1 code, "
-                f"got {len(codes_after_first)} - placeholder reuse failed"
+            assert len(codes_after_first) == 2, (
+                f"After first AddCode: expected 2 codes, "
+                f"got {len(codes_after_first)} - append path broken"
             )
 
-            # Second AddCode must append => 2 codes total.
+            # Second AddCode must append => 3 codes total.
             second = writable_project.Phonemes.AddCode(phoneme, "second")
             codes_after_second = writable_project.Phonemes.GetCodes(phoneme)
-            assert len(codes_after_second) == 2, (
+            assert len(codes_after_second) == 3, (
                 f"After second AddCode: expected 2 codes, "
                 f"got {len(codes_after_second)} - append path broken"
             )
