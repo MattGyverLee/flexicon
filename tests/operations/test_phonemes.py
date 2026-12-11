@@ -517,15 +517,15 @@ class TestPhonemeAddCodePlaceholderRegression:
     calls then append further codes, so multi-code workflows still behave.
     """
 
-    def test_add_code_reuses_placeholder_on_first_call(self, writable_project):
+    def test_add_code_appends_after_default_code_without_placeholder(self, writable_project):
         """
         Direct reproducer from the issue:
             ch = project.Phonemes.Create("ch")
             project.Phonemes.AddCode(ch, "ch")
             project.Phonemes.AddCode(ch, "Ch")
             project.Phonemes.AddCode(ch, "CH")
-            # codes must be exactly 3 ("ch", "Ch", "CH"), not 4
-            # (no '***' placeholder code leaking through).
+            # codes must be exactly 4 (Create's default code plus "ch", "Ch",
+            # "CH"), with no '***' placeholder code leaking through.
         """
         from SIL.LCModel.Core.KernelInterfaces import ITsString
 
@@ -609,7 +609,7 @@ class TestPhonemeAddCodePlaceholderRegression:
             second = writable_project.Phonemes.AddCode(phoneme, "second")
             codes_after_second = writable_project.Phonemes.GetCodes(phoneme)
             assert len(codes_after_second) == 3, (
-                f"After second AddCode: expected 2 codes, "
+                f"After second AddCode: expected 3 codes, "
                 f"got {len(codes_after_second)} - append path broken"
             )
             assert first.Hvo != second.Hvo, (
