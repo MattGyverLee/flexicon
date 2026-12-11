@@ -419,8 +419,11 @@ class AllomorphOperations(BaseOperations):
                 # Deleting the lexeme form
                 # If there are alternates, promote the first one to lexeme
                 if owner.AlternateFormsOS.Count > 0:
+                    # Assign while it is still owned by AlternateFormsOS:
+                    # LCM moves it (and deletes the old lexeme form).
+                    # RemoveAt first would delete the promoted form, and the
+                    # assignment then raises LcmObjectDeletedException.
                     new_lexeme = owner.AlternateFormsOS[0]
-                    owner.AlternateFormsOS.RemoveAt(0)
                     owner.LexemeFormOA = new_lexeme
                 else:
                     # No alternates, just clear the lexeme form
