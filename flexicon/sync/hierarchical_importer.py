@@ -11,14 +11,40 @@ import logging
 from typing import Any, List, Optional, Callable
 from datetime import datetime
 
-from .dependency_graph import DependencyGraph, CircularDependencyError
+from .dependency_graph import DependencyGraph, DependencyType, CircularDependencyError
 from .dependency_resolver import DependencyResolver, DependencyConfig
 from .validation import LinguisticValidator, ValidationError, ValidationResult
-from .merge_ops import MergeOperations, SyncError
+from .merge_ops import (
+    OWNER_NONE,
+    OWNER_OPTIONAL,
+    OWNER_REQUIRED,
+    MergeOperations,
+    SyncChange,
+    SyncError,
+    create_strategy_for,
+)
 from .engine import SyncResult
 from ..code.exceptions import FP_ParameterError
+from ..code.lcm_casting import cast_to_concrete
 
 logger = logging.getLogger(__name__)
+
+# The dependency graph names objects by LCM class (DependencyResolver's
+# ownership_map / reference_map); FLExProject names its Operations
+# accessors differently. Types not listed here (MoMorphType, LexEntryRef)
+# have no supported creation path and are refused per object.
+LCM_TYPE_TO_ACCESSOR = {
+    "LexEntry": "LexEntry",
+    "LexSense": "Senses",
+    "LexExampleSentence": "Examples",
+    "MoForm": "Allomorphs",
+    "Allomorph": "Allomorphs",
+    "LexPronunciation": "Pronunciations",
+    "LexEtymology": "Etymology",
+    "PartOfSpeech": "POS",
+    "CmSemanticDomain": "SemanticDomains",
+    "PhEnvironment": "Environments",
+}
 
 
 class HierarchicalImporter:
@@ -288,14 +314,36 @@ class HierarchicalImporter:
         progress_callback: Optional[Callable[[str], None]],
         dry_run: bool,
     ) -> int:
-        """Import objects in dependency order."""
+        """
+        Import objects in dependency order.
+
+        Owned objects are created through their owner (issues #926/#932).
+        A created object gets a new GUID in the target, so ``target_by_guid``
+        maps each source GUID to its target object: what this run created,
+        plus what already existed in the target under the same GUID. An
+        owned object's target owner is looked up there; if the owner is not
+        available (its own import failed, say) the object is reported as an
+        error rather than created without an owner.
+        """
         imported_count = 0
         total = len(import_order)
+        target_by_guid = {}
+        # Entries whose senses are imported too. LexEntry.Create adds a blank
+        # sense by default; for these it would be an extra sense on the copy.
+        owners_of_senses = {
+            dep_guid
+            for n in graph.nodes.values()
+            if n.object_type in ("LexSense", "Senses")
+            for dep_guid, dep_type in n.dependency_types.items()
+            if dep_type == DependencyType.OWNERSHIP
+        }
 
         for idx, (guid, obj_type) in enumerate(import_order):
             # Check if already exists
-            if self._exists_in_target(guid):
+            existing = self._lookup_in_target(guid)
+            if existing is not None:
                 logger.debug(f"Object {guid} already exists, skipping")
+                target_by_guid[guid] = existing
                 continue
 
             # Get object
@@ -312,31 +360,101 @@ class HierarchicalImporter:
                 # Just count
                 result.skip()
                 imported_count += 1
-            else:
-                # Actually import
-                try:
-                    target_ops = self._get_operations(self.target_project, obj_type)
-                    source_ops = self._get_operations(self.source_project, obj_type)
+                continue
 
-                    created_obj = self.merger.create_object(
-                        target_ops=target_ops, source_obj=node.obj, source_ops=source_ops
-                    )
+            try:
+                target_ops = self._get_operations(self.target_project, obj_type)
+                source_ops = self._get_operations(self.source_project, obj_type)
+                strategy = create_strategy_for(target_ops)
+                if strategy is None:
+                    raise FP_ParameterError(f"Importing {obj_type} objects is not supported")
 
-                    if created_obj:
-                        from .merge_ops import SyncChange
+                source_owner = self._source_owner(graph, node, strategy)
+                parent_obj = None
+                if source_owner is not None:
+                    owner_guid = str(source_owner.Guid)
+                    parent_obj = target_by_guid.get(owner_guid) or self._lookup_in_target(owner_guid)
+                    if parent_obj is None:
+                        raise FP_ParameterError(
+                            f"Owner {owner_guid} of {obj_type} {guid} is not in the target "
+                            "(not imported, or its import failed); not creating it without its owner"
+                        )
+                elif strategy.owner == OWNER_REQUIRED:
+                    raise FP_ParameterError(f"{obj_type} {guid} has no owner in the source")
 
+                # LexEntry.Create builds the entry's lexeme form itself; the
+                # source lexeme form (also in the graph, as an owned MoForm)
+                # maps onto it instead of becoming a second allomorph.
+                if self._is_lexeme_form(node.obj, source_owner):
+                    lexeme_form = getattr(parent_obj, "LexemeFormOA", None)
+                    if lexeme_form is not None:
+                        self.merger.copy_properties(node.obj, lexeme_form, source_ops, target_ops)
+                        target_by_guid[guid] = lexeme_form
                         result.add_change(SyncChange(operation="create", object_type=obj_type, object_guid=guid))
                         imported_count += 1
-                    else:
-                        result.add_error(
-                            SyncError(operation="create", object_guid=guid, error_message="create_object returned None")
-                        )
+                        continue
 
-                except Exception as e:
-                    logger.error(f"Failed to import {guid}: {e}")
-                    result.add_error(SyncError(operation="create", object_guid=guid, error_message=str(e)))
+                create_kwargs = {}
+                if guid in owners_of_senses and obj_type == "LexEntry":
+                    create_kwargs["create_blank_sense"] = False
+
+                created_obj = self.merger.create_object(
+                    target_ops=target_ops,
+                    source_obj=node.obj,
+                    source_ops=source_ops,
+                    parent_obj=parent_obj,
+                    **create_kwargs,
+                )
+
+                if created_obj:
+                    target_by_guid[guid] = created_obj
+                    result.add_change(SyncChange(operation="create", object_type=obj_type, object_guid=guid))
+                    imported_count += 1
+                else:
+                    result.add_error(
+                        SyncError(operation="create", object_guid=guid, error_message="create_object returned None")
+                    )
+
+            except Exception as e:
+                logger.error(f"Failed to import {guid}: {e}")
+                result.add_error(SyncError(operation="create", object_guid=guid, error_message=str(e)))
 
         return imported_count
+
+    @staticmethod
+    def _source_owner(graph: DependencyGraph, node: Any, strategy: Any) -> Optional[Any]:
+        """
+        The source object that owns ``node``, or None if it should be created unowned.
+
+        The OWNERSHIP edge in the dependency graph is authoritative. Without
+        one (a sense imported as a root object, or by ``import_related``),
+        fall back to the LCM ``Owner``. For types that are only sometimes
+        owned (POS, semantic domains), an ``Owner`` of another class -- the
+        owning possibility list of a top-level item -- means no parent.
+        """
+        for dep_guid, dep_type in node.dependency_types.items():
+            if dep_type == DependencyType.OWNERSHIP:
+                owner_node = graph.nodes.get(dep_guid)
+                if owner_node is not None and owner_node.obj is not None:
+                    return owner_node.obj
+
+        if strategy.owner == OWNER_NONE:
+            return None
+        owner = getattr(node.obj, "Owner", None)
+        if owner is None:
+            return None
+        owner = cast_to_concrete(owner)  # Owner is typed ICmObject
+        if strategy.owner == OWNER_OPTIONAL and getattr(owner, "ClassName", None) not in strategy.owner_classes:
+            return None
+        return owner
+
+    @staticmethod
+    def _is_lexeme_form(source_obj: Any, source_owner: Optional[Any]) -> bool:
+        """True if ``source_obj`` is its owning entry's LexemeFormOA."""
+        lexeme_form = getattr(source_owner, "LexemeFormOA", None) if source_owner is not None else None
+        if lexeme_form is None or not hasattr(lexeme_form, "Guid"):
+            return False
+        return str(lexeme_form.Guid) == str(source_obj.Guid)
 
     def _validate_all(
         self, graph: DependencyGraph, import_order: List[tuple], progress_callback: Optional[Callable[[str], None]]
@@ -461,10 +579,16 @@ class HierarchicalImporter:
         return False
 
     def _get_operations(self, project: Any, object_type: str) -> Any:
-        """Get operations class for object type."""
-        if not hasattr(project, object_type):
+        """
+        Get operations class for object type.
+
+        ``object_type`` may be an LCM class name from the dependency graph
+        (``LexSense``) or a FLExProject accessor name (``Senses``).
+        """
+        accessor = LCM_TYPE_TO_ACCESSOR.get(object_type, object_type)
+        if not hasattr(project, accessor):
             raise AttributeError(f"Project does not have operations for {object_type}")
-        return getattr(project, object_type)
+        return getattr(project, accessor)
 
     @staticmethod
     def _lookup(project: Any, guid: str) -> Optional[Any]:
@@ -474,15 +598,25 @@ class HierarchicalImporter:
         FLExProject.Object() raises FP_ParameterError for an unknown GUID
         rather than returning None (verified live), so both outcomes are
         mapped to None here.
+
+        Object() returns a bare ICmObject (verified live), on which
+        DependencyResolver's hasattr(obj, "SensesOS") is False: the owned
+        tree was never discovered and an entry imported without its senses,
+        reporting no error. The result is cast to its concrete interface.
         """
         try:
-            return project.Object(guid)
+            obj = project.Object(guid)
         except FP_ParameterError:
+            return None
+        return cast_to_concrete(obj) if obj is not None else None
+
+    def _lookup_in_target(self, guid: str) -> Optional[Any]:
+        """The target object with this GUID, or None."""
+        try:
+            return self._lookup(self.target_project, guid)
+        except Exception:
             return None
 
     def _exists_in_target(self, guid: str) -> bool:
         """Check if object exists in target project."""
-        try:
-            return self._lookup(self.target_project, guid) is not None
-        except Exception:
-            return False
+        return self._lookup_in_target(guid) is not None
