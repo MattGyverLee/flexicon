@@ -100,6 +100,42 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **Sync copies every syncable field, and an allomorph's morph type
+  (#941, #952).** `MergeOperations.copy_properties` (used by
+  `SyncEngine.sync`, `SelectiveImport` and `HierarchicalImporter`) copied
+  only the keys in its own six-entry setter table, so a sense's
+  `DiscourseNote`, `GeneralNote` or `EncyclopedicInfo`, bools such as
+  `IsAbstract`, and references were silently not synced. It now passes
+  the source's `GetSyncableProperties` to the target ops'
+  `ApplySyncableProperties` (overwrite mode, one transaction), sending
+  only the keys whose value differs from the target's. An allomorph's
+  `MorphTypeRA` came through as a GUID string and was handed to
+  `SetMorphType`, which raised `TypeError`, so a morph type was never
+  copied; a `*RA` GUID that the class's override does not resolve is now
+  looked up in the target project and assigned, or skipped with a
+  WARNING if the target has no such object (an MSA only if it belongs to
+  the target object's own entry).
+  - Not copied: `HomographNumber` (the target numbers its own
+    homographs); a `None` or `""` source value (an empty source value
+    never clears the target's); a morph type that would turn a stem
+    allomorph into an affix one or the reverse (WARNING). A feature
+    structure and its `...Guid` key are always sent together.
+  - Now reachable on update: fields the class overrides clear and rebuild
+    -- an entry's or sense's publication settings, an etymology's
+    languages, an example's translations -- are replaced by the source's;
+    a publication, language or translation type the target lacks is
+    dropped with a WARNING.
+  - An error from `ApplySyncableProperties` (for example an allomorph
+    feature GUID missing from the target) now propagates instead of being
+    logged per property; `create_object` deletes the object it just
+    created before raising.
+  - New `ws_map` keyword ({source ws_id: target ws_id}) on
+    `SyncEngine.sync`, `SelectiveImport.import_new_objects` /
+    `import_by_filter`, and `MergeOperations.create_object` /
+    `update_object` / `copy_properties` / `has_placeable_text`. It applies
+    to create-time text as well as copied fields. `HierarchicalImporter`
+    does not take one yet.
+
 - **`AllomorphOperations.Delete` on a lexeme form with alternates promotes
   the first alternate (#945).** It removed the first alternate from
   `AlternateFormsOS` before assigning it to `LexemeFormOA`; removing an

@@ -9,7 +9,7 @@ Date: 2025-11-27
 """
 
 import logging
-from typing import Any, List, Optional, Callable
+from typing import Any, Callable, Dict, List, Optional
 from datetime import datetime
 from .validation import LinguisticValidator, ValidationError, ValidationResult
 from .merge_ops import MergeOperations, SyncChange, SyncError
@@ -74,6 +74,7 @@ class SelectiveImport:
         include_owned: bool = False,
         progress_callback: Optional[Callable[[str], None]] = None,
         dry_run: bool = False,
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> SyncResult:
         """
         Import objects created/modified after specified date.
@@ -92,6 +93,8 @@ class SelectiveImport:
             include_owned: Also import owned objects (WARNING: complex)
             progress_callback: Optional progress updates
             dry_run: Preview without making changes
+            ws_map: Optional {source ws_id: target ws_id}; writing systems
+                not in the map are matched by Id
 
         Returns:
             SyncResult with import statistics
@@ -186,7 +189,7 @@ class SelectiveImport:
                     if not dry_run:
                         # Create object in target
                         created_obj = self.merger.create_object(
-                            target_ops=target_ops, source_obj=obj, source_ops=source_ops
+                            target_ops=target_ops, source_obj=obj, source_ops=source_ops, ws_map=ws_map
                         )
 
                         if created_obj:
@@ -229,6 +232,7 @@ class SelectiveImport:
         validate_references: bool = True,
         progress_callback: Optional[Callable[[str], None]] = None,
         dry_run: bool = False,
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> SyncResult:
         """
         Import objects matching custom filter function.
@@ -239,6 +243,7 @@ class SelectiveImport:
             validate_references: Validate before import
             progress_callback: Progress updates
             dry_run: Preview mode
+            ws_map: Optional {source ws_id: target ws_id}; see import_new_objects
 
         Returns:
             SyncResult with statistics
@@ -302,7 +307,7 @@ class SelectiveImport:
 
                     if not dry_run:
                         created_obj = self.merger.create_object(
-                            target_ops=target_ops, source_obj=obj, source_ops=source_ops
+                            target_ops=target_ops, source_obj=obj, source_ops=source_ops, ws_map=ws_map
                         )
 
                         if created_obj:

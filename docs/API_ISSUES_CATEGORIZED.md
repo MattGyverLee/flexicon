@@ -1569,6 +1569,60 @@ Verified live: `specs/933-resolver-maps/evidence/live-933.md`.
 
 ---
 
+## Issues #941 / #952: copy_properties copied six fields and no morph type
+
+`MergeOperations.copy_properties` read the source with
+`GetSyncableProperties` but copied only the keys in its own setter table
+(Form, Name, Gloss, Definition, Comment, CitationForm, MorphTypeRA). Every
+other syncable field was silently not synced. `MorphTypeRA`, the one
+reference in the table, arrives as a GUID string and was passed to
+`AllomorphOperations.SetMorphType`, which raised `TypeError`; the property
+was skipped with a WARNING, so a morph type was never copied (#952).
+
+Behaviour now:
+
+- The source properties go to `target_ops.ApplySyncableProperties(...,
+  ws_map=ws_map, fill_gaps=False)` inside one `_TransactionCM`, so each
+  class's override handles its own shapes (publications, sense type,
+  etymology languages, example translations, feature structures).
+  Keys whose source value equals the target's are not passed.
+  `changed` compares the target's `GetSyncableProperties` before and
+  after.
+- `*RA` keys holding a GUID string that the override leaves unresolved
+  (the base loop cannot assign a str to an object property) are looked up
+  with `target_project.Object(guid)` and assigned. A missing GUID or an
+  object of the wrong type is skipped with a WARNING. An MSA is assigned
+  only if its owning entry is the target object's entry. Morph types have
+  the same GUIDs in every project, so they always resolve.
+- Not copied: `HomographNumber`; `None` and `""` values (an empty source
+  value never clears the target's); a morph type whose stem/affix kind
+  does not match the allomorph's LCM class (WARNING). A feature-structure
+  key (`MsEnvFeatures` etc.) and its `...Guid` partner are always passed
+  together: the overrides read a lone `...Guid` as "attach an empty
+  structure".
+- `update_object` casts both objects before `CompareTo`, so raw
+  `project.Object(guid)` objects compare on their real fields.
+- Errors from `ApplySyncableProperties` propagate; `create_object` deletes
+  the object it created before raising.
+- `ws_map` ({source ws_id: target ws_id}) is accepted per call by
+  `SyncEngine.sync`, `SelectiveImport.import_*` and the `MergeOperations`
+  create / update / copy methods, and also steers the #939 create-time
+  text. `HierarchicalImporter` does not pass one yet.
+
+Known gaps:
+
+- `BaseOperations.ApplySyncableProperties` itself still silently skips a
+  `*RA` GUID string its subclass does not handle, so a direct caller of
+  `AllomorphOperations.ApplySyncableProperties` still gets no morph type (#955).
+- A plain-string `ITsString` field (a sense's `Source`, `ScientificName`,
+  `ImportResidue`) is written to the target's default analysis writing
+  system by the base loop, whatever writing system it had in the source (#957).
+- A LexEntry's `LexemeForm` key matches no LCM attribute (the field is
+  `LexemeFormOA`), so an update does not copy it; the create path and
+  `HierarchicalImporter`'s lexeme-form copy do (#956).
+
+---
+
 ## Issues #939 / #928: MergeOperations copied only the default writing system
 
 Three `flexicon/sync/merge_ops.py` paths called the source getter and the

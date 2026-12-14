@@ -8,6 +8,7 @@ Author: FlexTools Development Team
 Date: 2025-11-26
 """
 
+import contextlib
 import inspect
 import logging
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -18,6 +19,7 @@ from enum import Enum
 # case/separator-tolerant match, raising FP_ParameterError on ambiguity.
 from ..code.BaseOperations import _resolve_ws_handle
 from ..code.exceptions import FP_ParameterError
+from ..code.lcm_casting import cast_to_concrete
 
 logger = logging.getLogger(__name__)
 
@@ -250,8 +252,77 @@ class _CreatePlan:
         self.unplaceable = False  # primary field has no text the target can hold
 
 
+def _target_handle(
+    ws_lookup: Dict[str, Any], src_ws_id: str, ws_map: Optional[Dict[str, str]], index_cache: Dict[str, Any]
+) -> Any:
+    """Target handle for a source writing-system Id, through ws_map if given
+    (#941), the same way BaseOperations.ApplySyncableProperties resolves it."""
+    tgt_ws_id = ws_map.get(src_ws_id, src_ws_id) if ws_map else src_ws_id
+    return _resolve_ws_handle(ws_lookup, tgt_ws_id, _index_cache=index_cache)
+
+
 def _guid_of(obj: Any) -> str:
     return str(getattr(obj, "Guid", "?"))
+
+
+# GetSyncableProperties keys copy_properties never copies (#941). The
+# target project numbers its own homographs; a source number would collide.
+NOT_COPIED = frozenset({"HomographNumber"})
+
+_MISSING = object()
+
+
+def _same_value(source_value: Any, target_value: Any, ws_map: Optional[Dict[str, str]]) -> bool:
+    """True if copying source_value would not change target_value.
+
+    Both come from GetSyncableProperties. A multistring's keys are
+    writing-system Ids, so with a ws_map the source keys are mapped first.
+    """
+    if target_value is _MISSING:
+        return False
+    if source_value == target_value:
+        return True
+    if ws_map and isinstance(source_value, dict) and isinstance(target_value, dict):
+        return {ws_map.get(k, k): v for k, v in source_value.items()} == target_value
+    return False
+
+
+_ALLOMORPH_CLASSES = ("MoStemAllomorph", "MoAffixAllomorph", "MoAffixProcess")
+
+
+def _morph_type_fits(target_obj: Any, morph_type: Any) -> bool:
+    """False if morph_type would put a stem type on an affix allomorph or
+    the reverse (the allomorph's LCM class is fixed by its morph type)."""
+    class_name = getattr(target_obj, "ClassName", None)
+    if class_name not in _ALLOMORPH_CLASSES:
+        return True
+    try:
+        # Imports SIL.LCModel, so only on this (live) path.
+        from ..code.Shared.morph_type_utils import is_stem_morph_type
+
+        is_stem = is_stem_morph_type(morph_type)
+    except Exception as e:
+        logger.debug(f"Could not classify morph type: {e}")
+        return True
+    return is_stem == (class_name == "MoStemAllomorph")
+
+
+def _owning_entry(obj: Any) -> Any:
+    """The LexEntry that owns obj (or obj itself), or None."""
+    for _ in range(50):  # owner chains are short; never loop forever
+        if obj is None:
+            return None
+        if getattr(obj, "ClassName", None) == "LexEntry":
+            return obj
+        obj = getattr(obj, "Owner", None)
+    return None
+
+
+def _same_entry(msa: Any, target_obj: Any) -> bool:
+    """True if msa is owned by the entry that owns target_obj."""
+    msa_entry = _owning_entry(getattr(msa, "Owner", None))
+    target_entry = _owning_entry(target_obj)
+    return msa_entry is not None and target_entry is not None and str(msa_entry.Guid) == str(target_entry.Guid)
 
 
 class MergeOperations:
@@ -303,6 +374,8 @@ class MergeOperations:
         source_ops: Any,
         parent_obj: Optional[Any] = None,
         needed_by_others: bool = False,
+        *,
+        ws_map: Optional[Dict[str, str]] = None,
         **create_kwargs,
     ) -> Any:
         """
@@ -341,6 +414,8 @@ class MergeOperations:
             needed_by_others: True if other objects being imported rely on
                 this one (owned children with text the target can hold, or
                 references to it). See above.
+            ws_map: Optional {source ws_id: target ws_id} for every text
+                copied (#941). Never passed to Create().
             **create_kwargs: Extra keyword arguments for Create(); they
                 override the strategy's own keywords.
 
@@ -384,7 +459,7 @@ class MergeOperations:
             )
 
         try:
-            plan = self._plan_create_texts(strategy, target_ops, source_obj, source_ops, create_kwargs)
+            plan = self._plan_create_texts(strategy, target_ops, source_obj, source_ops, create_kwargs, ws_map)
             if plan.unplaceable:
                 label = strategy.text_fields[0].label
                 if not needed_by_others:
@@ -413,10 +488,15 @@ class MergeOperations:
             logger.debug(f"Creating via {target_ops.__class__.__name__}.Create{args!r} {kwargs!r}")
             created_obj = target_ops.Create(*args, **kwargs)
 
-            self._place_create_texts(strategy, plan, created_obj, target_ops)
+            self._place_create_texts(strategy, plan, created_obj, target_ops, ws_map)
 
-            # Copy additional properties
-            self.copy_properties(source_obj, created_obj, source_ops, target_ops)
+            # Copy additional properties. If that fails, remove the new
+            # object rather than leave it half-copied in the target (#941).
+            try:
+                self.copy_properties(source_obj, created_obj, source_ops, target_ops, ws_map=ws_map)
+            except Exception:
+                self._discard(target_ops, created_obj)
+                raise
 
             logger.info(f"Created object: {str(created_obj.Guid)[:8]}...")
             return created_obj
@@ -426,7 +506,14 @@ class MergeOperations:
             raise RuntimeError(f"Object creation failed: {e}") from e
 
     def update_object(
-        self, target_obj: Any, source_obj: Any, source_ops: Any, target_ops: Any, fields: Optional[List[str]] = None
+        self,
+        target_obj: Any,
+        source_obj: Any,
+        source_ops: Any,
+        target_ops: Any,
+        fields: Optional[List[str]] = None,
+        *,
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> bool:
         """
         Update an existing object in target project.
@@ -445,6 +532,7 @@ class MergeOperations:
             source_ops: Source operations instance
             target_ops: Target operations instance
             fields: Optional list of specific fields to update
+            ws_map: Optional {source ws_id: target ws_id}; see copy_properties.
 
         Returns:
             True if any changes were made
@@ -464,11 +552,15 @@ class MergeOperations:
         """
         try:
             changed = False
+            # Before CompareTo: a raw project.Object(guid) can be typed as a
+            # base interface whose syncable fields all read as missing.
+            source_obj = cast_to_concrete(source_obj)
+            target_obj = cast_to_concrete(target_obj)
 
             # If specific fields requested, update only those
             if fields:
                 for field in fields:
-                    if self._update_field(target_obj, source_obj, source_ops, target_ops, field):
+                    if self._update_field(target_obj, source_obj, source_ops, target_ops, field, ws_map):
                         changed = True
             else:
                 # Try to use CompareTo() if available for efficient difference detection
@@ -490,13 +582,13 @@ class MergeOperations:
                         logger.debug(f"CompareTo failed, falling back to copy_properties: {e}")
 
                     if is_different:
-                        changed = self.copy_properties(source_obj, target_obj, source_ops, target_ops)
+                        changed = self.copy_properties(source_obj, target_obj, source_ops, target_ops, ws_map=ws_map)
                     else:
                         logger.debug("CompareTo: No differences detected")
                         changed = False
                 else:
                     # Traditional approach: Update all common properties
-                    changed = self.copy_properties(source_obj, target_obj, source_ops, target_ops)
+                    changed = self.copy_properties(source_obj, target_obj, source_ops, target_ops, ws_map=ws_map)
 
             if changed:
                 logger.info(f"Updated object: {str(target_obj.Guid)[:8]}...")
@@ -552,23 +644,53 @@ class MergeOperations:
             logger.error(f"Failed to delete object: {e}")
             raise RuntimeError(f"Object deletion failed: {e}")
 
-    def copy_properties(self, source_obj: Any, target_obj: Any, source_ops: Any, target_ops: Any) -> bool:
+    def copy_properties(
+        self,
+        source_obj: Any,
+        target_obj: Any,
+        source_ops: Any,
+        target_ops: Any,
+        *,
+        ws_map: Optional[Dict[str, str]] = None,
+    ) -> bool:
         """
         Copy properties from source to target object.
 
-        Reads the source with GetSyncableProperties() when the source ops
-        implement it, but copies only the keys in its setter table: Form,
-        Name, Gloss, Definition, Comment, CitationForm (plus MorphTypeRA).
-        Other syncable fields are not copied; use the target ops'
-        ApplySyncableProperties() for those.
+        When the source ops implement GetSyncableProperties(), every
+        syncable field is copied with the target ops'
+        ApplySyncableProperties() (#941): multistrings, plain strings,
+        bools and ints, and the reference fields each class's override
+        resolves (sense type, publications, etymology languages, example
+        translations, feature structures, ...). Only the keys whose source
+        value differs from the target's are passed, so unchanged fields
+        are not rewritten. Writes are made in one transaction.
+
+        Not copied:
+
+        - ``HomographNumber``: the target project numbers its own
+          homographs; a source number would collide there.
+        - A None or "" source value (an unset reference or single
+          string). An empty source value never clears the target's:
+          clearing an allomorph's morph type would break it.
+        - A morph type that would turn a stem allomorph into an affix one
+          or the reverse (WARNING): the LCM class is fixed at creation.
+
+        Reference-atomic fields (``*RA``, a GUID string) that the override
+        does not resolve are looked up by GUID in the target project
+        afterwards (#952): an allomorph's ``MorphTypeRA`` (morph types
+        have the same GUIDs in every project), a sense's ``StatusRA``,
+        and so on. A GUID the target lacks, or an object of the wrong
+        type, is skipped with a WARNING. An MSA is only assigned if it
+        belongs to the target object's own entry.
 
         Multistring values arrive as {source ws_id: text}. Each alternative
-        is written to the target writing system with the same Id (exact
-        match first, then case/separator-tolerant), never to the default
-        writing system. An alternative whose writing system the target lacks
-        is skipped and logged at WARNING. Alternatives already equal in the
-        target are not rewritten. A property that cannot be copied is logged
-        at WARNING.
+        goes to the target writing system with the same Id, or with the Id
+        ``ws_map`` maps it to (exact match first, then case/separator-
+        tolerant). An alternative whose writing system the target lacks is
+        skipped and logged at WARNING. Fields are overwritten, never merged
+        (``fill_gaps=False``), and fields the override clears and rebuilds
+        (publications, etymology languages, example translations) are
+        replaced by the source's.
 
         If GetSyncableProperties() is not implemented, falls back to
         pattern matching of Get*/Set* methods. That fallback reads each
@@ -582,13 +704,18 @@ class MergeOperations:
             target_obj: Target object to copy to
             source_ops: Source operations instance
             target_ops: Target operations instance
+            ws_map: Optional {source ws_id: target ws_id}. Writing systems
+                not in the map are matched by Id.
 
         Returns:
             True if any properties were changed
 
         Raises:
             FP_ParameterError: If a source writing-system Id matches two
-                distinct target writing systems (ambiguous spelling).
+                distinct target writing systems (ambiguous spelling), or an
+                override refuses a value (e.g. an unresolvable feature).
+            Any error from ApplySyncableProperties propagates; the copy is
+            not retried by the fallback.
 
         Example:
             >>> # Copy all properties
@@ -601,8 +728,13 @@ class MergeOperations:
         """
         changed = False
 
+        # Raw LCM objects (SyncEngine passes project.Object(guid)) can come
+        # typed as a base interface that hides the fields being copied.
+        source_obj = cast_to_concrete(source_obj)
+        target_obj = cast_to_concrete(target_obj)
+
         # Use GetSyncableProperties() if available (sync framework integration)
-        if hasattr(source_ops, "GetSyncableProperties"):
+        if hasattr(source_ops, "GetSyncableProperties") and hasattr(target_ops, "ApplySyncableProperties"):
             source_props = None
             try:
                 logger.debug("Using GetSyncableProperties() for property copying")
@@ -616,66 +748,9 @@ class MergeOperations:
 
             # Only a non-empty dict takes this path; anything else falls
             # through to the pattern-matching fallback below. Errors from
-            # here on must NOT fall back: the fallback writes default-WS
-            # text only, and would land on top of writes already made.
+            # here on must NOT fall back: they propagate (#941).
             if isinstance(source_props, dict) and source_props:
-                # Target {ws_id: handle} table, built on first multistring
-                # property and shared across the rest of this call.
-                ws_lookup = {}
-
-                # Map syncable property names to their setter methods
-                # This mapping handles the conversion from property dict keys to operation methods
-                property_to_setter = {
-                    "Form": "SetForm",
-                    "Name": "SetName",
-                    "Gloss": "SetGloss",
-                    "Definition": "SetDefinition",
-                    "Comment": "SetComment",
-                    "CitationForm": "SetCitationForm",
-                    "IsAbstract": None,  # Boolean properties often set directly
-                    "MorphTypeRA": "SetMorphType",
-                    # Add more mappings as needed for other object types
-                }
-
-                for prop_name, prop_value in source_props.items():
-                    setter_name = property_to_setter.get(prop_name)
-
-                    if not (setter_name and hasattr(target_ops, setter_name)):
-                        continue
-
-                    getter_name = setter_name.replace("Set", "Get")
-
-                    # MultiString property: {source ws_id: text}. Each
-                    # alternative goes to its own writing system (#891).
-                    if isinstance(prop_value, dict):
-                        if not ws_lookup:
-                            ws_lookup.update(self._target_ws_by_id(target_ops))
-                        if self._copy_multistring(
-                            prop_name, prop_value, target_obj, target_ops, getter_name, setter_name, ws_lookup
-                        ):
-                            changed = True
-                        continue
-
-                    try:
-                        # Get current value for comparison
-                        target_value = None
-                        if hasattr(target_ops, getter_name):
-                            target_value = getattr(target_ops, getter_name)(target_obj)
-
-                        # Only update if different
-                        if prop_value != target_value:
-                            # Simple property - just call setter
-                            getattr(target_ops, setter_name)(target_obj, prop_value)
-                            changed = True
-                            logger.debug(f"Updated {prop_name}: {target_value} → {prop_value}")
-
-                    except Exception as e:
-                        # Some properties may not be settable on every type,
-                        # but a dropped value must be visible to the caller.
-                        logger.warning(f"Could not copy {prop_name} via GetSyncableProperties: {e}")
-
-                logger.debug(f"GetSyncableProperties processed {len(source_props)} properties")
-                return changed
+                return self._apply_syncable(source_props, target_obj, target_ops, ws_map)
 
         # FALLBACK: Traditional property pattern matching for backwards compatibility
         # This works with older operation classes that don't have GetSyncableProperties()
@@ -699,7 +774,7 @@ class MergeOperations:
                     # Every writing-system alternative, each to its own
                     # writing system (#939); never default-WS to default-WS.
                     if self._copy_field_all_ws(
-                        source_obj, target_obj, source_ops, target_ops, getter, setter, prop_name, ws_lookup
+                        source_obj, target_obj, source_ops, target_ops, getter, setter, prop_name, ws_lookup, ws_map
                     ):
                         changed = True
                 except FP_ParameterError:
@@ -708,6 +783,145 @@ class MergeOperations:
                     # Non-critical - some properties may not apply to all objects
                     logger.debug(f"Could not copy {prop_name}: {e}")
 
+        return changed
+
+    # ------------------------------------------------------------------
+    # ApplySyncableProperties path (#941, #952)
+    # ------------------------------------------------------------------
+
+    def _apply_syncable(
+        self, source_props: Dict[str, Any], target_obj: Any, target_ops: Any, ws_map: Optional[Dict[str, str]]
+    ) -> bool:
+        """Copy source_props onto target_obj with target_ops.ApplySyncableProperties.
+
+        See copy_properties. Returns True if the target's syncable
+        properties differ afterwards.
+        """
+        before = self._read_target_props(target_ops, target_obj)
+
+        props = {}
+        for key, value in source_props.items():
+            if key in NOT_COPIED or value is None or value == "":
+                continue
+            if before is not None and _same_value(value, before.get(key, _MISSING), ws_map):
+                continue
+            props[key] = value
+        # A feature structure travels as a pair, X (its content) and XGuid.
+        # The overrides read XGuid without X as "attach an EMPTY struct", so
+        # never send one half of a pair alone.
+        for key in list(props):
+            partner = key[: -len("Guid")] if key.endswith("Guid") else f"{key}Guid"
+            if partner in source_props and partner not in props and source_props[partner] is not None:
+                props[partner] = source_props[partner]
+        if not props:
+            logger.debug("copy_properties: target already matches the source")
+            return False
+
+        references = {k: v for k, v in props.items() if k.endswith("RA") and isinstance(v, str) and v}
+
+        with self._transaction(target_ops, "Copy syncable properties"):
+            target_ops.ApplySyncableProperties(target_obj, props, ws_map=ws_map, fill_gaps=False)
+            # ApplySyncableProperties leaves a GUID-string reference it has
+            # no override for untouched (the base loop cannot assign a str
+            # to an object property), so resolve what is still different.
+            references_changed = self._copy_references(references, target_obj, target_ops)
+
+        logger.debug(f"copy_properties: applied {sorted(props)}")
+        if before is None:
+            return True
+        after = self._read_target_props(target_ops, target_obj)
+        if after is None:
+            return True
+        return after != before or references_changed
+
+    @staticmethod
+    def _read_target_props(target_ops: Any, target_obj: Any) -> Optional[Dict[str, Any]]:
+        """The target's syncable properties, or None if they cannot be read."""
+        getter = getattr(target_ops, "GetSyncableProperties", None)
+        if getter is None:
+            return None
+        try:
+            props = getter(target_obj)
+        except Exception as e:
+            logger.debug(f"Could not read the target's syncable properties: {e}")
+            return None
+        return props if isinstance(props, dict) else None
+
+    @staticmethod
+    def _discard(target_ops: Any, created_obj: Any) -> None:
+        """Delete an object create_object made but could not finish."""
+        if not hasattr(target_ops, "Delete"):
+            return
+        try:
+            target_ops.Delete(created_obj)
+            logger.warning(f"Deleted the partly created object {_guid_of(created_obj)[:8]}...")
+        except Exception as e:
+            logger.error(f"Could not delete the partly created object {_guid_of(created_obj)}: {e}")
+
+    def _transaction(self, target_ops: Any, label: str):
+        """One transaction around the copy (nested ones become part of it)."""
+        factory = getattr(target_ops, "_TransactionCM", None)
+        if factory is None:
+            return contextlib.nullcontext()
+        return factory(label)
+
+    def _copy_references(self, references: Dict[str, str], target_obj: Any, target_ops: Any) -> bool:
+        """Assign each {*RA key: source GUID} to the target object with that GUID
+        in the target project (#952). Returns True if any was assigned."""
+        project = getattr(target_ops, "project", None) or self.target_project
+        changed = False
+        for key, guid in references.items():
+            if not hasattr(target_obj, key):
+                continue
+            current = getattr(target_obj, key, None)
+            if current is not None and str(current.Guid).lower() == guid.lower():
+                continue  # already right (or set by the class's own override)
+            try:
+                ref = cast_to_concrete(project.Object(guid))
+            except Exception as e:
+                logger.warning(
+                    "copy_properties: not copying %s on %s: the target project has no object "
+                    "with GUID %s (%s)",
+                    key,
+                    _guid_of(target_obj),
+                    guid,
+                    e,
+                )
+                continue
+            if key == "MorphTypeRA" and not _morph_type_fits(target_obj, ref):
+                logger.warning(
+                    "copy_properties: not copying MorphTypeRA on %s: morph type %s is a %s type, but "
+                    "the target is a %s; changing between stem and affix needs a new allomorph",
+                    _guid_of(target_obj),
+                    guid,
+                    "stem" if target_obj.ClassName != "MoStemAllomorph" else "non-stem",
+                    target_obj.ClassName,
+                )
+                continue
+            if str(getattr(ref, "ClassName", "")).endswith("Msa") and not _same_entry(ref, target_obj):
+                logger.warning(
+                    "copy_properties: not copying %s on %s: MSA %s belongs to another entry in "
+                    "the target project",
+                    key,
+                    _guid_of(target_obj),
+                    guid,
+                )
+                continue
+            try:
+                setattr(target_obj, key, ref)
+            except Exception as e:
+                logger.warning(
+                    "copy_properties: not copying %s on %s: target object %s (%s) cannot be "
+                    "assigned there: %s",
+                    key,
+                    _guid_of(target_obj),
+                    guid,
+                    getattr(ref, "ClassName", "?"),
+                    e,
+                )
+                continue
+            changed = True
+            logger.debug(f"Updated {key}: {guid}")
         return changed
 
     # ------------------------------------------------------------------
@@ -788,6 +1002,7 @@ class MergeOperations:
         setter_name: str,
         prop_name: str,
         ws_lookup: Dict[str, Any],
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> bool:
         """Copy one Get*/Set* text field alternative by alternative.
 
@@ -815,10 +1030,12 @@ class MergeOperations:
         if not ws_lookup:
             ws_lookup.update(self._target_ws_by_id(target_ops))
         return self._copy_multistring(
-            prop_name, alternatives, target_obj, target_ops, getter_name, setter_name, ws_lookup
+            prop_name, alternatives, target_obj, target_ops, getter_name, setter_name, ws_lookup, ws_map
         )
 
-    def has_placeable_text(self, target_ops: Any, source_obj: Any, source_ops: Any) -> bool:
+    def has_placeable_text(
+        self, target_ops: Any, source_obj: Any, source_ops: Any, *, ws_map: Optional[Dict[str, str]] = None
+    ) -> bool:
         """True if create_object would give this object real text.
 
         That is: its type has no create-time text field, the field cannot be
@@ -832,10 +1049,16 @@ class MergeOperations:
         alternatives = self._read_source_alternatives(source_ops, source_obj, strategy.text_fields[0].getter)
         if alternatives is None:
             return True
-        return self._pick_seed(alternatives, None, self._target_ws_by_id(target_ops)) is not None
+        return self._pick_seed(alternatives, None, self._target_ws_by_id(target_ops), ws_map) is not None
 
     def _plan_create_texts(
-        self, strategy: "CreateStrategy", target_ops: Any, source_obj: Any, source_ops: Any, create_kwargs: Dict[str, Any]
+        self,
+        strategy: "CreateStrategy",
+        target_ops: Any,
+        source_obj: Any,
+        source_ops: Any,
+        create_kwargs: Dict[str, Any],
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> "_CreatePlan":
         """Choose the text (and writing system) Create() gets for each of the
         strategy's text fields (#939). See create_object."""
@@ -870,7 +1093,7 @@ class MergeOperations:
             except Exception:
                 default_text = None
 
-            seed = self._pick_seed(alternatives, default_text, plan.ws_lookup)
+            seed = self._pick_seed(alternatives, default_text, plan.ws_lookup, ws_map)
             if seed is None:
                 plan.texts[field.label] = PLACEHOLDER
                 if index == 0:
@@ -882,7 +1105,14 @@ class MergeOperations:
                 plan.ws_kwargs[ws_param] = handle
         return plan
 
-    def _place_create_texts(self, strategy: "CreateStrategy", plan: "_CreatePlan", created_obj: Any, target_ops: Any) -> None:
+    def _place_create_texts(
+        self,
+        strategy: "CreateStrategy",
+        plan: "_CreatePlan",
+        created_obj: Any,
+        target_ops: Any,
+        ws_map: Optional[Dict[str, str]] = None,
+    ) -> None:
         """After Create(): put the placeholder where Create() left another
         language's text, then copy every alternative to its own writing
         system (#939)."""
@@ -892,7 +1122,9 @@ class MergeOperations:
                 continue
             created_text = plan.texts.get(field.label)
             if not plan.ws_kwargs and created_text and created_text != PLACEHOLDER:
-                stuck = self._replace_misplaced_text(created_obj, target_ops, field, created_text, alternatives, plan.ws_lookup)
+                stuck = self._replace_misplaced_text(
+                    created_obj, target_ops, field, created_text, alternatives, plan.ws_lookup, ws_map
+                )
                 if stuck:
                     if hasattr(target_ops, "Delete"):
                         target_ops.Delete(created_obj)
@@ -902,19 +1134,22 @@ class MergeOperations:
                         "could not be replaced with the placeholder; the new object was deleted"
                     )
             self._copy_multistring(
-                field.label, alternatives, created_obj, target_ops, field.getter, field.setter, plan.ws_lookup
+                field.label, alternatives, created_obj, target_ops, field.getter, field.setter, plan.ws_lookup, ws_map
             )
 
     @staticmethod
     def _pick_seed(
-        alternatives: Dict[str, str], source_text: Optional[str], ws_lookup: Dict[str, Any]
+        alternatives: Dict[str, str],
+        source_text: Optional[str],
+        ws_lookup: Dict[str, Any],
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> Optional[tuple]:
         """First alternative whose writing system the target has, as
         (text, target handle). Prefers the source's default-WS text."""
         index_cache = {}
         ordered = sorted(alternatives.items(), key=lambda kv: kv[1] != source_text)
         for src_ws_id, text in ordered:
-            handle = _resolve_ws_handle(ws_lookup, src_ws_id, _index_cache=index_cache)
+            handle = _target_handle(ws_lookup, src_ws_id, ws_map, index_cache)
             if handle is not None:
                 return text, handle
         return None
@@ -927,6 +1162,7 @@ class MergeOperations:
         created_text: str,
         alternatives: Dict[str, str],
         ws_lookup: Dict[str, Any],
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> List[str]:
         """Create() without a writing-system argument put ``created_text`` in
         the target's default slot. Where the source has no text for that
@@ -941,7 +1177,7 @@ class MergeOperations:
         if getter is None or self._ws_parameter_name(getter) is None:
             return []
         index_cache = {}
-        covered = {_resolve_ws_handle(ws_lookup, ws_id, _index_cache=index_cache) for ws_id in alternatives}
+        covered = {_target_handle(ws_lookup, ws_id, ws_map, index_cache) for ws_id in alternatives}
         stuck = []
         for tgt_ws_id, handle in ws_lookup.items():
             if handle in covered or getter(created_obj, handle) != created_text:
@@ -987,6 +1223,7 @@ class MergeOperations:
         getter_name: str,
         setter_name: str,
         target_ws_by_id: Dict[str, Any],
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> bool:
         """Copy a {source ws_id: text} multistring alternative by alternative.
 
@@ -1017,7 +1254,7 @@ class MergeOperations:
             if not text:
                 continue
 
-            tgt_handle = _resolve_ws_handle(target_ws_by_id, src_ws_id, _index_cache=index_cache)
+            tgt_handle = _target_handle(target_ws_by_id, src_ws_id, ws_map, index_cache)
             if tgt_handle is None:
                 logger.warning(
                     "copy_properties: dropping %s alt for writing system %r on %s Hvo=%s -- "
@@ -1061,7 +1298,13 @@ class MergeOperations:
         return changed
 
     def _update_field(
-        self, target_obj: Any, source_obj: Any, source_ops: Any, target_ops: Any, field_name: str
+        self,
+        target_obj: Any,
+        source_obj: Any,
+        source_ops: Any,
+        target_ops: Any,
+        field_name: str,
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> bool:
         """Update a single field, every writing-system alternative to its
         own writing system (#939). See copy_properties for the policy."""
@@ -1089,7 +1332,9 @@ class MergeOperations:
             # Every writing-system alternative to its own writing system
             # (#939): a default-to-default copy moves text between
             # languages when the projects' default writing systems differ.
-            return self._copy_field_all_ws(source_obj, target_obj, source_ops, target_ops, getter, setter, field_name, {})
+            return self._copy_field_all_ws(
+                source_obj, target_obj, source_ops, target_ops, getter, setter, field_name, {}, ws_map
+            )
 
         except FP_ParameterError:
             raise  # Ambiguous writing-system Id: never guess.

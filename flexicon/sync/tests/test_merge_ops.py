@@ -179,7 +179,7 @@ class TestMergeOperationsCreate(unittest.TestCase):
             result = merger.create_object(target_ops, source_obj, source_ops)
 
         target_ops.Create.assert_called_once()
-        mock_copy.assert_called_once_with(source_obj, result, source_ops, target_ops)
+        mock_copy.assert_called_once_with(source_obj, result, source_ops, target_ops, ws_map=None)
 
     def test_create_with_parent(self):
         """An allomorph is created under the given target entry."""
@@ -437,7 +437,7 @@ class TestMergeOperationsUpdate(unittest.TestCase):
             result = merger.update_object(target_obj, source_obj, source_ops, target_ops)
 
         self.assertTrue(result)
-        mock_copy.assert_called_once_with(source_obj, target_obj, source_ops, target_ops)
+        mock_copy.assert_called_once_with(source_obj, target_obj, source_ops, target_ops, ws_map=None)
 
     def test_update_specific_fields(self):
         """Test updating only specific fields."""
