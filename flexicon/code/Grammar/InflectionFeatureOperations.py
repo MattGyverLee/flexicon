@@ -1336,7 +1336,7 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         return "[" + "; ".join(parts) + "]"
 
     # ClassNames whose Abbreviation/Name are read through IFsFeatDefn.
-    _FEAT_DEFN_CLASSES = ("FsClosedFeature", "FsComplexFeature", "FsOpenFeature")
+    _FEAT_DEFN_CLASSES = ("FsClosedFeature", "FsComplexFeature")
 
     def __FeatStrucLabel(self, key):
         """
