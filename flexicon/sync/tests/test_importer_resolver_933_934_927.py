@@ -23,7 +23,7 @@ import logging
 import unittest
 from unittest.mock import Mock, patch
 
-from flexicon.code.exceptions import FP_ParameterError, FP_ReadOnlyError
+from flexicon.code.exceptions import FP_ParameterError, FP_ReadOnlyError, FP_RuntimeError
 from flexicon.sync import HierarchicalImporter
 from flexicon.sync.dependency_graph import CircularDependencyError, DependencyGraph, DependencyType
 from flexicon.sync.dependency_resolver import (
@@ -229,31 +229,21 @@ class TestProgrammingErrorsPropagate(unittest.TestCase):
         with self.assertRaises(AttributeError):
             self._run(self._importer(AttributeError("bug")))
 
-    def test_type_error_wrapped_by_create_object_propagates(self):
-        """create_object re-raises everything as RuntimeError(...) from the original."""
-        try:
-            raise RuntimeError("Object creation failed: bug") from TypeError("bug")
-        except RuntimeError as wrapped:
-            err = wrapped
+    def test_plain_runtime_error_propagates(self):
+        """#954: merge_ops no longer wraps errors in RuntimeError, so a plain
+        RuntimeError is not a data error; merge_ops raises FP_RuntimeError
+        for its own data conditions."""
         with self.assertRaises(RuntimeError):
-            self._run(self._importer(err))
+            self._run(self._importer(RuntimeError("bug")))
 
-    def test_data_error_wrapped_by_create_object_is_recorded(self):
-        try:
-            raise RuntimeError("Object creation failed: bad value") from ValueError("bad value")
-        except RuntimeError as wrapped:
-            err = wrapped
-        result = self._run(self._importer(err))
+    def test_value_error_from_create_is_recorded(self):
+        result = self._run(self._importer(ValueError("bad value")))
         self.assertEqual(result.num_errors, 1)
         self.assertEqual(result.errors[0].object_guid, "g1")
 
-    def test_bare_runtime_error_from_merge_ops_is_recorded(self):
-        """merge_ops raises a bare RuntimeError for data conditions (stuck writing-system text)."""
-        try:
-            raise RuntimeError("Object creation failed: stuck") from RuntimeError("stuck")
-        except RuntimeError as wrapped:
-            err = wrapped
-        result = self._run(self._importer(err))
+    def test_fp_runtime_error_from_merge_ops_is_recorded(self):
+        """merge_ops raises FP_RuntimeError for stuck writing-system text (#954)."""
+        result = self._run(self._importer(FP_RuntimeError("stuck")))
         self.assertEqual(result.num_errors, 1)
 
     def test_runtime_error_subclass_propagates(self):

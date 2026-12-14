@@ -18,7 +18,7 @@ from enum import Enum
 # BaseOperations.ApplySyncableProperties uses (spec 250): exact match, then a
 # case/separator-tolerant match, raising FP_ParameterError on ambiguity.
 from ..code.BaseOperations import _resolve_ws_handle
-from ..code.exceptions import FP_ParameterError
+from ..code.exceptions import FP_ParameterError, FP_RuntimeError
 from ..code.lcm_casting import cast_to_concrete
 
 logger = logging.getLogger(__name__)
@@ -426,8 +426,12 @@ class MergeOperations:
         Raises:
             FP_ParameterError: If the type is unsupported, or is owned and
                 parent_obj is None
-            RuntimeError: If creation fails
+            FP_RuntimeError: If Create() put text in a writing system
+                the source has no text for and it could not be replaced
             AttributeError: If Create method not available
+            Any exception from Create() or the property copy propagates
+            with its original type (#954); it is no longer wrapped in
+            RuntimeError.
 
         Example:
             >>> # Create allomorph in target
@@ -502,8 +506,11 @@ class MergeOperations:
             return created_obj
 
         except Exception as e:
+            # Logged, then re-raised with its own type (#954): callers tell a
+            # data error (FP_RuntimeError, ValueError, an LCM exception) from
+            # a programming error (TypeError, AttributeError, ...) by type.
             logger.error(f"Failed to create object: {e}")
-            raise RuntimeError(f"Object creation failed: {e}") from e
+            raise
 
     def update_object(
         self,
@@ -538,7 +545,7 @@ class MergeOperations:
             True if any changes were made
 
         Raises:
-            RuntimeError: If update fails
+            Any exception from the copy, with its original type (#954).
 
         Example:
             >>> # Update allomorph form only
@@ -599,7 +606,7 @@ class MergeOperations:
 
         except Exception as e:
             logger.error(f"Failed to update object: {e}")
-            raise RuntimeError(f"Object update failed: {e}") from e
+            raise  # with its own type (#954)
 
     def delete_object(self, target_ops: Any, target_obj: Any, validate_safe: bool = True) -> bool:
         """
@@ -614,7 +621,8 @@ class MergeOperations:
             True if deleted successfully
 
         Raises:
-            RuntimeError: If deletion fails or is unsafe
+            AttributeError: If target_ops has no Delete() method
+            Any exception from Delete(), with its original type (#954).
 
         Example:
             >>> # Delete allomorph
@@ -642,7 +650,7 @@ class MergeOperations:
 
         except Exception as e:
             logger.error(f"Failed to delete object: {e}")
-            raise RuntimeError(f"Object deletion failed: {e}")
+            raise  # with its own type (#954)
 
     def copy_properties(
         self,
@@ -1128,7 +1136,7 @@ class MergeOperations:
                 if stuck:
                     if hasattr(target_ops, "Delete"):
                         target_ops.Delete(created_obj)
-                    raise RuntimeError(
+                    raise FP_RuntimeError(
                         f"Create() put {field.label} text {created_text!r} in target writing "
                         f"system(s) {', '.join(stuck)}, which the source has no text for, and it "
                         "could not be replaced with the placeholder; the new object was deleted"

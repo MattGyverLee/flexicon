@@ -24,7 +24,7 @@ import logging
 import unittest
 from types import SimpleNamespace
 
-from flexicon.code.exceptions import FP_ParameterError
+from flexicon.code.exceptions import FP_ParameterError, FP_RuntimeError
 from flexicon.sync.merge_ops import PLACEHOLDER, MergeOperations
 
 # Source project: default analysis "pt", default vernacular "seh".
@@ -364,7 +364,7 @@ class TestCreateObjectAllWritingSystems(_Base):
         src = _Obj(Name={SRC["pt"]: "substantivo"})
         tgt_ops = _RefusesPlaceholderOps(self.tgt_project, TGT_DEFAULT_ANAL)
 
-        with self.assertLogs("flexicon", level="WARNING"), self.assertRaises(RuntimeError) as ctx:
+        with self.assertLogs("flexicon", level="WARNING"), self.assertRaises(FP_RuntimeError) as ctx:
             self.merger.create_object(tgt_ops, src, _RefusesPlaceholderOps(self.src_project, SRC_DEFAULT_ANAL))
 
         self.assertEqual(len(tgt_ops.deleted), 1)

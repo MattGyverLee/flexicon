@@ -1543,19 +1543,15 @@ be sturdier.
   `ILexSense.ExtendedNoteOS` and allomorph
   `PhoneEnvRC`. The importer has no faithful creation path for them, and
   every one would be a per-object error.
-- Open: imported senses are not linked to the POS / semantic domains
-  imported for them (#953). The default `validate_references=True` still
-  rejects nearly every entry, because `LinguisticValidator` checks the
-  sense's MSA and ignores what the import brings along (#962).
+- Linking imported senses to their POS / domains (#953) and the default
+  validation (#962): see the next section.
 
 **#934: error policy.**
 - `HierarchicalImporter` records only data errors per object
   (`dependency_resolver.IMPORT_DATA_ERRORS`: `FP_RuntimeError` except
-  `FP_ReadOnlyError`, `ValueError`, .NET `System.Exception`, and the bare
-  `RuntimeError` merge_ops raises for data conditions). Everything else
-  propagates.
-- `MergeOperations.create_object` wraps all failures in `RuntimeError`, so
-  `is_import_data_error` classifies the original `__cause__` (#954).
+  `FP_ReadOnlyError`, `ValueError`, .NET `System.Exception`). Everything
+  else propagates. (Until #954, `MergeOperations` wrapped every failure in
+  `RuntimeError` and the importer classified `__cause__`; see below.)
 - `_get_operations` raises `FP_ParameterError` for a type with no accessor,
   so an unsupported type stays a per-object error.
 - Dry runs count `SyncResult.num_would_create` instead of `num_skipped`.
@@ -1611,6 +1607,45 @@ result as `MergeOperations.copy_properties`.
   - Not converted (still plain str, default analysis WS on apply):
     `LexPronunciation.CVPattern` / `Tone`, `PhMetathesisRule.StrucChange`
     (writing-system-neutral index text), and `RnGenericRec.Title`.
+
+---
+
+## Issues #962 / #953 / #954: importer validation, sense links, merge_ops errors
+
+**#962: default validation.** `LinguisticValidator` was written for one
+object at a time.
+- It checked a sense's `MorphoSyntaxAnalysisRA` (an MSA owned by the entry,
+  never in the target). It now checks the POS behind the cast MSA.
+- `validate_before_create(..., importing_guids=...)`: references, owners and
+  owned examples / subsenses imported in the same run are satisfied.
+  `HierarchicalImporter` passes the graph nodes it can create (a
+  `MoMorphType` has no import path). `SelectiveImport` passes nothing.
+- `FLExProject.Object()` raises `FP_ParameterError` for an unknown GUID;
+  the existence check did not catch it, so the first missing reference
+  fell into the catch-all as a WARNING and the rest were skipped. The
+  catch-all now records only data errors.
+- The `PhonologicalEnvironments` check read a property that does not exist.
+  Removed.
+
+**#953: links.** After creating everything, `HierarchicalImporter` gives
+each new sense an MSA of the source MSA's class on its new entry
+(`MSAOperations.CreateStem` / `CreateInflAff` / `CreateUnclassifiedAffix` /
+`CreateDerivAff`), naming the target POS mapped from the source's.
+- Senses that shared a source MSA share the new one
+  (`Senses.SetGrammaticalInfo`).
+- Semantic domains go through `Senses.AddSemanticDomain`.
+- Mapping: the object this run created from the source reference, else the
+  target object with the same GUID.
+- Not carried over: inflection class, slots, features.
+- `DependencyResolver` adds the owner chain of a referenced sub-POS /
+  sub-domain as OWNERSHIP edges, regardless of `max_reference_depth`.
+
+**#954: error types.** `MergeOperations.create_object` / `update_object` /
+`delete_object` re-raise the original exception instead of
+`RuntimeError(...)`. The stuck-writing-system data condition is
+`FP_RuntimeError`. `is_import_data_error` no longer unwraps `__cause__`.
+
+Verified live: `specs/962-953-954-importer-links/evidence/live-962-953-954.md`.
 
 ---
 

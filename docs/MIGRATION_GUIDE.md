@@ -1152,3 +1152,39 @@ for word in words:
 block, that catch an exception from a `Transaction()` block and expect the
 writes before it to remain, or that count on one Ctrl+Z step per
 Operations call.
+
+## Behaviour Change: `MergeOperations` errors keep their type (issue #954, 4.14.0)
+
+### What Changed
+
+`flexicon.sync.MergeOperations.create_object`, `update_object` and
+`delete_object` no longer wrap every failure in `RuntimeError("Object
+creation failed: ...")`. The original exception propagates: an
+`FP_ParameterError` from a refused value, a .NET exception from the LCM, a
+`TypeError` from a bug. The one data condition `merge_ops` raised as a bare
+`RuntimeError` is now `FP_RuntimeError`.
+
+### Migration
+
+```python
+# BEFORE: every failure was a RuntimeError
+try:
+    merger.create_object(target_ops, source_obj, source_ops, parent_obj=entry)
+except RuntimeError as e:
+    log(e)
+
+# AFTER: catch data errors by type; let programming errors surface
+from flexicon.code.exceptions import FP_RuntimeError
+
+try:
+    merger.create_object(target_ops, source_obj, source_ops, parent_obj=entry)
+except FP_RuntimeError as e:   # refused value, missing writing system, ...
+    log(e)
+```
+
+### Who Is Affected
+
+Scripts that call `MergeOperations` directly and catch `RuntimeError`.
+`SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
+`FP_RuntimeError` is not a subclass of `RuntimeError`.
+

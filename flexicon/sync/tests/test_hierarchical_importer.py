@@ -178,7 +178,12 @@ class TestImportRelated(unittest.TestCase):
 
         imp.resolver.resolve_dependencies = resolve
         imp.resolver.get_referenced_objects = Mock(return_value=[(main, "CmSemanticDomain")])
-        result = imp.import_related("CmSemanticDomain", "sd", include_referring_objects=["LexEntry"], dry_run=True)
+        # Bare Mock objects are not valid input for the validator (since #962
+        # a TypeError there propagates instead of becoming a WARNING); this
+        # test is about the dry-run count.
+        result = imp.import_related(
+            "CmSemanticDomain", "sd", include_referring_objects=["LexEntry"], dry_run=True, validate_references=False
+        )
         self.assertEqual(result.num_errors, 0)
         self.assertEqual(result.num_would_create, 2)
         self.assertEqual(result.num_skipped, 0)
