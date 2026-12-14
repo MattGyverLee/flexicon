@@ -127,6 +127,17 @@ Targets 4.14.0.
   `tests/test_adhoc_prohibition_contract.py` checks every member and class
   name against `liblcm_baseline.json`.
 
+- **Grammar Operations LCM class names match the contract baseline
+  (#960).** New offline test
+  `tests/test_grammar_lcm_class_names_contract.py` scans every
+  `*Operations.py` module under Grammar for resolver and `ClassName`
+  discriminator strings and fails on any name absent from
+  `liblcm_baseline.json` (plus the known abstract bases
+  `MoAdhocProhib`, `MoCompoundRule`, `PhSegmentRule`, `PhPhonRule`,
+  `CmObject`). Removed `FsOpenFeature` from `_FEAT_DEFN_CLASSES` in
+  inflection and phonological feature operations; the LCM has no
+  `IFsOpenFeature`.
+
 - **`ApplySyncableProperties` resolves references, writes the lexeme form,
   and keeps single strings in their writing system (#955, #956, #957).**
   - `*RA` references given as GUID strings (an allomorph's `MorphTypeRA`,
