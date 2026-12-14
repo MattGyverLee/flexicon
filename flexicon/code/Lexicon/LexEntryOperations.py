@@ -138,7 +138,7 @@ class LexEntryOperations(BaseOperations):
         return self.project.ObjectsIn(ILexEntryRepository)
 
     @OperationsMethod
-    def Create(self, lexeme_form, morph_type_name=None, wsHandle=None, create_blank_sense=True):
+    def Create(self, lexeme_form, morph_type_name=None, wsHandle=None, create_blank_sense=True, guid=None):
         """
         Create a new lexical entry in the FLEx project.
 
@@ -152,6 +152,11 @@ class LexEntryOperations(BaseOperations):
             create_blank_sense (bool): If True (default), creates a blank sense
                 automatically, matching FLEx GUI behavior. Set to False to create
                 entry without senses.
+            guid (optional): GUID for the new entry (``System.Guid`` or
+                string), e.g. to keep a source entry's identity when
+                importing it (#973). None (default) mints a new one. If LCM
+                refuses it (the GUID is already in use), a WARNING is logged
+                and a new GUID is used.
 
         Returns:
             ILexEntry: The newly created lexical entry object
@@ -191,7 +196,7 @@ class LexEntryOperations(BaseOperations):
             - The lexeme form is set as the primary form
             - By default, a blank sense is created (matches FLEx GUI behavior)
             - Use create_blank_sense=False for entries without senses
-            - Entry GUID is auto-generated
+            - Entry GUID is auto-generated unless ``guid`` is given
 
         See Also:
             Delete, Exists, Find, AddSense, SetLexemeForm
@@ -216,7 +221,9 @@ class LexEntryOperations(BaseOperations):
         with self._TransactionCM(f"Create entry '{lexeme_form}'"):
             # Create the new entry using the factory
             factory = self.project.project.ServiceLocator.GetService(ILexEntryFactory)
-            new_entry = factory.Create()
+            # Create() adds the entry to the lexicon itself; nothing to attach.
+            lex_db = self.project.lexDB if guid is not None else None
+            new_entry = self._CreateOwnedWithGuid(factory, guid, lex_db, lambda _entry: None, "ILexEntry")
 
             # Create the lexeme form allomorph using the appropriate factory
             # Stems use IMoStemAllomorphFactory, affixes use IMoAffixAllomorphFactory

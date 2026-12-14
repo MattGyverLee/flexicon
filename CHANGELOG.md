@@ -113,6 +113,19 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **`HierarchicalImporter` keeps source order and source GUIDs (#972,
+  #973).** Sibling senses, subsenses and examples used to be created in
+  GUID order, so an imported entry's senses could come out renumbered;
+  `DependencyGraph.get_import_order` now breaks ties by the order objects
+  were added to the graph, which is source order. Entries, senses,
+  examples, parts of speech and semantic domains the importer creates now
+  keep their source GUID, so a later import run finds them and creates
+  nothing twice. For this, `LexEntry.Create`, `Senses.Create`,
+  `Examples.Create`, `POS.Create` and `SemanticDomains.Create` take an
+  optional `guid=` (default None: a new GUID, as before). Allomorphs,
+  pronunciations and etymologies still get new GUIDs (#978); a re-run does not reach them while
+  their entry is already in the target (#978 covers `skip_existing=False`).
+
 - **`AdhocProhibition` reads the real LCM members (#937).** The wrapper,
   `ProhibitionCollection` and `docs/USAGE_PROHIBITIONS.md` described
   members that no ad hoc prohibition interface has (`FeatureRA`,

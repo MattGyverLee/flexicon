@@ -164,7 +164,7 @@ class ExampleOperations(BaseOperations):
                 yield example
 
     @OperationsMethod
-    def Create(self, sense_or_hvo, example_text, wsHandle=None):
+    def Create(self, sense_or_hvo, example_text, wsHandle=None, guid=None):
         """
         Create a new example sentence for a lexical sense.
 
@@ -172,6 +172,10 @@ class ExampleOperations(BaseOperations):
             sense_or_hvo: The ILexSense object or HVO.
             example_text (str): The example sentence text.
             wsHandle: Optional writing system handle. Defaults to vernacular WS.
+            guid (optional): GUID for the new example (``System.Guid`` or
+                string), e.g. to keep a source example's identity when
+                importing it (#973). None (default) mints a new one. If LCM
+                refuses it, a WARNING is logged and a new GUID is used.
 
         Returns:
             ILexExampleSentence: The newly created example object.
@@ -218,10 +222,9 @@ class ExampleOperations(BaseOperations):
         with self._TransactionCM("Create example"):
             # factory.Create() is the first mutation; kept inside the transaction
             # so the object is owned atomically with its Add() and property writes.
-            example = factory.Create()
-
-            # Add to sense's examples collection (must be done before setting properties)
-            sense.ExamplesOS.Add(example)
+            # Added to the end of the sense's examples (must be done before
+            # setting properties)
+            example = self._CreateOwnedWithGuid(factory, guid, sense, sense.ExamplesOS.Add, "ILexExampleSentence")
 
             # Set example text
             mkstr = TsStringUtils.MakeString(example_text, wsHandle)

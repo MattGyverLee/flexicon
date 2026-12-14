@@ -8,6 +8,7 @@ Author: FlexTools Development Team
 Date: 2025-11-27
 """
 
+import heapq
 import logging
 from typing import Any, List, Dict, Set, Tuple, Optional
 from dataclasses import dataclass, field
@@ -128,6 +129,15 @@ class DependencyGraph:
         Returns list of (guid, object_type) tuples in order they should
         be imported (dependencies first).
 
+        Among objects that are ready at the same time, the one added to the
+        graph first comes first (#972). DependencyResolver adds an owner's
+        children in the order of its owning sequences (SensesOS,
+        ExamplesOS, ...) and adds everything a child depends on while
+        resolving that child, before the next sibling. So siblings come out
+        in source order, and the importer, which appends each one to its
+        owner, keeps that order in the target. (Ties used to be broken by
+        GUID, which scrambled sense and example order.)
+
         Returns:
             List of (guid, object_type) tuples
 
@@ -146,17 +156,16 @@ class DependencyGraph:
         # Calculate in-degree for each node
         in_degree = {guid: len(node.dependencies) for guid, node in self.nodes.items()}
 
-        # Queue of nodes with no dependencies
-        queue = [guid for guid, degree in in_degree.items() if degree == 0]
+        # Ready nodes, keyed by the order they were added to the graph (#972)
+        position = {guid: index for index, guid in enumerate(self.nodes)}
+        queue = [(position[guid], guid) for guid, degree in in_degree.items() if degree == 0]
+        heapq.heapify(queue)
 
         result = []
 
         while queue:
-            # Sort queue to ensure deterministic order
-            queue.sort()
-
-            # Process node with no remaining dependencies
-            guid = queue.pop(0)
+            # Process the earliest-added node with no remaining dependencies
+            _, guid = heapq.heappop(queue)
             node = self.nodes[guid]
             result.append((guid, node.object_type))
 
@@ -164,7 +173,7 @@ class DependencyGraph:
             for dependent_guid in node.dependents:
                 in_degree[dependent_guid] -= 1
                 if in_degree[dependent_guid] == 0:
-                    queue.append(dependent_guid)
+                    heapq.heappush(queue, (position[dependent_guid], dependent_guid))
 
         # Cache result
         self._import_order = result

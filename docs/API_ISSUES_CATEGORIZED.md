@@ -1610,6 +1610,45 @@ result as `MergeOperations.copy_properties`.
 
 ---
 
+## Issues #972 / #973: importer sibling order and GUIDs
+
+**#972: order.** `DependencyGraph.get_import_order` (Kahn's algorithm)
+broke ties by sorting GUIDs, so sibling senses / subsenses / examples were
+created, and appended to their owner, in GUID order. Ties are now broken
+by the order objects were added to the graph. `DependencyResolver` adds
+an owner's children in owning-sequence order, and adds everything a child
+depends on before the next sibling, so siblings come out in source order
+even when an earlier one waits on a part of speech being imported.
+
+**#973: GUIDs.** The importer passes the source GUID to `Create(...,
+guid=)` for the Operations classes whose `Create` takes one:
+`LexEntry`, `Senses`, `Examples`, `POS`, `SemanticDomains`. These go
+through `BaseOperations._CreateOwnedWithGuid`, which calls the LCM
+`Create(Guid, owner)` overload, which creates AND attaches (listed on the
+factory interfaces in liblcm_baseline.json). pythonnet cannot bind it on
+`PartOfSpeechFactory` (an explicit interface implementation; live
+2026-12-14), so the helper then tries the concrete factory's public
+`Create(Guid)` and attaches the object itself. If LCM refuses the GUID, a new one is used and a
+WARNING is logged by both the helper and the importer.
+- Not kept: allomorphs, pronunciations, etymologies. Their factory
+  interfaces (`IMoStemAllomorphFactory` / `IMoAffixAllomorphFactory` /
+  `ILexPronunciationFactory` / `ILexEtymologyFactory`) list only `Create()`
+  in `tests/contract/snapshots/liblcm_baseline.json`, but live reflection
+  shows their concrete classes do have `Create(Guid)`; wiring that up is
+  #978. With the default
+  `skip_existing=True` the resolver stops at an entry already in the
+  target, so a re-run never reaches them; with `skip_existing=False` they
+  are created again (#978).
+- The resolver's "is it in the target?" cache is cleared at the start of
+  each `import_with_dependencies` / `import_related` call; a stale "no"
+  from an earlier run would re-create the tree.
+- `POS.Create(..., catalogSourceId="GOLD:...")` ignores `guid`: the
+  catalog GUID wins.
+
+Verified live: `specs/972-973-importer-order-guids/evidence/live-972-973.md`.
+
+---
+
 ## Issues #962 / #953 / #954: importer validation, sense links, merge_ops errors
 
 **#962: default validation.** `LinguisticValidator` was written for one

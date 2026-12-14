@@ -156,7 +156,7 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         yield from walk(pos_list.PossibilitiesOS)
 
     @OperationsMethod
-    def Create(self, name, abbreviation, catalogSourceId=None, parent=None):
+    def Create(self, name, abbreviation, catalogSourceId=None, parent=None, guid=None):
         """
         Create a new part of speech.
 
@@ -171,6 +171,11 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
             parent: Optional parent IPartOfSpeech object or HVO. If None
                 (default), creates a top-level category; if given, creates
                 a subcategory of that parent. Defaults to None.
+            guid (optional): GUID for the new POS (``System.Guid`` or
+                string), e.g. to keep a source POS's identity when importing
+                it (#973). None (default) mints a new one. If LCM refuses it,
+                a WARNING is logged and a new GUID is used. Ignored when a
+                ``GOLD:`` catalogSourceId is given: the catalog GUID wins.
 
         Returns:
             IPartOfSpeech: The newly created POS object.
@@ -249,15 +254,14 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         # Create the new POS using the factory
         factory = self.project.project.ServiceLocator.GetService(IPartOfSpeechFactory)
         with self._TransactionCM(label):
-            new_pos = factory.Create()
-
             # Attach to the parent subcategory list or the top-level POS
             # list (must be done before setting properties)
             if parent_pos is not None:
-                parent_pos.SubPossibilitiesOS.Add(new_pos)
+                owner, attach = parent_pos, parent_pos.SubPossibilitiesOS.Add
             else:
-                pos_list = self.project.lp.PartsOfSpeechOA
-                pos_list.PossibilitiesOS.Add(new_pos)
+                owner = self.project.lp.PartsOfSpeechOA
+                attach = owner.PossibilitiesOS.Add
+            new_pos = self._CreateOwnedWithGuid(factory, guid, owner, attach, "IPartOfSpeech")
 
             # Set name and abbreviation
             mkstr_name = TsStringUtils.MakeString(name, wsHandle)

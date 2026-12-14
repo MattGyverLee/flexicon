@@ -7,6 +7,7 @@ Author: FlexTools Development Team
 Date: 2025-11-27
 """
 
+import inspect
 import logging
 from dataclasses import replace
 from typing import Any, List, Optional, Callable
@@ -132,6 +133,10 @@ class HierarchicalImporter:
         if config is None:
             config = DependencyConfig()
 
+        # "Is it in the target?" answers from an earlier run are stale: that
+        # run may have created the object since (#973).
+        self.resolver.clear_cache()
+
         try:
             if progress_callback:
                 progress_callback(f"Resolving dependencies for {len(guids)} {object_type} object(s)...")
@@ -229,6 +234,8 @@ class HierarchicalImporter:
 
         if config is None:
             config = DependencyConfig(include_owned=True, resolve_references=True)
+
+        self.resolver.clear_cache()  # see import_with_dependencies (#973)
 
         try:
             if progress_callback:
@@ -341,9 +348,13 @@ class HierarchicalImporter:
         Import objects in dependency order.
 
         Owned objects are created through their owner (issues #926/#932).
-        A created object gets a new GUID in the target, so ``target_by_guid``
-        maps each source GUID to its target object: what this run created,
-        plus what already existed in the target under the same GUID. An
+        Entries, senses, examples, parts of speech and semantic domains are
+        created with their SOURCE GUID (#973), so a later run finds them in
+        the target and does not create them again. Types whose LCM factory
+        cannot take a GUID (allomorphs, pronunciations, etymologies) get a
+        new one; ``target_by_guid`` maps each source GUID to its target
+        object: what this run created, plus what already existed in the
+        target under the same GUID. An
         owned object's target owner is looked up there; if the owner is not
         available (its own import failed, say) the object is reported as an
         error rather than created without an owner.
@@ -434,6 +445,9 @@ class HierarchicalImporter:
                 create_kwargs = {}
                 if guid in owners_of_senses and obj_type == "LexEntry":
                     create_kwargs["create_blank_sense"] = False
+                keep_guid = self._create_takes_guid(target_ops)
+                if keep_guid:
+                    create_kwargs["guid"] = guid  # #973
 
                 created_obj = self.merger.create_object(
                     target_ops=target_ops,
@@ -445,6 +459,11 @@ class HierarchicalImporter:
                 )
 
                 if created_obj:
+                    if keep_guid and str(created_obj.Guid).lower() != guid.lower():
+                        logger.warning(
+                            f"{obj_type} {guid} was created under a new GUID {created_obj.Guid}: "
+                            "a later import run will not find it and will create it again"
+                        )
                     target_by_guid[guid] = created_obj
                     result.add_change(SyncChange(operation="create", object_type=obj_type, object_guid=guid))
                     imported_count += 1
@@ -481,9 +500,9 @@ class HierarchicalImporter:
         Runs after every object is created, so a reference imported later
         in the order (or across a broken cycle) is there. Each source
         reference is mapped to the target object made from it this run
-        (``target_by_guid``; created objects get new GUIDs) or, failing
-        that, to the target object with the same GUID (shared lists such
-        as the standard semantic domains). A reference found in neither is
+        (``target_by_guid``) or, failing that, to the target object with the
+        same GUID (shared lists such as the standard semantic domains, or an
+        object an earlier run created with its source GUID, #973). A reference found in neither is
         left unset and logged at WARNING: with ``resolve_references=False``
         it was never imported.
 
@@ -574,6 +593,34 @@ class HierarchicalImporter:
                 )
                 continue
             senses_ops.AddSemanticDomain(target_sense, target_domain)  # skips one already there
+
+    @staticmethod
+    def _create_takes_guid(target_ops: Any) -> bool:
+        """
+        Whether ``target_ops.Create`` takes a ``guid`` keyword (#973).
+
+        Read from the class that defines Create, as create_strategy_for
+        does, so a subclass that overrides Create without ``guid``
+        (GramCatOperations over POSOperations) is not given one.
+        """
+        func = None
+        for cls in type.mro(target_ops.__class__):
+            if "Create" in cls.__dict__:
+                func = cls.__dict__["Create"]
+                break
+        while hasattr(func, "func"):  # @OperationsMethod descriptor
+            func = func.func
+        if func is None:
+            return False
+        try:
+            params = inspect.signature(func).parameters
+        except (TypeError, ValueError):
+            return False
+        param = params.get("guid")
+        return param is not None and param.kind in (
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        )
 
     def _needed_by_others(self, graph: DependencyGraph, guid: str, cache: dict) -> bool:
         """
