@@ -173,6 +173,49 @@ Targets 4.14.0.
     and Filter `GetName`) is no longer copied by the fallback and is logged
     at WARNING.
 
+- **`DependencyResolver` maps checked against the LCM (#933).** With
+  `resolve_references=True` the resolver typed a sense's
+  `MorphoSyntaxAnalysisRA` (an entry-owned MSA) as a part of speech, so the
+  import tried to create the MSA as a POS. It now reads the POS through the
+  MSA (`PartOfSpeechRA`, or `FromPartOfSpeechRA` / `ToPartOfSpeechRA` on a
+  derivational MSA), and the MSA itself stays out of the graph. Three map
+  entries were never read and have been removed: `VariantEntryTypesRS`
+  (an `ILexEntryRef` property, listed under the entry),
+  `PhonEnvironmentsRC` (no such property; the real one is `PhoneEnvRC`) and
+  `VariantFormEntryBackRefs` (back-references to `ILexEntryRef`, not
+  entries). Entry refs, MSAs, pictures and environments are not followed,
+  because the importer cannot create them faithfully; the map comments say
+  why. Each object is cast to its concrete interface before it is read:
+  collection items and atomic references come back typed as a base
+  interface (`IMoForm`, `IMoMorphSynAnalysis`), which hides the derived
+  members. A map entry with a suffix the resolver cannot read now raises at
+  construction instead of being silently skipped. Imported senses are still
+  not linked to the imported POS / domains (#953), and the default
+  `validate_references=True` still rejects most entries (#962).
+- **`HierarchicalImporter` no longer hides programming errors (#934).**
+  `import_with_dependencies`, `import_related` and the per-object loop
+  record only data errors in the `SyncResult`: `FP_RuntimeError`
+  subclasses except `FP_ReadOnlyError`, `ValueError`, .NET exceptions
+  from the LCM, and the bare `RuntimeError` that `merge_ops` raises for
+  data conditions. `TypeError`, `AttributeError` and other errors now
+  propagate. `MergeOperations.create_object` re-raises everything as
+  `RuntimeError`, so the importer classifies the original `__cause__`
+  (#954). The target-existence checks (`_lookup_in_target`,
+  `DependencyResolver._exists_in_target`) treat only "unknown GUID" as
+  "not in target"; before, any failure there read as absent and could
+  cause a duplicate create.
+- **A `HierarchicalImporter` dry run reports "would create", not
+  "skipped" (#934).** `SyncResult` has a new `num_would_create` counter and
+  `would_create()` method. `summary()` shows it only when it is non-zero,
+  and it is not part of `total`. A dry run now also reports an unsupported
+  type as an error, as a real run would. `SyncResult.summary()` prints
+  `[OK]` / `[WARN]` instead of emoji.
+- **`HierarchicalImporter` follow-ups (#927).** `import_related` takes an
+  optional `config` and honours `allow_cycles` and `validate_all`; it shares
+  one planning step with `import_with_dependencies`, which also logs the
+  graph summary. Cycle breaking closes an open cycle list, so the edge back
+  to the start is considered. `CircularDependencyError` messages use `->`.
+
 - **`flexicon.sync.HierarchicalImporter` can be constructed again (#892).**
   `__init__` passed two arguments to `MergeOperations`, which takes only the
   target project, so construction always raised `TypeError`. Source and
