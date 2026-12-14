@@ -320,9 +320,9 @@ class MorphRuleOperations(BaseOperations):
         Get all ad hoc co-occurrence prohibitions from MoMorphData.
 
         These have a different property interface from compound rules and
-        affix templates (no Name/Description). Use rule.ClassName to
-        determine the subtype: MoAdhocProhibGr, MoMorphAdhocProhib,
-        or MoAlloAdhocProhib.
+        affix templates. Only MoAdhocProhibGr has Name/Description;
+        MoMorphAdhocProhib and MoAlloAdhocProhib do not. Use rule.ClassName
+        to determine the subtype.
 
         Returns:
             EnumerableWrapper[IMoAdhocProhib]: Each co-occurrence prohibition.
@@ -944,7 +944,8 @@ class MorphRuleOperations(BaseOperations):
             wsHandle: Optional writing system handle. Defaults to analysis WS.
 
         Returns:
-            str: The rule name, or empty string if not set.
+            str: The rule name, or empty string if not set or if the rule type
+            has no Name field (e.g. morpheme or allomorph ad hoc prohibitions).
 
         Raises:
             FP_NullParameterError: If rule_or_hvo is None.
@@ -953,6 +954,10 @@ class MorphRuleOperations(BaseOperations):
             >>> for rule in ruleOps.GetAll():
             ...     print(ruleOps.GetName(rule))
 
+        Notes:
+            - Morpheme and allomorph ad hoc prohibitions have no Name property;
+              this returns an empty string for those types.
+
         See Also:
             SetName, GetDescription
         """
@@ -960,6 +965,9 @@ class MorphRuleOperations(BaseOperations):
 
         rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
+
+        if not hasattr(rule, "Name"):
+            return ""
 
         name = ITsString(rule.Name.get_String(wsHandle)).Text
         return name or ""
@@ -982,6 +990,10 @@ class MorphRuleOperations(BaseOperations):
         Example:
             >>> ruleOps.SetName(rule, "Noun-Noun Compound")
 
+        Notes:
+            - No-op if the rule type does not have a Name property (e.g.
+              morpheme or allomorph ad hoc prohibitions).
+
         See Also:
             GetName, SetDescription
         """
@@ -995,6 +1007,9 @@ class MorphRuleOperations(BaseOperations):
 
         rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
+
+        if not hasattr(rule, "Name"):
+            return
 
         mkstr = TsStringUtils.MakeString(name, wsHandle)
 
@@ -1011,7 +1026,8 @@ class MorphRuleOperations(BaseOperations):
             wsHandle: Optional writing system handle. Defaults to analysis WS.
 
         Returns:
-            str: The rule description, or empty string if not set.
+            str: The rule description, or empty string if not set or if the
+            rule type has no Description field.
 
         Raises:
             FP_NullParameterError: If rule_or_hvo is None.
@@ -1020,6 +1036,10 @@ class MorphRuleOperations(BaseOperations):
             >>> for rule in ruleOps.GetAll():
             ...     print(ruleOps.GetDescription(rule))
 
+        Notes:
+            - Morpheme and allomorph ad hoc prohibitions have no Description
+              property; this returns an empty string for those types.
+
         See Also:
             SetDescription, GetName
         """
@@ -1027,6 +1047,9 @@ class MorphRuleOperations(BaseOperations):
 
         rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
+
+        if not hasattr(rule, "Description"):
+            return ""
 
         desc = ITsString(rule.Description.get_String(wsHandle)).Text
         return desc or ""
@@ -1048,6 +1071,9 @@ class MorphRuleOperations(BaseOperations):
         Example:
             >>> ruleOps.SetDescription(rule, "Forms compound nouns")
 
+        Notes:
+            - No-op if the rule type does not have a Description property.
+
         See Also:
             GetDescription, SetName
         """
@@ -1058,6 +1084,9 @@ class MorphRuleOperations(BaseOperations):
 
         rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
         wsHandle = self.__WSHandle(wsHandle)
+
+        if not hasattr(rule, "Description"):
+            return
 
         mkstr = TsStringUtils.MakeString(description, wsHandle)
 

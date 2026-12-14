@@ -135,6 +135,13 @@ Targets 4.14.0.
   propagate. Names neither the wrapper nor the LCM object has now raise
   `AttributeError` instead of landing on the wrapper. `_`-prefixed names
   and the wrapper's own properties are unchanged.
+
+- **`MorphRuleOperations` Get/SetName and Get/SetDescription no longer raise
+  on morpheme or allomorph ad hoc prohibitions (#967).** Those LCM types have
+  no Name/Description fields; getters now return an empty string and setters
+  no-op (same guard pattern as `SetDisabled`). Grammatical prohibitions
+  (`MoAdhocProhibGr`) are unchanged. `GetAllAdhocCoProhibitions` docstring
+  corrected: only the grammatical kind has Name/Description.
 - **`AdhocProhibition` reads the real LCM members (#937).** The wrapper,
   `ProhibitionCollection` and `docs/USAGE_PROHIBITIONS.md` described
   members that no ad hoc prohibition interface has (`FeatureRA`,
