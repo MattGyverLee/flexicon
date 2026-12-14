@@ -2806,7 +2806,7 @@ class DataNotebookOperations(BaseOperations):
         record = self._Resolve(item, "RnGenericRec")
 
         props = {}
-        props["Title"] = self._ReadTsString(record.Title)
+        props["Title"] = self._ReadTsStringByWs(record.Title)
         props["Text"] = self._ReadRecordContent(record)
 
         if hasattr(record, "TypeRA") and record.TypeRA:
