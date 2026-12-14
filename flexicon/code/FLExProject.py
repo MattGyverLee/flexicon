@@ -229,6 +229,35 @@ _ATTACHED_VIEW_ABORT_REFUSAL = (
 # -----------------------------------------------------------
 
 
+def _pytest_blocks_inplace_sena3_write(project_name, write_enabled):
+    """
+    During pytest, refuse write-enabled opens of the in-place Sena 3
+    fixture. Sandboxes unzip the backup into a tempdir and open by path;
+    issue #958.
+    """
+    if not write_enabled:
+        return False
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+
+    name = str(project_name).strip()
+    if name == "Sena 3":
+        return True
+
+    lower = name.lower()
+    if lower.endswith(".fwdata") and "sena 3" in lower.replace("\\", "/"):
+        from pathlib import Path
+        import tempfile
+
+        try:
+            Path(name).resolve().relative_to(Path(tempfile.gettempdir()).resolve())
+            return False
+        except ValueError:
+            return True
+
+    return False
+
+
 class FLExProject(object):
     """
     This class provides convenience methods for accessing a FieldWorks
@@ -379,6 +408,14 @@ class FLExProject(object):
             on this computer".
 
         """
+
+        if _pytest_blocks_inplace_sena3_write(projectName, writeEnabled):
+            raise FP_RuntimeError(
+                "Refusing a write-enabled open of the in-place Sena 3 project "
+                "during pytest. Use the sena3_sandbox or sena3_sandbox_module "
+                "fixture (a tempdir copy of the .fwbackup) instead "
+                "(issue #958)."
+            )
 
         try:
             self.project = FLExLCM.OpenProject(projectName, ui, progress)

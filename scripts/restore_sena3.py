@@ -74,6 +74,14 @@ def main(argv=None):
             "(default: registry or %%LOCALAPPDATA%%\\SIL\\FieldWorks\\9\\Projects)."
         ),
     )
+    parser.add_argument(
+        "--purge",
+        action="store_true",
+        help=(
+            "Delete the existing project folder instead of moving it aside. "
+            "The default moves it to <name>.pre-restore-<timestamp> (issue #965)."
+        ),
+    )
     args = parser.parse_args(argv)
 
     repo_root = Path(__file__).resolve().parent.parent
@@ -105,7 +113,7 @@ def main(argv=None):
         return 2
 
     try:
-        restore_project(fwbackup, projects_dir, args.target)
+        restore_project(fwbackup, projects_dir, args.target, purge=args.purge)
     except Exception as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1

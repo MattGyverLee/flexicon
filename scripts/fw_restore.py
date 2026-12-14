@@ -16,6 +16,7 @@
 import os
 import shutil
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 
@@ -56,10 +57,29 @@ def find_fwbackup(fixtures_dir, pattern):
     return matches[-1] if matches else None
 
 
-def restore_project(fwbackup_path, projects_dir, target_name):
+def _move_project_aside(target_dir, target_name):
+    """Rename an existing project folder to a reversible aside location."""
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    aside = target_dir.parent / f"{target_name}.pre-restore-{stamp}"
+    suffix = 1
+    while aside.exists():
+        aside = target_dir.parent / f"{target_name}.pre-restore-{stamp}-{suffix}"
+        suffix += 1
+    print(f"[INFO] Moving existing {target_dir} -> {aside}")
+    target_dir.rename(aside)
+    return aside
+
+
+def restore_project(fwbackup_path, projects_dir, target_name, purge=False):
     """
     Unzip fwbackup_path and place its contents under projects_dir/target_name.
-    Removes any existing target_dir first. Returns the target_dir.
+
+    By default (purge=False), moves any existing target_dir aside to
+    ``<target_name>.pre-restore-<timestamp>`` so files not present in the
+    backup (LinkedFiles/, .fwstub, .bak, etc.) are recoverable (issue #965).
+    With purge=True, deletes the existing folder first (legacy behaviour).
+
+    Returns the target_dir.
     """
     fwbackup_path = Path(fwbackup_path)
     projects_dir = Path(projects_dir)
@@ -71,8 +91,11 @@ def restore_project(fwbackup_path, projects_dir, target_name):
         raise FileNotFoundError(f"Projects directory not found: {projects_dir}")
 
     if target_dir.exists():
-        print(f"[INFO] Removing existing {target_dir}")
-        shutil.rmtree(target_dir)
+        if purge:
+            print(f"[INFO] Removing existing {target_dir}")
+            shutil.rmtree(target_dir)
+        else:
+            _move_project_aside(target_dir, target_name)
 
     target_dir.mkdir(parents=True)
     print(f"[INFO] Unzipping {fwbackup_path.name} -> {target_dir}")

@@ -152,7 +152,12 @@ class TestSldrInitializeIsSinglePath:
 # none of which live under flexicon/sync/tests/, so the old scope was
 # structurally blind to all three.
 
-_LIVE_FIXTURE_NAMES = {"target_project", "target_sandbox", "sena3_sandbox"}
+_LIVE_FIXTURE_NAMES = {
+    "target_project",
+    "target_sandbox",
+    "sena3_sandbox",
+    "sena3_sandbox_module",
+}
 
 # Files that reference OpenProject(/FLExInitialize(/a live fixture name but
 # are deliberately excluded, with the reason inline. Every entry here was
@@ -179,6 +184,9 @@ _ALLOWLISTED_LIVE_ACCESS_FILES = {
     # (see the module docstring). The live counterpart is
     # tests/operations/test_249_sldr_init_live.py.
     REPO_ROOT / "tests" / "test_249_sldr_init_guard.py",
+    # Calls OpenProject("Sena 3", writeEnabled=True) only to assert the
+    # #958 pytest guard raises before LCM is touched.
+    REPO_ROOT / "tests" / "test_issue958_inplace_sena3_write_guard.py",
 }
 
 _LIVE_ACCESS_SCAN_DIRS = (REPO_ROOT / "tests", REPO_ROOT / "flexicon")

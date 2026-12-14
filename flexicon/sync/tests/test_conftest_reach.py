@@ -48,7 +48,11 @@ class TestFlexInitFixtureReach:
     def test_shared_fixtures_are_available_here(self, request):
         # A fixture defined in the plugin must be resolvable from this
         # subtree, not just from tests/.
-        for name in ("initialize_flex_for_tests", "target_sandbox_path"):
+        for name in (
+            "initialize_flex_for_tests",
+            "target_sandbox_path",
+            "sena3_sandbox_module",
+        ):
             assert name in request.fixturenames or request._fixturemanager.getfixturedefs(
                 name, request.node
             ), f"fixture {name!r} is not visible in flexicon/sync/tests/"
