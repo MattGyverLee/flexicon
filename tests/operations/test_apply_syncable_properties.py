@@ -664,13 +664,18 @@ class TestSyncTypeCorrectionsStatic:
         src = _method_source(import_path, class_name, "GetSyncableProperties")
         msg_prefix = f"{label}:\n{textwrap.indent(src, '    ')}\n"
 
-        reads_via_ts_string = f"self._ReadTsString(item.{field})" in src
+        # _ReadTsStringByWs is the #957 form: {ws_id: text}, keeping the
+        # string's writing system. Either helper is a single-string read.
+        reads_via_ts_string = (
+            f"self._ReadTsString(item.{field})" in src
+            or f"self._ReadTsStringByWs(item.{field})" in src
+        )
         reads_via_multistring_loop = f"item.{field}.get_String(" in src
 
         if shape == "tsstring":
             assert reads_via_ts_string, (
                 f"{msg_prefix}Expected `{field}` to be read via "
-                f"self._ReadTsString(item.{field}) -- it is ITsString-typed. "
+                f"self._ReadTsStringByWs(item.{field}) -- it is ITsString-typed. "
                 f"See CLAUDE.md Category 8 / docs/API_ISSUES_CATEGORIZED.md."
             )
             assert not reads_via_multistring_loop, (
@@ -710,17 +715,20 @@ class TestSyncTypeCorrectionsApplySide:
         """
         pytest.importorskip("SIL.LCModel")
 
-    def test_example_reference_apply_uses_make_string(self):
+    def test_example_reference_apply_left_to_base_class(self):
+        """Reference is no longer intercepted (#957): the base class writes
+        a single ITsString via TsStringUtils.MakeString in the writing
+        system of its {ws_id: text} value, where the override used to force
+        the target's default analysis writing system."""
         src = _method_source(
             "flexicon.code.Lexicon.ExampleOperations",
             "ExampleOperations",
             "ApplySyncableProperties",
         )
-        assert "TsStringUtils.MakeString(ref_text" in src, (
-            "ExampleOperations.ApplySyncableProperties must construct "
-            "item.Reference via TsStringUtils.MakeString(...) -- Reference "
-            "is ITsString, not a plain-str-assignable property."
-        )
+        match = re.search(r"_special_fields\s*=\s*\(([^)]*)\)", src)
+        assert match, src
+        assert "Reference" not in match.group(1)
+        assert "DefaultAnalWs" not in src
 
     def test_lexsense_source_scientificname_importresidue_not_special_cased(self):
         """

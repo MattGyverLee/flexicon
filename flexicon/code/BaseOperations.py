@@ -13,6 +13,7 @@
 
 # --- Imports ------------------------------------------------------------------
 
+import logging
 import uuid
 from typing import Any
 
@@ -24,12 +25,15 @@ from .exceptions import (
 )
 from .Shared.lcm_constants import OWNING_SEQUENCE_SUFFIX, FEATURE_STRUC_OWNER_TABLE
 from .Shared.object_resolution import (
+    concrete,
     resolve,
     typed_elements,
     typed_owner,
     unwrap,
 )
 from .Shared.collection_membership import Members, KINDS as COLLECTION_KINDS
+
+logger = logging.getLogger(__name__)
 
 
 class _ProjectObjects:
@@ -446,6 +450,173 @@ def _resolve_ws_handle(target_ws_by_id, tgt_ws_id, _index_cache=None):
     return next(iter(distinct_handles))
 
 
+def _apply_single_ts_string(item, prop_name, value, target_ws_by_id, ws_map,
+                            fill_gaps, ws_resolve_cache, ts_string_utils):
+    """Write a ``{ws_id: text}`` value to a single-string (ITsString) field
+    in that writing system (#957), resolved like a multistring alternative
+    (``ws_map`` first, exact Id, then case/separator tolerant).
+
+    A single string holds one writing system, so the first alternative that
+    resolves in the target is written. One the target lacks is dropped with
+    a WARNING, as for multistrings. Under ``fill_gaps`` a non-empty target
+    value is kept.
+    """
+    if ts_string_utils is None:
+        return
+    if fill_gaps:
+        current = getattr(item, prop_name, None)
+        current_text = getattr(current, "Text", None) if current is not None else None
+        if (current_text or "").strip():
+            return  # target non-empty: target wins
+    for src_ws_id, text in value.items():
+        if not text:
+            continue
+        tgt_ws_id = ws_map.get(src_ws_id, src_ws_id) if ws_map else src_ws_id
+        tgt_handle = _resolve_ws_handle(
+            target_ws_by_id, tgt_ws_id, _index_cache=ws_resolve_cache
+        )
+        if tgt_handle is None:
+            logger.warning(
+                "ApplySyncableProperties: dropping %s text for writing system %r "
+                "(resolved target id %r) on %s Hvo=%s -- the target project has "
+                "no such writing system. Call WritingSystemOperations.Ensure() "
+                "first, or pass a ws_map, if this text should be kept.",
+                prop_name, src_ws_id, tgt_ws_id,
+                type(item).__name__, getattr(item, "Hvo", "?"),
+            )
+            continue
+        try:
+            setattr(item, prop_name, ts_string_utils.MakeString(text, tgt_handle))
+        except (TypeError, AttributeError) as exc:
+            logger.warning(
+                "ApplySyncableProperties: %s on %s is neither a multistring "
+                "nor a single string; skipped a {ws_id: text} value (%s)",
+                prop_name, type(item).__name__, exc,
+            )
+        return
+
+
+# Allomorph classes whose LCM class is fixed by the morph type (stem vs
+# affix); a MorphTypeRA that crosses that line cannot be assigned (#952).
+_ALLOMORPH_CLASSES = ("MoStemAllomorph", "MoAffixAllomorph", "MoAffixProcess")
+
+
+def _owning_entry(obj):
+    """The LexEntry that owns obj (or obj itself), or None."""
+    for _ in range(50):  # owner chains are short; never loop forever
+        if obj is None:
+            return None
+        if getattr(obj, "ClassName", None) == "LexEntry":
+            return obj
+        obj = getattr(obj, "Owner", None)
+    return None
+
+
+def _morph_type_fits(item, morph_type):
+    """False if morph_type would put a stem type on an affix allomorph or
+    the reverse (the allomorph's LCM class is fixed by its morph type)."""
+    class_name = getattr(item, "ClassName", None)
+    if class_name not in _ALLOMORPH_CLASSES:
+        return True
+    try:
+        # Imports SIL.LCModel, so only on this (live) path.
+        from .Shared.morph_type_utils import is_stem_morph_type
+
+        is_stem = is_stem_morph_type(morph_type)
+    except Exception as exc:
+        logger.debug("Could not classify morph type: %s", exc)
+        return True
+    return is_stem == (class_name == "MoStemAllomorph")
+
+
+def _reference_props(item, props):
+    """The ``*RA`` keys of props holding a GUID string that item has (#955)."""
+    return {
+        key: value
+        for key, value in props.items()
+        if key.endswith("RA") and isinstance(value, str) and value
+        and hasattr(item, key)
+    }
+
+
+def _apply_reference_props(item, refs, resolve, fill_gaps=False):
+    """Assign each ``{*RA key: GUID string}`` in refs to the object with that
+    GUID in the target project (#955).
+
+    GetSyncableProperties emits atomic references (an allomorph's
+    MorphTypeRA, a sense's StatusRA and MorphoSyntaxAnalysisRA, a
+    pronunciation's LocationRA, ...) as GUID strings; this is the inverse.
+    Each skip below is logged at WARNING, never silent:
+
+    - the target project has no object with that GUID;
+    - a MorphTypeRA that would turn a stem allomorph into an affix one or
+      the reverse (the LCM class is fixed at creation);
+    - an MSA owned by another entry, when item itself belongs to an entry
+      (a sense may only point at its own entry's MSAs);
+    - the object cannot be assigned there (wrong type).
+
+    Under fill_gaps a reference the target already has is kept.
+
+    Args:
+        item: Target LCM object.
+        refs: dict of {key: GUID string}, from _reference_props.
+        resolve: Callable(GUID string) -> concrete LCM object; raises if
+            the target project has no such object.
+        fill_gaps: Keep any reference the target already has.
+
+    Returns:
+        bool: True if any reference was assigned.
+    """
+    changed = False
+    for key, guid in refs.items():
+        current = getattr(item, key, None)
+        if current is not None:
+            if fill_gaps:
+                continue  # target has a value: target wins
+            if str(getattr(current, "Guid", "")).lower() == guid.lower():
+                continue  # already right
+        try:
+            ref = resolve(guid)
+        except Exception as exc:
+            logger.warning(
+                "ApplySyncableProperties: not setting %s on %s: the target "
+                "project has no object with GUID %s (%s)",
+                key, getattr(item, "Guid", "?"), guid, exc,
+            )
+            continue
+        if key == "MorphTypeRA" and not _morph_type_fits(item, ref):
+            logger.warning(
+                "ApplySyncableProperties: not setting MorphTypeRA on %s: morph "
+                "type %s does not fit a %s; changing between stem and affix "
+                "needs a new allomorph",
+                getattr(item, "Guid", "?"), guid, getattr(item, "ClassName", "?"),
+            )
+            continue
+        if str(getattr(ref, "ClassName", "")).endswith("Msa"):
+            item_entry = _owning_entry(item)
+            if item_entry is not None:
+                msa_entry = _owning_entry(getattr(ref, "Owner", None))
+                if msa_entry is None or str(msa_entry.Guid) != str(item_entry.Guid):
+                    logger.warning(
+                        "ApplySyncableProperties: not setting %s on %s: MSA %s "
+                        "belongs to another entry in the target project",
+                        key, getattr(item, "Guid", "?"), guid,
+                    )
+                    continue
+        try:
+            setattr(item, key, ref)
+        except Exception as exc:
+            logger.warning(
+                "ApplySyncableProperties: not setting %s on %s: object %s (%s) "
+                "cannot be assigned there: %s",
+                key, getattr(item, "Guid", "?"), guid,
+                getattr(ref, "ClassName", "?"), exc,
+            )
+            continue
+        changed = True
+    return changed
+
+
 def _apply_props_loop(item, props, target_ws_by_id, fill_gaps=False,
                       ws_map=None, _default_ws_getter=None, _ts_string_utils=None):
     """Pure loop body of ApplySyncableProperties. No project handle required.
@@ -486,10 +657,19 @@ def _apply_props_loop(item, props, target_ws_by_id, fill_gaps=False,
         if value is None:
             continue
         if isinstance(value, dict):
-            # Multi-WS multistring property.
             prop_obj = getattr(item, prop_name, None)
-            if prop_obj is None:
+            if prop_obj is None or not hasattr(prop_obj, "set_String"):
+                # Not a multistring. A single-string (ITsString) field --
+                # possibly never set, so it reads as None -- arrives as
+                # {ws_id: text} too (#957): write it in its own writing
+                # system, not the target's default analysis one.
+                if hasattr(item, prop_name):
+                    _apply_single_ts_string(
+                        item, prop_name, value, target_ws_by_id, ws_map,
+                        fill_gaps, _ws_resolve_cache, _ts_string_utils,
+                    )
                 continue
+            # Multi-WS multistring property.
             for src_ws_id, text in value.items():
                 if not text:
                     continue
@@ -554,8 +734,13 @@ def _apply_props_loop(item, props, target_ws_by_id, fill_gaps=False,
             #     object lookup which lives outside this dict-driven
             #     sync path.
             # We handle (1) via the bare setattr, (2) via the ITsString
-            # fallback, and (3) by skipping silently — the caller is
-            # responsible for object-reference wiring.
+            # fallback, and (3) by skipping. (2) is the legacy plain-str
+            # shape: GetSyncableProperties now emits single strings as
+            # {ws_id: text} (#957, dict branch above), and a plain str can
+            # only go to the default analysis WS. (3): *RA GUID strings
+            # are resolved by ApplySyncableProperties before this loop
+            # (#955); only a direct caller of this pure loop reaches here
+            # with one.
             if not hasattr(item, prop_name):
                 continue
             if fill_gaps:
@@ -1433,7 +1618,7 @@ class BaseOperations:
         ApplySyncableProperties to copy the syncable fields. Caller handles
         creation and identity; this method only sets values.
 
-        The default implementation handles two value shapes returned by
+        The default implementation handles these value shapes returned by
         canonical GetSyncableProperties implementations:
 
         - **dict[str, str]** — a multilingual string field, keyed by source
@@ -1441,7 +1626,20 @@ class BaseOperations:
           matching multistring field via set_String(), with writing-system
           handles resolved on the target side. If ws_map is provided, source
           Id is translated via that mapping; otherwise identity match by Id.
+          A single-string (ITsString) field such as a sense's ``Source``
+          uses the same shape with one entry, and is written in that
+          writing system (#957).
+        - **str under a key ending in ``RA``** — an atomic reference given
+          as a GUID string. It is resolved in the target project and
+          assigned (#955). A GUID the target lacks, an object of the wrong
+          type, a stem/affix morph-type mismatch on an allomorph, or an MSA
+          of another entry is skipped with a WARNING.
         - **str** — a plain string attribute. Set directly via setattr.
+          A plain str for an ITsString field (the legacy shape) goes to the
+          target's default analysis writing system.
+        - **bool / int** — set directly.
+
+        ``None`` values are skipped: they never clear the target.
 
         Subclasses MAY override to handle category-specific shapes
         (object references that need cross-project resolution, owning
@@ -1508,11 +1706,24 @@ class BaseOperations:
         # sync that failed halfway would otherwise leave the target item with
         # some fields updated and some stale, which is precisely the
         # half-applied state this method's callers cannot detect.
+        # *RA GUID strings (#955): the loop cannot assign a str to an object
+        # property, so resolve them in the target project here instead.
+        refs = _reference_props(item, props)
+        loop_props = (
+            {k: v for k, v in props.items() if k not in refs} if refs else props
+        )
+
         with self._TransactionCM("Apply syncable properties"):
-            _apply_props_loop(item, props, target_ws_by_id, fill_gaps,
+            _apply_props_loop(item, loop_props, target_ws_by_id, fill_gaps,
                               ws_map=ws_map,
                               _default_ws_getter=self.project.GetDefaultAnalysisWSHandle,
                               _ts_string_utils=TsStringUtils)
+            if refs:
+                _apply_reference_props(
+                    item, refs,
+                    lambda guid: concrete(self.project.Object(guid)),
+                    fill_gaps=fill_gaps,
+                )
 
     @OperationsMethod
     def CompareTo(self, item1, item2, ops1=None, ops2=None):
@@ -3919,3 +4130,59 @@ class BaseOperations:
         if text is None:
             return ""
         return self._NormalizeMultiString(text)
+
+    def _ReadTsStringByWs(self, tss):
+        """
+        Read a single-string (ITsString) field as ``{ws_id: text}`` for
+        GetSyncableProperties (#957).
+
+        Unlike ``_ReadTsString``, this keeps the writing system the text
+        is in (the first run's), so ApplySyncableProperties can write it
+        back to the same writing system in the target -- through
+        ``ws_map`` if given -- instead of the target's default analysis
+        writing system.
+
+        Args:
+            tss: An ITsString-typed LCM value (or None).
+
+        Returns:
+            dict: ``{ws_id: text}``, or ``{}`` when the field is unset,
+            empty, or the FLEx null marker ('***').
+        """
+        text = self._ReadTsString(tss)
+        if not text:
+            return {}
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        tss = ITsString(tss)
+        # The writing system lives on the run's text properties (ktptWs ==
+        # 1, first variation == 0); a bare ITsString has no
+        # get_WritingSystemAt. Same read as ParagraphOperations.Contents.
+        try:
+            handle = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+        except Exception as exc:
+            logger.debug("_ReadTsStringByWs: no run writing system: %s", exc)
+            handle = 0
+        ws_id = None
+        if handle:
+            for ws_def in self.project.WritingSystems.GetAll():
+                if ws_def.Handle == handle:
+                    ws_id = ws_def.Id
+                    break
+            if ws_id is None:
+                # Not an active writing system; ask the factory, which
+                # knows every writing system the project has loaded.
+                try:
+                    ws_id = self.project.project.WritingSystemFactory.GetStrFromWs(handle)
+                except Exception as exc:
+                    logger.debug("_ReadTsStringByWs: GetStrFromWs(%s) failed: %s", handle, exc)
+        if not ws_id:
+            # Never drop the text: fall back to the default analysis WS,
+            # which is what the old plain-str shape assumed.
+            ws_id = self.project.GetDefaultAnalysisWS()[0]
+            logger.warning(
+                "_ReadTsStringByWs: could not find the writing system (handle %r) "
+                "of single-string text %r; reporting it as %r",
+                handle, text, ws_id,
+            )
+        return {ws_id: text}

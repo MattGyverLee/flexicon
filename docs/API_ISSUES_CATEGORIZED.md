@@ -1569,6 +1569,51 @@ Verified live: `specs/933-resolver-maps/evidence/live-933.md`.
 
 ---
 
+## Issues #955 / #956 / #957: ApplySyncableProperties references, lexeme form, single strings
+
+`ApplySyncableProperties` was not the inverse of `GetSyncableProperties`
+for three kinds of field. All three are now fixed in the Operations
+classes, so direct callers (GramTrans-style transfers) get the same
+result as `MergeOperations.copy_properties`.
+
+- **#955: `*RA` references as GUID strings.** `GetSyncableProperties`
+  emits atomic references as GUID strings. The base loop cannot assign a
+  str to an object property and skipped them silently. The base
+  `ApplySyncableProperties` now takes every `*RA` key holding a non-empty
+  str that the item has out of the loop, resolves it with
+  `project.Object(guid)` plus a concrete cast, and assigns it inside the
+  same transaction. WARNING and skip when: the GUID is missing; a
+  `MorphTypeRA` would turn a stem allomorph into an affix one or the
+  reverse; the object is an MSA owned by another entry (checked only when
+  the item itself belongs to an entry, so a morph bundle's `MsaRA` may
+  point at any entry's MSA); the assignment fails. `None` never clears;
+  under `fill_gaps` an existing reference is kept. Overrides that resolve
+  a reference themselves (`SenseTypeRA`) pop it first and are unchanged.
+- **#956: LexEntry `LexemeForm`.** ILexEntry has no `LexemeForm`
+  attribute; the text is `LexemeFormOA.Form`. The LexEntry override now
+  pops the key and applies it to `LexemeFormOA` as `{"Form": ...}`
+  through the base method (so `ws_map`, `fill_gaps` and the missing-WS
+  WARNING all apply). It does not create a missing `LexemeFormOA`: its
+  class (stem or affix) depends on a morph type the props do not carry,
+  and `SetLexemeForm` likewise refuses; a WARNING is logged.
+- **#957: single `ITsString` fields.** These fields used to be read with
+  `_ReadTsString`, which drops the writing system, and written with
+  `MakeString(text, default analysis WS)`: LexSense `Source` /
+  `ScientificName` / `ImportResidue`, LexEntry `ImportResidue`, and
+  ExampleSentence `Reference`. They are now read with
+  `_ReadTsStringByWs` as `{ws_id: text}` (writing system of the first
+  run; an inactive one is looked up through the writing-system factory;
+  if that fails, the default analysis WS with a WARNING, never dropped).
+  The loop's dict branch writes a value whose target attribute has no
+  `set_String` (a single string, possibly unset) with
+  `MakeString(text, resolved handle)`. A plain str still works (legacy
+  shape, default analysis WS).
+  - Not converted (still plain str, default analysis WS on apply):
+    `LexPronunciation.CVPattern` / `Tone`, `PhMetathesisRule.StrucChange`
+    (writing-system-neutral index text), and `RnGenericRec.Title`.
+
+---
+
 ## Issues #941 / #952: copy_properties copied six fields and no morph type
 
 `MergeOperations.copy_properties` read the source with
@@ -1609,17 +1654,13 @@ Behaviour now:
   create / update / copy methods, and also steers the #939 create-time
   text. `HierarchicalImporter` does not pass one yet.
 
-Known gaps:
-
-- `BaseOperations.ApplySyncableProperties` itself still silently skips a
-  `*RA` GUID string its subclass does not handle, so a direct caller of
-  `AllomorphOperations.ApplySyncableProperties` still gets no morph type (#955).
-- A plain-string `ITsString` field (a sense's `Source`, `ScientificName`,
-  `ImportResidue`) is written to the target's default analysis writing
-  system by the base loop, whatever writing system it had in the source (#957).
-- A LexEntry's `LexemeForm` key matches no LCM attribute (the field is
-  `LexemeFormOA`), so an update does not copy it; the create path and
-  `HierarchicalImporter`'s lexeme-form copy do (#956).
+Gaps found here, since fixed in `ApplySyncableProperties` itself (see
+the #955 / #956 / #957 section above): the base method skipped `*RA` GUID
+strings for direct callers, wrote single `ITsString` fields to the
+target's default analysis writing system, and LexEntry dropped
+`LexemeForm`. `copy_properties` still runs its own reference step after
+`ApplySyncableProperties`; it is now a no-op for references the base
+method has already set.
 
 ---
 
