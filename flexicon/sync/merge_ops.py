@@ -10,15 +10,175 @@ Date: 2025-11-26
 
 import inspect
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from enum import Enum
 
 # Same source-ws_id -> target-handle resolver that
 # BaseOperations.ApplySyncableProperties uses (spec 250): exact match, then a
 # case/separator-tolerant match, raising FP_ParameterError on ambiguity.
 from ..code.BaseOperations import _resolve_ws_handle
+from ..code.exceptions import FP_ParameterError
 
 logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Per-type Create() strategies (issues #926/#932)
+# ---------------------------------------------------------------------------
+#
+# Each supported Operations class gets an explicit recipe for its Create()
+# signature. Every argument is a plain value read from the SOURCE project
+# (strings, names) -- never a source-project LCM object, which belongs to a
+# different cache and cannot be attached to the target.
+
+OWNER_NONE = "none"  # Create() takes no owner
+OWNER_REQUIRED = "required"  # owned object: Create(owner, ...)
+OWNER_OPTIONAL = "optional"  # Create(..., parent=owner) for sub-items only
+
+
+class CreateStrategy:
+    """How to call one Operations class's Create() from a source object."""
+
+    def __init__(self, owner: str, build: Callable, owner_classes: Tuple[str, ...] = ()):
+        """
+        Args:
+            owner: OWNER_NONE, OWNER_REQUIRED or OWNER_OPTIONAL.
+            build: ``build(source_ops, source_obj, parent_obj) -> (args, kwargs)``.
+            owner_classes: LCM class names that can own this type. For an
+                OWNER_OPTIONAL type, a source owner of another class (the
+                owning CmPossibilityList of a top-level POS, say) means
+                "no parent".
+        """
+        self.owner = owner
+        self.build = build
+        self.owner_classes = owner_classes
+
+
+def _text_or_none(value: Any) -> Optional[str]:
+    """Empty multistring reads come back as ''; Create() wants None for 'unset'."""
+    return value if value else None
+
+
+def _morph_type_name(source_ops: Any, source_obj: Any) -> Optional[str]:
+    """
+    Name of the source object's morph type, or None.
+
+    LexEntry.Create takes a morph type *name*, and the name is what lets
+    Allomorphs.Create resolve the target project's own IMoMorphType.
+    """
+    morph_type = source_ops.GetMorphType(source_obj)
+    if morph_type is None:
+        return None
+    namer = getattr(source_ops, "GetMorphTypeName", None)
+    if namer is None:
+        # AllomorphOperations has no namer; the LexEntry one reads any
+        # IMoMorphType (the objects are shared, issue #583).
+        namer = source_ops.project.LexEntry.GetMorphTypeName
+    return _text_or_none(namer(morph_type))
+
+
+def _required(value: Any, field: str, ops: Any) -> Any:
+    """
+    Reject an empty required value before Create() does.
+
+    Every Create() below refuses an empty name / gloss / form. The getters
+    read the default writing system, so a source object whose text is only
+    in another writing system comes back as ''. Fail with a message that
+    says which object and field, rather than Create()'s generic one.
+    """
+    if not value or (isinstance(value, str) and not value.strip()):
+        raise FP_ParameterError(
+            f"source object has no {field} in the default writing system; "
+            f"{type(ops).__name__}.Create() needs a non-empty {field}"
+        )
+    return value
+
+
+def _build_entry(ops, obj, parent):
+    return (_required(ops.GetLexemeForm(obj), "lexeme form", ops), _morph_type_name(ops, obj)), {}
+
+
+def _build_sense(ops, obj, parent):
+    return (parent, _required(ops.GetGloss(obj), "gloss", ops)), {}
+
+
+def _build_example(ops, obj, parent):
+    return (parent, _required(ops.GetExample(obj), "example text", ops)), {}
+
+
+def _build_allomorph(ops, obj, parent):
+    return (parent, _required(ops.GetForm(obj), "form", ops)), {"morphType": _morph_type_name(ops, obj)}
+
+
+def _build_pronunciation(ops, obj, parent):
+    return (parent, _required(ops.GetForm(obj), "form", ops)), {}
+
+
+def _build_etymology(ops, obj, parent):
+    return (parent,), {
+        "source": _text_or_none(ops.GetSource(obj)),
+        "form": _text_or_none(ops.GetForm(obj)),
+        "gloss": _text_or_none(ops.GetGloss(obj)),
+    }
+
+
+def _build_pos(ops, obj, parent):
+    name = _required(ops.GetName(obj), "name", ops)
+    return (name, _required(ops.GetAbbreviation(obj), "abbreviation", ops)), {"parent": parent}
+
+
+def _build_semantic_domain(ops, obj, parent):
+    name = _required(ops.GetName(obj), "name", ops)
+    return (name, _required(ops.GetNumber(obj), "number", ops)), {"parent": parent}
+
+
+def _build_name_only(ops, obj, parent):
+    return (_required(ops.GetName(obj), "name", ops),), {}
+
+
+# Keyed by the name of the Operations class that DEFINES Create(). Looked
+# up along the target ops' MRO to the first class with its own Create, so a
+# subclass that overrides Create (GramCatOperations over POSOperations) is
+# never given its parent's recipe, and create_autospec() stand-ins resolve.
+CREATE_STRATEGIES: Dict[str, CreateStrategy] = {
+    "LexEntryOperations": CreateStrategy(OWNER_NONE, _build_entry),
+    "LexSenseOperations": CreateStrategy(OWNER_REQUIRED, _build_sense, ("LexEntry", "LexSense")),
+    "ExampleOperations": CreateStrategy(OWNER_REQUIRED, _build_example, ("LexSense",)),
+    "AllomorphOperations": CreateStrategy(OWNER_REQUIRED, _build_allomorph, ("LexEntry",)),
+    "PronunciationOperations": CreateStrategy(OWNER_REQUIRED, _build_pronunciation, ("LexEntry",)),
+    "EtymologyOperations": CreateStrategy(OWNER_REQUIRED, _build_etymology, ("LexEntry",)),
+    "POSOperations": CreateStrategy(OWNER_OPTIONAL, _build_pos, ("PartOfSpeech",)),
+    "SemanticDomainOperations": CreateStrategy(OWNER_OPTIONAL, _build_semantic_domain, ("CmSemanticDomain",)),
+}
+
+# Classes whose Create(name, ...) needs only the name: the shape the old
+# GetName probe issued for them, kept so SyncEngine / SelectiveImport do not
+# lose them. Each is an unowned top-level item for this purpose.
+_NAME_ONLY_CREATE = (
+    "EnvironmentOperations",
+    "GramCatOperations",
+    "NaturalClassOperations",
+    "PhonologicalRuleOperations",
+    "StratumOperations",
+    "AgentOperations",
+    "PossibilityItemOperations",
+    "AnthropologyOperations",
+    "LocationOperations",
+    "PersonOperations",
+    "TextOperations",
+    "ConstChartOperations",
+    "ConstChartMarkerOperations",
+)
+for _name in _NAME_ONLY_CREATE:
+    CREATE_STRATEGIES[_name] = CreateStrategy(OWNER_NONE, _build_name_only)
+
+
+def create_strategy_for(ops: Any) -> Optional[CreateStrategy]:
+    """Return the CreateStrategy for an Operations instance, or None if unsupported."""
+    for cls in type.mro(ops.__class__):
+        if "Create" in cls.__dict__:
+            return CREATE_STRATEGIES.get(cls.__name__)
+    return None
 
 
 class MergeOperations:
@@ -32,9 +192,9 @@ class MergeOperations:
     Usage:
         >>> merger = MergeOperations(target_project)
         >>> merger.create_object(
-        ...     target_ops=target_project.Allomorph,
+        ...     target_ops=target_project.Allomorphs,
         ...     source_obj=source_allomorph,
-        ...     source_ops=source_project.Allomorph,
+        ...     source_ops=source_project.Allomorphs,
         ...     parent_obj=target_entry
         ... )
     """
@@ -69,80 +229,65 @@ class MergeOperations:
         """
         Create a new object in target project.
 
-        This method creates a new object by extracting properties from the
-        source object and calling the appropriate Operations.Create() method.
+        The Create() call shape comes from CREATE_STRATEGIES, keyed by the
+        target Operations class: LexEntry, Senses, Examples, Allomorphs,
+        Pronunciations, Etymology, POS, SemanticDomains and Environments.
+        Any other class is refused rather than called with guessed arguments.
 
         Args:
-            target_ops: Target operations instance (e.g., target_project.Allomorph)
+            target_ops: Target operations instance (e.g., target_project.Allomorphs)
             source_obj: Source object to copy from
             source_ops: Source operations instance
-            parent_obj: Optional parent object (for owned objects)
-            **create_kwargs: Additional arguments for Create() method
+            parent_obj: The TARGET owner. Required for owned types (senses,
+                examples, allomorphs, pronunciations, etymologies); for POS
+                and semantic domains, the parent category/domain, or None
+                for a top-level item.
+            **create_kwargs: Extra keyword arguments for Create(); they
+                override the strategy's own keywords.
 
         Returns:
             Newly created object in target
 
         Raises:
+            FP_ParameterError: If the type is unsupported, or is owned and
+                parent_obj is None
             RuntimeError: If creation fails
             AttributeError: If Create method not available
 
         Example:
             >>> # Create allomorph in target
             >>> new_allomorph = merger.create_object(
-            ...     target_ops=target_project.Allomorph,
+            ...     target_ops=target_project.Allomorphs,
             ...     source_obj=source_allomorph,
-            ...     source_ops=source_project.Allomorph,
+            ...     source_ops=source_project.Allomorphs,
             ...     parent_obj=target_entry
             ... )
         """
         if not hasattr(target_ops, "Create"):
             raise AttributeError(f"{target_ops.__class__.__name__} does not have Create() method")
 
+        # Pick the Create() call shape from the operations class itself
+        # (issues #926/#932). This replaces probing the source ops for
+        # GetForm / GetLexemeForm / GetName, which sent etymologies down the
+        # allomorph path, passed a source-project IMoMorphType object where
+        # LexEntry.Create wants a name, and fell through to a no-argument
+        # Create() for senses, examples, POS and semantic domains.
+        strategy = create_strategy_for(target_ops)
+        if strategy is None:
+            raise FP_ParameterError(
+                f"create_object does not support {target_ops.__class__.__name__}. "
+                f"Supported: {', '.join(sorted(CREATE_STRATEGIES))}"
+            )
+        if strategy.owner == OWNER_REQUIRED and parent_obj is None:
+            raise FP_ParameterError(
+                f"{target_ops.__class__.__name__} objects are owned; pass the target owner as parent_obj"
+            )
+
         try:
-            # Extract properties needed for creation
-            # This varies by object type, so we try common patterns
-
-            # For Allomorphs: Create(entry, form, morph_type)
-            if hasattr(source_ops, "GetForm"):
-                form = source_ops.GetForm(source_obj)
-                morph_type = source_ops.GetMorphType(source_obj) if hasattr(source_ops, "GetMorphType") else None
-
-                logger.debug(f"Creating object with form: {form}")
-
-                if morph_type and parent_obj:
-                    created_obj = target_ops.Create(parent_obj, form, morph_type, **create_kwargs)
-                elif parent_obj:
-                    created_obj = target_ops.Create(parent_obj, form, **create_kwargs)
-                else:
-                    created_obj = target_ops.Create(form, **create_kwargs)
-
-            # For LexEntry: Create(lexeme_form, morph_type)
-            elif hasattr(source_ops, "GetLexemeForm"):
-                lexeme_form = source_ops.GetLexemeForm(source_obj)
-                morph_type = source_ops.GetMorphType(source_obj) if hasattr(source_ops, "GetMorphType") else None
-
-                logger.debug(f"Creating entry with lexeme form: {lexeme_form}")
-
-                if morph_type:
-                    created_obj = target_ops.Create(lexeme_form, morph_type, **create_kwargs)
-                else:
-                    created_obj = target_ops.Create(lexeme_form, **create_kwargs)
-
-            # For objects with name: Create(name)
-            elif hasattr(source_ops, "GetName"):
-                name = source_ops.GetName(source_obj)
-
-                logger.debug(f"Creating object with name: {name}")
-
-                if parent_obj:
-                    created_obj = target_ops.Create(parent_obj, name, **create_kwargs)
-                else:
-                    created_obj = target_ops.Create(name, **create_kwargs)
-
-            else:
-                # Generic create (no parameters)
-                logger.debug("Creating object with generic Create()")
-                created_obj = target_ops.Create(**create_kwargs)
+            args, kwargs = strategy.build(source_ops, source_obj, parent_obj)
+            kwargs.update(create_kwargs)
+            logger.debug(f"Creating via {target_ops.__class__.__name__}.Create{args!r} {kwargs!r}")
+            created_obj = target_ops.Create(*args, **kwargs)
 
             # Copy additional properties
             self.copy_properties(source_obj, created_obj, source_ops, target_ops)
@@ -186,8 +331,8 @@ class MergeOperations:
             >>> changed = merger.update_object(
             ...     target_obj=target_allomorph,
             ...     source_obj=source_allomorph,
-            ...     source_ops=source_project.Allomorph,
-            ...     target_ops=target_project.Allomorph,
+            ...     source_ops=source_project.Allomorphs,
+            ...     target_ops=target_project.Allomorphs,
             ...     fields=["form"]
             ... )
         """
@@ -256,7 +401,7 @@ class MergeOperations:
         Example:
             >>> # Delete allomorph
             >>> deleted = merger.delete_object(
-            ...     target_ops=target_project.Allomorph,
+            ...     target_ops=target_project.Allomorphs,
             ...     target_obj=target_allomorph
             ... )
         """

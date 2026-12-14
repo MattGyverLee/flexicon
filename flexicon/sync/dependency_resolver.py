@@ -12,6 +12,7 @@ from typing import Any, List, Tuple, Optional, Set, Dict
 from dataclasses import dataclass, field
 
 from .dependency_graph import DependencyGraph, DependencyType
+from ..code.lcm_casting import cast_to_concrete
 
 logger = logging.getLogger(__name__)
 
@@ -356,9 +357,13 @@ class DependencyResolver:
             Object if found, None otherwise
         """
         try:
-            return self.source_project.Object(guid)
+            obj = self.source_project.Object(guid)
         except Exception:
             return None
+        # Object() returns a bare ICmObject; the ownership/reference maps
+        # read derived members (SensesOS, ...) that only the concrete
+        # interface exposes.
+        return cast_to_concrete(obj) if obj is not None else None
 
     def clear_cache(self):
         """Clear existence cache."""

@@ -13,14 +13,25 @@ from flexicon.sync import HierarchicalImporter
 from flexicon.sync.dependency_graph import DependencyGraph, DependencyType, CircularDependencyError
 from flexicon.sync.merge_ops import MergeOperations
 from flexicon.sync.validation import ValidationError, ValidationIssue, ValidationResult, ValidationSeverity
+from flexicon.code.Lexicon.LexEntryOperations import LexEntryOperations
+from flexicon.code.Lexicon.SemanticDomainOperations import SemanticDomainOperations
+from flexicon.sync.tests.ops_fakes import spec_ops
 
 
 def _project(objects=None):
-    """Stand-in project: writeEnabled, Object(guid) lookup over a dict."""
+    """
+    Stand-in project: writeEnabled, Object(guid) lookup over a dict.
+
+    The LexEntry / SemanticDomains accessors are autospec'd from the real
+    Operations classes: create_object refuses Operations classes it has no
+    Create() strategy for (#926/#932), and a bare Mock is one of those.
+    """
     objects = objects or {}
     p = Mock()
     p.writeEnabled = True
     p.Object = Mock(side_effect=lambda g: objects.get(g))
+    p.LexEntry = spec_ops(LexEntryOperations)
+    p.SemanticDomains = spec_ops(SemanticDomainOperations)
     return p
 
 

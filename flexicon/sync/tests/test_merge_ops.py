@@ -9,7 +9,20 @@ Date: 2025-11-26
 
 import unittest
 from unittest.mock import Mock, MagicMock, patch, call
-from flexicon.sync.merge_ops import MergeOperations, SyncChange, SyncError
+from flexicon.code.exceptions import FP_ParameterError
+from flexicon.code.Grammar.EnvironmentOperations import EnvironmentOperations
+from flexicon.code.Grammar.GramCatOperations import GramCatOperations
+from flexicon.code.Grammar.POSOperations import POSOperations
+from flexicon.code.Lexicon.AllomorphOperations import AllomorphOperations
+from flexicon.code.Lexicon.EtymologyOperations import EtymologyOperations
+from flexicon.code.Lexicon.ExampleOperations import ExampleOperations
+from flexicon.code.Lexicon.LexEntryOperations import LexEntryOperations
+from flexicon.code.Lexicon.LexSenseOperations import LexSenseOperations
+from flexicon.code.Lexicon.PronunciationOperations import PronunciationOperations
+from flexicon.code.Lexicon.SemanticDomainOperations import SemanticDomainOperations
+from flexicon.code.Lexicon.VariantOperations import VariantOperations
+from flexicon.sync.merge_ops import CREATE_STRATEGIES, MergeOperations, SyncChange, SyncError
+from flexicon.sync.tests.ops_fakes import real_create_signature, spec_ops
 
 
 class TestSyncChange(unittest.TestCase):
@@ -147,74 +160,258 @@ class TestMergeOperationsCopyProperties(unittest.TestCase):
 
 
 class TestMergeOperationsCreate(unittest.TestCase):
-    """Test object creation."""
+    """Test object creation (Create() call shapes fixed in #926/#932)."""
 
     def test_create_simple_object(self):
-        """Test creating a simple object without parent."""
-        target_project = Mock(writeEnabled=True)
-        target_ops = Mock()
+        """An unowned type (LexEntry) is created without a parent."""
+        target_ops = spec_ops(LexEntryOperations)
+        source_ops = spec_ops(LexEntryOperations)
         source_obj = Mock()
-        source_ops = Mock()
+        source_ops.GetLexemeForm.return_value = "test-form"
+        source_ops.GetMorphType.return_value = None
 
-        # Setup mocks
-        new_obj = Mock()
-        target_ops.Create.return_value = new_obj
-        source_ops.GetForm.return_value = "test-form"
-
-        merger = MergeOperations(target_project)
+        merger = MergeOperations(Mock(writeEnabled=True))
 
         with patch.object(merger, "copy_properties", return_value=True) as mock_copy:
             result = merger.create_object(target_ops, source_obj, source_ops)
 
-        self.assertEqual(result, new_obj)
         target_ops.Create.assert_called_once()
-        mock_copy.assert_called_once_with(source_obj, new_obj, source_ops, target_ops)
+        mock_copy.assert_called_once_with(source_obj, result, source_ops, target_ops)
 
     def test_create_with_parent(self):
-        """Test creating an object with parent (e.g., Allomorph in LexEntry)."""
-        target_project = Mock(writeEnabled=True)
-        target_ops = Mock()
-        source_obj = Mock()
-        source_ops = Mock()
+        """An allomorph is created under the given target entry."""
+        target_ops = spec_ops(AllomorphOperations)
+        source_ops = spec_ops(AllomorphOperations)
         parent_obj = Mock()
+        source_ops.GetForm.return_value = "test-form"
+        source_ops.GetMorphType.return_value = None
 
-        new_obj = Mock()
-        new_obj.Guid = Mock()
-        new_obj.Guid.__str__ = Mock(return_value="new-guid-123")
-        target_ops.Create.return_value = new_obj
-
-        # Setup GetForm for Allomorph
-        source_ops.GetForm = Mock(return_value="test-form")
-        source_ops.GetMorphType = Mock(return_value=None)
-
-        merger = MergeOperations(target_project)
+        merger = MergeOperations(Mock(writeEnabled=True))
 
         with patch.object(merger, "copy_properties", return_value=True):
-            result = merger.create_object(target_ops, source_obj, source_ops, parent_obj=parent_obj)
+            merger.create_object(target_ops, Mock(), source_ops, parent_obj=parent_obj)
 
-        self.assertEqual(result, new_obj)
-        # Should pass parent and form to Create
-        call_args = target_ops.Create.call_args[0]
-        self.assertEqual(call_args[0], parent_obj)
-        self.assertEqual(call_args[1], "test-form")
+        bound = target_ops.bound_calls[0].arguments
+        self.assertIs(bound["entry_or_hvo"], parent_obj)
+        self.assertEqual(bound["form"], "test-form")
+        self.assertIsNone(bound["morphType"])
 
     def test_create_fails_raises_error(self):
         """Test create operation that fails raises RuntimeError."""
-        target_project = Mock(writeEnabled=True)
-        target_ops = Mock()
-        source_obj = Mock()
-        source_ops = Mock()
-
-        # Create raises exception
+        target_ops = spec_ops(LexEntryOperations)
         target_ops.Create.side_effect = Exception("Creation failed")
-        source_ops.GetForm = Mock(return_value="test-form")
+        source_ops = spec_ops(LexEntryOperations)
+        source_ops.GetMorphType.return_value = None
 
-        merger = MergeOperations(target_project)
+        merger = MergeOperations(Mock(writeEnabled=True))
 
         with self.assertRaises(RuntimeError) as ctx:
-            merger.create_object(target_ops, source_obj, source_ops)
+            merger.create_object(target_ops, Mock(), source_ops)
 
         self.assertIn("creation failed", str(ctx.exception).lower())
+
+
+def _morph_type(name):
+    """Stand-in IMoMorphType; GetMorphTypeName is stubbed to return name."""
+    mt = Mock(name=f"mt_{name}")
+    mt.test_name = name
+    return mt
+
+
+class TestCreateStrategies(unittest.TestCase):
+    """
+    Each supported Operations class gets the right Create() arguments
+    (#926/#932). The fakes bind calls against the real Create signature, so
+    a wrong argument shape raises TypeError.
+    """
+
+    def setUp(self):
+        self.merger = MergeOperations(Mock(writeEnabled=True))
+        self.copy = patch.object(self.merger, "copy_properties", return_value=True)
+        self.copy.start()
+        self.addCleanup(self.copy.stop)
+        self.parent = Mock(name="target_owner")
+
+    def _create(self, ops_cls, configure, parent=None):
+        target_ops, source_ops = spec_ops(ops_cls), spec_ops(ops_cls)
+        configure(source_ops)
+        self.merger.create_object(target_ops, Mock(), source_ops, parent_obj=parent)
+        self.assertEqual(len(target_ops.bound_calls), 1)
+        return target_ops.bound_calls[0].arguments
+
+    def test_lexentry_passes_morph_type_name(self):
+        mt = _morph_type("suffix")
+
+        def configure(ops):
+            ops.GetLexemeForm.return_value = "ing"
+            ops.GetMorphType.return_value = mt
+            ops.GetMorphTypeName.side_effect = lambda m: m.test_name
+
+        args = self._create(LexEntryOperations, configure)
+        self.assertEqual(args["lexeme_form"], "ing")
+        # A name, not the source project's IMoMorphType object
+        self.assertEqual(args["morph_type_name"], "suffix")
+        # Blank-sense policy is the caller's (HierarchicalImporter passes
+        # False when the senses follow); the strategy leaves the default.
+        self.assertNotIn("create_blank_sense", args)
+
+    def test_sense_created_under_owner_with_gloss(self):
+        args = self._create(
+            LexSenseOperations, lambda ops: setattr(ops.GetGloss, "return_value", "to run"), self.parent
+        )
+        self.assertIs(args["entry_or_hvo"], self.parent)
+        self.assertEqual(args["gloss"], "to run")
+
+    def test_example_created_under_sense_with_text(self):
+        args = self._create(
+            ExampleOperations, lambda ops: setattr(ops.GetExample, "return_value", "He runs."), self.parent
+        )
+        self.assertIs(args["sense_or_hvo"], self.parent)
+        self.assertEqual(args["example_text"], "He runs.")
+
+    def test_allomorph_morph_type_by_name_via_lexentry_namer(self):
+        mt = _morph_type("prefix")
+
+        def configure(ops):
+            ops.GetForm.return_value = "pre"
+            ops.GetMorphType.return_value = mt
+            ops.project = Mock()
+            ops.project.LexEntry.GetMorphTypeName.side_effect = lambda m: m.test_name
+
+        args = self._create(AllomorphOperations, configure, self.parent)
+        self.assertIs(args["entry_or_hvo"], self.parent)
+        self.assertEqual(args["form"], "pre")
+        self.assertEqual(args["morphType"], "prefix")
+
+    def test_pronunciation_created_under_entry(self):
+        args = self._create(
+            PronunciationOperations, lambda ops: setattr(ops.GetForm, "return_value", "ran"), self.parent
+        )
+        self.assertIs(args["entry_or_hvo"], self.parent)
+        self.assertEqual(args["form"], "ran")
+
+    def test_etymology_form_goes_to_form_not_source(self):
+        """The old probing sent etymologies down the allomorph path (#932)."""
+
+        def configure(ops):
+            ops.GetSource.return_value = ""
+            ops.GetForm.return_value = "telephonus"
+            ops.GetGloss.return_value = "far voice"
+
+        args = self._create(EtymologyOperations, configure, self.parent)
+        self.assertIs(args["entry_or_hvo"], self.parent)
+        self.assertIsNone(args.get("source"))
+        self.assertEqual(args["form"], "telephonus")
+        self.assertEqual(args["gloss"], "far voice")
+
+    def test_pos_passes_name_and_abbreviation(self):
+        def configure(ops):
+            ops.GetName.return_value = "Noun"
+            ops.GetAbbreviation.return_value = "n"
+
+        args = self._create(POSOperations, configure)
+        self.assertEqual((args["name"], args["abbreviation"]), ("Noun", "n"))
+        self.assertIsNone(args.get("parent"))
+
+    def test_pos_subcategory_gets_parent(self):
+        def configure(ops):
+            ops.GetName.return_value = "Proper"
+            ops.GetAbbreviation.return_value = "pn"
+
+        args = self._create(POSOperations, configure, self.parent)
+        self.assertIs(args["parent"], self.parent)
+
+    def test_semantic_domain_passes_name_and_number(self):
+        def configure(ops):
+            ops.GetName.return_value = "Sky"
+            ops.GetNumber.return_value = "1.1"
+
+        args = self._create(SemanticDomainOperations, configure)
+        self.assertEqual((args["name"], args["number"]), ("Sky", "1.1"))
+
+    def test_empty_required_value_refused_before_create(self):
+        """Every Create() rejects ''; say which field was empty instead."""
+        target_ops, source_ops = spec_ops(LexSenseOperations), spec_ops(LexSenseOperations)
+        source_ops.GetGloss.return_value = ""
+        with self.assertRaises(RuntimeError) as ctx:
+            self.merger.create_object(target_ops, Mock(), source_ops, parent_obj=self.parent)
+        self.assertIn("no gloss in the default writing system", str(ctx.exception))
+        target_ops.Create.assert_not_called()
+
+    def test_empty_optional_etymology_fields_become_none(self):
+        def configure(ops):
+            ops.GetSource.return_value = ""
+            ops.GetForm.return_value = ""
+            ops.GetGloss.return_value = ""
+
+        args = self._create(EtymologyOperations, configure, self.parent)
+        self.assertEqual([args.get(k) for k in ("source", "form", "gloss")], [None, None, None])
+
+    def test_subclass_overriding_create_gets_its_own_strategy(self):
+        """GramCatOperations(POSOperations) overrides Create(name, parent): no POS recipe."""
+        args = self._create(GramCatOperations, lambda ops: setattr(ops.GetName, "return_value", "Noun"))
+        self.assertEqual(args["name"], "Noun")
+        self.assertNotIn("abbreviation", args)
+
+    def test_environment_passes_name(self):
+        args = self._create(EnvironmentOperations, lambda ops: setattr(ops.GetName, "return_value", "V_V"))
+        self.assertEqual(args["name"], "V_V")
+
+    def test_owned_type_without_parent_refused(self):
+        target_ops, source_ops = spec_ops(LexSenseOperations), spec_ops(LexSenseOperations)
+        with self.assertRaises(FP_ParameterError):
+            self.merger.create_object(target_ops, Mock(), source_ops)
+        target_ops.Create.assert_not_called()
+
+    def test_unsupported_type_refused_not_called_bare(self):
+        """No more fall-through to a no-argument Create()."""
+        target_ops = spec_ops(VariantOperations)
+        with self.assertRaises(FP_ParameterError):
+            self.merger.create_object(target_ops, Mock(), spec_ops(VariantOperations), parent_obj=self.parent)
+        target_ops.Create.assert_not_called()
+
+    def test_create_kwargs_override_strategy(self):
+        def configure(ops):
+            ops.GetLexemeForm.return_value = "run"
+            ops.GetMorphType.return_value = None
+
+        target_ops, source_ops = spec_ops(LexEntryOperations), spec_ops(LexEntryOperations)
+        configure(source_ops)
+        self.merger.create_object(target_ops, Mock(), source_ops, create_blank_sense=True)
+        self.assertIs(target_ops.bound_calls[0].arguments["create_blank_sense"], True)
+
+
+class TestCreateStrategyContract(unittest.TestCase):
+    """Every strategy's argument shape binds to the real Create signature."""
+
+    @staticmethod
+    def _operations_classes():
+        """Every Operations class in flexicon.code that defines its own Create()."""
+        import importlib
+        import inspect
+        import pkgutil
+
+        import flexicon.code as code_pkg
+
+        found = {}
+        for info in pkgutil.walk_packages(code_pkg.__path__, "flexicon.code."):
+            module = importlib.import_module(info.name)
+            for name, obj in vars(module).items():
+                if inspect.isclass(obj) and obj.__module__ == module.__name__ and "Create" in obj.__dict__:
+                    found[name] = obj
+        return found
+
+    def test_every_strategy_binds_real_signature(self):
+        classes = self._operations_classes()
+        self.assertLessEqual(set(CREATE_STRATEGIES), set(classes))
+        for name, strategy in CREATE_STRATEGIES.items():
+            with self.subTest(ops=name):
+                # Getter names must exist on the class (autospec enforces it)
+                source_ops = spec_ops(classes[name])
+                if hasattr(source_ops, "GetMorphType"):
+                    source_ops.GetMorphType.return_value = None
+                args, kwargs = strategy.build(source_ops, Mock(), Mock())
+                real_create_signature(classes[name]).bind(None, *args, **kwargs)
 
 
 class TestMergeOperationsUpdate(unittest.TestCase):
@@ -364,14 +561,14 @@ class TestMergeOperationsIntegration(unittest.TestCase):
     def test_full_create_update_workflow(self):
         """Test creating then updating an object."""
         target_project = Mock(writeEnabled=True)
-        target_ops = Mock()
-        source_ops = Mock()
+        new_obj = Mock()
+        target_ops = spec_ops(LexEntryOperations, created=new_obj)
+        source_ops = spec_ops(LexEntryOperations)
         source_obj = Mock()
 
         # Create phase
-        new_obj = Mock()
-        target_ops.Create.return_value = new_obj
-        source_ops.GetForm.return_value = "initial-form"
+        source_ops.GetLexemeForm.return_value = "initial-form"
+        source_ops.GetMorphType.return_value = None
 
         merger = MergeOperations(target_project)
 
@@ -382,7 +579,7 @@ class TestMergeOperationsIntegration(unittest.TestCase):
 
         # Update phase
         source_obj_updated = Mock()
-        source_ops.GetForm.return_value = "updated-form"
+        source_ops.GetLexemeForm.return_value = "updated-form"
 
         with patch.object(merger, "copy_properties", return_value=True):
             updated = merger.update_object(new_obj, source_obj_updated, source_ops, target_ops)
