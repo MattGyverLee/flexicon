@@ -35,7 +35,7 @@ class DependencyNode:
     obj: Any = None  # Actual FLEx object
     dependencies: Set[str] = field(default_factory=set)  # GUIDs this depends on
     dependents: Set[str] = field(default_factory=set)  # GUIDs that depend on this
-    dependency_types: Dict[str, DependencyType] = field(default_factory=dict)  # guid → type
+    dependency_types: Dict[str, DependencyType] = field(default_factory=dict)  # guid -> type
     visited: bool = False  # For graph traversal
     in_progress: bool = False  # For cycle detection
 
@@ -392,5 +392,5 @@ class CircularDependencyError(Exception):
 
     def __init__(self, cycle: List[str]):
         self.cycle = cycle
-        cycle_str = " → ".join(cycle)
+        cycle_str = " -> ".join(cycle)
         super().__init__(f"Circular dependency detected: {cycle_str}")

@@ -8,11 +8,11 @@ Date: 2025-11-27
 """
 
 import logging
+from dataclasses import replace
 from typing import Any, List, Optional, Callable
-from datetime import datetime
 
 from .dependency_graph import DependencyGraph, DependencyType, CircularDependencyError
-from .dependency_resolver import DependencyResolver, DependencyConfig
+from .dependency_resolver import DependencyResolver, DependencyConfig, is_import_data_error
 from .validation import LinguisticValidator, ValidationError, ValidationResult
 from .merge_ops import (
     OWNER_NONE,
@@ -91,20 +91,31 @@ class HierarchicalImporter:
         Discovers all dependencies (owned objects, referenced objects)
         and imports them in correct order.
 
+        Usage::
+
+            importer = HierarchicalImporter(source_project, target_project)
+            result = importer.import_with_dependencies("LexEntry", [str(entry.Guid)])
+
         Args:
             object_type: Type of root objects to import
             guids: List of GUIDs to import
             config: Dependency resolution configuration
             validate_references: Validate all objects before import
             progress_callback: Optional callback for progress updates
-            dry_run: If True, preview without actually importing
+            dry_run: If True, preview without actually importing. Objects a
+                real run would create are counted in
+                ``result.num_would_create``.
 
         Returns:
-            SyncResult with import details
+            SyncResult with import details. Data errors (an object the
+            target refuses, an unsupported type, an owner that is missing)
+            are recorded per object in ``result.errors``.
 
         Raises:
             CircularDependencyError: If circular dependency detected
             ValidationError: If validation fails with critical issues
+            Any programming error (TypeError, AttributeError, ...): these
+                propagate instead of being recorded as import errors (#934).
         """
         result = SyncResult(object_type)
 
@@ -138,40 +149,7 @@ class HierarchicalImporter:
                 # Merge into main graph
                 self._merge_graphs(graph, obj_graph)
 
-            if progress_callback:
-                progress_callback(f"Dependency graph: {len(graph)} objects")
-            logger.info(graph.summary())
-
-            # Detect cycles
-            cycles = graph.detect_cycles()
-            if cycles and not config.allow_cycles:
-                raise CircularDependencyError(cycles[0])
-
-            # Get import order
-            try:
-                import_order = graph.get_import_order()
-            except CircularDependencyError:
-                # Try to break cycles at weak links (cross-references)
-                if config.allow_cycles:
-                    import_order = self._break_cycles_and_sort(graph)
-                else:
-                    raise
-
-            if progress_callback:
-                progress_callback(f"Import order determined: {len(import_order)} objects")
-
-            # Validate all objects
-            if validate_references and config.validate_all:
-                validation_issues = self._validate_all(graph, import_order, progress_callback)
-
-                if validation_issues and not dry_run:
-                    # Consolidate validation results
-                    consolidated = ValidationResult()
-                    for validation in validation_issues:
-                        for issue in validation.issues:
-                            consolidated.add_issue(issue)
-
-                    raise ValidationError(consolidated)
+            import_order = self._plan_import(graph, config, validate_references, progress_callback, dry_run)
 
             # Import objects in order
             imported_count = self._import_objects(
@@ -188,13 +166,11 @@ class HierarchicalImporter:
                 else:
                     progress_callback(f"Import complete: {imported_count} objects created")
 
-        except ValidationError:
-            # Re-raise validation errors
-            raise
-        except CircularDependencyError:
-            # Re-raise circular dependency errors
-            raise
         except Exception as e:
+            # A data error outside any one object (reading the source while
+            # resolving, say) is recorded. Programming errors propagate (#934).
+            if not is_import_data_error(e):
+                raise
             logger.error(f"Import failed: {e}")
             result.add_error(SyncError(operation="import", object_guid=None, error_message=str(e)))
 
@@ -208,12 +184,20 @@ class HierarchicalImporter:
         validate_references: bool = True,
         progress_callback: Optional[Callable[[str], None]] = None,
         dry_run: bool = False,
+        config: Optional[DependencyConfig] = None,
     ) -> SyncResult:
         """
         Import object and all objects that refer to it.
 
         Useful for importing a semantic domain with all entries that use it,
         or a POS with all senses that reference it.
+
+        Usage::
+
+            importer = HierarchicalImporter(source_project, target_project)
+            result = importer.import_related(
+                "CmSemanticDomain", str(domain.Guid), include_referring_objects=["LexSense"]
+            )
 
         Args:
             object_type: Type of object to import
@@ -222,11 +206,19 @@ class HierarchicalImporter:
             validate_references: Validate all objects
             progress_callback: Optional callback for progress updates
             dry_run: If True, preview without importing
+            config: Dependency resolution configuration for the referring
+                objects (default: owned and referenced objects included).
+                Its ``allow_cycles`` and ``validate_all`` apply to the whole
+                import, as in ``import_with_dependencies``. The main object
+                is always resolved without its owned objects.
 
         Returns:
             SyncResult with import details
         """
         result = SyncResult(object_type)
+
+        if config is None:
+            config = DependencyConfig(include_owned=True, resolve_references=True)
 
         try:
             if progress_callback:
@@ -246,8 +238,8 @@ class HierarchicalImporter:
                 return result
 
             # Start with importing the main object
-            config = DependencyConfig(include_owned=False, resolve_references=True)
-            graph = self.resolver.resolve_dependencies(obj, object_type, config)
+            main_config = replace(config, include_owned=False, resolve_references=True)
+            graph = self.resolver.resolve_dependencies(obj, object_type, main_config)
 
             # Find objects that reference this one
             if include_referring_objects:
@@ -258,30 +250,10 @@ class HierarchicalImporter:
                         progress_callback(f"Found {len(referring_objs)} {ref_type} objects")
 
                     for ref_obj in referring_objs:
-                        ref_guid = str(ref_obj.Guid)
-
-                        # Resolve dependencies for referring object
-                        ref_config = DependencyConfig(include_owned=True, resolve_references=True)
-                        ref_graph = self.resolver.resolve_dependencies(ref_obj, ref_type, ref_config)
-
-                        # Merge graphs
+                        ref_graph = self.resolver.resolve_dependencies(ref_obj, ref_type, config)
                         self._merge_graphs(graph, ref_graph)
 
-            if progress_callback:
-                progress_callback(f"Dependency graph: {len(graph)} objects")
-
-            # Get import order
-            import_order = graph.get_import_order()
-
-            # Validate all objects (same policy as import_with_dependencies)
-            if validate_references:
-                validation_issues = self._validate_all(graph, import_order, progress_callback)
-                if validation_issues and not dry_run:
-                    consolidated = ValidationResult()
-                    for validation in validation_issues:
-                        for issue in validation.issues:
-                            consolidated.add_issue(issue)
-                    raise ValidationError(consolidated)
+            import_order = self._plan_import(graph, config, validate_references, progress_callback, dry_run)
 
             # Import objects
             imported_count = self._import_objects(
@@ -298,13 +270,54 @@ class HierarchicalImporter:
                 else:
                     progress_callback(f"Imported {imported_count} objects")
 
-        except ValidationError:
-            raise
         except Exception as e:
+            if not is_import_data_error(e):
+                raise
             logger.error(f"Import failed: {e}")
             result.add_error(SyncError(operation="import", object_guid=None, error_message=str(e)))
 
         return result
+
+    def _plan_import(
+        self,
+        graph: DependencyGraph,
+        config: DependencyConfig,
+        validate_references: bool,
+        progress_callback: Optional[Callable[[str], None]],
+        dry_run: bool,
+    ) -> List[tuple]:
+        """
+        Order the graph for import and validate it.
+
+        Shared by import_with_dependencies and import_related, so both
+        honour ``config.allow_cycles`` and ``config.validate_all`` (#927).
+
+        Raises:
+            CircularDependencyError: a cycle and ``config.allow_cycles`` is False
+            ValidationError: critical validation issues (not raised on a dry run)
+        """
+        if progress_callback:
+            progress_callback(f"Dependency graph: {len(graph)} objects")
+        logger.info(graph.summary())
+
+        cycles = graph.detect_cycles()
+        if cycles and not config.allow_cycles:
+            raise CircularDependencyError(cycles[0])
+        import_order = self._break_cycles_and_sort(graph) if cycles else graph.get_import_order()
+
+        if progress_callback:
+            progress_callback(f"Import order determined: {len(import_order)} objects")
+
+        if validate_references and config.validate_all:
+            validation_issues = self._validate_all(graph, import_order, progress_callback)
+            if validation_issues and not dry_run:
+                consolidated = ValidationResult()
+                for validation in validation_issues:
+                    for issue in validation.issues:
+                        consolidated.add_issue(issue)
+                raise ValidationError(consolidated)
+
+        return import_order
 
     def _import_objects(
         self,
@@ -359,18 +372,20 @@ class HierarchicalImporter:
             if progress_callback and (idx % 10 == 0 or idx == total - 1):
                 progress_callback(f"Processing {idx + 1}/{total}: {obj_type}")
 
-            if dry_run:
-                # Just count
-                result.skip()
-                imported_count += 1
-                continue
-
             try:
                 target_ops = self._get_operations(self.target_project, obj_type)
                 source_ops = self._get_operations(self.source_project, obj_type)
                 strategy = create_strategy_for(target_ops)
                 if strategy is None:
                     raise FP_ParameterError(f"Importing {obj_type} objects is not supported")
+
+                if dry_run:
+                    # Counted as "would create", not "skipped" (#934). An
+                    # upper bound: owner and writing-system checks happen
+                    # only on a real run.
+                    result.would_create()
+                    imported_count += 1
+                    continue
 
                 source_owner = self._source_owner(graph, node, strategy)
                 parent_obj = None
@@ -430,6 +445,10 @@ class HierarchicalImporter:
                     result.skip()
 
             except Exception as e:
+                # This object's data could not be imported: record it and
+                # carry on with the rest. Programming errors propagate (#934).
+                if not is_import_data_error(e):
+                    raise
                 logger.error(f"Failed to import {guid}: {e}")
                 result.add_error(SyncError(operation="create", object_guid=guid, error_message=str(e)))
 
@@ -469,6 +488,8 @@ class HierarchicalImporter:
             source_ops = self._get_operations(self.source_project, node.object_type)
             return self.merger.has_placeable_text(target_ops, node.obj, source_ops)
         except Exception as e:
+            if not is_import_data_error(e):
+                raise
             # Cannot tell: keep the owner rather than strand the child.
             logger.debug(f"Could not check text of {node.guid}: {e}")
             return True
@@ -546,59 +567,50 @@ class HierarchicalImporter:
                 target.add_dependency(guid, dep_guid, dep_type)
 
     def _break_cycles_and_sort(self, graph: DependencyGraph) -> List[tuple]:
-        """Break cycles at weakest links and return topological sort."""
-        from .dependency_graph import DependencyType
+        """
+        Break cycles at their weakest links and return a topological sort.
 
-        # Find all cycles
+        Each cycle loses one edge, chosen in order of preference: a
+        CROSS_REFERENCE, then a REFERENCE, then (last resort) the first edge.
+        """
         cycles = graph.detect_cycles()
 
         while cycles:
-            # Break the first cycle at a CROSS_REFERENCE link (weakest)
-            cycle = cycles[0]
+            edges = self._cycle_edges(cycles[0])
+            edge = None
+            for weakest in (DependencyType.CROSS_REFERENCE, DependencyType.REFERENCE):
+                edge = next((e for e in edges if self._edge_type(graph, *e) == weakest), None)
+                if edge is not None:
+                    break
+            if edge is None:
+                edge = edges[0]
+                logger.warning(f"Broke cycle at ownership link {edge[0]} -> {edge[1]}")
+            else:
+                logger.info(f"Broke cycle at {edge[0]} -> {edge[1]}")
+            graph.remove_dependency(*edge)
 
-            # Find a cross-reference link to break
-            broken = False
-            for i in range(len(cycle) - 1):
-                from_guid = cycle[i]
-                to_guid = cycle[i + 1]
-
-                if from_guid in graph.nodes:
-                    node = graph.nodes[from_guid]
-                    if to_guid in node.dependency_types:
-                        dep_type = node.dependency_types[to_guid]
-                        if dep_type == DependencyType.CROSS_REFERENCE:
-                            # Break this link
-                            graph.remove_dependency(from_guid, to_guid)
-                            logger.info(f"Broke cycle at {from_guid} -> {to_guid}")
-                            broken = True
-                            break
-
-            if not broken:
-                # No cross-reference found, break at any REFERENCE
-                for i in range(len(cycle) - 1):
-                    from_guid = cycle[i]
-                    to_guid = cycle[i + 1]
-
-                    if from_guid in graph.nodes:
-                        node = graph.nodes[from_guid]
-                        if to_guid in node.dependency_types:
-                            dep_type = node.dependency_types[to_guid]
-                            if dep_type == DependencyType.REFERENCE:
-                                graph.remove_dependency(from_guid, to_guid)
-                                logger.info(f"Broke cycle at {from_guid} -> {to_guid}")
-                                broken = True
-                                break
-
-            if not broken:
-                # Last resort: break first link
-                graph.remove_dependency(cycle[0], cycle[1])
-                logger.warning(f"Broke cycle at ownership link {cycle[0]} -> {cycle[1]}")
-
-            # Re-detect cycles
             cycles = graph.detect_cycles()
 
-        # Now get topological sort
         return graph.get_import_order()
+
+    @staticmethod
+    def _cycle_edges(cycle: List[str]) -> List[tuple]:
+        """
+        The edges of a cycle as (from_guid, to_guid) pairs.
+
+        detect_cycles() returns a closed path ([a, b, a]); an open one
+        ([a, b]) is closed here so the edge back to the start is not
+        missed (#927).
+        """
+        path = list(cycle)
+        if len(path) > 1 and path[0] != path[-1]:
+            path.append(path[0])
+        return list(zip(path, path[1:]))
+
+    @staticmethod
+    def _edge_type(graph: DependencyGraph, from_guid: str, to_guid: str) -> Optional[DependencyType]:
+        node = graph.nodes.get(from_guid)
+        return node.dependency_types.get(to_guid) if node is not None else None
 
     def _find_referring_objects(self, guid: str, object_type: str) -> List[Any]:
         """Find all objects of given type that reference the specified object."""
@@ -614,6 +626,8 @@ class HierarchicalImporter:
                     referring.append(obj)
 
         except Exception as e:
+            if not is_import_data_error(e):
+                raise
             logger.error(f"Error finding referring objects: {e}")
 
         return referring
@@ -639,7 +653,10 @@ class HierarchicalImporter:
         """
         accessor = LCM_TYPE_TO_ACCESSOR.get(object_type, object_type)
         if not hasattr(project, accessor):
-            raise AttributeError(f"Project does not have operations for {object_type}")
+            # A data condition (a type with no import path, e.g. a custom
+            # MoMorphType), not a bug: FP_ParameterError is recorded per
+            # object, where AttributeError would now propagate (#934).
+            raise FP_ParameterError(f"Project does not have operations for {object_type}")
         return getattr(project, accessor)
 
     @staticmethod
@@ -663,11 +680,14 @@ class HierarchicalImporter:
         return cast_to_concrete(obj) if obj is not None else None
 
     def _lookup_in_target(self, guid: str) -> Optional[Any]:
-        """The target object with this GUID, or None."""
-        try:
-            return self._lookup(self.target_project, guid)
-        except Exception:
-            return None
+        """
+        The target object with this GUID, or None.
+
+        Only "no such GUID" (handled in _lookup) means None. Any other
+        failure propagates: read as "not in target" it would create a
+        duplicate (#934).
+        """
+        return self._lookup(self.target_project, guid)
 
     def _exists_in_target(self, guid: str) -> bool:
         """Check if object exists in target project."""

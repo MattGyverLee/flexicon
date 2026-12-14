@@ -16,6 +16,7 @@ from flexicon.sync.validation import ValidationError, ValidationIssue, Validatio
 from flexicon.code.Lexicon.LexEntryOperations import LexEntryOperations
 from flexicon.code.Lexicon.SemanticDomainOperations import SemanticDomainOperations
 from flexicon.sync.tests.ops_fakes import spec_ops
+from flexicon.code.exceptions import FP_ParameterError
 
 
 def _project(objects=None):
@@ -97,8 +98,12 @@ class TestImportWithDependencies(unittest.TestCase):
             "LexEntry", ["g1"], validate_references=False, dry_run=True, progress_callback=msgs.append
         )
         imp.merger.create_object.assert_not_called()
-        self.assertEqual(result.num_skipped, 1)
+        # #934: counted as "would create", not as skipped.
+        self.assertEqual(result.num_would_create, 1)
+        self.assertEqual(result.num_skipped, 0)
+        self.assertEqual(result.num_created, 0)
         self.assertEqual(result.num_errors, 0)
+        self.assertIn("Would create (dry run): 1", result.summary())
         self.assertTrue(any("Dry run complete" in m for m in msgs))
 
     def test_real_import_creates_object(self):
@@ -119,9 +124,10 @@ class TestImportWithDependencies(unittest.TestCase):
         self.assertEqual(result.num_created, 0)
 
     def test_create_failure_recorded_not_raised(self):
+        """A data error from create_object is recorded per object (#934)."""
         imp, _, _ = self._importer(source_objs={"g1": _obj("g1")})
         self._stub_graph(imp, ["g1"])
-        imp.merger.create_object = Mock(side_effect=RuntimeError("boom"))
+        imp.merger.create_object = Mock(side_effect=FP_ParameterError("boom"))
         result = imp.import_with_dependencies("LexEntry", ["g1"], validate_references=False)
         self.assertEqual(result.num_errors, 1)
         self.assertIn("boom", result.errors[0].error_message)
@@ -174,7 +180,8 @@ class TestImportRelated(unittest.TestCase):
         imp.resolver.get_referenced_objects = Mock(return_value=[(main, "CmSemanticDomain")])
         result = imp.import_related("CmSemanticDomain", "sd", include_referring_objects=["LexEntry"], dry_run=True)
         self.assertEqual(result.num_errors, 0)
-        self.assertEqual(result.num_skipped, 2)
+        self.assertEqual(result.num_would_create, 2)
+        self.assertEqual(result.num_skipped, 0)
 
 
 class TestImportRelatedValidation(unittest.TestCase):
@@ -209,8 +216,9 @@ class TestImportRelatedValidation(unittest.TestCase):
 
 class TestHelpers(unittest.TestCase):
     def test_get_operations_missing_raises(self):
+        """Unsupported type is a data error (FP_ParameterError), not AttributeError (#934)."""
         imp = HierarchicalImporter(_project(), _project())
-        with self.assertRaises(AttributeError):
+        with self.assertRaises(FP_ParameterError):
             imp._get_operations(Mock(spec=[]), "Nope")
 
     def test_exists_in_target(self):
@@ -231,9 +239,17 @@ class TestHelpers(unittest.TestCase):
     def test_find_referring_objects_swallows_errors(self):
         src = _project()
         src.LexEntry = Mock()
-        src.LexEntry.GetAll = Mock(side_effect=RuntimeError("x"))
+        src.LexEntry.GetAll = Mock(side_effect=FP_ParameterError("x"))
         imp = HierarchicalImporter(src, _project())
         self.assertEqual(imp._find_referring_objects("g", "LexEntry"), [])
+
+    def test_find_referring_objects_propagates_programming_errors(self):
+        src = _project()
+        src.LexEntry = Mock()
+        src.LexEntry.GetAll = Mock(side_effect=TypeError("bug"))
+        imp = HierarchicalImporter(src, _project())
+        with self.assertRaises(TypeError):
+            imp._find_referring_objects("g", "LexEntry")
 
 
 if __name__ == "__main__":

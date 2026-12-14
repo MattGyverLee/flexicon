@@ -545,6 +545,9 @@ class SyncResult:
         self.num_deleted = 0
         self.num_skipped = 0
         self.num_errors = 0
+        # Dry runs: objects a real run would create (issue #934). Not part
+        # of ``total``, which counts operations actually performed.
+        self.num_would_create = 0
 
         self.changes: List[SyncChange] = []
         self.errors: List[SyncError] = []
@@ -580,6 +583,10 @@ class SyncResult:
         """Increment skipped counter."""
         self.num_skipped += 1
 
+    def would_create(self) -> None:
+        """Count an object a dry run would create (nothing is written)."""
+        self.num_would_create += 1
+
     def summary(self) -> str:
         """Generate text summary of sync results."""
         lines = [
@@ -591,13 +598,15 @@ class SyncResult:
             f"Skipped: {self.num_skipped}",
             f"Errors: {self.num_errors}",
             f"Total: {self.total}",
-            "",
         ]
+        if self.num_would_create:
+            lines.insert(-2, f"Would create (dry run): {self.num_would_create}")
+        lines.append("")
 
         if self.success:
-            lines.append("✅ Sync completed successfully")
+            lines.append("[OK] Sync completed successfully")
         else:
-            lines.append(f"⚠️ Sync completed with {self.num_errors} errors")
+            lines.append(f"[WARN] Sync completed with {self.num_errors} errors")
 
         return "\n".join(lines)
 
