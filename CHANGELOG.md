@@ -108,6 +108,25 @@ Targets 4.14.0.
   directly: LCM moves it into the lexeme form and deletes the old lexeme
   form, as the docstring describes.
 
+- **`HierarchicalImporter` creates owned objects under their owner (#926,
+  #932).** Senses, subsenses, examples, allomorphs and pronunciations are
+  now created under the target object made from their source owner,
+  instead of with no owner. `MergeOperations.create_object` picks each
+  type's `Create()` arguments from an explicit per-class table
+  (`CREATE_STRATEGIES`) instead of guessing from `GetForm` / `GetName`.
+  It refuses unsupported types and owned types without `parent_obj` with
+  `FP_ParameterError`, and an empty required value (a gloss or form
+  missing in the default writing system) fails before `Create()` with an
+  error naming the field. Imported entries no longer gain a blank
+  sense or a duplicate lexeme-form allomorph. Graph type names (`LexSense`,
+  `MoForm`, ...) now resolve to their FLExProject accessors (`Senses`,
+  `Allomorphs`). Root objects fetched by GUID are cast to their concrete
+  interface: `FLExProject.Object()` returns a bare `ICmObject`, so the
+  resolver found no owned objects and an entry was imported without its
+  senses, with no error (found by the live run). For `SyncEngine` /
+  `SelectiveImport`, which pass no parent, owned types now fail with a
+  clear error instead of an LCM one.
+
 - **Sync writes each writing-system alternative to its own writing
   system (#891).** `MergeOperations.copy_properties` (reached from
   `SyncEngine.sync`, `SelectiveImport` and `HierarchicalImporter`) wrote

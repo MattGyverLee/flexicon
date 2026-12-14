@@ -1458,6 +1458,68 @@ every resolver x wrong-type argument) and
 
 ---
 
+## Issues #926 / #932: HierarchicalImporter created owned objects without their owner
+
+`HierarchicalImporter._import_objects` never passed `parent_obj` to
+`MergeOperations.create_object`, and `create_object` guessed the `Create()`
+call from whether the source ops had `GetForm`, `GetLexemeForm` or
+`GetName`. Two further faults sat underneath: the importer looked up
+Operations by LCM class name (`project.LexSense`; the accessor is
+`project.Senses`), and the guessed calls were wrong for most types --
+etymologies went down the allomorph path, `LexEntry.Create` was handed a
+source-project `IMoMorphType` object instead of a name, and senses,
+examples, POS and semantic domains fell through to a no-argument
+`Create()`.
+
+- `create_object` now uses `CREATE_STRATEGIES` (`flexicon/sync/merge_ops.py`),
+  an explicit recipe per Operations class: LexEntry, Senses, Examples,
+  Allomorphs, Pronunciations, Etymology, POS and SemanticDomains, plus a
+  name-only `Create(name)` for the classes the old `GetName` probe served
+  (Environments, NaturalClasses, PhonRules, Strata, Agents, Person,
+  Location, Anthropology, Texts, ...). The recipe belongs to the class that
+  *defines* `Create`, so `GramCatOperations` (a `POSOperations` subclass
+  with its own `Create(name, parent)`) is not handed the POS recipe.
+- Any other class raises `FP_ParameterError` instead of being called with
+  guessed arguments, and an owned type without `parent_obj` raises too.
+  Only plain values cross projects; morph types go by name.
+- Every supported `Create` rejects an empty name / gloss / form. The
+  getters read the default writing system, so a source object whose text
+  is only in another writing system fails with a message naming the empty
+  field. Its owned children are then reported as errors (owner missing).
+- The importer maps source GUIDs to the target objects it created and
+  resolves each owned object's target owner from the graph's OWNERSHIP edge
+  (falling back to the LCM `Owner`). A child whose owner is unavailable is
+  reported as an error, never created unowned.
+- When an entry's senses are imported with it, the importer passes
+  `create_blank_sense=False`, so the copy has no extra blank sense.
+- The source lexeme form maps onto the target entry's own `LexemeFormOA`
+  (made by `LexEntry.Create`) instead of becoming a duplicate allomorph.
+- `MoMorphType` and `LexEntryRef` have no creation path; they are refused
+  per object.
+- `FLExProject.Object()` returns a bare `ICmObject` (verified live), on
+  which `DependencyResolver`'s `hasattr(obj, "SensesOS")` is False. The
+  importer's GUID lookups, the LCM `Owner` fallback and
+  `DependencyResolver._get_from_source` now `cast_to_concrete` the result;
+  before, the owned tree was silently never discovered.
+
+Behaviour change for `SyncEngine` / `SelectiveImport`: they still call
+`create_object` without a parent, so owned types (Senses, Allomorphs, ...)
+now fail with a clear `FP_ParameterError` instead of a confusing LCM error.
+
+Known gaps (not fixed here): `Create()` writes the source's
+default-writing-system text into the TARGET's default writing system.
+`copy_properties` then rewrites each alternative in its own writing system
+(#891), but where the target lacks the source's writing system the text
+stays under the target default, a different language (live: a Sena `seh`
+example landed in Target's `etu`). `DependencyResolver.reference_map` types
+`LexSense.MorphoSyntaxAnalysisRA` as `PartOfSpeech`, but it is an
+entry-owned MSA, so with `resolve_references=True` that object is routed
+to `POS.Create` and reported as a per-object error (see #927). Morph types
+are matched by analysis-language name; matching by their fixed GUIDs would
+be sturdier.
+
+---
+
 ## Issue #631: Inflection classes were read from / written to ProdRestrictOA
 
 `InflectionFeatureOperations.InflectionClassGetAll/Create/Delete` treated
