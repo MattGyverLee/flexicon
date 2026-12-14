@@ -3,8 +3,188 @@
     "file": "code\\BaseOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 1852,
-    "line_end": 1852,
+    "line_start": 1493,
+    "line_end": 1493,
+    "import_type": "utility",
+    "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "LCModel",
+    "line_start": 2021,
+    "line_end": 2021,
+    "import_type": "module",
+    "statement": "import SIL.LCModel"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsFeatStruc",
+    "line_start": 2136,
+    "line_end": 2136,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IFsFeatStruc"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsComplexValue",
+    "line_start": 2136,
+    "line_end": 2136,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IFsComplexValue"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsClosedValue",
+    "line_start": 2136,
+    "line_end": 2136,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IFsClosedValue"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsFeatStruc",
+    "line_start": 2252,
+    "line_end": 2252,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IFsFeatStruc"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsClosedValue",
+    "line_start": 2259,
+    "line_end": 2259,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IFsClosedValue"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsComplexValue",
+    "line_start": 2266,
+    "line_end": 2266,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IFsComplexValue"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsFeatStrucFactory",
+    "line_start": 2405,
+    "line_end": 2408,
+    "import_type": "factory",
+    "statement": "from SIL.LCModel import IFsFeatStrucFactory"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsClosedValueFactory",
+    "line_start": 2405,
+    "line_end": 2408,
+    "import_type": "factory",
+    "statement": "from SIL.LCModel import IFsClosedValueFactory"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsComplexValueFactory",
+    "line_start": 2547,
+    "line_end": 2550,
+    "import_type": "factory",
+    "statement": "from SIL.LCModel import IFsComplexValueFactory"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsFeatStrucFactory",
+    "line_start": 2547,
+    "line_end": 2550,
+    "import_type": "factory",
+    "statement": "from SIL.LCModel import IFsFeatStrucFactory"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsFeatStrucFactory",
+    "line_start": 2802,
+    "line_end": 2802,
+    "import_type": "factory",
+    "statement": "from SIL.LCModel import IFsFeatStrucFactory"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsClosedValueFactory",
+    "line_start": 2875,
+    "line_end": 2879,
+    "import_type": "factory",
+    "statement": "from SIL.LCModel import IFsClosedValueFactory"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsComplexValueFactory",
+    "line_start": 2875,
+    "line_end": 2879,
+    "import_type": "factory",
+    "statement": "from SIL.LCModel import IFsComplexValueFactory"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsFeatStrucFactory",
+    "line_start": 2875,
+    "line_end": 2879,
+    "import_type": "factory",
+    "statement": "from SIL.LCModel import IFsFeatStrucFactory"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsClosedFeature",
+    "line_start": 3021,
+    "line_end": 3021,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IFsClosedFeature"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsFeatDefn",
+    "line_start": 3021,
+    "line_end": 3021,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IFsFeatDefn"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "class": "ITsString",
+    "line_start": 3022,
+    "line_end": 3022,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "class": "ITsString",
+    "line_start": 3053,
+    "line_end": 3053,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
+  },
+  {
+    "file": "code\\BaseOperations.py",
+    "namespace": "SIL.LCModel.Core.Text",
+    "class": "TsStringUtils",
+    "line_start": 3880,
+    "line_end": 3880,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -12,8 +192,8 @@
     "file": "code\\BaseOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 1886,
-    "line_end": 1886,
+    "line_start": 3914,
+    "line_end": 3914,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -21,8 +201,8 @@
     "file": "code\\FLExGlobals.py",
     "namespace": "SIL.FieldWorks.Common.FwUtils",
     "class": "VersionInfoProvider",
-    "line_start": 159,
-    "line_end": 159,
+    "line_start": 233,
+    "line_end": 233,
     "import_type": "class",
     "statement": "from SIL.FieldWorks.Common.FwUtils import VersionInfoProvider"
   },
@@ -30,8 +210,8 @@
     "file": "code\\FLExInit.py",
     "namespace": "SIL.FieldWorks.Common.FwUtils",
     "class": "FwRegistryHelper",
-    "line_start": 47,
-    "line_end": 47,
+    "line_start": 48,
+    "line_end": 48,
     "import_type": "utility",
     "statement": "from SIL.FieldWorks.Common.FwUtils import FwRegistryHelper"
   },
@@ -39,8 +219,8 @@
     "file": "code\\FLExInit.py",
     "namespace": "SIL.FieldWorks.Common.FwUtils",
     "class": "FwUtils",
-    "line_start": 47,
-    "line_end": 47,
+    "line_start": 48,
+    "line_end": 48,
     "import_type": "utility",
     "statement": "from SIL.FieldWorks.Common.FwUtils import FwUtils"
   },
@@ -48,8 +228,8 @@
     "file": "code\\FLExInit.py",
     "namespace": "SIL.WritingSystems",
     "class": "Sldr",
-    "line_start": 50,
-    "line_end": 50,
+    "line_start": 51,
+    "line_end": 51,
     "import_type": "class",
     "statement": "from SIL.WritingSystems import Sldr"
   },
@@ -156,8 +336,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "ICmObjectRepository",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "repository",
     "statement": "from SIL.LCModel import ICmObjectRepository"
   },
@@ -165,8 +345,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "ILexEntryRepository",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "repository",
     "statement": "from SIL.LCModel import ILexEntryRepository"
   },
@@ -174,8 +354,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "ILexEntry",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ILexEntry"
   },
@@ -183,8 +363,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "LexEntryTags",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "tags",
     "statement": "from SIL.LCModel import LexEntryTags"
   },
@@ -192,8 +372,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "ILexSense",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ILexSense"
   },
@@ -201,8 +381,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "LexSenseTags",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "tags",
     "statement": "from SIL.LCModel import LexSenseTags"
   },
@@ -210,8 +390,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "IWfiWordformRepository",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "repository",
     "statement": "from SIL.LCModel import IWfiWordformRepository"
   },
@@ -219,8 +399,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "WfiWordformTags",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "tags",
     "statement": "from SIL.LCModel import WfiWordformTags"
   },
@@ -228,8 +408,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "WfiGlossTags",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "tags",
     "statement": "from SIL.LCModel import WfiGlossTags"
   },
@@ -237,8 +417,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "IWfiAnalysisRepository",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "repository",
     "statement": "from SIL.LCModel import IWfiAnalysisRepository"
   },
@@ -246,8 +426,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "IWfiAnalysis",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IWfiAnalysis"
   },
@@ -255,8 +435,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "WfiAnalysisTags",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "tags",
     "statement": "from SIL.LCModel import WfiAnalysisTags"
   },
@@ -264,8 +444,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "WfiMorphBundleTags",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "tags",
     "statement": "from SIL.LCModel import WfiMorphBundleTags"
   },
@@ -273,8 +453,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "LexExampleSentenceTags",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "tags",
     "statement": "from SIL.LCModel import LexExampleSentenceTags"
   },
@@ -282,8 +462,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "MoFormTags",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "tags",
     "statement": "from SIL.LCModel import MoFormTags"
   },
@@ -291,8 +471,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "ILexRefTypeRepository",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "repository",
     "statement": "from SIL.LCModel import ILexRefTypeRepository"
   },
@@ -300,161 +480,26 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "ICmPossibilityRepository",
-    "line_start": 42,
-    "line_end": 76,
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "repository",
     "statement": "from SIL.LCModel import ICmPossibilityRepository"
   },
   {
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityList",
-    "line_start": 42,
-    "line_end": 76,
+    "class": "ICmPossibility",
+    "line_start": 56,
+    "line_end": 91,
     "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibilityList"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmSemanticDomain",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmSemanticDomain"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "TextTags",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "tags",
-    "statement": "from SIL.LCModel import TextTags"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "ITextRepository",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ITextRepository"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "IStTxtPara",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IStTxtPara"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "ISegmentRepository",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ISegmentRepository"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "IReversalIndex",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IReversalIndex"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "IReversalIndexEntry",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IReversalIndexEntry"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "ReversalIndexEntryTags",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "tags",
-    "statement": "from SIL.LCModel import ReversalIndexEntryTags"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoMorphType",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoMorphType"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "SpecialWritingSystemCodes",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "class",
-    "statement": "from SIL.LCModel import SpecialWritingSystemCodes"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "LcmInvalidClassException",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "class",
-    "statement": "from SIL.LCModel import LcmInvalidClassException"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "LcmInvalidFieldException",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "class",
-    "statement": "from SIL.LCModel import LcmInvalidFieldException"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "LcmFileLockedException",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "class",
-    "statement": "from SIL.LCModel import LcmFileLockedException"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "LcmDataMigrationForbiddenException",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "class",
-    "statement": "from SIL.LCModel import LcmDataMigrationForbiddenException"
-  },
-  {
-    "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel",
-    "class": "IUndoStackManager",
-    "line_start": 42,
-    "line_end": 76,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IUndoStackManager"
+    "statement": "from SIL.LCModel import ICmPossibility"
   },
   {
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel.Core.Cellar",
     "class": "CellarPropertyType",
-    "line_start": 78,
-    "line_end": 81,
+    "line_start": 93,
+    "line_end": 96,
     "import_type": "class",
     "statement": "from SIL.LCModel.Core.Cellar import CellarPropertyType"
   },
@@ -462,8 +507,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel.Core.Cellar",
     "class": "CellarPropertyTypeFilter",
-    "line_start": 78,
-    "line_end": 81,
+    "line_start": 93,
+    "line_end": 96,
     "import_type": "class",
     "statement": "from SIL.LCModel.Core.Cellar import CellarPropertyTypeFilter"
   },
@@ -471,8 +516,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel.Infrastructure",
     "class": "IFwMetaDataCacheManaged",
-    "line_start": 83,
-    "line_end": 85,
+    "line_start": 98,
+    "line_end": 100,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Infrastructure import IFwMetaDataCacheManaged"
   },
@@ -480,8 +525,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 87,
-    "line_end": 87,
+    "line_start": 102,
+    "line_end": 102,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -489,8 +534,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsStrBldr",
-    "line_start": 87,
-    "line_end": 87,
+    "line_start": 102,
+    "line_end": 102,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsStrBldr"
   },
@@ -498,8 +543,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 88,
-    "line_end": 88,
+    "line_start": 103,
+    "line_end": 103,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -507,8 +552,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel.Utils",
     "class": "WorkerThreadException",
-    "line_start": 89,
-    "line_end": 89,
+    "line_start": 104,
+    "line_end": 104,
     "import_type": "class",
     "statement": "from SIL.LCModel.Utils import WorkerThreadException"
   },
@@ -516,17 +561,26 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel.Utils",
     "class": "ReflectionHelper",
-    "line_start": 89,
-    "line_end": 89,
+    "line_start": 104,
+    "line_end": 104,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Utils import ReflectionHelper"
   },
   {
     "file": "code\\FLExProject.py",
+    "namespace": "SIL.LCModel.Application.ApplicationServices",
+    "class": "XmlTranslatedLists",
+    "line_start": 105,
+    "line_end": 105,
+    "import_type": "class",
+    "statement": "from SIL.LCModel.Application.ApplicationServices import XmlTranslatedLists"
+  },
+  {
+    "file": "code\\FLExProject.py",
     "namespace": "SIL.FieldWorks.Common.FwUtils",
     "class": "StartupException",
-    "line_start": 90,
-    "line_end": 93,
+    "line_start": 106,
+    "line_end": 109,
     "import_type": "class",
     "statement": "from SIL.FieldWorks.Common.FwUtils import StartupException"
   },
@@ -534,8 +588,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.FieldWorks.Common.FwUtils",
     "class": "FwAppArgs",
-    "line_start": 90,
-    "line_end": 93,
+    "line_start": 106,
+    "line_end": 109,
     "import_type": "class",
     "statement": "from SIL.FieldWorks.Common.FwUtils import FwAppArgs"
   },
@@ -543,8 +597,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 128,
-    "line_end": 128,
+    "line_start": 243,
+    "line_end": 243,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -552,8 +606,8 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsStrBldr",
-    "line_start": 128,
-    "line_end": 128,
+    "line_start": 243,
+    "line_end": 243,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsStrBldr"
   },
@@ -561,242 +615,143 @@
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 129,
-    "line_end": 129,
+    "line_start": 244,
+    "line_end": 244,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
   {
     "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel.Application.ApplicationServices",
-    "class": "XmlTranslatedLists",
-    "line_start": 456,
-    "line_end": 458,
+    "namespace": "SIL.FieldWorks.FdoUi",
+    "class": "FwLcmUI",
+    "line_start": 354,
+    "line_end": 354,
     "import_type": "class",
-    "statement": "from SIL.LCModel.Application.ApplicationServices import XmlTranslatedLists"
+    "statement": "from SIL.FieldWorks.FdoUi import FwLcmUI"
+  },
+  {
+    "file": "code\\FLExProject.py",
+    "namespace": "SIL.FieldWorks.Common.FwUtils",
+    "class": "ThreadHelper",
+    "line_start": 355,
+    "line_end": 355,
+    "import_type": "utility",
+    "statement": "from SIL.FieldWorks.Common.FwUtils import ThreadHelper"
   },
   {
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "FwObjDataTypes",
-    "line_start": 2892,
-    "line_end": 2892,
+    "line_start": 4193,
+    "line_end": 4196,
     "import_type": "class",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import FwObjDataTypes"
   },
   {
     "file": "code\\FLExProject.py",
-    "namespace": "SIL.LCModel.Infrastructure",
-    "class": "IDataReader",
-    "line_start": 4105,
-    "line_end": 4105,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Infrastructure import IDataReader"
+    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "class": "FwTextPropType",
+    "line_start": 4193,
+    "line_end": 4196,
+    "import_type": "class",
+    "statement": "from SIL.LCModel.Core.KernelInterfaces import FwTextPropType"
+  },
+  {
+    "file": "code\\FLExProject.py",
+    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "class": "FwObjDataTypes",
+    "line_start": 4272,
+    "line_end": 4275,
+    "import_type": "class",
+    "statement": "from SIL.LCModel.Core.KernelInterfaces import FwObjDataTypes"
+  },
+  {
+    "file": "code\\FLExProject.py",
+    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "class": "FwTextPropType",
+    "line_start": 4272,
+    "line_end": 4275,
+    "import_type": "class",
+    "statement": "from SIL.LCModel.Core.KernelInterfaces import FwTextPropType"
   },
   {
     "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
     "class": "ILexEntryRefFactory",
-    "line_start": 4363,
-    "line_end": 4363,
+    "line_start": 5873,
+    "line_end": 5873,
     "import_type": "factory",
     "statement": "from SIL.LCModel import ILexEntryRefFactory"
   },
   {
-    "file": "code\\lcm_casting.py",
+    "file": "code\\FLExProject.py",
     "namespace": "SIL.LCModel",
-    "class": "IPhRegularRule",
-    "line_start": 126,
-    "line_end": 133,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IPhRegularRule"
+    "class": "LexEntryRefTags",
+    "line_start": 5873,
+    "line_end": 5873,
+    "import_type": "tags",
+    "statement": "from SIL.LCModel import LexEntryRefTags"
   },
   {
-    "file": "code\\lcm_casting.py",
+    "file": "code\\headless_ui.py",
     "namespace": "SIL.LCModel",
-    "class": "IPhMetathesisRule",
-    "line_start": 126,
-    "line_end": 133,
+    "class": "ILcmUI",
+    "line_start": 67,
+    "line_end": 67,
     "import_type": "interface",
-    "statement": "from SIL.LCModel import IPhMetathesisRule"
+    "statement": "from SIL.LCModel import ILcmUI"
   },
   {
-    "file": "code\\lcm_casting.py",
+    "file": "code\\headless_ui.py",
     "namespace": "SIL.LCModel",
-    "class": "IPhReduplicationRule",
-    "line_start": 126,
-    "line_end": 133,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IPhReduplicationRule"
+    "class": "MessageType",
+    "line_start": 67,
+    "line_end": 67,
+    "import_type": "class",
+    "statement": "from SIL.LCModel import MessageType"
   },
   {
-    "file": "code\\lcm_casting.py",
+    "file": "code\\headless_ui.py",
     "namespace": "SIL.LCModel",
-    "class": "IPhSimpleContextSeg",
-    "line_start": 126,
-    "line_end": 133,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IPhSimpleContextSeg"
+    "class": "FileSelection",
+    "line_start": 67,
+    "line_end": 67,
+    "import_type": "class",
+    "statement": "from SIL.LCModel import FileSelection"
   },
   {
-    "file": "code\\lcm_casting.py",
+    "file": "code\\headless_ui.py",
     "namespace": "SIL.LCModel",
-    "class": "IPhSimpleContextNC",
-    "line_start": 126,
-    "line_end": 133,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IPhSimpleContextNC"
+    "class": "YesNoCancel",
+    "line_start": 67,
+    "line_end": 67,
+    "import_type": "class",
+    "statement": "from SIL.LCModel import YesNoCancel"
   },
   {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "IPhSegRuleRHS",
-    "line_start": 126,
-    "line_end": 133,
+    "file": "code\\headless_ui.py",
+    "namespace": "SIL.LCModel.Utils",
+    "class": "IThreadedProgress",
+    "line_start": 68,
+    "line_end": 68,
     "import_type": "interface",
-    "statement": "from SIL.LCModel import IPhSegRuleRHS"
+    "statement": "from SIL.LCModel.Utils import IThreadedProgress"
   },
   {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoEndoCompound",
-    "line_start": 143,
-    "line_end": 146,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoEndoCompound"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoExoCompound",
-    "line_start": 143,
-    "line_end": 146,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoExoCompound"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoAdhocProhibGr",
-    "line_start": 156,
-    "line_end": 160,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoAdhocProhibGr"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoAdhocProhibMorph",
-    "line_start": 156,
-    "line_end": 160,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoAdhocProhibMorph"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoAdhocProhibAllomorph",
-    "line_start": 156,
-    "line_end": 160,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoAdhocProhibAllomorph"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoInflAffixTemplate",
-    "line_start": 167,
-    "line_end": 169,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoInflAffixTemplate"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntry",
-    "line_start": 182,
-    "line_end": 192,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexEntry"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexSense",
-    "line_start": 182,
-    "line_end": 192,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexSense"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "IRnGenericRec",
-    "line_start": 182,
-    "line_end": 192,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IRnGenericRec"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibility",
-    "line_start": 182,
-    "line_end": 192,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibility"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmAnthroItem",
-    "line_start": 182,
-    "line_end": 192,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmAnthroItem"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "IDsConstChart",
-    "line_start": 182,
-    "line_end": 192,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IDsConstChart"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "IText",
-    "line_start": 182,
-    "line_end": 192,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IText"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "IStText",
-    "line_start": 182,
-    "line_end": 192,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IStText"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
-    "class": "IStTxtPara",
-    "line_start": 182,
-    "line_end": 192,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IStTxtPara"
+    "file": "code\\headless_ui.py",
+    "namespace": "SIL.LCModel.Utils",
+    "class": "SingleThreadedSynchronizeInvoke",
+    "line_start": 68,
+    "line_end": 68,
+    "import_type": "class",
+    "statement": "from SIL.LCModel.Utils import SingleThreadedSynchronizeInvoke"
   },
   {
     "file": "code\\lcm_casting.py",
     "namespace": "SIL.LCModel",
     "class": "IPhRegularRuleFactory",
-    "line_start": 536,
-    "line_end": 543,
+    "line_start": 592,
+    "line_end": 598,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IPhRegularRuleFactory"
   },
@@ -804,26 +759,17 @@
     "file": "code\\lcm_casting.py",
     "namespace": "SIL.LCModel",
     "class": "IPhMetathesisRuleFactory",
-    "line_start": 536,
-    "line_end": 543,
+    "line_start": 592,
+    "line_end": 598,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IPhMetathesisRuleFactory"
   },
   {
     "file": "code\\lcm_casting.py",
     "namespace": "SIL.LCModel",
-    "class": "IPhReduplicationRuleFactory",
-    "line_start": 536,
-    "line_end": 543,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IPhReduplicationRuleFactory"
-  },
-  {
-    "file": "code\\lcm_casting.py",
-    "namespace": "SIL.LCModel",
     "class": "IPhSegRuleRHSFactory",
-    "line_start": 536,
-    "line_end": 543,
+    "line_start": 592,
+    "line_end": 598,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IPhSegRuleRHSFactory"
   },
@@ -831,8 +777,8 @@
     "file": "code\\lcm_casting.py",
     "namespace": "SIL.LCModel",
     "class": "IPhSimpleContextSegFactory",
-    "line_start": 536,
-    "line_end": 543,
+    "line_start": 592,
+    "line_end": 598,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IPhSimpleContextSegFactory"
   },
@@ -840,10 +786,28 @@
     "file": "code\\lcm_casting.py",
     "namespace": "SIL.LCModel",
     "class": "IPhSimpleContextNCFactory",
-    "line_start": 536,
-    "line_end": 543,
+    "line_start": 592,
+    "line_end": 598,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IPhSimpleContextNCFactory"
+  },
+  {
+    "file": "code\\transaction.py",
+    "namespace": "SIL.LCModel.Infrastructure",
+    "class": "UndoableUnitOfWorkHelper",
+    "line_start": 22,
+    "line_end": 22,
+    "import_type": "utility",
+    "statement": "from SIL.LCModel.Infrastructure import UndoableUnitOfWorkHelper"
+  },
+  {
+    "file": "code\\undoable_operation.py",
+    "namespace": "SIL.LCModel.Infrastructure",
+    "class": "UndoableUnitOfWorkHelper",
+    "line_start": 15,
+    "line_end": 15,
+    "import_type": "utility",
+    "statement": "from SIL.LCModel.Infrastructure import UndoableUnitOfWorkHelper"
   },
   {
     "file": "code\\Discourse\\ConstChartCellTagOperations.py",
@@ -855,69 +819,15 @@
     "statement": "from SIL.LCModel import IConstChartTag"
   },
   {
-    "file": "code\\Discourse\\ConstChartCellTagOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IConstChartTagFactory",
-    "line_start": 17,
-    "line_end": 22,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IConstChartTagFactory"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartCellTagOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IConstChartRow",
-    "line_start": 17,
-    "line_end": 22,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IConstChartRow"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartCellTagOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibility",
-    "line_start": 17,
-    "line_end": 22,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibility"
-  },
-  {
     "file": "code\\Discourse\\ConstChartClauseMarkerOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IConstChartClauseMarker",
-    "line_start": 18,
-    "line_end": 23,
+    "line_start": 20,
+    "line_end": 25,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IConstChartClauseMarker"
   },
   {
-    "file": "code\\Discourse\\ConstChartClauseMarkerOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IConstChartClauseMarkerFactory",
-    "line_start": 18,
-    "line_end": 23,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IConstChartClauseMarkerFactory"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartClauseMarkerOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IConstChartRow",
-    "line_start": 18,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IConstChartRow"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartClauseMarkerOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IConstChartWordGroup",
-    "line_start": 18,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IConstChartWordGroup"
-  },
-  {
     "file": "code\\Discourse\\ConstChartMarkerOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ICmPossibility",
@@ -925,51 +835,6 @@
     "line_end": 25,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ICmPossibility"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartMarkerOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityFactory",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmPossibilityFactory"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartMarkerOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityList",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibilityList"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartMarkerOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityListFactory",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmPossibilityListFactory"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartMarkerOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IDsDiscourseData",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IDsDiscourseData"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartMarkerOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IDsDiscourseDataFactory",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IDsDiscourseDataFactory"
   },
   {
     "file": "code\\Discourse\\ConstChartMarkerOperations.py",
@@ -994,7 +859,7 @@
     "namespace": "SIL.LCModel",
     "class": "IConstChartMovedTextMarker",
     "line_start": 18,
-    "line_end": 23,
+    "line_end": 24,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IConstChartMovedTextMarker"
   },
@@ -1003,27 +868,27 @@
     "namespace": "SIL.LCModel",
     "class": "IConstChartMovedTextMarkerFactory",
     "line_start": 18,
-    "line_end": 23,
+    "line_end": 24,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IConstChartMovedTextMarkerFactory"
   },
   {
     "file": "code\\Discourse\\ConstChartMovedTextOperations.py",
     "namespace": "SIL.LCModel",
-    "class": "IConstChartWordGroup",
+    "class": "IConstChartRow",
     "line_start": 18,
-    "line_end": 23,
+    "line_end": 24,
     "import_type": "interface",
-    "statement": "from SIL.LCModel import IConstChartWordGroup"
+    "statement": "from SIL.LCModel import IConstChartRow"
   },
   {
     "file": "code\\Discourse\\ConstChartMovedTextOperations.py",
     "namespace": "SIL.LCModel",
-    "class": "IDsConstChart",
+    "class": "IConstChartWordGroup",
     "line_start": 18,
-    "line_end": 23,
+    "line_end": 24,
     "import_type": "interface",
-    "statement": "from SIL.LCModel import IDsConstChart"
+    "statement": "from SIL.LCModel import IConstChartWordGroup"
   },
   {
     "file": "code\\Discourse\\ConstChartOperations.py",
@@ -1054,33 +919,6 @@
   },
   {
     "file": "code\\Discourse\\ConstChartOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IDsDiscourse",
-    "line_start": 19,
-    "line_end": 26,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IDsDiscourse"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IConstChartRow",
-    "line_start": 19,
-    "line_end": 26,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IConstChartRow"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibility",
-    "line_start": 19,
-    "line_end": 26,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibility"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
     "line_start": 27,
@@ -1100,11 +938,11 @@
   {
     "file": "code\\Discourse\\ConstChartOperations.py",
     "namespace": "SIL.LCModel",
-    "class": "IDsDiscourseFactory",
-    "line_start": 540,
-    "line_end": 540,
+    "class": "IDsDiscourseDataFactory",
+    "line_start": 525,
+    "line_end": 525,
     "import_type": "factory",
-    "statement": "from SIL.LCModel import IDsDiscourseFactory"
+    "statement": "from SIL.LCModel import IDsDiscourseDataFactory"
   },
   {
     "file": "code\\Discourse\\ConstChartRowOperations.py",
@@ -1116,51 +954,6 @@
     "statement": "from SIL.LCModel import IConstChartRow"
   },
   {
-    "file": "code\\Discourse\\ConstChartRowOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IConstChartRowFactory",
-    "line_start": 18,
-    "line_end": 23,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IConstChartRowFactory"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartRowOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IDsConstChart",
-    "line_start": 18,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IDsConstChart"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartRowOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IConstChartWordGroup",
-    "line_start": 18,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IConstChartWordGroup"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartRowOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 24,
-    "line_end": 24,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Discourse\\ConstChartRowOperations.py",
-    "namespace": "SIL.LCModel.Core.Text",
-    "class": "TsStringUtils",
-    "line_start": 25,
-    "line_end": 25,
-    "import_type": "utility",
-    "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
-  },
-  {
     "file": "code\\Discourse\\ConstChartWordGroupOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IConstChartWordGroup",
@@ -1170,47 +963,56 @@
     "statement": "from SIL.LCModel import IConstChartWordGroup"
   },
   {
-    "file": "code\\Discourse\\ConstChartWordGroupOperations.py",
+    "file": "code\\Grammar\\affix_slot.py",
     "namespace": "SIL.LCModel",
-    "class": "IConstChartWordGroupFactory",
-    "line_start": 18,
-    "line_end": 24,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IConstChartWordGroupFactory"
+    "class": "IPartOfSpeech",
+    "line_start": 55,
+    "line_end": 55,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IPartOfSpeech"
   },
   {
-    "file": "code\\Discourse\\ConstChartWordGroupOperations.py",
+    "file": "code\\Grammar\\affix_slot.py",
     "namespace": "SIL.LCModel",
-    "class": "IConstChartRow",
-    "line_start": 18,
-    "line_end": 24,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IConstChartRow"
+    "class": "PartOfSpeechTags",
+    "line_start": 55,
+    "line_end": 55,
+    "import_type": "tags",
+    "statement": "from SIL.LCModel import PartOfSpeechTags"
   },
   {
-    "file": "code\\Discourse\\ConstChartWordGroupOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IAnalysis",
-    "line_start": 18,
-    "line_end": 24,
+    "file": "code\\Grammar\\affix_slot.py",
+    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "class": "ITsString",
+    "line_start": 115,
+    "line_end": 115,
     "import_type": "interface",
-    "statement": "from SIL.LCModel import IAnalysis"
+    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
   {
-    "file": "code\\Discourse\\ConstChartWordGroupOperations.py",
+    "file": "code\\Grammar\\affix_template.py",
     "namespace": "SIL.LCModel",
-    "class": "ISegment",
-    "line_start": 18,
-    "line_end": 24,
+    "class": "IPartOfSpeech",
+    "line_start": 64,
+    "line_end": 64,
     "import_type": "interface",
-    "statement": "from SIL.LCModel import ISegment"
+    "statement": "from SIL.LCModel import IPartOfSpeech"
+  },
+  {
+    "file": "code\\Grammar\\affix_template.py",
+    "namespace": "SIL.LCModel",
+    "class": "PartOfSpeechTags",
+    "line_start": 64,
+    "line_end": 64,
+    "import_type": "tags",
+    "statement": "from SIL.LCModel import PartOfSpeechTags"
   },
   {
     "file": "code\\Grammar\\affix_template.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 113,
-    "line_end": 113,
+    "line_start": 122,
+    "line_end": 122,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1218,8 +1020,8 @@
     "file": "code\\Grammar\\affix_template.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 134,
-    "line_end": 134,
+    "line_start": 143,
+    "line_end": 143,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1227,8 +1029,8 @@
     "file": "code\\Grammar\\compound_rule.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 119,
-    "line_end": 119,
+    "line_start": 123,
+    "line_end": 123,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1278,92 +1080,20 @@
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
   {
-    "file": "code\\Grammar\\GramCatOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibility",
-    "line_start": 18,
-    "line_end": 18,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibility"
-  },
-  {
-    "file": "code\\Grammar\\GramCatOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityFactory",
-    "line_start": 18,
-    "line_end": 18,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmPossibilityFactory"
-  },
-  {
-    "file": "code\\Grammar\\GramCatOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 19,
-    "line_end": 19,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Grammar\\GramCatOperations.py",
-    "namespace": "SIL.LCModel.Core.Text",
-    "class": "TsStringUtils",
-    "line_start": 20,
-    "line_end": 20,
-    "import_type": "utility",
-    "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
-  },
-  {
     "file": "code\\Grammar\\InflectionFeatureOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IMoInflClass",
-    "line_start": 26,
-    "line_end": 42,
+    "line_start": 34,
+    "line_end": 53,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IMoInflClass"
   },
   {
     "file": "code\\Grammar\\InflectionFeatureOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoInflClassFactory",
-    "line_start": 26,
-    "line_end": 42,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IMoInflClassFactory"
-  },
-  {
-    "file": "code\\Grammar\\InflectionFeatureOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IFsFeatStruc",
-    "line_start": 26,
-    "line_end": 42,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IFsFeatStruc"
-  },
-  {
-    "file": "code\\Grammar\\InflectionFeatureOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IFsFeatStrucFactory",
-    "line_start": 26,
-    "line_end": 42,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IFsFeatStrucFactory"
-  },
-  {
-    "file": "code\\Grammar\\InflectionFeatureOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IFsFeatDefn",
-    "line_start": 26,
-    "line_end": 42,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IFsFeatDefn"
-  },
-  {
-    "file": "code\\Grammar\\InflectionFeatureOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 43,
-    "line_end": 43,
+    "line_start": 54,
+    "line_end": 54,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1371,8 +1101,8 @@
     "file": "code\\Grammar\\InflectionFeatureOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 44,
-    "line_end": 44,
+    "line_start": 55,
+    "line_end": 55,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -1380,8 +1110,8 @@
     "file": "code\\Grammar\\MorphRuleOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IMoEndoCompoundFactory",
-    "line_start": 41,
-    "line_end": 45,
+    "line_start": 44,
+    "line_end": 52,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IMoEndoCompoundFactory"
   },
@@ -1389,8 +1119,8 @@
     "file": "code\\Grammar\\MorphRuleOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IMoExoCompoundFactory",
-    "line_start": 41,
-    "line_end": 45,
+    "line_start": 44,
+    "line_end": 52,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IMoExoCompoundFactory"
   },
@@ -1398,17 +1128,53 @@
     "file": "code\\Grammar\\MorphRuleOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IMoInflAffixTemplateFactory",
-    "line_start": 41,
-    "line_end": 45,
+    "line_start": 44,
+    "line_end": 52,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IMoInflAffixTemplateFactory"
   },
   {
     "file": "code\\Grammar\\MorphRuleOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IMoAdhocProhibGrFactory",
+    "line_start": 44,
+    "line_end": 52,
+    "import_type": "factory",
+    "statement": "from SIL.LCModel import IMoAdhocProhibGrFactory"
+  },
+  {
+    "file": "code\\Grammar\\MorphRuleOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IMoMorphAdhocProhibFactory",
+    "line_start": 44,
+    "line_end": 52,
+    "import_type": "factory",
+    "statement": "from SIL.LCModel import IMoMorphAdhocProhibFactory"
+  },
+  {
+    "file": "code\\Grammar\\MorphRuleOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IMoAlloAdhocProhibFactory",
+    "line_start": 44,
+    "line_end": 52,
+    "import_type": "factory",
+    "statement": "from SIL.LCModel import IMoAlloAdhocProhibFactory"
+  },
+  {
+    "file": "code\\Grammar\\MorphRuleOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IPartOfSpeech",
+    "line_start": 44,
+    "line_end": 52,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IPartOfSpeech"
+  },
+  {
+    "file": "code\\Grammar\\MorphRuleOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 46,
-    "line_end": 46,
+    "line_start": 53,
+    "line_end": 53,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1416,17 +1182,26 @@
     "file": "code\\Grammar\\MorphRuleOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 47,
-    "line_end": 47,
+    "line_start": 54,
+    "line_end": 54,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
+  },
+  {
+    "file": "code\\Grammar\\MorphRuleOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IPartOfSpeech as PartOfSpeechIface",
+    "line_start": 1479,
+    "line_end": 1479,
+    "import_type": "class",
+    "statement": "from SIL.LCModel import IPartOfSpeech as PartOfSpeechIface"
   },
   {
     "file": "code\\Grammar\\NaturalClassOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IPhNaturalClass",
     "line_start": 18,
-    "line_end": 26,
+    "line_end": 29,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IPhNaturalClass"
   },
@@ -1435,61 +1210,16 @@
     "namespace": "SIL.LCModel",
     "class": "IPhNCSegments",
     "line_start": 18,
-    "line_end": 26,
+    "line_end": 29,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IPhNCSegments"
   },
   {
     "file": "code\\Grammar\\NaturalClassOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IPhNCSegmentsFactory",
-    "line_start": 18,
-    "line_end": 26,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IPhNCSegmentsFactory"
-  },
-  {
-    "file": "code\\Grammar\\NaturalClassOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IPhNCFeatures",
-    "line_start": 18,
-    "line_end": 26,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IPhNCFeatures"
-  },
-  {
-    "file": "code\\Grammar\\NaturalClassOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IPhNCFeaturesFactory",
-    "line_start": 18,
-    "line_end": 26,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IPhNCFeaturesFactory"
-  },
-  {
-    "file": "code\\Grammar\\NaturalClassOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IPhPhoneme",
-    "line_start": 18,
-    "line_end": 26,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IPhPhoneme"
-  },
-  {
-    "file": "code\\Grammar\\NaturalClassOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IFsClosedValue",
-    "line_start": 18,
-    "line_end": 26,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IFsClosedValue"
-  },
-  {
-    "file": "code\\Grammar\\NaturalClassOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 27,
-    "line_end": 27,
+    "line_start": 30,
+    "line_end": 30,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1497,8 +1227,8 @@
     "file": "code\\Grammar\\NaturalClassOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 28,
-    "line_end": 28,
+    "line_start": 31,
+    "line_end": 31,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -1506,71 +1236,17 @@
     "file": "code\\Grammar\\PhonemeOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IPhPhoneme",
-    "line_start": 18,
-    "line_end": 26,
+    "line_start": 23,
+    "line_end": 34,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IPhPhoneme"
   },
   {
     "file": "code\\Grammar\\PhonemeOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IPhPhonemeFactory",
-    "line_start": 18,
-    "line_end": 26,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IPhPhonemeFactory"
-  },
-  {
-    "file": "code\\Grammar\\PhonemeOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IPhCode",
-    "line_start": 18,
-    "line_end": 26,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IPhCode"
-  },
-  {
-    "file": "code\\Grammar\\PhonemeOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IPhCodeFactory",
-    "line_start": 18,
-    "line_end": 26,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IPhCodeFactory"
-  },
-  {
-    "file": "code\\Grammar\\PhonemeOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IFsFeatStruc",
-    "line_start": 18,
-    "line_end": 26,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IFsFeatStruc"
-  },
-  {
-    "file": "code\\Grammar\\PhonemeOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IFsClosedFeature",
-    "line_start": 18,
-    "line_end": 26,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IFsClosedFeature"
-  },
-  {
-    "file": "code\\Grammar\\PhonemeOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmObjectRepository",
-    "line_start": 18,
-    "line_end": 26,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ICmObjectRepository"
-  },
-  {
-    "file": "code\\Grammar\\PhonemeOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 27,
-    "line_end": 27,
+    "line_start": 35,
+    "line_end": 35,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1578,8 +1254,8 @@
     "file": "code\\Grammar\\PhonemeOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 28,
-    "line_end": 28,
+    "line_start": 36,
+    "line_end": 36,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -1587,8 +1263,8 @@
     "file": "code\\Grammar\\PhonFeatureOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IFsClosedFeature",
-    "line_start": 27,
-    "line_end": 36,
+    "line_start": 28,
+    "line_end": 38,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IFsClosedFeature"
   },
@@ -1596,8 +1272,8 @@
     "file": "code\\Grammar\\PhonFeatureOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IFsClosedFeatureFactory",
-    "line_start": 27,
-    "line_end": 36,
+    "line_start": 28,
+    "line_end": 38,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IFsClosedFeatureFactory"
   },
@@ -1605,8 +1281,8 @@
     "file": "code\\Grammar\\PhonFeatureOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IFsSymFeatVal",
-    "line_start": 27,
-    "line_end": 36,
+    "line_start": 28,
+    "line_end": 38,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IFsSymFeatVal"
   },
@@ -1614,8 +1290,8 @@
     "file": "code\\Grammar\\PhonFeatureOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IFsSymFeatValFactory",
-    "line_start": 27,
-    "line_end": 36,
+    "line_start": 28,
+    "line_end": 38,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IFsSymFeatValFactory"
   },
@@ -1623,8 +1299,8 @@
     "file": "code\\Grammar\\PhonFeatureOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IFsFeatStruc",
-    "line_start": 27,
-    "line_end": 36,
+    "line_start": 28,
+    "line_end": 38,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IFsFeatStruc"
   },
@@ -1632,8 +1308,8 @@
     "file": "code\\Grammar\\PhonFeatureOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IFsFeatStrucFactory",
-    "line_start": 27,
-    "line_end": 36,
+    "line_start": 28,
+    "line_end": 38,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IFsFeatStrucFactory"
   },
@@ -1641,8 +1317,8 @@
     "file": "code\\Grammar\\PhonFeatureOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IFsClosedValue",
-    "line_start": 27,
-    "line_end": 36,
+    "line_start": 28,
+    "line_end": 38,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IFsClosedValue"
   },
@@ -1650,17 +1326,26 @@
     "file": "code\\Grammar\\PhonFeatureOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IFsClosedValueFactory",
-    "line_start": 27,
-    "line_end": 36,
+    "line_start": 28,
+    "line_end": 38,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IFsClosedValueFactory"
   },
   {
     "file": "code\\Grammar\\PhonFeatureOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IFsFeatDefn",
+    "line_start": 28,
+    "line_end": 38,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IFsFeatDefn"
+  },
+  {
+    "file": "code\\Grammar\\PhonFeatureOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 37,
-    "line_end": 37,
+    "line_start": 39,
+    "line_end": 39,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1668,8 +1353,8 @@
     "file": "code\\Grammar\\PhonFeatureOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 38,
-    "line_end": 38,
+    "line_start": 40,
+    "line_end": 40,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -1704,44 +1389,35 @@
     "file": "code\\Grammar\\phonological_rule.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 130,
-    "line_end": 130,
+    "line_start": 143,
+    "line_end": 143,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
   {
     "file": "code\\Grammar\\POSOperations.py",
     "namespace": "SIL.LCModel",
-    "class": "IPartOfSpeechFactory",
-    "line_start": 18,
-    "line_end": 18,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IPartOfSpeechFactory"
-  },
-  {
-    "file": "code\\Grammar\\POSOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IPartOfSpeech",
-    "line_start": 18,
-    "line_end": 18,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IPartOfSpeech"
-  },
-  {
-    "file": "code\\Grammar\\POSOperations.py",
-    "namespace": "SIL.LCModel",
     "class": "ILexEntryRepository",
     "line_start": 18,
-    "line_end": 18,
+    "line_end": 24,
     "import_type": "repository",
     "statement": "from SIL.LCModel import ILexEntryRepository"
   },
   {
     "file": "code\\Grammar\\POSOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IMoInflAffixSlot",
+    "line_start": 18,
+    "line_end": 24,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IMoInflAffixSlot"
+  },
+  {
+    "file": "code\\Grammar\\POSOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 19,
-    "line_end": 19,
+    "line_start": 25,
+    "line_end": 25,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1749,8 +1425,35 @@
     "file": "code\\Grammar\\POSOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 20,
-    "line_end": 20,
+    "line_start": 26,
+    "line_end": 26,
+    "import_type": "utility",
+    "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
+  },
+  {
+    "file": "code\\Grammar\\StratumOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IMoStratum",
+    "line_start": 19,
+    "line_end": 22,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IMoStratum"
+  },
+  {
+    "file": "code\\Grammar\\StratumOperations.py",
+    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "class": "ITsString",
+    "line_start": 23,
+    "line_end": 23,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
+  },
+  {
+    "file": "code\\Grammar\\StratumOperations.py",
+    "namespace": "SIL.LCModel.Core.Text",
+    "class": "TsStringUtils",
+    "line_start": 24,
+    "line_end": 24,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -1773,74 +1476,20 @@
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
   {
-    "file": "code\\Lexicon\\allomorph.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 273,
-    "line_end": 273,
+    "file": "code\\Lexicon\\AllomorphOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "IMoStemAllomorph",
+    "line_start": 51,
+    "line_end": 63,
     "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\AllomorphOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoForm",
-    "line_start": 22,
-    "line_end": 29,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoForm"
-  },
-  {
-    "file": "code\\Lexicon\\AllomorphOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoStemAllomorphFactory",
-    "line_start": 22,
-    "line_end": 29,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IMoStemAllomorphFactory"
-  },
-  {
-    "file": "code\\Lexicon\\AllomorphOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoAffixAllomorphFactory",
-    "line_start": 22,
-    "line_end": 29,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IMoAffixAllomorphFactory"
-  },
-  {
-    "file": "code\\Lexicon\\AllomorphOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntry",
-    "line_start": 22,
-    "line_end": 29,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexEntry"
-  },
-  {
-    "file": "code\\Lexicon\\AllomorphOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IPhEnvironment",
-    "line_start": 22,
-    "line_end": 29,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IPhEnvironment"
-  },
-  {
-    "file": "code\\Lexicon\\AllomorphOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "MoMorphTypeTags",
-    "line_start": 22,
-    "line_end": 29,
-    "import_type": "tags",
-    "statement": "from SIL.LCModel import MoMorphTypeTags"
+    "statement": "from SIL.LCModel import IMoStemAllomorph"
   },
   {
     "file": "code\\Lexicon\\AllomorphOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 30,
-    "line_end": 30,
+    "line_start": 64,
+    "line_end": 64,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1848,26 +1497,44 @@
     "file": "code\\Lexicon\\AllomorphOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 31,
-    "line_end": 31,
+    "line_start": 65,
+    "line_end": 65,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
   {
     "file": "code\\Lexicon\\AllomorphOperations.py",
     "namespace": "SIL.LCModel",
+    "class": "IMoStemAllomorph",
+    "line_start": 500,
+    "line_end": 500,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IMoStemAllomorph"
+  },
+  {
+    "file": "code\\Lexicon\\AllomorphOperations.py",
+    "namespace": "SIL.LCModel",
     "class": "IMoStemAllomorphFactory",
-    "line_start": 411,
-    "line_end": 411,
+    "line_start": 500,
+    "line_end": 500,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IMoStemAllomorphFactory"
   },
   {
     "file": "code\\Lexicon\\AllomorphOperations.py",
     "namespace": "SIL.LCModel",
+    "class": "IMoAffixAllomorph",
+    "line_start": 505,
+    "line_end": 505,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IMoAffixAllomorph"
+  },
+  {
+    "file": "code\\Lexicon\\AllomorphOperations.py",
+    "namespace": "SIL.LCModel",
     "class": "IMoAffixAllomorphFactory",
-    "line_start": 415,
-    "line_end": 415,
+    "line_start": 505,
+    "line_end": 505,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IMoAffixAllomorphFactory"
   },
@@ -1879,24 +1546,6 @@
     "line_end": 22,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ILexEtymology"
-  },
-  {
-    "file": "code\\Lexicon\\EtymologyOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEtymologyFactory",
-    "line_start": 18,
-    "line_end": 22,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ILexEtymologyFactory"
-  },
-  {
-    "file": "code\\Lexicon\\EtymologyOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntry",
-    "line_start": 18,
-    "line_end": 22,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexEntry"
   },
   {
     "file": "code\\Lexicon\\EtymologyOperations.py",
@@ -1920,8 +1569,8 @@
     "file": "code\\Lexicon\\EtymologyOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 389,
-    "line_end": 389,
+    "line_start": 426,
+    "line_end": 426,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1929,8 +1578,8 @@
     "file": "code\\Lexicon\\EtymologyOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 401,
-    "line_end": 401,
+    "line_start": 438,
+    "line_end": 438,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1938,8 +1587,8 @@
     "file": "code\\Lexicon\\EtymologyOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 413,
-    "line_end": 413,
+    "line_start": 455,
+    "line_end": 455,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1947,8 +1596,8 @@
     "file": "code\\Lexicon\\EtymologyOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 425,
-    "line_end": 425,
+    "line_start": 467,
+    "line_end": 467,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -1956,17 +1605,26 @@
     "file": "code\\Lexicon\\EtymologyOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 437,
-    "line_end": 437,
+    "line_start": 479,
+    "line_end": 479,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
+  },
+  {
+    "file": "code\\Lexicon\\EtymologyOperations.py",
+    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "class": "ITsString as _ITsString",
+    "line_start": 489,
+    "line_end": 489,
+    "import_type": "class",
+    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString as _ITsString"
   },
   {
     "file": "code\\Lexicon\\ExampleOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ILexExampleSentence",
-    "line_start": 22,
-    "line_end": 28,
+    "line_start": 28,
+    "line_end": 34,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ILexExampleSentence"
   },
@@ -1974,8 +1632,8 @@
     "file": "code\\Lexicon\\ExampleOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ILexExampleSentenceFactory",
-    "line_start": 22,
-    "line_end": 28,
+    "line_start": 28,
+    "line_end": 34,
     "import_type": "factory",
     "statement": "from SIL.LCModel import ILexExampleSentenceFactory"
   },
@@ -1983,31 +1641,67 @@
     "file": "code\\Lexicon\\ExampleOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ILexSense",
-    "line_start": 22,
-    "line_end": 28,
+    "line_start": 28,
+    "line_end": 34,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ILexSense"
   },
   {
     "file": "code\\Lexicon\\ExampleOperations.py",
+    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "class": "ITsString",
+    "line_start": 35,
+    "line_end": 35,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
+  },
+  {
+    "file": "code\\Lexicon\\ExampleOperations.py",
+    "namespace": "SIL.LCModel.Core.Text",
+    "class": "TsStringUtils",
+    "line_start": 36,
+    "line_end": 36,
+    "import_type": "utility",
+    "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
+  },
+  {
+    "file": "code\\Lexicon\\LexEntryOperations.py",
     "namespace": "SIL.LCModel",
-    "class": "ICmTranslation",
+    "class": "ILexEntry",
     "line_start": 22,
+    "line_end": 38,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import ILexEntry"
+  },
+  {
+    "file": "code\\Lexicon\\LexEntryOperations.py",
+    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "class": "ITsString",
+    "line_start": 39,
+    "line_end": 39,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
+  },
+  {
+    "file": "code\\Lexicon\\LexEntryOperations.py",
+    "namespace": "SIL.LCModel.Core.Text",
+    "class": "TsStringUtils",
+    "line_start": 40,
+    "line_end": 40,
+    "import_type": "utility",
+    "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
+  },
+  {
+    "file": "code\\Lexicon\\LexReferenceOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "ILexReference",
+    "line_start": 19,
     "line_end": 28,
     "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmTranslation"
+    "statement": "from SIL.LCModel import ILexReference"
   },
   {
-    "file": "code\\Lexicon\\ExampleOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmTranslationFactory",
-    "line_start": 22,
-    "line_end": 28,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmTranslationFactory"
-  },
-  {
-    "file": "code\\Lexicon\\ExampleOperations.py",
+    "file": "code\\Lexicon\\LexReferenceOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
     "line_start": 29,
@@ -2016,7 +1710,7 @@
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
   {
-    "file": "code\\Lexicon\\ExampleOperations.py",
+    "file": "code\\Lexicon\\LexReferenceOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
     "line_start": 30,
@@ -2025,281 +1719,11 @@
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
   {
-    "file": "code\\Lexicon\\ExampleOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 365,
-    "line_end": 365,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\ExampleOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 377,
-    "line_end": 377,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntry",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexEntry"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntryFactory",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ILexEntryFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntryRepository",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ILexEntryRepository"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexSense",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexSense"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexSenseFactory",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ILexSenseFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoMorphType",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoMorphType"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoStemAllomorphFactory",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IMoStemAllomorphFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoAffixAllomorphFactory",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IMoAffixAllomorphFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoForm",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoForm"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "MoMorphTypeTags",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "tags",
-    "statement": "from SIL.LCModel import MoMorphTypeTags"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntryRef",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexEntryRef"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntryRefFactory",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ILexEntryRefFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "LexEntryRefTags",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "tags",
-    "statement": "from SIL.LCModel import LexEntryRefTags"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexPronunciationFactory",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ILexPronunciationFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEtymologyFactory",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ILexEtymologyFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmFileFactory",
-    "line_start": 22,
-    "line_end": 39,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmFileFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 40,
-    "line_end": 40,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexEntryOperations.py",
-    "namespace": "SIL.LCModel.Core.Text",
-    "class": "TsStringUtils",
-    "line_start": 41,
-    "line_end": 41,
-    "import_type": "utility",
-    "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
-  },
-  {
-    "file": "code\\Lexicon\\LexReferenceOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexReference",
-    "line_start": 18,
-    "line_end": 27,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexReference"
-  },
-  {
-    "file": "code\\Lexicon\\LexReferenceOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexReferenceFactory",
-    "line_start": 18,
-    "line_end": 27,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ILexReferenceFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexReferenceOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexRefType",
-    "line_start": 18,
-    "line_end": 27,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexRefType"
-  },
-  {
-    "file": "code\\Lexicon\\LexReferenceOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexRefTypeFactory",
-    "line_start": 18,
-    "line_end": 27,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ILexRefTypeFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexReferenceOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexRefTypeRepository",
-    "line_start": 18,
-    "line_end": 27,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ILexRefTypeRepository"
-  },
-  {
-    "file": "code\\Lexicon\\LexReferenceOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntry",
-    "line_start": 18,
-    "line_end": 27,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexEntry"
-  },
-  {
-    "file": "code\\Lexicon\\LexReferenceOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexSense",
-    "line_start": 18,
-    "line_end": 27,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexSense"
-  },
-  {
-    "file": "code\\Lexicon\\LexReferenceOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "LexRefTypeTags",
-    "line_start": 18,
-    "line_end": 27,
-    "import_type": "tags",
-    "statement": "from SIL.LCModel import LexRefTypeTags"
-  },
-  {
-    "file": "code\\Lexicon\\LexReferenceOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 28,
-    "line_end": 28,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexReferenceOperations.py",
-    "namespace": "SIL.LCModel.Core.Text",
-    "class": "TsStringUtils",
-    "line_start": 29,
-    "line_end": 29,
-    "import_type": "utility",
-    "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
-  },
-  {
     "file": "code\\Lexicon\\LexReferenceOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ICmPossibilityListFactory",
-    "line_start": 269,
-    "line_end": 269,
+    "line_start": 277,
+    "line_end": 277,
     "import_type": "factory",
     "statement": "from SIL.LCModel import ICmPossibilityListFactory"
   },
@@ -2307,8 +1731,8 @@
     "file": "code\\Lexicon\\LexReferenceOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 1285,
-    "line_end": 1285,
+    "line_start": 1374,
+    "line_end": 1374,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -2316,8 +1740,8 @@
     "file": "code\\Lexicon\\LexReferenceOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 1297,
-    "line_end": 1297,
+    "line_start": 1386,
+    "line_end": 1386,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -2326,7 +1750,7 @@
     "namespace": "SIL.LCModel",
     "class": "ILexSense",
     "line_start": 24,
-    "line_end": 36,
+    "line_end": 35,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ILexSense"
   },
@@ -2335,7 +1759,7 @@
     "namespace": "SIL.LCModel",
     "class": "ILexSenseFactory",
     "line_start": 24,
-    "line_end": 36,
+    "line_end": 35,
     "import_type": "factory",
     "statement": "from SIL.LCModel import ILexSenseFactory"
   },
@@ -2344,88 +1768,16 @@
     "namespace": "SIL.LCModel",
     "class": "ILexEntry",
     "line_start": 24,
-    "line_end": 36,
+    "line_end": 35,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ILexEntry"
   },
   {
     "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexExampleSentenceFactory",
-    "line_start": 24,
-    "line_end": 36,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ILexExampleSentenceFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmSemanticDomain",
-    "line_start": 24,
-    "line_end": 36,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmSemanticDomain"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPicture",
-    "line_start": 24,
-    "line_end": 36,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPicture"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPictureFactory",
-    "line_start": 24,
-    "line_end": 36,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmPictureFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmTranslationFactory",
-    "line_start": 24,
-    "line_end": 36,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmTranslationFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IReversalIndexEntry",
-    "line_start": 24,
-    "line_end": 36,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IReversalIndexEntry"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "LexEntryTags",
-    "line_start": 24,
-    "line_end": 36,
-    "import_type": "tags",
-    "statement": "from SIL.LCModel import LexEntryTags"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "MoMorphTypeTags",
-    "line_start": 24,
-    "line_end": 36,
-    "import_type": "tags",
-    "statement": "from SIL.LCModel import MoMorphTypeTags"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 37,
-    "line_end": 37,
+    "line_start": 36,
+    "line_end": 36,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -2433,8 +1785,8 @@
     "file": "code\\Lexicon\\LexSenseOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 38,
-    "line_end": 38,
+    "line_start": 37,
+    "line_end": 37,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -2442,287 +1794,44 @@
     "file": "code\\Lexicon\\LexSenseOperations.py",
     "namespace": "SIL.LCModel.Utils",
     "class": "ReflectionHelper",
-    "line_start": 39,
-    "line_end": 39,
+    "line_start": 38,
+    "line_end": 38,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Utils import ReflectionHelper"
   },
   {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 460,
-    "line_end": 460,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 472,
-    "line_end": 472,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 484,
-    "line_end": 484,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 496,
-    "line_end": 496,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 508,
-    "line_end": 508,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 520,
-    "line_end": 520,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 532,
-    "line_end": 532,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 544,
-    "line_end": 544,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 556,
-    "line_end": 556,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 578,
-    "line_end": 578,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 590,
-    "line_end": 590,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoInflAffMsaFactory",
-    "line_start": 1123,
-    "line_end": 1123,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IMoInflAffMsaFactory"
-  },
-  {
-    "file": "code\\Lexicon\\LexSenseOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoStemMsaFactory",
-    "line_start": 1129,
-    "line_end": 1129,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IMoStemMsaFactory"
-  },
-  {
     "file": "code\\Lexicon\\MSAOperations.py",
     "namespace": "SIL.LCModel",
-    "class": "IMoStemMsa",
-    "line_start": 32,
-    "line_end": 43,
+    "class": "ICmPossibility",
+    "line_start": 38,
+    "line_end": 54,
     "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoStemMsa"
-  },
-  {
-    "file": "code\\Lexicon\\MSAOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoStemMsaFactory",
-    "line_start": 32,
-    "line_end": 43,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IMoStemMsaFactory"
-  },
-  {
-    "file": "code\\Lexicon\\MSAOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoDerivAffMsa",
-    "line_start": 32,
-    "line_end": 43,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoDerivAffMsa"
-  },
-  {
-    "file": "code\\Lexicon\\MSAOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoDerivAffMsaFactory",
-    "line_start": 32,
-    "line_end": 43,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IMoDerivAffMsaFactory"
-  },
-  {
-    "file": "code\\Lexicon\\MSAOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoInflAffMsa",
-    "line_start": 32,
-    "line_end": 43,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoInflAffMsa"
-  },
-  {
-    "file": "code\\Lexicon\\MSAOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoInflAffMsaFactory",
-    "line_start": 32,
-    "line_end": 43,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IMoInflAffMsaFactory"
-  },
-  {
-    "file": "code\\Lexicon\\MSAOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoUnclassifiedAffixMsa",
-    "line_start": 32,
-    "line_end": 43,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoUnclassifiedAffixMsa"
-  },
-  {
-    "file": "code\\Lexicon\\MSAOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoUnclassifiedAffixMsaFactory",
-    "line_start": 32,
-    "line_end": 43,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IMoUnclassifiedAffixMsaFactory"
-  },
-  {
-    "file": "code\\Lexicon\\MSAOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexSense",
-    "line_start": 32,
-    "line_end": 43,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexSense"
-  },
-  {
-    "file": "code\\Lexicon\\MSAOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntry",
-    "line_start": 32,
-    "line_end": 43,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexEntry"
+    "statement": "from SIL.LCModel import ICmPossibility"
   },
   {
     "file": "code\\Lexicon\\MSAOperations.py",
     "namespace": "SIL.LCModel.DomainServices",
     "class": "SandboxGenericMSA",
-    "line_start": 44,
-    "line_end": 44,
+    "line_start": 55,
+    "line_end": 55,
     "import_type": "class",
     "statement": "from SIL.LCModel.DomainServices import SandboxGenericMSA"
-  },
-  {
-    "file": "code\\Lexicon\\MSAOperations.py",
-    "namespace": "SIL.LCModel.DomainServices",
-    "class": "MsaType",
-    "line_start": 44,
-    "line_end": 44,
-    "import_type": "class",
-    "statement": "from SIL.LCModel.DomainServices import MsaType"
   },
   {
     "file": "code\\Lexicon\\PronunciationOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ILexEntry",
-    "line_start": 24,
-    "line_end": 30,
+    "line_start": 25,
+    "line_end": 31,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ILexEntry"
   },
   {
     "file": "code\\Lexicon\\PronunciationOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexPronunciation",
-    "line_start": 24,
-    "line_end": 30,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexPronunciation"
-  },
-  {
-    "file": "code\\Lexicon\\PronunciationOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexPronunciationFactory",
-    "line_start": 24,
-    "line_end": 30,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ILexPronunciationFactory"
-  },
-  {
-    "file": "code\\Lexicon\\PronunciationOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmFile",
-    "line_start": 24,
-    "line_end": 30,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmFile"
-  },
-  {
-    "file": "code\\Lexicon\\PronunciationOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmFileFactory",
-    "line_start": 24,
-    "line_end": 30,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmFileFactory"
-  },
-  {
-    "file": "code\\Lexicon\\PronunciationOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 31,
-    "line_end": 31,
+    "line_start": 32,
+    "line_end": 32,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -2730,26 +1839,17 @@
     "file": "code\\Lexicon\\PronunciationOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 32,
-    "line_end": 32,
+    "line_start": 33,
+    "line_end": 33,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
-  },
-  {
-    "file": "code\\Lexicon\\PronunciationOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 380,
-    "line_end": 380,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
   {
     "file": "code\\Lexicon\\SemanticDomainOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ICmSemanticDomain",
     "line_start": 20,
-    "line_end": 24,
+    "line_end": 26,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ICmSemanticDomain"
   },
@@ -2758,16 +1858,34 @@
     "namespace": "SIL.LCModel",
     "class": "ICmSemanticDomainFactory",
     "line_start": 20,
-    "line_end": 24,
+    "line_end": 26,
     "import_type": "factory",
     "statement": "from SIL.LCModel import ICmSemanticDomainFactory"
   },
   {
     "file": "code\\Lexicon\\SemanticDomainOperations.py",
     "namespace": "SIL.LCModel",
+    "class": "ICmDomainQ",
+    "line_start": 20,
+    "line_end": 26,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import ICmDomainQ"
+  },
+  {
+    "file": "code\\Lexicon\\SemanticDomainOperations.py",
+    "namespace": "SIL.LCModel",
+    "class": "ICmDomainQFactory",
+    "line_start": 20,
+    "line_end": 26,
+    "import_type": "factory",
+    "statement": "from SIL.LCModel import ICmDomainQFactory"
+  },
+  {
+    "file": "code\\Lexicon\\SemanticDomainOperations.py",
+    "namespace": "SIL.LCModel",
     "class": "ILexSenseRepository",
     "line_start": 20,
-    "line_end": 24,
+    "line_end": 26,
     "import_type": "repository",
     "statement": "from SIL.LCModel import ILexSenseRepository"
   },
@@ -2775,8 +1893,8 @@
     "file": "code\\Lexicon\\SemanticDomainOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 25,
-    "line_end": 25,
+    "line_start": 27,
+    "line_end": 27,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -2784,8 +1902,8 @@
     "file": "code\\Lexicon\\SemanticDomainOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 26,
-    "line_end": 26,
+    "line_start": 28,
+    "line_end": 28,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -2794,61 +1912,16 @@
     "namespace": "SIL.LCModel",
     "class": "ILexEntry",
     "line_start": 18,
-    "line_end": 25,
+    "line_end": 27,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ILexEntry"
   },
   {
     "file": "code\\Lexicon\\VariantOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntryRef",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexEntryRef"
-  },
-  {
-    "file": "code\\Lexicon\\VariantOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntryRefFactory",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ILexEntryRefFactory"
-  },
-  {
-    "file": "code\\Lexicon\\VariantOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntryType",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexEntryType"
-  },
-  {
-    "file": "code\\Lexicon\\VariantOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntryTypeRepository",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ILexEntryTypeRepository"
-  },
-  {
-    "file": "code\\Lexicon\\VariantOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IVariantComponentLexeme",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IVariantComponentLexeme"
-  },
-  {
-    "file": "code\\Lexicon\\VariantOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 26,
-    "line_end": 26,
+    "line_start": 28,
+    "line_end": 28,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -2856,8 +1929,8 @@
     "file": "code\\Lexicon\\VariantOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 27,
-    "line_end": 27,
+    "line_start": 29,
+    "line_end": 29,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -2890,15 +1963,6 @@
   },
   {
     "file": "code\\Lists\\AgentOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmAgentEvaluation",
-    "line_start": 16,
-    "line_end": 21,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmAgentEvaluation"
-  },
-  {
-    "file": "code\\Lists\\AgentOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
     "line_start": 22,
@@ -2916,29 +1980,20 @@
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
   {
-    "file": "code\\Lists\\ConfidenceOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiAnalysisRepository",
-    "line_start": 15,
-    "line_end": 18,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import IWfiAnalysisRepository"
-  },
-  {
-    "file": "code\\Lists\\ConfidenceOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiGlossRepository",
-    "line_start": 15,
-    "line_end": 18,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import IWfiGlossRepository"
+    "file": "code\\Lists\\LocalizedListsOperations.py",
+    "namespace": "SIL.LCModel.Application.ApplicationServices",
+    "class": "XmlTranslatedLists",
+    "line_start": 20,
+    "line_end": 20,
+    "import_type": "class",
+    "statement": "from SIL.LCModel.Application.ApplicationServices import XmlTranslatedLists"
   },
   {
     "file": "code\\Lists\\OverlayOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IDsConstChart",
     "line_start": 20,
-    "line_end": 25,
+    "line_end": 27,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IDsConstChart"
   },
@@ -2947,34 +2002,34 @@
     "namespace": "SIL.LCModel",
     "class": "IDsConstChartFactory",
     "line_start": 20,
-    "line_end": 25,
+    "line_end": 27,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IDsConstChartFactory"
   },
   {
     "file": "code\\Lists\\OverlayOperations.py",
     "namespace": "SIL.LCModel",
-    "class": "ICmPossibility",
+    "class": "ICmOverlay",
     "line_start": 20,
-    "line_end": 25,
+    "line_end": 27,
     "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibility"
+    "statement": "from SIL.LCModel import ICmOverlay"
   },
   {
     "file": "code\\Lists\\OverlayOperations.py",
     "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityFactory",
-    "line_start": 20,
-    "line_end": 25,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmPossibilityFactory"
+    "class": "DsConstChartTags",
+    "line_start": 30,
+    "line_end": 30,
+    "import_type": "tags",
+    "statement": "from SIL.LCModel import DsConstChartTags"
   },
   {
     "file": "code\\Lists\\OverlayOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 27,
-    "line_end": 27,
+    "line_start": 36,
+    "line_end": 36,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -2982,8 +2037,8 @@
     "file": "code\\Lists\\OverlayOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 28,
-    "line_end": 28,
+    "line_start": 37,
+    "line_end": 37,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -3013,24 +2068,6 @@
     "line_end": 21,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ICmPossibilityList"
-  },
-  {
-    "file": "code\\Lists\\PossibilityListOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityListFactory",
-    "line_start": 15,
-    "line_end": 21,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmPossibilityListFactory"
-  },
-  {
-    "file": "code\\Lists\\PossibilityListOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityRepository",
-    "line_start": 15,
-    "line_end": 21,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ICmPossibilityRepository"
   },
   {
     "file": "code\\Lists\\PossibilityListOperations.py",
@@ -3088,24 +2125,6 @@
   },
   {
     "file": "code\\Lists\\PublicationOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityFactory",
-    "line_start": 15,
-    "line_end": 19,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmPossibilityFactory"
-  },
-  {
-    "file": "code\\Lists\\PublicationOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityRepository",
-    "line_start": 15,
-    "line_end": 19,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ICmPossibilityRepository"
-  },
-  {
-    "file": "code\\Lists\\PublicationOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
     "line_start": 20,
@@ -3127,25 +2146,16 @@
     "namespace": "SIL.LCModel",
     "class": "ITextRepository",
     "line_start": 15,
-    "line_end": 18,
+    "line_end": 17,
     "import_type": "repository",
     "statement": "from SIL.LCModel import ITextRepository"
   },
   {
     "file": "code\\Lists\\TranslationTypeOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IStTxtParaRepository",
-    "line_start": 15,
-    "line_end": 18,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import IStTxtParaRepository"
-  },
-  {
-    "file": "code\\Lists\\TranslationTypeOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 19,
-    "line_end": 19,
+    "line_start": 18,
+    "line_end": 18,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -3153,8 +2163,8 @@
     "file": "code\\Lists\\TranslationTypeOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 20,
-    "line_end": 20,
+    "line_start": 19,
+    "line_end": 19,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -3162,10 +2172,28 @@
     "file": "code\\Notebook\\annotation.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 66,
-    "line_end": 66,
+    "line_start": 67,
+    "line_end": 67,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
+  },
+  {
+    "file": "code\\Notebook\\annotation.py",
+    "namespace": "SIL.LCModel",
+    "class": "ICmBaseAnnotation",
+    "line_start": 498,
+    "line_end": 498,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import ICmBaseAnnotation"
+  },
+  {
+    "file": "code\\Notebook\\annotation.py",
+    "namespace": "SIL.LCModel",
+    "class": "IScrScriptureNote",
+    "line_start": 498,
+    "line_end": 498,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IScrScriptureNote"
   },
   {
     "file": "code\\Notebook\\AnthropologyOperations.py",
@@ -3196,24 +2224,6 @@
   },
   {
     "file": "code\\Notebook\\AnthropologyOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPerson",
-    "line_start": 24,
-    "line_end": 30,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPerson"
-  },
-  {
-    "file": "code\\Notebook\\AnthropologyOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibility",
-    "line_start": 24,
-    "line_end": 30,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibility"
-  },
-  {
-    "file": "code\\Notebook\\AnthropologyOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
     "line_start": 31,
@@ -3234,8 +2244,8 @@
     "file": "code\\Notebook\\AnthropologyOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ICmPossibilityListFactory",
-    "line_start": 270,
-    "line_end": 270,
+    "line_start": 281,
+    "line_end": 281,
     "import_type": "factory",
     "statement": "from SIL.LCModel import ICmPossibilityListFactory"
   },
@@ -3244,88 +2254,16 @@
     "namespace": "SIL.LCModel",
     "class": "IRnGenericRec",
     "line_start": 19,
-    "line_end": 29,
+    "line_end": 31,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IRnGenericRec"
   },
   {
     "file": "code\\Notebook\\DataNotebookOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IRnGenericRecFactory",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IRnGenericRecFactory"
-  },
-  {
-    "file": "code\\Notebook\\DataNotebookOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IRnResearchNbkRepository",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import IRnResearchNbkRepository"
-  },
-  {
-    "file": "code\\Notebook\\DataNotebookOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibility",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibility"
-  },
-  {
-    "file": "code\\Notebook\\DataNotebookOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityRepository",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ICmPossibilityRepository"
-  },
-  {
-    "file": "code\\Notebook\\DataNotebookOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPerson",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPerson"
-  },
-  {
-    "file": "code\\Notebook\\DataNotebookOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IText",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IText"
-  },
-  {
-    "file": "code\\Notebook\\DataNotebookOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmFile",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmFile"
-  },
-  {
-    "file": "code\\Notebook\\DataNotebookOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmFileFactory",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmFileFactory"
-  },
-  {
-    "file": "code\\Notebook\\DataNotebookOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 30,
-    "line_end": 30,
+    "line_start": 32,
+    "line_end": 32,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -3333,8 +2271,8 @@
     "file": "code\\Notebook\\DataNotebookOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 31,
-    "line_end": 31,
+    "line_start": 33,
+    "line_end": 33,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -3342,8 +2280,8 @@
     "file": "code\\Notebook\\LocationOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ICmLocation",
-    "line_start": 21,
-    "line_end": 25,
+    "line_start": 29,
+    "line_end": 33,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ICmLocation"
   },
@@ -3351,8 +2289,8 @@
     "file": "code\\Notebook\\LocationOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ICmLocationFactory",
-    "line_start": 21,
-    "line_end": 25,
+    "line_start": 29,
+    "line_end": 33,
     "import_type": "factory",
     "statement": "from SIL.LCModel import ICmLocationFactory"
   },
@@ -3360,8 +2298,8 @@
     "file": "code\\Notebook\\LocationOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ICmPossibilityRepository",
-    "line_start": 21,
-    "line_end": 25,
+    "line_start": 29,
+    "line_end": 33,
     "import_type": "repository",
     "statement": "from SIL.LCModel import ICmPossibilityRepository"
   },
@@ -3369,8 +2307,8 @@
     "file": "code\\Notebook\\LocationOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 26,
-    "line_end": 26,
+    "line_start": 34,
+    "line_end": 34,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -3378,80 +2316,26 @@
     "file": "code\\Notebook\\LocationOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 27,
-    "line_end": 27,
+    "line_start": 35,
+    "line_end": 35,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
-  },
-  {
-    "file": "code\\Notebook\\LocationOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "GenDate",
-    "line_start": 662,
-    "line_end": 662,
-    "import_type": "class",
-    "statement": "from SIL.LCModel import GenDate"
   },
   {
     "file": "code\\Notebook\\NoteOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IScrScriptureNote",
-    "line_start": 15,
-    "line_end": 22,
+    "line_start": 17,
+    "line_end": 26,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IScrScriptureNote"
   },
   {
     "file": "code\\Notebook\\NoteOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrScriptureNoteFactory",
-    "line_start": 15,
-    "line_end": 22,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IScrScriptureNoteFactory"
-  },
-  {
-    "file": "code\\Notebook\\NoteOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmBaseAnnotation",
-    "line_start": 15,
-    "line_end": 22,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmBaseAnnotation"
-  },
-  {
-    "file": "code\\Notebook\\NoteOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmBaseAnnotationFactory",
-    "line_start": 15,
-    "line_end": 22,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmBaseAnnotationFactory"
-  },
-  {
-    "file": "code\\Notebook\\NoteOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmAnnotationDefn",
-    "line_start": 15,
-    "line_end": 22,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmAnnotationDefn"
-  },
-  {
-    "file": "code\\Notebook\\NoteOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibility",
-    "line_start": 15,
-    "line_end": 22,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibility"
-  },
-  {
-    "file": "code\\Notebook\\NoteOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 23,
-    "line_end": 23,
+    "line_start": 27,
+    "line_end": 27,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -3459,8 +2343,8 @@
     "file": "code\\Notebook\\NoteOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 24,
-    "line_end": 24,
+    "line_start": 28,
+    "line_end": 28,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -3475,60 +2359,6 @@
   },
   {
     "file": "code\\Notebook\\PersonOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPersonFactory",
-    "line_start": 15,
-    "line_end": 23,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmPersonFactory"
-  },
-  {
-    "file": "code\\Notebook\\PersonOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPersonRepository",
-    "line_start": 15,
-    "line_end": 23,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ICmPersonRepository"
-  },
-  {
-    "file": "code\\Notebook\\PersonOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibility",
-    "line_start": 15,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibility"
-  },
-  {
-    "file": "code\\Notebook\\PersonOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityRepository",
-    "line_start": 15,
-    "line_end": 23,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ICmPossibilityRepository"
-  },
-  {
-    "file": "code\\Notebook\\PersonOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmLocation",
-    "line_start": 15,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmLocation"
-  },
-  {
-    "file": "code\\Notebook\\PersonOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILangProject",
-    "line_start": 15,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILangProject"
-  },
-  {
-    "file": "code\\Notebook\\PersonOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
     "line_start": 24,
@@ -3546,6 +2376,15 @@
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
   {
+    "file": "code\\Parser\\ParserOperations.py",
+    "namespace": "SIL.FieldWorks.WordWorks.Parser",
+    "class": "HCParser",
+    "line_start": 746,
+    "line_end": 746,
+    "import_type": "class",
+    "statement": "from SIL.FieldWorks.WordWorks.Parser import HCParser"
+  },
+  {
     "file": "code\\Reversal\\ReversalIndexEntryOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IReversalIndex",
@@ -3553,33 +2392,6 @@
     "line_end": 24,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IReversalIndex"
-  },
-  {
-    "file": "code\\Reversal\\ReversalIndexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IReversalIndexEntry",
-    "line_start": 19,
-    "line_end": 24,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IReversalIndexEntry"
-  },
-  {
-    "file": "code\\Reversal\\ReversalIndexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IReversalIndexEntryFactory",
-    "line_start": 19,
-    "line_end": 24,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IReversalIndexEntryFactory"
-  },
-  {
-    "file": "code\\Reversal\\ReversalIndexEntryOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexSense",
-    "line_start": 19,
-    "line_end": 24,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexSense"
   },
   {
     "file": "code\\Reversal\\ReversalIndexEntryOperations.py",
@@ -3610,33 +2422,6 @@
   },
   {
     "file": "code\\Reversal\\ReversalIndexOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IReversalIndexFactory",
-    "line_start": 19,
-    "line_end": 24,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IReversalIndexFactory"
-  },
-  {
-    "file": "code\\Reversal\\ReversalIndexOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IReversalIndexRepository",
-    "line_start": 19,
-    "line_end": 24,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import IReversalIndexRepository"
-  },
-  {
-    "file": "code\\Reversal\\ReversalIndexOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILangProject",
-    "line_start": 19,
-    "line_end": 24,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILangProject"
-  },
-  {
-    "file": "code\\Reversal\\ReversalIndexOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
     "line_start": 25,
@@ -3663,33 +2448,6 @@
     "statement": "from SIL.LCModel import IScrBook"
   },
   {
-    "file": "code\\Scripture\\ScrAnnotationsOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrBookAnnotations",
-    "line_start": 18,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IScrBookAnnotations"
-  },
-  {
-    "file": "code\\Scripture\\ScrAnnotationsOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrBookAnnotationsFactory",
-    "line_start": 18,
-    "line_end": 23,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IScrBookAnnotationsFactory"
-  },
-  {
-    "file": "code\\Scripture\\ScrAnnotationsOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrScriptureNote",
-    "line_start": 18,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IScrScriptureNote"
-  },
-  {
     "file": "code\\Scripture\\ScrBookOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IScrBook",
@@ -3697,42 +2455,6 @@
     "line_end": 24,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IScrBook"
-  },
-  {
-    "file": "code\\Scripture\\ScrBookOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrBookFactory",
-    "line_start": 18,
-    "line_end": 24,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IScrBookFactory"
-  },
-  {
-    "file": "code\\Scripture\\ScrBookOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrBookRepository",
-    "line_start": 18,
-    "line_end": 24,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import IScrBookRepository"
-  },
-  {
-    "file": "code\\Scripture\\ScrBookOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrSection",
-    "line_start": 18,
-    "line_end": 24,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IScrSection"
-  },
-  {
-    "file": "code\\Scripture\\ScrBookOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScripture",
-    "line_start": 18,
-    "line_end": 24,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IScripture"
   },
   {
     "file": "code\\Scripture\\ScrBookOperations.py",
@@ -3756,46 +2478,19 @@
     "file": "code\\Scripture\\ScrDraftOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IScrDraft",
-    "line_start": 19,
-    "line_end": 23,
+    "line_start": 21,
+    "line_end": 25,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IScrDraft"
   },
   {
     "file": "code\\Scripture\\ScrDraftOperations.py",
     "namespace": "SIL.LCModel",
-    "class": "IScrDraftFactory",
-    "line_start": 19,
-    "line_end": 23,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IScrDraftFactory"
-  },
-  {
-    "file": "code\\Scripture\\ScrDraftOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScripture",
-    "line_start": 19,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IScripture"
-  },
-  {
-    "file": "code\\Scripture\\ScrDraftOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
-    "class": "ITsString",
-    "line_start": 24,
-    "line_end": 24,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
-  },
-  {
-    "file": "code\\Scripture\\ScrDraftOperations.py",
-    "namespace": "SIL.LCModel.Core.Text",
-    "class": "TsStringUtils",
-    "line_start": 25,
-    "line_end": 25,
-    "import_type": "utility",
-    "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
+    "class": "ScrDraftType",
+    "line_start": 435,
+    "line_end": 435,
+    "import_type": "class",
+    "statement": "from SIL.LCModel import ScrDraftType"
   },
   {
     "file": "code\\Scripture\\ScrNoteOperations.py",
@@ -3805,42 +2500,6 @@
     "line_end": 24,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IScrBook"
-  },
-  {
-    "file": "code\\Scripture\\ScrNoteOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrBookAnnotations",
-    "line_start": 18,
-    "line_end": 24,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IScrBookAnnotations"
-  },
-  {
-    "file": "code\\Scripture\\ScrNoteOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrScriptureNote",
-    "line_start": 18,
-    "line_end": 24,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IScrScriptureNote"
-  },
-  {
-    "file": "code\\Scripture\\ScrNoteOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrScriptureNoteFactory",
-    "line_start": 18,
-    "line_end": 24,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IScrScriptureNoteFactory"
-  },
-  {
-    "file": "code\\Scripture\\ScrNoteOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrTxtPara",
-    "line_start": 18,
-    "line_end": 24,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IScrTxtPara"
   },
   {
     "file": "code\\Scripture\\ScrNoteOperations.py",
@@ -3864,8 +2523,8 @@
     "file": "code\\Scripture\\ScrNoteOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IScrBookAnnotationsFactory",
-    "line_start": 149,
-    "line_end": 149,
+    "line_start": 150,
+    "line_end": 150,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IScrBookAnnotationsFactory"
   },
@@ -3873,8 +2532,8 @@
     "file": "code\\Scripture\\ScrNoteOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IStTxtParaFactory",
-    "line_start": 176,
-    "line_end": 176,
+    "line_start": 177,
+    "line_end": 177,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IStTxtParaFactory"
   },
@@ -3882,8 +2541,8 @@
     "file": "code\\Scripture\\ScrNoteOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IStTextFactory",
-    "line_start": 184,
-    "line_end": 184,
+    "line_start": 185,
+    "line_end": 185,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IStTextFactory"
   },
@@ -3891,8 +2550,8 @@
     "file": "code\\Scripture\\ScrNoteOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IStTxtParaFactory",
-    "line_start": 184,
-    "line_end": 184,
+    "line_start": 185,
+    "line_end": 185,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IStTxtParaFactory"
   },
@@ -3900,8 +2559,8 @@
     "file": "code\\Scripture\\ScrNoteOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IStTextFactory",
-    "line_start": 431,
-    "line_end": 431,
+    "line_start": 434,
+    "line_end": 434,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IStTextFactory"
   },
@@ -3909,8 +2568,8 @@
     "file": "code\\Scripture\\ScrNoteOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IStTxtParaFactory",
-    "line_start": 438,
-    "line_end": 438,
+    "line_start": 441,
+    "line_end": 441,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IStTxtParaFactory"
   },
@@ -3922,51 +2581,6 @@
     "line_end": 25,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IScrBook"
-  },
-  {
-    "file": "code\\Scripture\\ScrSectionOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrSection",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IScrSection"
-  },
-  {
-    "file": "code\\Scripture\\ScrSectionOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrSectionFactory",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IScrSectionFactory"
-  },
-  {
-    "file": "code\\Scripture\\ScrSectionOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrTxtPara",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IScrTxtPara"
-  },
-  {
-    "file": "code\\Scripture\\ScrSectionOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IStText",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IStText"
-  },
-  {
-    "file": "code\\Scripture\\ScrSectionOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IStTextFactory",
-    "line_start": 18,
-    "line_end": 25,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IStTextFactory"
   },
   {
     "file": "code\\Scripture\\ScrSectionOperations.py",
@@ -3990,8 +2604,8 @@
     "file": "code\\Scripture\\ScrSectionOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IStTxtParaFactory",
-    "line_start": 360,
-    "line_end": 360,
+    "line_start": 363,
+    "line_end": 363,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IStTxtParaFactory"
   },
@@ -4003,33 +2617,6 @@
     "line_end": 23,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IScrSection"
-  },
-  {
-    "file": "code\\Scripture\\ScrTxtParaOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrTxtPara",
-    "line_start": 18,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IScrTxtPara"
-  },
-  {
-    "file": "code\\Scripture\\ScrTxtParaOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IScrTxtParaFactory",
-    "line_start": 18,
-    "line_end": 23,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IScrTxtParaFactory"
-  },
-  {
-    "file": "code\\Scripture\\ScrTxtParaOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IStStyle",
-    "line_start": 18,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IStStyle"
   },
   {
     "file": "code\\Scripture\\ScrTxtParaOperations.py",
@@ -4053,8 +2640,8 @@
     "file": "code\\Scripture\\ScrTxtParaOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IStTextFactory",
-    "line_start": 133,
-    "line_end": 133,
+    "line_start": 134,
+    "line_end": 134,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IStTextFactory"
   },
@@ -4080,8 +2667,8 @@
     "file": "code\\Shared\\catalog_backed.py",
     "namespace": "SIL.LCModel.Application.ApplicationServices",
     "class": "XmlList",
-    "line_start": 715,
-    "line_end": 715,
+    "line_start": 757,
+    "line_end": 757,
     "import_type": "class",
     "statement": "from SIL.LCModel.Application.ApplicationServices import XmlList"
   },
@@ -4167,6 +2754,15 @@
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
   {
+    "file": "code\\Shared\\gendate_utils.py",
+    "namespace": "SIL.LCModel.Core.Cellar",
+    "class": "GenDate",
+    "line_start": 21,
+    "line_end": 21,
+    "import_type": "class",
+    "statement": "from SIL.LCModel.Core.Cellar import GenDate"
+  },
+  {
     "file": "code\\Shared\\MediaOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ICmFile",
@@ -4174,42 +2770,6 @@
     "line_end": 28,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ICmFile"
-  },
-  {
-    "file": "code\\Shared\\MediaOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmFileFactory",
-    "line_start": 22,
-    "line_end": 28,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmFileFactory"
-  },
-  {
-    "file": "code\\Shared\\MediaOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmFolder",
-    "line_start": 22,
-    "line_end": 28,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmFolder"
-  },
-  {
-    "file": "code\\Shared\\MediaOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmFolderFactory",
-    "line_start": 22,
-    "line_end": 28,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmFolderFactory"
-  },
-  {
-    "file": "code\\Shared\\MediaOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmObjectRepository",
-    "line_start": 22,
-    "line_end": 28,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ICmObjectRepository"
   },
   {
     "file": "code\\Shared\\MediaOperations.py",
@@ -4230,47 +2790,83 @@
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
   {
+    "file": "code\\Shared\\morph_type_utils.py",
+    "namespace": "SIL.LCModel",
+    "class": "MoMorphTypeTags",
+    "line_start": 17,
+    "line_end": 17,
+    "import_type": "tags",
+    "statement": "from SIL.LCModel import MoMorphTypeTags"
+  },
+  {
+    "file": "code\\Shared\\object_resolution.py",
+    "namespace": "SIL.LCModel",
+    "class": "LCModel",
+    "line_start": 68,
+    "line_end": 68,
+    "import_type": "module",
+    "statement": "import SIL.LCModel"
+  },
+  {
+    "file": "code\\Shared\\wrapper_base.py",
+    "namespace": "SIL.LCModel",
+    "class": "ICmObject",
+    "line_start": 61,
+    "line_end": 61,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import ICmObject"
+  },
+  {
+    "file": "code\\Shared\\wrapper_base.py",
+    "namespace": "SIL.LCModel",
+    "class": "ICmObject",
+    "line_start": 248,
+    "line_end": 248,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import ICmObject"
+  },
+  {
+    "file": "code\\Shared\\wrapper_base.py",
+    "namespace": "SIL.LCModel",
+    "class": "ICmObject",
+    "line_start": 284,
+    "line_end": 284,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import ICmObject"
+  },
+  {
+    "file": "code\\Shared\\ws_change_log.py",
+    "namespace": "SIL.WritingSystems",
+    "class": "IWritingSystemChangeLogDataMapper",
+    "line_start": 45,
+    "line_end": 45,
+    "import_type": "interface",
+    "statement": "from SIL.WritingSystems import IWritingSystemChangeLogDataMapper"
+  },
+  {
+    "file": "code\\Shared\\ws_text.py",
+    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "class": "ITsString",
+    "line_start": 17,
+    "line_end": 17,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
+  },
+  {
     "file": "code\\System\\AnnotationDefOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ICmAnnotationDefn",
     "line_start": 15,
-    "line_end": 20,
+    "line_end": 21,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ICmAnnotationDefn"
   },
   {
     "file": "code\\System\\AnnotationDefOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmAnnotationDefnRepository",
-    "line_start": 15,
-    "line_end": 20,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ICmAnnotationDefnRepository"
-  },
-  {
-    "file": "code\\System\\AnnotationDefOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmAnnotationDefnFactory",
-    "line_start": 15,
-    "line_end": 20,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmAnnotationDefnFactory"
-  },
-  {
-    "file": "code\\System\\AnnotationDefOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibility",
-    "line_start": 15,
-    "line_end": 20,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibility"
-  },
-  {
-    "file": "code\\System\\AnnotationDefOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 21,
-    "line_end": 21,
+    "line_start": 22,
+    "line_end": 22,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -4278,8 +2874,8 @@
     "file": "code\\System\\AnnotationDefOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 22,
-    "line_end": 22,
+    "line_start": 23,
+    "line_end": 23,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -4291,51 +2887,6 @@
     "line_end": 32,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ICmPossibility"
-  },
-  {
-    "file": "code\\System\\CheckOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityFactory",
-    "line_start": 25,
-    "line_end": 32,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmPossibilityFactory"
-  },
-  {
-    "file": "code\\System\\CheckOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibilityList",
-    "line_start": 25,
-    "line_end": 32,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibilityList"
-  },
-  {
-    "file": "code\\System\\CheckOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexEntry",
-    "line_start": 25,
-    "line_end": 32,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexEntry"
-  },
-  {
-    "file": "code\\System\\CheckOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiWordform",
-    "line_start": 25,
-    "line_end": 32,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IWfiWordform"
-  },
-  {
-    "file": "code\\System\\CheckOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IText",
-    "line_start": 25,
-    "line_end": 32,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IText"
   },
   {
     "file": "code\\System\\CheckOperations.py",
@@ -4359,8 +2910,8 @@
     "file": "code\\System\\CheckOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ICmPossibilityListFactory",
-    "line_start": 1185,
-    "line_end": 1185,
+    "line_start": 1246,
+    "line_end": 1246,
     "import_type": "factory",
     "statement": "from SIL.LCModel import ICmPossibilityListFactory"
   },
@@ -4500,6 +3051,24 @@
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
   {
+    "file": "code\\System\\phonological_context.py",
+    "namespace": "SIL.LCModel",
+    "class": "IPhPhoneme",
+    "line_start": 659,
+    "line_end": 659,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IPhPhoneme"
+  },
+  {
+    "file": "code\\System\\phonological_context.py",
+    "namespace": "SIL.LCModel",
+    "class": "IPhPhoneme",
+    "line_start": 793,
+    "line_end": 793,
+    "import_type": "interface",
+    "statement": "from SIL.LCModel import IPhPhoneme"
+  },
+  {
     "file": "code\\System\\ProjectSettingsOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ILangProject",
@@ -4539,17 +3108,26 @@
     "file": "code\\System\\WritingSystemOperations.py",
     "namespace": "SIL.LCModel",
     "class": "SpecialWritingSystemCodes",
-    "line_start": 15,
-    "line_end": 15,
+    "line_start": 17,
+    "line_end": 17,
     "import_type": "class",
     "statement": "from SIL.LCModel import SpecialWritingSystemCodes"
   },
   {
     "file": "code\\System\\WritingSystemOperations.py",
+    "namespace": "SIL.LCModel.DomainServices",
+    "class": "WritingSystemServices",
+    "line_start": 18,
+    "line_end": 18,
+    "import_type": "class",
+    "statement": "from SIL.LCModel.DomainServices import WritingSystemServices"
+  },
+  {
+    "file": "code\\System\\WritingSystemOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 16,
-    "line_end": 16,
+    "line_start": 19,
+    "line_end": 19,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -4557,8 +3135,8 @@
     "file": "code\\System\\WritingSystemOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 17,
-    "line_end": 17,
+    "line_start": 20,
+    "line_end": 20,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -4566,35 +3144,35 @@
     "file": "code\\System\\WritingSystemOperations.py",
     "namespace": "SIL.WritingSystems",
     "class": "WritingSystemDefinition",
-    "line_start": 18,
-    "line_end": 18,
+    "line_start": 21,
+    "line_end": 21,
     "import_type": "class",
     "statement": "from SIL.WritingSystems import WritingSystemDefinition"
   },
   {
     "file": "code\\System\\WritingSystemOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "namespace": "SIL.LCModel",
     "class": "IMultiUnicode",
-    "line_start": 894,
-    "line_end": 894,
+    "line_start": 1172,
+    "line_end": 1172,
     "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import IMultiUnicode"
+    "statement": "from SIL.LCModel import IMultiUnicode"
   },
   {
     "file": "code\\System\\WritingSystemOperations.py",
-    "namespace": "SIL.LCModel.Core.KernelInterfaces",
+    "namespace": "SIL.LCModel",
     "class": "IMultiString",
-    "line_start": 894,
-    "line_end": 894,
+    "line_start": 1172,
+    "line_end": 1172,
     "import_type": "interface",
-    "statement": "from SIL.LCModel.Core.KernelInterfaces import IMultiString"
+    "statement": "from SIL.LCModel import IMultiString"
   },
   {
     "file": "code\\TextsWords\\DiscourseOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IDsConstChart",
     "line_start": 16,
-    "line_end": 32,
+    "line_end": 33,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IDsConstChart"
   },
@@ -4602,8 +3180,8 @@
     "file": "code\\TextsWords\\DiscourseOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 34,
-    "line_end": 34,
+    "line_start": 35,
+    "line_end": 35,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -4611,8 +3189,8 @@
     "file": "code\\TextsWords\\DiscourseOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 35,
-    "line_end": 35,
+    "line_start": 36,
+    "line_end": 36,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -4620,35 +3198,17 @@
     "file": "code\\TextsWords\\ParagraphOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IText",
-    "line_start": 16,
-    "line_end": 20,
+    "line_start": 15,
+    "line_end": 19,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IText"
   },
   {
     "file": "code\\TextsWords\\ParagraphOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IStTxtPara",
-    "line_start": 16,
-    "line_end": 20,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IStTxtPara"
-  },
-  {
-    "file": "code\\TextsWords\\ParagraphOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IStTxtParaFactory",
-    "line_start": 16,
-    "line_end": 20,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IStTxtParaFactory"
-  },
-  {
-    "file": "code\\TextsWords\\ParagraphOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 22,
-    "line_end": 22,
+    "line_start": 21,
+    "line_end": 21,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -4656,8 +3216,8 @@
     "file": "code\\TextsWords\\ParagraphOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 23,
-    "line_end": 23,
+    "line_start": 22,
+    "line_end": 22,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -4665,8 +3225,8 @@
     "file": "code\\TextsWords\\SegmentOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ISegment",
-    "line_start": 18,
-    "line_end": 22,
+    "line_start": 19,
+    "line_end": 23,
     "import_type": "interface",
     "statement": "from SIL.LCModel import ISegment"
   },
@@ -4674,8 +3234,8 @@
     "file": "code\\TextsWords\\SegmentOperations.py",
     "namespace": "SIL.LCModel",
     "class": "ISegmentFactory",
-    "line_start": 18,
-    "line_end": 22,
+    "line_start": 19,
+    "line_end": 23,
     "import_type": "factory",
     "statement": "from SIL.LCModel import ISegmentFactory"
   },
@@ -4683,8 +3243,8 @@
     "file": "code\\TextsWords\\SegmentOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IStTxtPara",
-    "line_start": 18,
-    "line_end": 22,
+    "line_start": 19,
+    "line_end": 23,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IStTxtPara"
   },
@@ -4692,8 +3252,8 @@
     "file": "code\\TextsWords\\SegmentOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 24,
-    "line_end": 24,
+    "line_start": 25,
+    "line_end": 25,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -4701,8 +3261,8 @@
     "file": "code\\TextsWords\\SegmentOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 25,
-    "line_end": 25,
+    "line_start": 26,
+    "line_end": 26,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -4710,98 +3270,17 @@
     "file": "code\\TextsWords\\TextOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IText",
-    "line_start": 16,
-    "line_end": 27,
+    "line_start": 15,
+    "line_end": 23,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IText"
   },
   {
     "file": "code\\TextsWords\\TextOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ITextFactory",
-    "line_start": 16,
-    "line_end": 27,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ITextFactory"
-  },
-  {
-    "file": "code\\TextsWords\\TextOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IStTextFactory",
-    "line_start": 16,
-    "line_end": 27,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IStTextFactory"
-  },
-  {
-    "file": "code\\TextsWords\\TextOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IStTxtParaFactory",
-    "line_start": 16,
-    "line_end": 27,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IStTxtParaFactory"
-  },
-  {
-    "file": "code\\TextsWords\\TextOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ITextRepository",
-    "line_start": 16,
-    "line_end": 27,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import ITextRepository"
-  },
-  {
-    "file": "code\\TextsWords\\TextOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IStTxtPara",
-    "line_start": 16,
-    "line_end": 27,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IStTxtPara"
-  },
-  {
-    "file": "code\\TextsWords\\TextOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmPossibility",
-    "line_start": 16,
-    "line_end": 27,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmPossibility"
-  },
-  {
-    "file": "code\\TextsWords\\TextOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmMedia",
-    "line_start": 16,
-    "line_end": 27,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmMedia"
-  },
-  {
-    "file": "code\\TextsWords\\TextOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmMediaFactory",
-    "line_start": 16,
-    "line_end": 27,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmMediaFactory"
-  },
-  {
-    "file": "code\\TextsWords\\TextOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmFolderFactory",
-    "line_start": 16,
-    "line_end": 27,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import ICmFolderFactory"
-  },
-  {
-    "file": "code\\TextsWords\\TextOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 29,
-    "line_end": 29,
+    "line_start": 25,
+    "line_end": 25,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -4809,8 +3288,8 @@
     "file": "code\\TextsWords\\TextOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 30,
-    "line_end": 30,
+    "line_start": 26,
+    "line_end": 26,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -4819,88 +3298,16 @@
     "namespace": "SIL.LCModel",
     "class": "IWfiAnalysis",
     "line_start": 19,
-    "line_end": 29,
+    "line_end": 30,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IWfiAnalysis"
   },
   {
     "file": "code\\TextsWords\\WfiAnalysisOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiAnalysisFactory",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IWfiAnalysisFactory"
-  },
-  {
-    "file": "code\\TextsWords\\WfiAnalysisOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiAnalysisRepository",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "repository",
-    "statement": "from SIL.LCModel import IWfiAnalysisRepository"
-  },
-  {
-    "file": "code\\TextsWords\\WfiAnalysisOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiWordform",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IWfiWordform"
-  },
-  {
-    "file": "code\\TextsWords\\WfiAnalysisOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiGlossFactory",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IWfiGlossFactory"
-  },
-  {
-    "file": "code\\TextsWords\\WfiAnalysisOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiMorphBundleFactory",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IWfiMorphBundleFactory"
-  },
-  {
-    "file": "code\\TextsWords\\WfiAnalysisOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IPartOfSpeech",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IPartOfSpeech"
-  },
-  {
-    "file": "code\\TextsWords\\WfiAnalysisOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmAgentEvaluation",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmAgentEvaluation"
-  },
-  {
-    "file": "code\\TextsWords\\WfiAnalysisOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ICmAgent",
-    "line_start": 19,
-    "line_end": 29,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ICmAgent"
-  },
-  {
-    "file": "code\\TextsWords\\WfiAnalysisOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 31,
-    "line_end": 31,
+    "line_start": 32,
+    "line_end": 32,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -4908,19 +3315,10 @@
     "file": "code\\TextsWords\\WfiAnalysisOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 32,
-    "line_end": 32,
+    "line_start": 33,
+    "line_end": 33,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
-  },
-  {
-    "file": "code\\TextsWords\\WfiAnalysisOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "Opinions",
-    "line_start": 702,
-    "line_end": 702,
-    "import_type": "class",
-    "statement": "from SIL.LCModel import Opinions"
   },
   {
     "file": "code\\TextsWords\\WfiGlossOperations.py",
@@ -4930,24 +3328,6 @@
     "line_end": 22,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IWfiGloss"
-  },
-  {
-    "file": "code\\TextsWords\\WfiGlossOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiGlossFactory",
-    "line_start": 18,
-    "line_end": 22,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IWfiGlossFactory"
-  },
-  {
-    "file": "code\\TextsWords\\WfiGlossOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiAnalysis",
-    "line_start": 18,
-    "line_end": 22,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IWfiAnalysis"
   },
   {
     "file": "code\\TextsWords\\WfiGlossOperations.py",
@@ -4971,8 +3351,8 @@
     "file": "code\\TextsWords\\WfiMorphBundleOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IWfiMorphBundle",
-    "line_start": 15,
-    "line_end": 23,
+    "line_start": 17,
+    "line_end": 25,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IWfiMorphBundle"
   },
@@ -4980,8 +3360,8 @@
     "file": "code\\TextsWords\\WfiMorphBundleOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IWfiMorphBundleFactory",
-    "line_start": 15,
-    "line_end": 23,
+    "line_start": 17,
+    "line_end": 25,
     "import_type": "factory",
     "statement": "from SIL.LCModel import IWfiMorphBundleFactory"
   },
@@ -4989,53 +3369,17 @@
     "file": "code\\TextsWords\\WfiMorphBundleOperations.py",
     "namespace": "SIL.LCModel",
     "class": "IWfiAnalysis",
-    "line_start": 15,
-    "line_end": 23,
+    "line_start": 17,
+    "line_end": 25,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IWfiAnalysis"
   },
   {
     "file": "code\\TextsWords\\WfiMorphBundleOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "ILexSense",
-    "line_start": 15,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import ILexSense"
-  },
-  {
-    "file": "code\\TextsWords\\WfiMorphBundleOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoMorphSynAnalysis",
-    "line_start": 15,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoMorphSynAnalysis"
-  },
-  {
-    "file": "code\\TextsWords\\WfiMorphBundleOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoMorphType",
-    "line_start": 15,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoMorphType"
-  },
-  {
-    "file": "code\\TextsWords\\WfiMorphBundleOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IMoInflClass",
-    "line_start": 15,
-    "line_end": 23,
-    "import_type": "interface",
-    "statement": "from SIL.LCModel import IMoInflClass"
-  },
-  {
-    "file": "code\\TextsWords\\WfiMorphBundleOperations.py",
     "namespace": "SIL.LCModel.Core.KernelInterfaces",
     "class": "ITsString",
-    "line_start": 24,
-    "line_end": 24,
+    "line_start": 26,
+    "line_end": 26,
     "import_type": "interface",
     "statement": "from SIL.LCModel.Core.KernelInterfaces import ITsString"
   },
@@ -5043,8 +3387,8 @@
     "file": "code\\TextsWords\\WfiMorphBundleOperations.py",
     "namespace": "SIL.LCModel.Core.Text",
     "class": "TsStringUtils",
-    "line_start": 25,
-    "line_end": 25,
+    "line_start": 27,
+    "line_end": 27,
     "import_type": "utility",
     "statement": "from SIL.LCModel.Core.Text import TsStringUtils"
   },
@@ -5074,33 +3418,6 @@
     "line_end": 29,
     "import_type": "interface",
     "statement": "from SIL.LCModel import IWfiWordform"
-  },
-  {
-    "file": "code\\TextsWords\\WordformOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiAnalysisFactory",
-    "line_start": 22,
-    "line_end": 29,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IWfiAnalysisFactory"
-  },
-  {
-    "file": "code\\TextsWords\\WordformOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiGlossFactory",
-    "line_start": 22,
-    "line_end": 29,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IWfiGlossFactory"
-  },
-  {
-    "file": "code\\TextsWords\\WordformOperations.py",
-    "namespace": "SIL.LCModel",
-    "class": "IWfiMorphBundleFactory",
-    "line_start": 22,
-    "line_end": 29,
-    "import_type": "factory",
-    "statement": "from SIL.LCModel import IWfiMorphBundleFactory"
   },
   {
     "file": "code\\TextsWords\\WordformOperations.py",
