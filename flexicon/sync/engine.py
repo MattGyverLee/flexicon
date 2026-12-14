@@ -8,12 +8,15 @@ Date: 2025-11-26
 """
 
 import logging
-from typing import Optional, Union, Any, Callable
+from typing import Optional, Union, Any, Callable, List, TYPE_CHECKING
 from enum import Enum
 
 from .diff import DiffEngine, DiffResult
 from .match_strategies import MatchStrategy, GuidMatchStrategy
 from .conflict_resolvers import ConflictResolver, SourceWinsResolver
+
+if TYPE_CHECKING:
+    from .merge_ops import SyncChange, SyncError
 
 logger = logging.getLogger(__name__)
 

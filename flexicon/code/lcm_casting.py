@@ -69,6 +69,7 @@ Note:
 """
 
 import logging
+from typing import Optional
 
 from .Shared.object_resolution import concrete, interface_for, typed_elements
 
