@@ -1,24 +1,29 @@
 # Transaction Guide: Safe Rollback Operations in Flexicon
 
-> **Accuracy note (2026-09-07, issue #243 T5b -- assertion only, not a
-> rewrite).** This guide's Phase 1 rollback narrative below (the
-> "Overview", "On Failure" and "Rollback Failure" sections, roughly lines
-> 5, 28, 59-76 and 145-148) is **not verified by the current test suite**,
-> and is in part **contradicted** by it. See
-> `tests/test_transaction_honesty.py::TestTransactionHonesty::test_transaction_runs_body_and_reraises_without_rollback`
-> -- a mock proof that `Transaction()` runs the block body and re-raises
-> on exception with **no rollback attempted** -- and the documented
-> "Transaction: no LCM rollback API found" path further down this guide.
-> This note asserts only that gap; diagnosing or rewriting the narrative
-> itself is tracked separately (spec.md Q4 follow-up), not done here.
+> **Accuracy note (updated for 4.14.0).** What `Transaction()` does
+> depends on how the project was opened:
+>
+> | Project | `Transaction()` returns | Exception leaving the block |
+> |---|---|---|
+> | `writeEnabled=True`, `undoable=True` (the default) | A real liblcm unit of work (`_NestingAwareTransaction`, same as `UndoableOperation()`) | **Rolled back**: everything written inside the block is undone, then the exception is re-raised |
+> | `undoable=False`, read-only, or a `FromOpenProject()` view | The Phase 1 label (`_FLExTransaction`) | **Not rolled back**: the body runs and the exception is re-raised, nothing is undone (no rollback-to-mark API exists, issue #236) |
+>
+> Before 4.14.0 the first row also got the Phase 1 label, so raw LCM writes
+> inside the block failed and nothing was rolled back. See
+> `docs/MIGRATION_GUIDE.md`, "`Transaction()` is a real unit of work under
+> `undoable=True`". The Phase 1 no-rollback behaviour is locked by
+> `tests/test_transaction_honesty.py::TestTransactionHonesty::test_transaction_runs_body_and_reraises_without_rollback`;
+> the class selection by
+> `test_transaction_class_selected_by_undoable_and_write_enabled`.
 
 ## Overview
 
-Flexicon Phase 1 introduces safe transaction rollback via context managers. If an error occurs during a series of database operations, all changes can be automatically rolled back to the state before the transaction started.
-
-This guide covers **Phase 1 (rollback-only)** behavior. Phase 2 (full undo stack integration with FLEx Ctrl+Z) is pending research and will be documented separately.
-
----
+`project.Transaction(label)` groups a series of writes. Under the default
+`undoable=True` it is atomic: the block commits as one named step in
+FLEx's Ctrl+Z menu, or, if an exception leaves it, everything written
+inside it is rolled back. Under the explicit `undoable=False` opt-out it
+only labels and nests the writes; the atomicity unit in that mode is the
+whole session (see `docs/EXCEPTION_HANDLING.md`).
 
 ## Quick Start
 
@@ -75,29 +80,33 @@ Under `undoable=False`, save via `CloseProject()` instead.
 
 ## How It Works
 
-### 1. Marking a Checkpoint
+### 1. Entering the Block
 
-When you enter a `with project.Transaction(...)` block, Flexicon attempts to mark a rollback point in the LCM undo stack:
+Under `undoable=True` on a write-enabled project, entering
+`with project.Transaction(...)` opens a liblcm unit of work
+(`UndoableUnitOfWorkHelper`), unless one is already open
+(`CurrentDepth > 0`), in which case the block joins it. Raw LCM writes
+(`obj.Field = ...`, `set_String`) work inside the block.
 
-```python
-with project.Transaction("operation"):  # <-- Mark set here
-    # ... do operations ...
-    # If exception: rollback to mark
-    # If success: keep changes
-```
+Under `undoable=False` nothing is opened: the session-long
+non-undoable task from `OpenProject()` already covers the writes.
 
 ### 2. On Success (No Exception)
 
 - Changes made inside the block are **kept**
-- Changes are **not persisted to disk** until `SaveChanges()` or `CloseProject()` is called
-- The mark is discarded
+- Under `undoable=True` the block is **one** Ctrl+Z step, named by `label`
+- Changes are **not persisted to disk** until `SaveChanges()` (after the
+  block) or `CloseProject()` is called
 
 ### 3. On Failure (Exception Raised)
 
-- Rollback is attempted using the mark
 - The original exception is **re-raised** (you still see the error)
-- All changes from the transaction block are **reverted**
-- Other transactions that completed successfully are unaffected
+- Under `undoable=True`, everything written inside the block is
+  **rolled back** -- including Operations calls that succeeded earlier in
+  the block. A joined (nested) block leaves rollback to the outermost one.
+- Under `undoable=False`, **nothing is rolled back**; the writes made
+  before the exception stay in the cache and are saved on `CloseProject()`
+- Blocks that completed earlier are unaffected
 
 ### 4. Special Case: Read-Only Project
 
@@ -213,6 +222,13 @@ reads 0/10 in-memory and 0/10 after close-and-reopen (issue #579;
 and `tests/operations/test_undoable_mode_live.py::TestExceptionRollsBackLive`
 covers creates, modifications and deletes.
 
+Since 4.14.0 the same holds for `with project.Transaction(...)` on an
+undoable, write-enabled project, which opens the same kind of unit of
+work. Verified live for a raw field write (commit, rollback, and a nested
+block joining the outer one):
+`tests/operations/test_fx01_transaction_phoneme_live.py`,
+`specs/fx-01-fixes/evidence/live-fx01.md`.
+
 The inside/outside distinction is the whole of the earlier surprise:
 work created *outside* the block, before it is entered, is NOT rolled
 back -- each bare `Create` outside a block commits its own
@@ -221,16 +237,15 @@ measured (25/25 survival of the outside set), and it is the correct
 outcome, not a rollback failure.
 
 Under the explicit `undoable=False` opt-out, Phase 1 `Transaction()`
-still attempts no rollback on exception (`mark_fn` None, issue #236) --
-that half of this guide is unchanged, and the accuracy note at the top
-still stands for it. Combinations beyond what was measured remain
+still attempts no rollback on exception (`mark_fn` None, issue #236);
+see the accuracy note at the top. Combinations beyond what was measured remain
 unclaimed.
 
 ---
 
 ## Nesting Transactions
 
-Nested transactions are **allowed** but have documented behavior:
+Nested transactions are **allowed**:
 
 ```python
 with project.Transaction("outer"):
@@ -238,13 +253,18 @@ with project.Transaction("outer"):
 
     with project.Transaction("inner"):
         project.LexEntry.Create("word2", "stem")
-        # If this fails...
-    # ...rollback happens to outer's mark, not just inner's
+        # If this fails and the exception leaves "outer" too...
+    # ...under undoable=True both word1 and word2 are rolled back
 ```
 
-**Key point:** The inner transaction shares the outer transaction's rollback mark. If the inner transaction fails, both the inner and outer operations revert.
+**Key point:** under `undoable=True` the inner block joins the outer
+unit of work; commit and rollback belong to the outermost block, and the
+whole thing is one Ctrl+Z step named after it. Catching the exception
+between the inner and outer block does not undo the inner writes on its
+own. Under `undoable=False` neither level rolls anything back.
 
-**Recommendation:** Avoid nesting transactions in your code. If you need nested structure, use separate `with` blocks at the same level instead.
+**Recommendation:** to keep partial progress when one item fails, use
+separate `with` blocks at the same level rather than nesting.
 
 ---
 
@@ -358,20 +378,15 @@ use `CloseProject()` to persist under that mode instead.
 
 ---
 
-## Phase 2: Full Undo Stack (Coming Soon)
+## Undo Stack (`undoable=True`)
 
-Phase 2 will add:
+Phase 2 has shipped; `undoable=True` is the default since 4.4.0:
 
-- `project.UndoableOperation(label)` - context manager that adds to FLEx's Ctrl+Z menu
-- `project.Undo()` / `project.Redo()` - methods to call FLEx undo/redo
-- `undoable=True` parameter on `OpenProject()` to enable full undo stack support
-
-Phase 2 requires research to verify the LCM APIs (BeginUndoTask, EndUndoTask, etc.) work correctly. See `docs/internal/RESEARCH_NEEDED.md` for details.
-
-Until Phase 2:
-- Transactions do NOT appear in FLEx's undo menu
-- Manual undo in FLEx will NOT affect flexicon operations that happened within a `BeginNonUndoableTask()` session
-- FLEx Ctrl+Z is unavailable while using flexicon (by design, to prevent user confusion)
+- `project.Transaction(label)` and `project.UndoableOperation(label)` each
+  add one named step to FLEx's Ctrl+Z menu (since 4.14.0 for
+  `Transaction()`)
+- `project.Undo()` / `project.Redo()` call FLEx undo/redo
+- Under `undoable=False`, nothing is added to the undo stack
 
 ---
 
@@ -415,13 +430,18 @@ This is **expected**. Flexicon runs in `BeginNonUndoableTask()` mode, which mean
 ### FLExProject.Transaction(label="transaction")
 
 **Parameters:**
-- `label` (str): Description of the transaction, shown in logs. Default: `"transaction"`
+- `label` (str): Description of the transaction, shown in logs and, under
+  `undoable=True`, as the FLEx undo-menu entry. Default: `"transaction"`
 
 **Returns:**
-- Context manager that supports `with` statements
+- A context manager: a real unit of work (`_NestingAwareTransaction`) on
+  an undoable, write-enabled project; otherwise the Phase 1 label
+  (`_FLExTransaction`)
 
 **Raises:**
-- Nothing on entry (raises are caught in `__exit__`)
+- Nothing on entry, except `FP_TransactionError` on an `undoable=False`
+  project opened with `strict_transactions=True`
+- Never suppresses an exception raised inside the block
 
 **Example:**
 ```python
@@ -470,7 +490,7 @@ lifecycle calls a view refuses.
 ## See Also
 
 - `docs/internal/RESEARCH_NEEDED.md` - Details on Phase 2 research and API verification
-- `flexicon.code.transaction._FLExTransaction` - Internal context manager class
+- `flexicon.code.transaction._NestingAwareTransaction` / `_FLExTransaction` - Internal context manager classes
 - `FLExProject.OpenProject()` - How to open projects with write access
 - `FLExProject.FromOpenProject()` - Attaching to a cache the host already opened
 - `docs/MIGRATION_GUIDE.md` - The portable module shape for FlexTools modules

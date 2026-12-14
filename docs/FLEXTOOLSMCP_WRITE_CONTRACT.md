@@ -389,8 +389,9 @@ What atomicity *is* available, per mode, today:
 | Mode | Atomicity unit today | Real revert primitive |
 |---|---|---|
 | `undoable=False` (4.3.0 default) | The whole session (`OpenProject()`...`CloseProject()`). A mid-operation exception leaves every prior mutation applied — `docs/EXCEPTION_HANDLING.md`'s "Atomicity Under `undoable=False`" section states this plainly. | `IActionHandler.Rollback(0)` is valid mid-task (**F5(c)**, `UndoStack.cs:705-724`) and would discard the *entire session's* uncommitted changes — genuine, but session-granularity, all-or-nothing. Not currently exposed as a flexicon API; task **A3** (`AbortSession()`) is planned but demoted below Track B. |
-| `undoable=True` (4.3.0 today) | **None reliably** — no per-operation envelope exists yet (#237 open); a single unbracketed setter like `SetGloss` can be refused outright by LCM. | Same `Rollback(0)`, same session-wide caveat; `Transaction()`'s docstring is explicit today that neither mode is atomic (`UndoableOperation()` docstring, `FLExProject.py:632-642`). |
+| `undoable=True` (4.3.0 today) | **None reliably** — no per-operation envelope exists yet (#237 open); a single unbracketed setter like `SetGloss` can be refused outright by LCM. | Same `Rollback(0)`, same session-wide caveat; `Transaction()`'s docstring was explicit in 4.3.0 that neither mode is atomic (`UndoableOperation()` docstring, `FLExProject.py:632-642`). Superseded for `Transaction()` in 4.14.0 -- see the last row. |
 | `undoable=True` (post-B1) | Per-operation, now that `transaction.py` is rewritten on `UndoableUnitOfWorkHelper` (**task B1 LANDED, unreleased**). `RollBack=true` is the ctor default and `Dispose()` reverts via `Rollback(0)` when set (tasks.md "O1 RESOLVED"). | Genuine per-operation rollback — the first mode in which "rollback" means what the word implies. |
+| `undoable=True` (4.14.0) | Per `Transaction()` / `UndoableOperation()` block, or per operation outside a block. Since 4.14.0 `Transaction()` on a write-enabled project opens the same `UndoableUnitOfWorkHelper` unit of work as `UndoableOperation()` (or joins an open one), so a block's writes commit as one Ctrl+Z step or roll back together. `SaveChanges()` inside the block raises `FP_TransactionError`. | `Dispose()` with `RollBack=true` reverts the whole outermost block (`specs/fx-01-fixes/evidence/live-fx01.md`). |
 
 **Domain seat's guidance on `FP_ConflictingSaveError` (Q4), carried
 verbatim:** catching it means **full stop and re-open** — abandon the run
@@ -495,7 +496,10 @@ RUN).
 - All accumulated changes are written to disk on a clean `CloseProject()`
   (`IUndoStackManager.Save()`, `FLExProject.py:298-300`).
 - `Transaction()` still labels and nests writes for readability, and
-  correctly no-ops on nested entry (no double-open hazard).
+  correctly no-ops on nested entry (no double-open hazard). This is the
+  `undoable=False` behaviour only: since 4.14.0, under `undoable=True`
+  `Transaction()` opens a real, rollback-capable unit of work (see the
+  atomicity table above and `docs/MIGRATION_GUIDE.md`).
 
 **Does not guarantee:**
 - Any rollback narrower than the whole session (§5 — no `RollbackToMark`

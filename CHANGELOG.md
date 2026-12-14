@@ -67,16 +67,21 @@ Targets 4.14.0.
   (`tests/object_resolution/test_resolution_contract.py`) rejects new
   private resolvers and hand-written interface casts.
 
-- **`project.Transaction()` opens a real unit of work when the project is
-  undoable and write-enabled.** It used to return a label that opened
-  nothing, so a raw LCM write inside `with project.Transaction(...)` failed
-  with `InvalidOperationException: Not in the right state to register a
-  change`. It now behaves like `UndoableOperation()`: one named Ctrl+Z step
-  on a clean exit, rollback of everything written inside the block when an
-  exception leaves it, and a `Transaction()` nested in an open unit of work
-  joins it. Calling `SaveChanges()` inside the block raises
-  `FP_TransactionError`. Read-only and `undoable=False` projects keep the
-  old no-rollback label.
+- **BREAKING (behavioural): `project.Transaction()` opens a real unit of
+  work when the project is undoable and write-enabled.** It used to return
+  a label that opened nothing, so a raw LCM write inside
+  `with project.Transaction(...)` failed with `InvalidOperationException:
+  Not in the right state to register a change`. It now behaves like
+  `UndoableOperation()`: one named Ctrl+Z step on a clean exit, rollback of
+  everything written inside the block when an exception leaves it, and a
+  `Transaction()` nested in an open unit of work joins it. Read-only and
+  `undoable=False` projects, and views from `FromOpenProject()`, keep the
+  old no-rollback label. What changes for existing `undoable=True` code:
+  `SaveChanges()` inside the block now raises `FP_TransactionError`
+  (call it after the block); an exception leaving the block now undoes
+  the Operations calls made earlier in it, which used to commit one by
+  one; and the block is one Ctrl+Z step instead of one per call. See
+  `docs/MIGRATION_GUIDE.md`, "`Transaction()` is a real unit of work".
 - **`Phonemes.Create()` gives the new phoneme one code equal to its
   representation**, as the FieldWorks UI does. A phoneme with no code is
   invisible to HermitCrab. `Phonemes.ImportCatalog()` creates its phonemes

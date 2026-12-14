@@ -1080,7 +1080,12 @@ class FLExProject(object):
 
     def Transaction(self, label="transaction"):
         """
-        Return a context manager for labelling and nesting a group of writes.
+        Return a context manager that groups a series of writes.
+
+        Under ``undoable=True`` (the default) on a write-enabled project the
+        group is a real unit of work: one Ctrl+Z step, rolled back as a
+        whole if an exception leaves the block. Otherwise it only labels
+        and nests the writes, with no rollback.
 
         Mode-dependent semantics (read this before relying on it for safety):
 

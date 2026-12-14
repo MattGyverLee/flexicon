@@ -808,6 +808,17 @@ with project.UndoableOperation("import batch"):
     # (1) and (2) ARE rolled back. Neither reaches disk.
 ```
 
+**`Transaction()` is the same block (since 4.14.0).** On a write-enabled
+`undoable=True` project, `with project.Transaction(...)` opens the same
+unit of work as `UndoableOperation()`, so everything in this section --
+rollback, one Ctrl+Z step, nesting joins, `SaveChanges()` refused inside
+the block -- applies to it too. Before 4.14.0 it was a no-op label in this
+mode: nothing inside it was rolled back, and a raw LCM write inside it
+raised `InvalidOperationException: Not in the right state to register a
+change`. Under `undoable=False`, on a read-only project, or on a
+`FromOpenProject()` view it is still the no-rollback label described in
+the previous section. See `docs/MIGRATION_GUIDE.md`.
+
 **Every operation is its own unit of work.** A bare Operations call with no
 block around it opens, commits and closes its own `UnitOfWork` -- that is the
 `per-operation-uow` capability, and it holds end to end (the write survives
