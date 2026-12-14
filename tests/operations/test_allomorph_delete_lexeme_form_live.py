@@ -25,8 +25,11 @@ def test_delete_lexeme_form_with_alternates_promotes_first(target_sandbox):
     alt2 = ops.Create(entry, "TEST_walking", morphType="stem")
     alt1_hvo, alt2_hvo = int(alt1.Hvo), int(alt2.Hvo)
 
-    ops.Delete(entry.LexemeFormOA)
+    old_lexeme = entry.LexemeFormOA
 
+    ops.Delete(old_lexeme)
+
+    assert not old_lexeme.IsValidObject
     assert int(entry.LexemeFormOA.Hvo) == alt1_hvo
     assert [int(a.Hvo) for a in entry.AlternateFormsOS] == [alt2_hvo]
     assert ops.GetForm(entry.LexemeFormOA) == "TEST_walked"
