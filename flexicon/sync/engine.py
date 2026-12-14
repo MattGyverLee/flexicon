@@ -338,9 +338,16 @@ class SyncEngine:
                                 target_ops=target_ops, source_obj=source_obj, source_ops=source_ops
                             )
 
-                            result.add_change(
-                                SyncChange(operation="create", object_type=object_type, object_guid=change.source_guid)
-                            )
+                            if created_obj is None:
+                                # Skipped: no text fits the target's writing
+                                # systems (#939); logged by create_object.
+                                result.skip()
+                            else:
+                                result.add_change(
+                                    SyncChange(
+                                        operation="create", object_type=object_type, object_guid=change.source_guid
+                                    )
+                                )
                         else:
                             result.skip()
 

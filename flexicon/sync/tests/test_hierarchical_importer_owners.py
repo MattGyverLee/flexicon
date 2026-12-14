@@ -370,3 +370,81 @@ class TestTypeToAccessor(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestNoTextInAnyTargetWritingSystem(unittest.TestCase):
+    """
+    The user's ruling for #939, as HierarchicalImporter applies it: an
+    object none of whose text fits the target's writing systems is skipped
+    unless something being imported relies on it -- an owned child that will
+    get real text, or a reference from another imported object. Then it is
+    created (create_object puts the *** placeholder in its default slot).
+
+    ``has_placeable_text`` is stubbed per source GUID; create_object is
+    wrapped so a not-needed, text-less object returns None as the real one
+    does.
+    """
+
+    def setUp(self):
+        self.entry = _source_entry()
+        src_objects = {o.Guid: o for o in _walk(self.entry)}
+        self.target_ops = TargetOps()
+        self.importer = HierarchicalImporter(
+            _source_ops_project(src_objects),
+            _target_project(self.target_ops, {"mt-stem": MORPH_TYPE_STEM}),
+        )
+        merger = self.importer.merger
+        merger.copy_properties = Mock(return_value=True)
+        self.placeable = set()  # source GUIDs with text the target can hold
+        merger.has_placeable_text = Mock(side_effect=lambda t, obj, s: obj.Guid in self.placeable)
+        real_create = merger.create_object
+        self.needed = {}
+
+        def create(target_ops, source_obj, source_ops, parent_obj=None, needed_by_others=False, **kw):
+            self.needed[source_obj.Guid] = needed_by_others
+            if source_obj.Guid not in self.placeable and not needed_by_others:
+                return None
+            return real_create(target_ops, source_obj, source_ops, parent_obj, needed_by_others, **kw)
+
+        merger.create_object = Mock(side_effect=create)
+
+    def _run(self):
+        return self.importer.import_with_dependencies("LexEntry", ["e1"], validate_references=False)
+
+    def test_owner_without_text_is_needed_by_a_child_with_text(self):
+        # Entry text unplaceable (seh), sense gloss placeable (en).
+        self.placeable = {"s1"}
+        result = self._run()
+
+        self.assertTrue(self.needed["e1"])
+        self.assertEqual(result.num_errors, 0, [e.error_message for e in result.errors])
+        (_, new_entry), = [(p, n) for a, p, n in self.target_ops.created if a == "LexEntry"]
+        (sense_parent, _), = [(p, n) for a, p, n in self.target_ops.created if a == "Senses"]
+        self.assertIs(sense_parent, new_entry)
+
+    def test_needed_through_a_grandchild(self):
+        # Only the example has placeable text: sense and entry both needed.
+        self.placeable = {"ex1"}
+        self._run()
+        self.assertTrue(self.needed["e1"])
+        self.assertTrue(self.needed["s1"])
+        self.assertFalse(self.needed["sub1"])
+
+    def test_nothing_placeable_skips_the_whole_tree_without_errors(self):
+        self.placeable = set()
+        result = self._run()
+
+        self.assertFalse(self.needed["e1"])
+        self.assertEqual(self.target_ops.created, [])
+        self.assertEqual(result.num_errors, 0, [e.error_message for e in result.errors])
+        self.assertEqual(result.num_created, 0)
+        self.assertGreater(result.num_skipped, 0)
+
+    def test_referenced_object_is_needed(self):
+        graph = DependencyGraph()
+        graph.add_object("pos1", "POS", obj=FakeLcm("pos1", "PartOfSpeech"))
+        graph.add_object("s9", "Senses", obj=FakeLcm("s9", "LexSense"))
+        graph.add_dependency("s9", "pos1", DependencyType.REFERENCE)
+
+        self.assertTrue(self.importer._needed_by_others(graph, "pos1", {}))
+        self.assertFalse(self.importer._needed_by_others(graph, "s9", {}))

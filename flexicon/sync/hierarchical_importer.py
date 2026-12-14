@@ -338,6 +338,9 @@ class HierarchicalImporter:
             if dep_type == DependencyType.OWNERSHIP
         }
 
+        needed_cache = {}
+        skipped = set()  # source GUIDs create_object chose not to create (#939)
+
         for idx, (guid, obj_type) in enumerate(import_order):
             # Check if already exists
             existing = self._lookup_in_target(guid)
@@ -374,6 +377,14 @@ class HierarchicalImporter:
                 if source_owner is not None:
                     owner_guid = str(source_owner.Guid)
                     parent_obj = target_by_guid.get(owner_guid) or self._lookup_in_target(owner_guid)
+                    if parent_obj is None and owner_guid in skipped:
+                        # Owner deliberately not created (#939): none of its
+                        # text fits the target and no imported child has
+                        # text that does -- this one included.
+                        logger.warning(f"Not creating {obj_type} {guid}: its owner {owner_guid} was skipped")
+                        skipped.add(guid)
+                        result.skip()
+                        continue
                     if parent_obj is None:
                         raise FP_ParameterError(
                             f"Owner {owner_guid} of {obj_type} {guid} is not in the target "
@@ -403,6 +414,7 @@ class HierarchicalImporter:
                     source_obj=node.obj,
                     source_ops=source_ops,
                     parent_obj=parent_obj,
+                    needed_by_others=self._needed_by_others(graph, guid, needed_cache),
                     **create_kwargs,
                 )
 
@@ -411,15 +423,55 @@ class HierarchicalImporter:
                     result.add_change(SyncChange(operation="create", object_type=obj_type, object_guid=guid))
                     imported_count += 1
                 else:
-                    result.add_error(
-                        SyncError(operation="create", object_guid=guid, error_message="create_object returned None")
-                    )
+                    # None: none of its text fits the target's writing
+                    # systems and nothing relies on it (#939). Logged at
+                    # WARNING by create_object; not an error.
+                    skipped.add(guid)
+                    result.skip()
 
             except Exception as e:
                 logger.error(f"Failed to import {guid}: {e}")
                 result.add_error(SyncError(operation="create", object_guid=guid, error_message=str(e)))
 
         return imported_count
+
+    def _needed_by_others(self, graph: DependencyGraph, guid: str, cache: dict) -> bool:
+        """
+        True if other objects being imported rely on ``guid`` (#939).
+
+        That is: another imported object references it, or it owns an
+        imported child that will get real text in the target (or is itself
+        needed). create_object then keeps the object, with the ``***``
+        placeholder, even when none of its own text fits the target's
+        writing systems; otherwise it is skipped.
+        """
+        if guid in cache:
+            return cache[guid]
+        cache[guid] = False  # guard against cycles
+        needed = False
+        for dep_guid in graph.nodes[guid].dependents:
+            dep = graph.nodes.get(dep_guid)
+            if dep is None or dep.obj is None:
+                continue
+            if dep.dependency_types.get(guid) != DependencyType.OWNERSHIP:
+                needed = True  # referenced by something being imported
+                break
+            if self._has_placeable_text(dep) or self._needed_by_others(graph, dep_guid, cache):
+                needed = True
+                break
+        cache[guid] = needed
+        return needed
+
+    def _has_placeable_text(self, node: Any) -> bool:
+        """Whether create_object would give ``node`` real text in the target."""
+        try:
+            target_ops = self._get_operations(self.target_project, node.object_type)
+            source_ops = self._get_operations(self.source_project, node.object_type)
+            return self.merger.has_placeable_text(target_ops, node.obj, source_ops)
+        except Exception as e:
+            # Cannot tell: keep the owner rather than strand the child.
+            logger.debug(f"Could not check text of {node.guid}: {e}")
+            return True
 
     @staticmethod
     def _source_owner(graph: DependencyGraph, node: Any, strategy: Any) -> Optional[Any]:

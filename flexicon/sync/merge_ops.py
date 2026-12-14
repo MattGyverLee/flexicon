@@ -36,22 +36,50 @@ OWNER_REQUIRED = "required"  # owned object: Create(owner, ...)
 OWNER_OPTIONAL = "optional"  # Create(..., parent=owner) for sub-items only
 
 
+class TextField:
+    """A multistring field that Create() takes as text (issue #939).
+
+    getter/setter are the Operations method names (both take a
+    writing-system handle); label names the field in messages and is the
+    key under which create_object passes the chosen text to ``build``.
+    """
+
+    def __init__(self, getter: str, setter: str, label: str):
+        self.getter = getter
+        self.setter = setter
+        self.label = label
+
+
 class CreateStrategy:
     """How to call one Operations class's Create() from a source object."""
 
-    def __init__(self, owner: str, build: Callable, owner_classes: Tuple[str, ...] = ()):
+    def __init__(
+        self,
+        owner: str,
+        build: Callable,
+        owner_classes: Tuple[str, ...] = (),
+        text_fields: Tuple[TextField, ...] = (),
+    ):
         """
         Args:
             owner: OWNER_NONE, OWNER_REQUIRED or OWNER_OPTIONAL.
-            build: ``build(source_ops, source_obj, parent_obj) -> (args, kwargs)``.
+            build: ``build(source_ops, source_obj, parent_obj, texts=None)
+                -> (args, kwargs)``. ``texts`` maps a TextField label to the
+                text create_object chose for it; a label not in ``texts`` is
+                read from the source's default writing system.
             owner_classes: LCM class names that can own this type. For an
                 OWNER_OPTIONAL type, a source owner of another class (the
                 owning CmPossibilityList of a top-level POS, say) means
                 "no parent".
+            text_fields: The multistring fields Create() takes as text, the
+                primary one first. create_object reads each per writing
+                system, chooses what Create() gets, then copies every
+                alternative to its own writing system (#939).
         """
         self.owner = owner
         self.build = build
         self.owner_classes = owner_classes
+        self.text_fields = text_fields
 
 
 def _text_or_none(value: Any) -> Optional[str]:
@@ -94,46 +122,59 @@ def _required(value: Any, field: str, ops: Any) -> Any:
     return value
 
 
-def _build_entry(ops, obj, parent):
-    return (_required(ops.GetLexemeForm(obj), "lexeme form", ops), _morph_type_name(ops, obj)), {}
+def _text(texts: Optional[Dict[str, str]], label: str, read: Callable, ops: Any) -> str:
+    """The text create_object chose for ``label``, else the source's
+    default-writing-system value (which must be non-empty)."""
+    if texts and label in texts:
+        return texts[label]
+    return _required(read(), label, ops)
 
 
-def _build_sense(ops, obj, parent):
-    return (parent, _required(ops.GetGloss(obj), "gloss", ops)), {}
+def _build_entry(ops, obj, parent, texts=None):
+    lexeme_form = _text(texts, "lexeme form", lambda: ops.GetLexemeForm(obj), ops)
+    return (lexeme_form, _morph_type_name(ops, obj)), {}
 
 
-def _build_example(ops, obj, parent):
-    return (parent, _required(ops.GetExample(obj), "example text", ops)), {}
+def _build_sense(ops, obj, parent, texts=None):
+    return (parent, _text(texts, "gloss", lambda: ops.GetGloss(obj), ops)), {}
 
 
-def _build_allomorph(ops, obj, parent):
-    return (parent, _required(ops.GetForm(obj), "form", ops)), {"morphType": _morph_type_name(ops, obj)}
+def _build_example(ops, obj, parent, texts=None):
+    return (parent, _text(texts, "example text", lambda: ops.GetExample(obj), ops)), {}
 
 
-def _build_pronunciation(ops, obj, parent):
-    return (parent, _required(ops.GetForm(obj), "form", ops)), {}
+def _build_allomorph(ops, obj, parent, texts=None):
+    form = _text(texts, "form", lambda: ops.GetForm(obj), ops)
+    return (parent, form), {"morphType": _morph_type_name(ops, obj)}
 
 
-def _build_etymology(ops, obj, parent):
-    return (parent,), {
-        "source": _text_or_none(ops.GetSource(obj)),
-        "form": _text_or_none(ops.GetForm(obj)),
-        "gloss": _text_or_none(ops.GetGloss(obj)),
-    }
+def _build_pronunciation(ops, obj, parent, texts=None):
+    return (parent, _text(texts, "form", lambda: ops.GetForm(obj), ops)), {}
 
 
-def _build_pos(ops, obj, parent):
-    name = _required(ops.GetName(obj), "name", ops)
-    return (name, _required(ops.GetAbbreviation(obj), "abbreviation", ops)), {"parent": parent}
+def _build_etymology(ops, obj, parent, texts=None):
+    # Form and Gloss are optional here and would go to the default writing
+    # system; copy_properties writes them per writing system afterwards (#939).
+    return (parent,), {"source": _text_or_none(ops.GetSource(obj))}
 
 
-def _build_semantic_domain(ops, obj, parent):
-    name = _required(ops.GetName(obj), "name", ops)
+def _build_pos(ops, obj, parent, texts=None):
+    name = _text(texts, "name", lambda: ops.GetName(obj), ops)
+    abbreviation = _text(texts, "abbreviation", lambda: ops.GetAbbreviation(obj), ops)
+    return (name, abbreviation), {"parent": parent}
+
+
+def _build_semantic_domain(ops, obj, parent, texts=None):
+    name = _text(texts, "name", lambda: ops.GetName(obj), ops)
     return (name, _required(ops.GetNumber(obj), "number", ops)), {"parent": parent}
 
 
-def _build_name_only(ops, obj, parent):
-    return (_required(ops.GetName(obj), "name", ops),), {}
+def _build_name_only(ops, obj, parent, texts=None):
+    return (_text(texts, "name", lambda: ops.GetName(obj), ops),), {}
+
+
+_NAME = TextField("GetName", "SetName", "name")
+_FORM = TextField("GetForm", "SetForm", "form")
 
 
 # Keyed by the name of the Operations class that DEFINES Create(). Looked
@@ -141,14 +182,25 @@ def _build_name_only(ops, obj, parent):
 # subclass that overrides Create (GramCatOperations over POSOperations) is
 # never given its parent's recipe, and create_autospec() stand-ins resolve.
 CREATE_STRATEGIES: Dict[str, CreateStrategy] = {
-    "LexEntryOperations": CreateStrategy(OWNER_NONE, _build_entry),
-    "LexSenseOperations": CreateStrategy(OWNER_REQUIRED, _build_sense, ("LexEntry", "LexSense")),
-    "ExampleOperations": CreateStrategy(OWNER_REQUIRED, _build_example, ("LexSense",)),
-    "AllomorphOperations": CreateStrategy(OWNER_REQUIRED, _build_allomorph, ("LexEntry",)),
-    "PronunciationOperations": CreateStrategy(OWNER_REQUIRED, _build_pronunciation, ("LexEntry",)),
+    "LexEntryOperations": CreateStrategy(
+        OWNER_NONE, _build_entry, text_fields=(TextField("GetLexemeForm", "SetLexemeForm", "lexeme form"),)
+    ),
+    "LexSenseOperations": CreateStrategy(
+        OWNER_REQUIRED, _build_sense, ("LexEntry", "LexSense"), (TextField("GetGloss", "SetGloss", "gloss"),)
+    ),
+    "ExampleOperations": CreateStrategy(
+        OWNER_REQUIRED, _build_example, ("LexSense",), (TextField("GetExample", "SetExample", "example text"),)
+    ),
+    "AllomorphOperations": CreateStrategy(OWNER_REQUIRED, _build_allomorph, ("LexEntry",), (_FORM,)),
+    "PronunciationOperations": CreateStrategy(OWNER_REQUIRED, _build_pronunciation, ("LexEntry",), (_FORM,)),
     "EtymologyOperations": CreateStrategy(OWNER_REQUIRED, _build_etymology, ("LexEntry",)),
-    "POSOperations": CreateStrategy(OWNER_OPTIONAL, _build_pos, ("PartOfSpeech",)),
-    "SemanticDomainOperations": CreateStrategy(OWNER_OPTIONAL, _build_semantic_domain, ("CmSemanticDomain",)),
+    "POSOperations": CreateStrategy(
+        OWNER_OPTIONAL,
+        _build_pos,
+        ("PartOfSpeech",),
+        (_NAME, TextField("GetAbbreviation", "SetAbbreviation", "abbreviation")),
+    ),
+    "SemanticDomainOperations": CreateStrategy(OWNER_OPTIONAL, _build_semantic_domain, ("CmSemanticDomain",), (_NAME,)),
 }
 
 # Classes whose Create(name, ...) needs only the name: the shape the old
@@ -170,7 +222,7 @@ _NAME_ONLY_CREATE = (
     "ConstChartMarkerOperations",
 )
 for _name in _NAME_ONLY_CREATE:
-    CREATE_STRATEGIES[_name] = CreateStrategy(OWNER_NONE, _build_name_only)
+    CREATE_STRATEGIES[_name] = CreateStrategy(OWNER_NONE, _build_name_only, text_fields=(_NAME,))
 
 
 def create_strategy_for(ops: Any) -> Optional[CreateStrategy]:
@@ -179,6 +231,27 @@ def create_strategy_for(ops: Any) -> Optional[CreateStrategy]:
         if "Create" in cls.__dict__:
             return CREATE_STRATEGIES.get(cls.__name__)
     return None
+
+
+# FLEx's display marker for an empty multistring alternative. Written into
+# a created object's default slot when none of the source text can go there
+# (#939): better a visible placeholder than another language's text.
+PLACEHOLDER = "***"
+
+
+class _CreatePlan:
+    """What create_object passes to Create() for the text fields (#939)."""
+
+    def __init__(self):
+        self.texts: Dict[str, str] = {}  # TextField label -> text for Create()
+        self.ws_kwargs: Dict[str, Any] = {}  # e.g. {"wsHandle": target handle}
+        self.alternatives: Dict[str, Optional[Dict[str, str]]] = {}  # label -> {source ws_id: text}
+        self.ws_lookup: Optional[Dict[str, Any]] = None  # target {ws_id: handle}
+        self.unplaceable = False  # primary field has no text the target can hold
+
+
+def _guid_of(obj: Any) -> str:
+    return str(getattr(obj, "Guid", "?"))
 
 
 class MergeOperations:
@@ -224,7 +297,13 @@ class MergeOperations:
         return "unknown"
 
     def create_object(
-        self, target_ops: Any, source_obj: Any, source_ops: Any, parent_obj: Optional[Any] = None, **create_kwargs
+        self,
+        target_ops: Any,
+        source_obj: Any,
+        source_ops: Any,
+        parent_obj: Optional[Any] = None,
+        needed_by_others: bool = False,
+        **create_kwargs,
     ) -> Any:
         """
         Create a new object in target project.
@@ -234,6 +313,23 @@ class MergeOperations:
         Pronunciations, Etymology, POS, SemanticDomains and Environments.
         Any other class is refused rather than called with guessed arguments.
 
+        Writing systems (#939): the text Create() takes (lexeme form, gloss,
+        form, name, ...) is read once per source writing system. Create() is
+        given an alternative whose writing system the target has, with that
+        writing system's TARGET handle when Create() accepts one; every
+        other alternative is then copied to its own writing system. A
+        Create() that takes no writing system puts its text in the target's
+        default slot; if the source has no text for that slot, it gets
+        FLEx's ``***`` placeholder instead of another language's text.
+
+        When none of the source text has a writing system the target has:
+
+        - not ``needed_by_others``: the object is not created. A WARNING is
+          logged and None is returned; the caller skips it.
+        - ``needed_by_others``: the object is created with ``***`` in the
+          default slot (WARNING logged), so its dependents have something
+          to attach to.
+
         Args:
             target_ops: Target operations instance (e.g., target_project.Allomorphs)
             source_obj: Source object to copy from
@@ -242,11 +338,15 @@ class MergeOperations:
                 examples, allomorphs, pronunciations, etymologies); for POS
                 and semantic domains, the parent category/domain, or None
                 for a top-level item.
+            needed_by_others: True if other objects being imported rely on
+                this one (owned children with text the target can hold, or
+                references to it). See above.
             **create_kwargs: Extra keyword arguments for Create(); they
                 override the strategy's own keywords.
 
         Returns:
-            Newly created object in target
+            Newly created object in target, or None if it was skipped
+            because none of its text fits the target's writing systems
 
         Raises:
             FP_ParameterError: If the type is unsupported, or is owned and
@@ -284,10 +384,36 @@ class MergeOperations:
             )
 
         try:
-            args, kwargs = strategy.build(source_ops, source_obj, parent_obj)
+            plan = self._plan_create_texts(strategy, target_ops, source_obj, source_ops, create_kwargs)
+            if plan.unplaceable:
+                label = strategy.text_fields[0].label
+                if not needed_by_others:
+                    logger.warning(
+                        "Not creating %s %s: its %s has no text in any writing system the "
+                        "target project has (source writing systems: %s), and nothing being "
+                        "imported relies on it.",
+                        target_ops.__class__.__name__,
+                        _guid_of(source_obj),
+                        label,
+                        ", ".join(sorted(plan.alternatives[label])) or "none",
+                    )
+                    return None
+                logger.warning(
+                    "Creating %s %s with the %r placeholder as its %s: none of its text is in "
+                    "a writing system the target project has, but other imported objects rely on it.",
+                    target_ops.__class__.__name__,
+                    _guid_of(source_obj),
+                    PLACEHOLDER,
+                    label,
+                )
+
+            args, kwargs = strategy.build(source_ops, source_obj, parent_obj, plan.texts)
+            kwargs.update(plan.ws_kwargs)
             kwargs.update(create_kwargs)
             logger.debug(f"Creating via {target_ops.__class__.__name__}.Create{args!r} {kwargs!r}")
             created_obj = target_ops.Create(*args, **kwargs)
+
+            self._place_create_texts(strategy, plan, created_obj, target_ops)
 
             # Copy additional properties
             self.copy_properties(source_obj, created_obj, source_ops, target_ops)
@@ -445,8 +571,11 @@ class MergeOperations:
         at WARNING.
 
         If GetSyncableProperties() is not implemented, falls back to
-        pattern matching of Get*/Set* methods, which copies the default
-        writing system only.
+        pattern matching of Get*/Set* methods. That fallback reads each
+        field once per source writing system and writes it with the same
+        per-writing-system rules (#939). A field whose getter takes no
+        writing system is not copied (logged at WARNING), because a
+        default-to-default copy can move text between languages.
 
         Args:
             source_obj: Source object to copy from
@@ -563,23 +692,281 @@ class MergeOperations:
             ("GetCitationForm", "SetCitationForm", "citation_form"),
         ]
 
+        ws_lookup = {}
         for getter, setter, prop_name in property_patterns:
             if hasattr(source_ops, getter) and hasattr(target_ops, setter):
                 try:
-                    source_value = getattr(source_ops, getter)(source_obj)
-                    target_value = getattr(target_ops, getter)(target_obj) if hasattr(target_ops, getter) else None
-
-                    # Only update if different
-                    if source_value != target_value:
-                        getattr(target_ops, setter)(target_obj, source_value)
+                    # Every writing-system alternative, each to its own
+                    # writing system (#939); never default-WS to default-WS.
+                    if self._copy_field_all_ws(
+                        source_obj, target_obj, source_ops, target_ops, getter, setter, prop_name, ws_lookup
+                    ):
                         changed = True
-                        logger.debug(f"Updated {prop_name}: {target_value} → {source_value}")
-
+                except FP_ParameterError:
+                    raise  # Ambiguous writing-system Id: never guess.
                 except Exception as e:
                     # Non-critical - some properties may not apply to all objects
                     logger.debug(f"Could not copy {prop_name}: {e}")
 
         return changed
+
+    # ------------------------------------------------------------------
+    # Per-writing-system helpers (#891, #939)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _ws_parameter_name(func: Any) -> Optional[str]:
+        """Name of func's explicit writing-system parameter, or None.
+
+        Operations classes name it ``wsHandle`` (most) or ``ws``
+        (EtymologyOperations). A bare ``**kwargs`` does not count: there is
+        no evidence it would be honoured.
+        """
+        try:
+            params = inspect.signature(func).parameters
+        except (TypeError, ValueError):
+            return None
+        for name in ("wsHandle", "ws"):
+            param = params.get(name)
+            if param is not None and param.kind in (
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.KEYWORD_ONLY,
+            ):
+                return name
+        return None
+
+    def _read_source_alternatives(self, source_ops: Any, source_obj: Any, getter_name: str) -> Optional[Dict[str, str]]:
+        """Read a text field from the source as {source ws_id: text}.
+
+        Calls the source getter once per writing system of the source
+        project, with that writing system's (source) handle. Empty and
+        null-marker values are left out.
+
+        Returns:
+            The dict (possibly empty), or None when the field cannot be read
+            per writing system: the getter takes no writing-system argument,
+            or the source ops expose no project whose writing systems can be
+            listed. None means "unknown", never "copy the default".
+        """
+        getter = getattr(source_ops, getter_name, None)
+        project = getattr(source_ops, "project", None)
+        if getter is None or project is None:
+            return None
+
+        try:
+            inspect.signature(getter).bind(source_obj, None)
+        except TypeError:
+            return None
+        except ValueError:
+            pass  # No introspectable signature; just call it.
+
+        try:
+            source_wss = list(project.WritingSystems.GetAll())
+        except Exception as e:
+            logger.debug(f"Could not list source writing systems: {e}")
+            return None
+
+        alternatives = {}
+        for ws in source_wss:
+            try:
+                text = getter(source_obj, ws.Handle)
+            except Exception as e:
+                # One unreadable writing system must not drop the others.
+                logger.warning(f"Could not read {getter_name}[{ws.Id}] from the source: {e}")
+                continue
+            if text and text != "***":
+                alternatives[ws.Id] = text
+        return alternatives
+
+    def _copy_field_all_ws(
+        self,
+        source_obj: Any,
+        target_obj: Any,
+        source_ops: Any,
+        target_ops: Any,
+        getter_name: str,
+        setter_name: str,
+        prop_name: str,
+        ws_lookup: Dict[str, Any],
+    ) -> bool:
+        """Copy one Get*/Set* text field alternative by alternative.
+
+        ws_lookup is the target {ws_id: handle} table; filled on first use
+        and shared by the caller across fields.
+
+        Returns:
+            True if any alternative was written.
+        """
+        alternatives = self._read_source_alternatives(source_ops, source_obj, getter_name)
+        if alternatives is None:
+            # Copying getter() -> setter() here would move the source's
+            # default-WS text into the target's default WS, which is a
+            # different language when the projects' defaults differ (#939).
+            logger.warning(
+                "Not copying %s: %s.%s cannot be read per writing system, and a "
+                "default-writing-system copy could put the text in the wrong language.",
+                prop_name,
+                type(source_ops).__name__,
+                getter_name,
+            )
+            return False
+        if not alternatives:
+            return False
+        if not ws_lookup:
+            ws_lookup.update(self._target_ws_by_id(target_ops))
+        return self._copy_multistring(
+            prop_name, alternatives, target_obj, target_ops, getter_name, setter_name, ws_lookup
+        )
+
+    def has_placeable_text(self, target_ops: Any, source_obj: Any, source_ops: Any) -> bool:
+        """True if create_object would give this object real text.
+
+        That is: its type has no create-time text field, the field cannot be
+        read per writing system, or some source alternative of it is in a
+        writing system the target project has. Importers use it to decide
+        whether an owner is ``needed_by_others`` (#939).
+        """
+        strategy = create_strategy_for(target_ops)
+        if strategy is None or not strategy.text_fields:
+            return True
+        alternatives = self._read_source_alternatives(source_ops, source_obj, strategy.text_fields[0].getter)
+        if alternatives is None:
+            return True
+        return self._pick_seed(alternatives, None, self._target_ws_by_id(target_ops)) is not None
+
+    def _plan_create_texts(
+        self, strategy: "CreateStrategy", target_ops: Any, source_obj: Any, source_ops: Any, create_kwargs: Dict[str, Any]
+    ) -> "_CreatePlan":
+        """Choose the text (and writing system) Create() gets for each of the
+        strategy's text fields (#939). See create_object."""
+        plan = _CreatePlan()
+        fields = strategy.text_fields
+        if not fields:
+            return plan
+
+        # Create()'s writing-system argument applies to all the text it
+        # takes, so it can only place a single text field.
+        ws_param = self._ws_parameter_name(target_ops.Create)
+        if len(fields) != 1 or ws_param in create_kwargs:
+            ws_param = None
+
+        for index, field in enumerate(fields):
+            alternatives = self._read_source_alternatives(source_ops, source_obj, field.getter)
+            plan.alternatives[field.label] = alternatives
+            if alternatives is None:
+                logger.warning(
+                    "%s.%s cannot be read per writing system; Create() gets the source's "
+                    "default-writing-system %s, which goes to the target's default writing system.",
+                    type(source_ops).__name__,
+                    field.getter,
+                    field.label,
+                )
+                continue  # build() reads the default-WS value itself
+
+            if plan.ws_lookup is None:
+                plan.ws_lookup = self._target_ws_by_id(target_ops)
+            try:
+                default_text = getattr(source_ops, field.getter)(source_obj)
+            except Exception:
+                default_text = None
+
+            seed = self._pick_seed(alternatives, default_text, plan.ws_lookup)
+            if seed is None:
+                plan.texts[field.label] = PLACEHOLDER
+                if index == 0:
+                    plan.unplaceable = True
+                continue
+            text, handle = seed
+            plan.texts[field.label] = text
+            if ws_param:
+                plan.ws_kwargs[ws_param] = handle
+        return plan
+
+    def _place_create_texts(self, strategy: "CreateStrategy", plan: "_CreatePlan", created_obj: Any, target_ops: Any) -> None:
+        """After Create(): put the placeholder where Create() left another
+        language's text, then copy every alternative to its own writing
+        system (#939)."""
+        for field in strategy.text_fields:
+            alternatives = plan.alternatives.get(field.label)
+            if not alternatives or not hasattr(target_ops, field.setter):
+                continue
+            created_text = plan.texts.get(field.label)
+            if not plan.ws_kwargs and created_text and created_text != PLACEHOLDER:
+                stuck = self._replace_misplaced_text(created_obj, target_ops, field, created_text, alternatives, plan.ws_lookup)
+                if stuck:
+                    if hasattr(target_ops, "Delete"):
+                        target_ops.Delete(created_obj)
+                    raise RuntimeError(
+                        f"Create() put {field.label} text {created_text!r} in target writing "
+                        f"system(s) {', '.join(stuck)}, which the source has no text for, and it "
+                        "could not be replaced with the placeholder; the new object was deleted"
+                    )
+            self._copy_multistring(
+                field.label, alternatives, created_obj, target_ops, field.getter, field.setter, plan.ws_lookup
+            )
+
+    @staticmethod
+    def _pick_seed(
+        alternatives: Dict[str, str], source_text: Optional[str], ws_lookup: Dict[str, Any]
+    ) -> Optional[tuple]:
+        """First alternative whose writing system the target has, as
+        (text, target handle). Prefers the source's default-WS text."""
+        index_cache = {}
+        ordered = sorted(alternatives.items(), key=lambda kv: kv[1] != source_text)
+        for src_ws_id, text in ordered:
+            handle = _resolve_ws_handle(ws_lookup, src_ws_id, _index_cache=index_cache)
+            if handle is not None:
+                return text, handle
+        return None
+
+    def _replace_misplaced_text(
+        self,
+        created_obj: Any,
+        target_ops: Any,
+        field: "TextField",
+        created_text: str,
+        alternatives: Dict[str, str],
+        ws_lookup: Dict[str, Any],
+    ) -> List[str]:
+        """Create() without a writing-system argument put ``created_text`` in
+        the target's default slot. Where the source has no text for that
+        writing system, write the placeholder instead. Slots the source does
+        have text for are left for _copy_multistring to overwrite.
+
+        Returns:
+            Target writing-system Ids still holding misplaced text because
+            the setter refused the placeholder.
+        """
+        getter = getattr(target_ops, field.getter, None)
+        if getter is None or self._ws_parameter_name(getter) is None:
+            return []
+        index_cache = {}
+        covered = {_resolve_ws_handle(ws_lookup, ws_id, _index_cache=index_cache) for ws_id in alternatives}
+        stuck = []
+        for tgt_ws_id, handle in ws_lookup.items():
+            if handle in covered or getter(created_obj, handle) != created_text:
+                continue
+            try:
+                getattr(target_ops, field.setter)(created_obj, PLACEHOLDER, handle)
+                logger.warning(
+                    "Created object's %s in writing system %r would have held source text %r "
+                    "from another writing system; wrote the %r placeholder instead.",
+                    field.label,
+                    tgt_ws_id,
+                    created_text,
+                    PLACEHOLDER,
+                )
+            except Exception as e:
+                logger.warning(
+                    "Created object's %s in writing system %r holds source text %r from "
+                    "another writing system and could not be replaced: %s",
+                    field.label,
+                    tgt_ws_id,
+                    created_text,
+                    e,
+                )
+                stuck.append(tgt_ws_id)
+        return stuck
 
     def _target_ws_by_id(self, target_ops: Any) -> Dict[str, Any]:
         """Build the target project's {ws_id: handle} table.
@@ -676,7 +1063,8 @@ class MergeOperations:
     def _update_field(
         self, target_obj: Any, source_obj: Any, source_ops: Any, target_ops: Any, field_name: str
     ) -> bool:
-        """Update a single field."""
+        """Update a single field, every writing-system alternative to its
+        own writing system (#939). See copy_properties for the policy."""
         # Map field name to getter/setter methods
         field_map = {
             "form": ("GetForm", "SetForm"),
@@ -698,16 +1086,13 @@ class MergeOperations:
             return False
 
         try:
-            source_value = getattr(source_ops, getter)(source_obj)
-            target_value = getattr(target_ops, getter)(target_obj) if hasattr(target_ops, getter) else None
+            # Every writing-system alternative to its own writing system
+            # (#939): a default-to-default copy moves text between
+            # languages when the projects' default writing systems differ.
+            return self._copy_field_all_ws(source_obj, target_obj, source_ops, target_ops, getter, setter, field_name, {})
 
-            if source_value != target_value:
-                getattr(target_ops, setter)(target_obj, source_value)
-                logger.debug(f"Updated {field_name}: {target_value} → {source_value}")
-                return True
-
-            return False
-
+        except FP_ParameterError:
+            raise  # Ambiguous writing-system Id: never guess.
         except Exception as e:
             logger.warning(f"Could not update {field_name}: {e}")
             return False
