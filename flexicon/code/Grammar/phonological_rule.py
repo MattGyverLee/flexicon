@@ -71,6 +71,7 @@ Example::
 
 import logging
 import warnings
+from typing import Optional
 
 from ..Shared.wrapper_base import LCMObjectWrapper
 from ..System.phonological_context import PhonologicalContext

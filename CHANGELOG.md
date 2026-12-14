@@ -98,6 +98,34 @@ Targets 4.14.0.
   and a message that says how to fix it. Existing `except Exception` and
   `except FP_ProjectError` callers keep working.
 
+### Fixed
+
+- **Sync writes each writing-system alternative to its own writing
+  system (#891).** `MergeOperations.copy_properties` (reached from
+  `SyncEngine.sync`, `SelectiveImport` and `HierarchicalImporter`) wrote
+  every alternative of Form, Name, Gloss, Definition, Comment and
+  CitationForm into the target's default writing system, so the target
+  kept whichever alternative was copied last, under the wrong language.
+  Each alternative now goes to the target writing system with the same
+  Id: exact match first, then case/separator-tolerant. An alternative
+  whose writing system the target lacks is skipped and logged at WARNING;
+  it is never written to the default. An Id that matches two distinct
+  target writing systems raises `FP_ParameterError`, which
+  `create_object` / `update_object` surface as `RuntimeError`. A property
+  that cannot be copied is now logged at WARNING instead of DEBUG, and
+  `update_object` no longer retries the copy when it fails. Alternatives
+  that are already equal are no longer rewritten.
+
+- **`flexicon.sync.HierarchicalImporter` can be constructed again (#892).**
+  `__init__` passed two arguments to `MergeOperations`, which takes only the
+  target project, so construction always raised `TypeError`. Source and
+  target objects are now resolved through `project.Object(guid)` (the
+  operations classes have no `Object` method), and an unknown GUID, for
+  which `FLExProject.Object` raises `FP_ParameterError`, is reported as a
+  "not found" result error. `import_related` now honours
+  `validate_references`. Creating objects through the importer is still
+  broken for owned objects and several types; see #932.
+
 ---
 
 ## [4.13.1] - 2026-11-02
@@ -136,16 +164,6 @@ repairs to surfaces that never worked (#828, #829, #830, #831, #832).
   purpose-built methods are planned for 4.14.0.
 
 ### Fixed
-
-- **`flexicon.sync.HierarchicalImporter` can be constructed again (#892).**
-  `__init__` passed two arguments to `MergeOperations`, which takes only the
-  target project, so construction always raised `TypeError`. Source and
-  target objects are now resolved through `project.Object(guid)` (the
-  operations classes have no `Object` method), and an unknown GUID, for
-  which `FLExProject.Object` raises `FP_ParameterError`, is reported as a
-  "not found" result error. `import_related` now honours
-  `validate_references`. Creating objects through the importer is still
-  broken for owned objects and several types; see #932.
 
 - **Owning/reference collection access now matches by HVO, not Python
   identity.** pythonnet can yield bare interface views from `...OS` / `...OC`
