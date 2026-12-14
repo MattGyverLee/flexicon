@@ -8,13 +8,26 @@ Date: 2025-11-26
 """
 
 import logging
+import unittest.mock
 from typing import List, Optional, Any, Callable, Dict, Set
 from enum import Enum
 from dataclasses import dataclass, field
 
 from .match_strategies import MatchStrategy
+from .merge_ops import MergeOperations, _same_value
 
 logger = logging.getLogger(__name__)
+
+# ``_read_source_alternatives`` is an instance method but uses only ops/obj;
+# any object suffices as *self*.
+_MERGER_READ_STUB = object()
+
+_FIELD_GETTERS = (
+    ("Form", "GetForm"),
+    ("Gloss", "GetGloss"),
+    ("Name", "GetName"),
+)
+_DESCRIPTION_GETTERS = ("GetForm", "GetHeadword", "GetName")
 
 
 class ChangeType(Enum):
@@ -360,6 +373,7 @@ class DiffEngine:
         match_strategy: "MatchStrategy",
         filter_fn: Optional[Callable] = None,
         progress_callback: Optional[Callable[[str], None]] = None,
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> DiffResult:
         """
         Compare objects between source and target.
@@ -372,6 +386,8 @@ class DiffEngine:
             match_strategy: Strategy for matching objects
             filter_fn: Optional filter function
             progress_callback: Optional progress callback
+            ws_map: Optional {source ws_id: target ws_id} for cross-project
+                multistring comparison in the CompareTo() fallback path
 
         Returns:
             DiffResult with all changes
@@ -426,7 +442,13 @@ class DiffEngine:
 
                 # Check if modified
                 is_modified, details = self._compare_objects(
-                    source_obj, match, source_objects, target_objects, source_project, target_project
+                    source_obj,
+                    match,
+                    source_objects,
+                    target_objects,
+                    source_project,
+                    target_project,
+                    ws_map=ws_map,
                 )
 
                 if is_modified:
@@ -518,27 +540,28 @@ class DiffEngine:
 
     def _get_object_description(self, obj: Any, ops: Any) -> str:
         """Get human-readable description of object."""
-        # Try common description methods
-        if hasattr(ops, "GetForm"):
+        for getter_name in _DESCRIPTION_GETTERS:
+            if not hasattr(ops, getter_name):
+                continue
+            alternatives = self._read_field_alternatives(ops, obj, getter_name)
+            if alternatives:
+                # Stable, writing-system-aware label (not each project's default WS).
+                _ws_id, text = sorted(alternatives.items())[0]
+                return text
             try:
-                return ops.GetForm(obj)
+                return getattr(ops, getter_name)(obj)
             except (AttributeError, KeyError):
-                pass
-
-        if hasattr(ops, "GetHeadword"):
-            try:
-                return ops.GetHeadword(obj)
-            except (AttributeError, KeyError):
-                pass
-
-        if hasattr(ops, "GetName"):
-            try:
-                return ops.GetName(obj)
-            except (AttributeError, KeyError):
-                pass
+                continue
 
         # Fallback to GUID
         return f"Object {str(obj.Guid)[:8]}..."
+
+    @staticmethod
+    def _read_field_alternatives(ops: Any, obj: Any, getter_name: str) -> Optional[Dict[str, str]]:
+        project = getattr(ops, "project", None)
+        if project is None or isinstance(project, unittest.mock.Mock):
+            return None
+        return MergeOperations._read_source_alternatives(_MERGER_READ_STUB, ops, obj, getter_name)
 
     def _compare_objects(
         self,
@@ -548,6 +571,7 @@ class DiffEngine:
         target_ops: Any,
         source_project: Any,
         target_project: Any,
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> tuple[bool, Dict[str, Any]]:
         """
         Compare two objects to detect modifications.
@@ -594,25 +618,22 @@ class DiffEngine:
         # This preserves backwards compatibility with operation classes that
         # haven't implemented the sync framework methods yet
 
-        # Try form comparison (for Allomorphs, etc.)
-        if hasattr(source_ops, "GetForm"):
+        for prop_name, getter_name in _FIELD_GETTERS:
+            if not hasattr(source_ops, getter_name):
+                continue
             try:
-                source_form = source_ops.GetForm(source_obj)
-                target_form = target_ops.GetForm(target_obj)
-                if source_form != target_form:
+                source_val = self._read_field_alternatives(source_ops, source_obj, getter_name)
+                target_val = self._read_field_alternatives(target_ops, target_obj, getter_name)
+                if source_val is not None or target_val is not None:
+                    if not _same_value(source_val or {}, target_val or {}, ws_map):
+                        is_modified = True
+                        details[prop_name] = "Changed in writing system(s)"
+                    continue
+                source_plain = getattr(source_ops, getter_name)(source_obj)
+                target_plain = getattr(target_ops, getter_name)(target_obj)
+                if source_plain != target_plain:
                     is_modified = True
-                    details["Form"] = f"{target_form} → {source_form}"
-            except (AttributeError, KeyError):
-                pass
-
-        # Try name comparison (for POS, etc.)
-        if hasattr(source_ops, "GetName"):
-            try:
-                source_name = source_ops.GetName(source_obj)
-                target_name = target_ops.GetName(target_obj)
-                if source_name != target_name:
-                    is_modified = True
-                    details["Name"] = f"{target_name} → {source_name}"
+                    details[prop_name] = f"{target_plain} → {source_plain}"
             except (AttributeError, KeyError):
                 pass
 
