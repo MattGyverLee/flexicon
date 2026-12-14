@@ -1482,10 +1482,10 @@ examples, POS and semantic domains fell through to a no-argument
 - Any other class raises `FP_ParameterError` instead of being called with
   guessed arguments, and an owned type without `parent_obj` raises too.
   Only plain values cross projects; morph types go by name.
-- Every supported `Create` rejects an empty name / gloss / form. The
-  getters read the default writing system, so a source object whose text
-  is only in another writing system fails with a message naming the empty
-  field. Its owned children are then reported as errors (owner missing).
+- Every supported `Create` rejects an empty name / gloss / form. Since
+  #939 the create-time text is read per writing system (see the #939
+  section below); an object with no text the target can hold is skipped
+  or created with `***`, not failed.
 - The importer maps source GUIDs to the target objects it created and
   resolves each owned object's target owner from the graph's OWNERSHIP edge
   (falling back to the LCM `Owner`). A child whose owner is unavailable is
@@ -1506,17 +1506,60 @@ Behaviour change for `SyncEngine` / `SelectiveImport`: they still call
 `create_object` without a parent, so owned types (Senses, Allomorphs, ...)
 now fail with a clear `FP_ParameterError` instead of a confusing LCM error.
 
-Known gaps (not fixed here): `Create()` writes the source's
-default-writing-system text into the TARGET's default writing system.
-`copy_properties` then rewrites each alternative in its own writing system
-(#891), but where the target lacks the source's writing system the text
-stays under the target default, a different language (live: a Sena `seh`
-example landed in Target's `etu`). `DependencyResolver.reference_map` types
+Known gaps (not fixed here): the writing-system gap first listed here
+(source default-WS text under the target's default writing system; live, a
+Sena `seh` example landed in Target's `etu`) is fixed by #939, below.
+`DependencyResolver.reference_map` types
 `LexSense.MorphoSyntaxAnalysisRA` as `PartOfSpeech`, but it is an
 entry-owned MSA, so with `resolve_references=True` that object is routed
 to `POS.Create` and reported as a per-object error (see #927). Morph types
 are matched by analysis-language name; matching by their fixed GUIDs would
 be sturdier.
+
+---
+
+## Issues #939 / #928: MergeOperations copied only the default writing system
+
+Three `flexicon/sync/merge_ops.py` paths called the source getter and the
+target setter with no writing system, so the source's default-WS text was
+written into the target's default WS -- a different language whenever the
+projects' defaults differ (Sena 3 default analysis `pt`, Target `en`):
+
+- the Get*/Set* fallback in `copy_properties` (ops without
+  `GetSyncableProperties`);
+- `_update_field`, reached from `update_object(..., fields=[...])`;
+- the text `create_object` passes to `Create()`.
+
+Behaviour now:
+
+- All three read the field once per source writing system and write each
+  alternative to the target writing system with the same Id (#891 rules:
+  exact, then case/separator-tolerant match; missing WS skipped with a
+  WARNING; ambiguous Id raises `FP_ParameterError`). A getter with no
+  writing-system parameter (ConstChart, ConstChartMarker, Filter `GetName`)
+  is not copied, with a WARNING.
+- `CreateStrategy.text_fields` names each type's create-time text.
+  `Create()` gets an alternative whose writing system the target has, with
+  that writing system's target handle when `Create()` takes one (`wsHandle`
+  or `ws`); the remaining alternatives are copied afterwards. Where
+  `Create()` takes no writing system (POS, Environment, ...) and the source
+  has no text for the target's default slot, that slot gets FLEx's `***`.
+  Etymology Form/Gloss are no longer passed to `Create()`.
+- **No text in any target writing system** (user ruling): the object is not
+  created -- WARNING, `create_object` returns None, importers count a skip,
+  not an error -- unless something being imported relies on it
+  (`needed_by_others=True`): an owned child that will get real text, or a
+  reference from another imported object. Then it is created with `***` in
+  its default slot. `HierarchicalImporter` computes this from the
+  dependency graph; children of a skipped owner are skipped too.
+  `SyncEngine` and `SelectiveImport` have no dependency information and
+  always pass False.
+
+Verified live (sena3_sandbox -> target_sandbox):
+`specs/939-merge-ops-default-ws/evidence/live-939.md`.
+
+Related, not fixed here: `diff.py` and `match_strategies.py` still compare
+default-writing-system text across projects (#949).
 
 ---
 

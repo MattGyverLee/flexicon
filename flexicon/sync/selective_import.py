@@ -196,11 +196,9 @@ class SelectiveImport:
                             if progress_callback and imported % 10 == 0:
                                 progress_callback(f"Imported {imported}/{len(candidates)}")
                         else:
-                            result.add_error(
-                                SyncError(
-                                    operation="create", object_guid=guid, error_message="create_object returned None"
-                                )
-                            )
+                            # None: skipped, no text fits the target's
+                            # writing systems (#939); logged by create_object.
+                            result.skip()
                     else:
                         # Dry run - just count
                         result.skip()
@@ -310,9 +308,9 @@ class SelectiveImport:
                         if created_obj:
                             result.add_change(SyncChange(operation="create", object_type=object_type, object_guid=guid))
                         else:
-                            result.add_error(
-                                SyncError(operation="create", object_guid=guid, error_message="Creation failed")
-                            )
+                            # None: skipped, no text fits the target's
+                            # writing systems (#939); logged by create_object.
+                            result.skip()
                     else:
                         result.skip()
 

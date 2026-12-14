@@ -8,6 +8,7 @@ Date: 2025-11-26
 """
 
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock, MagicMock, patch, call
 from flexicon.code.exceptions import FP_ParameterError
 from flexicon.code.Grammar.EnvironmentOperations import EnvironmentOperations
@@ -98,65 +99,67 @@ class TestMergeOperationsInit(unittest.TestCase):
         self.assertEqual(merger.target_project, project)
 
 
+def _ws_ops(handles_by_id, **getters):
+    """A Mock ops whose project lists the given writing systems.
+
+    getters maps a getter name to {handle: text}; the getter answers per
+    writing-system handle, as the real Operations getters do (#939).
+    """
+    ops = Mock()
+    ops.project.WritingSystems.GetAll.return_value = [
+        SimpleNamespace(Id=ws_id, Handle=h) for ws_id, h in handles_by_id.items()
+    ]
+    for name, by_handle in getters.items():
+        getattr(ops, name).side_effect = lambda obj, ws=None, _m=by_handle: _m.get(ws, "")
+    return ops
+
+
 class TestMergeOperationsCopyProperties(unittest.TestCase):
-    """Test property copying between objects."""
+    """Test property copying between objects (Get*/Set* fallback).
+
+    Before #939 these asserted the default-WS-only calls GetForm(obj) and
+    SetForm(obj, text); each alternative now goes to its own writing system.
+    """
 
     def test_copy_form_property(self):
-        """Test copying Form property (MultiString)."""
+        """Form is copied into the target writing system with the same Id."""
         source_obj = Mock()
         target_obj = Mock()
-        source_ops = Mock()
-        target_ops = Mock()
-
-        # Setup GetForm/SetForm
-        source_form = Mock()
-        source_ops.GetForm.return_value = source_form
-        target_ops.SetForm.return_value = None
+        source_ops = _ws_ops({"seh": 3}, GetForm={3: "nyumba"})
+        target_ops = _ws_ops({"seh": 11})
 
         merger = MergeOperations(Mock(writeEnabled=True))
         result = merger.copy_properties(source_obj, target_obj, source_ops, target_ops)
 
         self.assertTrue(result)
-        source_ops.GetForm.assert_called_once_with(source_obj)
-        target_ops.SetForm.assert_called_once_with(target_obj, source_form)
+        source_ops.GetForm.assert_any_call(source_obj, 3)
+        target_ops.SetForm.assert_called_once_with(target_obj, "nyumba", 11)
 
     def test_copy_name_property(self):
-        """Test copying Name property (string)."""
+        """Name is copied into the target writing system with the same Id."""
         source_obj = Mock()
         target_obj = Mock()
-        source_ops = Mock()
-        target_ops = Mock()
-
-        # Setup GetName/SetName
-        source_ops.GetName.return_value = "Test Name"
-        source_ops.GetForm = Mock(side_effect=AttributeError)  # No Form
-        target_ops.SetName.return_value = None
+        source_ops = _ws_ops({"en": 2}, GetName={2: "Test Name"}, GetForm={})
+        target_ops = _ws_ops({"en": 7})
 
         merger = MergeOperations(Mock(writeEnabled=True))
         result = merger.copy_properties(source_obj, target_obj, source_ops, target_ops)
 
         self.assertTrue(result)
-        source_ops.GetName.assert_called_once_with(source_obj)
-        target_ops.SetName.assert_called_once_with(target_obj, "Test Name")
+        target_ops.SetName.assert_called_once_with(target_obj, "Test Name", 7)
+        target_ops.SetForm.assert_not_called()
 
     def test_copy_no_common_properties(self):
-        """Test copying when no common properties exist."""
+        """Nothing to copy: no setter is called and no change is reported."""
         source_obj = Mock()
         target_obj = Mock()
-        source_ops = Mock()
-        target_ops = Mock()
-
-        # All getters raise AttributeError
-        source_ops.GetForm = Mock(side_effect=AttributeError)
-        source_ops.GetName = Mock(side_effect=AttributeError)
-        source_ops.GetDescription = Mock(side_effect=AttributeError)
-        source_ops.GetAbbreviation = Mock(side_effect=AttributeError)
+        source_ops = Mock(spec=[])
+        target_ops = Mock(spec=[])
 
         merger = MergeOperations(Mock(writeEnabled=True))
         result = merger.copy_properties(source_obj, target_obj, source_ops, target_ops)
 
-        # Should still return True (no properties = nothing to copy = success)
-        self.assertTrue(result)
+        self.assertFalse(result)
 
 
 class TestMergeOperationsCreate(unittest.TestCase):
@@ -301,8 +304,11 @@ class TestCreateStrategies(unittest.TestCase):
         args = self._create(EtymologyOperations, configure, self.parent)
         self.assertIs(args["entry_or_hvo"], self.parent)
         self.assertIsNone(args.get("source"))
-        self.assertEqual(args["form"], "telephonus")
-        self.assertEqual(args["gloss"], "far voice")
+        # Form and gloss are not passed to Create(), which would put them in
+        # the default writing system; copy_properties writes each
+        # alternative to its own writing system afterwards (#939).
+        self.assertIsNone(args.get("form"))
+        self.assertIsNone(args.get("gloss"))
 
     def test_pos_passes_name_and_abbreviation(self):
         def configure(ops):
@@ -438,20 +444,18 @@ class TestMergeOperationsUpdate(unittest.TestCase):
         target_project = Mock(writeEnabled=True)
         target_obj = Mock()
         source_obj = Mock()
-        source_ops = Mock()
-        target_ops = Mock()
-
-        # Setup specific field getters/setters
-        source_ops.GetForm.return_value = "updated-form"
-        source_ops.GetName.return_value = "updated-name"
+        source_ops = _ws_ops({"seh": 3, "en": 2}, GetForm={3: "updated-form"}, GetName={2: "updated-name"})
+        target_ops = _ws_ops({"seh": 11, "en": 7})
 
         merger = MergeOperations(target_project)
         result = merger.update_object(target_obj, source_obj, source_ops, target_ops, fields=["form", "name"])
 
         self.assertTrue(result)
-        # Should call SetForm and SetName
-        target_ops.SetForm.assert_called_once()
-        target_ops.SetName.assert_called_once()
+        # Each field goes to its own writing system (#939), and only those
+        # two fields are touched.
+        target_ops.SetForm.assert_called_once_with(target_obj, "updated-form", 11)
+        target_ops.SetName.assert_called_once_with(target_obj, "updated-name", 7)
+        target_ops.SetGloss.assert_not_called()
 
     def test_update_fails_returns_false(self):
         """Test update that fails."""

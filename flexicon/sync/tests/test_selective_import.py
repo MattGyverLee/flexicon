@@ -324,15 +324,17 @@ class TestImportNewObjects(unittest.TestCase):
         self.source_ops.GetAll = Mock(return_value=[obj])
         self.target.Object = Mock(return_value=None)
 
-        # Mock merger to return None (creation failed)
+        # create_object returns None when it skips the object: none of its
+        # text fits the target's writing systems (#939). That is a skip,
+        # not an error; real failures raise (next test).
         self.importer.merger.create_object = Mock(return_value=None)
 
         result = self.importer.import_new_objects(
             object_type="Allomorph", created_after=datetime(2025, 11, 1), validate_references=False, dry_run=False
         )
 
-        # Should have error
-        self.assertGreater(result.num_errors, 0)
+        self.assertEqual(result.num_errors, 0)
+        self.assertEqual(result.num_skipped, 1)
         self.assertEqual(result.num_created, 0)
 
     def test_import_handles_exception_during_create(self):

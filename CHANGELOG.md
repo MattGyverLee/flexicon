@@ -142,6 +142,36 @@ Targets 4.14.0.
   that cannot be copied is now logged at WARNING instead of DEBUG, and
   `update_object` no longer retries the copy when it fails. Alternatives
   that are already equal are no longer rewritten.
+- **The remaining sync paths also keep writing systems apart (#939,
+  #928).** Three `MergeOperations` paths still copied the source's
+  default-writing-system text into the target's default writing system,
+  a different language when the projects' defaults differ (Sena 3 `pt`
+  vs Target `en`): the Get*/Set* fallback in `copy_properties` (ops
+  without `GetSyncableProperties`), `update_object(fields=[...])`, and the
+  text `create_object` passes to `Create()`. All three now read the field
+  once per source writing system and write each alternative with the
+  #891 rules.
+  - `create_object`: each `CREATE_STRATEGIES` entry names its create-time
+    text fields. `Create()` gets an alternative whose writing system the
+    target has, with that writing system's target handle when `Create()`
+    accepts one; the other alternatives are then copied, including a
+    LexEntry's lexeme form. A `Create()` without a writing-system parameter
+    (POS, Environment, NaturalClass, ...) gets FLEx's `***` placeholder in
+    its default slot when the source has no text for that writing system.
+    Etymology Form and Gloss are no longer passed to `Create()`; they are
+    copied per writing system afterwards.
+  - When none of an object's text is in a writing system the target has,
+    it is not created (WARNING, `create_object` returns None, importers
+    count it as skipped, not as an error) unless something being imported
+    relies on it: then it is created with `***` in its default slot.
+    `HierarchicalImporter` decides "relies on" from the dependency graph
+    (an imported child with text the target can hold, or a reference) and
+    passes the new `needed_by_others` argument. This also resolves the
+    open finding in the #932 evidence, where example, lexeme-form and gloss
+    text landed in Target's `etu` instead of Sena 3's `seh`.
+  - A getter that takes no writing system (ConstChart, ConstChartMarker
+    and Filter `GetName`) is no longer copied by the fallback and is logged
+    at WARNING.
 
 - **`flexicon.sync.HierarchicalImporter` can be constructed again (#892).**
   `__init__` passed two arguments to `MergeOperations`, which takes only the
