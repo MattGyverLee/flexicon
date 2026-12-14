@@ -26,60 +26,25 @@ _test_dir = os.path.dirname(os.path.abspath(__file__))
 _project_root = os.path.join(_test_dir, "..", "..", "..")
 sys.path.insert(0, _project_root)
 
-from flexicon import FLExProject, FLExInitialize, FLExCleanup, FP_ConflictingSaveError
-
-# This module opens a REAL FLEx project ("Sena 3") in setUpModule() below
-# and performs live reordering operations against it. Without this marker
-# it runs during the offline `pytest -m "not requires_live_project"`
-# selector, which crashes FLExInitialize() with a Windows access violation
-# when no FieldWorks/registry environment is present (see CLAUDE.md's Live
-# LCM Verification section -- every test that opens a real .fwdata project
-# must carry this marker). issue #264.
+# Live reordering against a tempdir copy of the Sena 3 .fwbackup
+# (sena3_sandbox_module), never the in-place fixture project (issue #958).
+# Without requires_live_project this module runs in the offline selector and
+# crashes FLExInitialize() when no FieldWorks environment is present (#264).
 pytestmark = pytest.mark.requires_live_project
 
 
 # ============================================================================
-# MODULE-LEVEL SETUP: Initialize FLEx ONCE for all tests
+# MODULE-LEVEL PROJECT: sena3_sandbox_module (one sandbox per file)
 # ============================================================================
 
-_flex_initialized = False
 _test_project = None
 
 
-def setUpModule():
-    """Initialize FLEx connection once for entire test module."""
-    global _flex_initialized, _test_project
-    if not _flex_initialized:
-        FLExInitialize()
-        _test_project = FLExProject()
-        _test_project.OpenProject("Sena 3", writeEnabled=True)
-        _flex_initialized = True
-
-
-def tearDownModule():
-    """Clean up FLEx connection after all tests complete."""
-    global _test_project, _flex_initialized
-    if _test_project:
-        try:
-            _test_project.CloseProject()
-        except FP_ConflictingSaveError:
-            # Back-to-back in-process write sessions on the same project
-            # race LCM's async backend commit: the previous session's
-            # commit lands on disk after this session opened, so this
-            # save cannot merge. The reordering assertions all ran
-            # against the live in-memory session before this point, so
-            # there is nothing left worth keeping -- and CloseProject
-            # already disposed the handle in its finally, so swallowing
-            # here leaks nothing. This restores the pre-#285 suite
-            # behavior, where FwLcmUI silently discarded these same
-            # racing writes.
-            print(
-                "[WARN] tearDownModule: conflicting save (prior "
-                "session's async commit landed mid-session); "
-                "session changes discarded, handle already disposed."
-            )
-        FLExCleanup()
-        _flex_initialized = False
+@pytest.fixture(scope="module", autouse=True)
+def _bind_sena3_sandbox_module(sena3_sandbox_module):
+    global _test_project
+    _test_project = sena3_sandbox_module
+    yield
 
 
 # ============================================================================

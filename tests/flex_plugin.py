@@ -1281,6 +1281,69 @@ class _FwBackupSandbox:
         return False
 
 
+def _sena3_sandbox_project_session():
+    """
+    Context manager: unzip the Sena 3 .fwbackup, yield a write-enabled
+    FLExProject, then close and delete the tempdir.
+    """
+    import pathlib
+    from contextlib import contextmanager
+
+    @contextmanager
+    def _session():
+        require_live = os.environ.get("FLEXLIBS_REQUIRE_LIVE") == "1"
+
+        def _unavailable(reason):
+            if require_live:
+                pytest.fail(
+                    f"FLEXLIBS_REQUIRE_LIVE=1 but the Sena 3 sandbox is "
+                    f"unavailable: {reason}. Refusing to skip a live "
+                    f"verification."
+                )
+            pytest.skip(reason)
+
+        if "SIL.LCModel" not in sys.modules:
+            _unavailable("Requires SIL.LCModel (FieldWorks installed)")
+
+        repo_root = pathlib.Path(__file__).resolve().parent.parent
+        fixtures_dir = repo_root / "tests" / "fixtures"
+        backups = sorted(fixtures_dir.glob("Sena 3*.fwbackup"))
+        if not backups:
+            _unavailable(
+                f"No Sena 3 .fwbackup found in {fixtures_dir}; run "
+                "scripts/restore_sena3.py prerequisites or place the backup."
+            )
+
+        try:
+            from flexicon.code.FLExProject import FLExProject
+        except Exception as exc:
+            _unavailable(f"Could not import FLExProject: {exc}")
+
+        sandbox = _FwBackupSandbox(backups[-1], prefix="sena3_sandbox_")
+        fwdata_path = sandbox.__enter__()
+
+        project = FLExProject()
+        try:
+            try:
+                project.OpenProject(
+                    str(fwdata_path), writeEnabled=True, undoable=False
+                )
+            except Exception as exc:
+                sandbox.__exit__(None, None, None)
+                _unavailable(
+                    f"OpenProject rejected sandbox path {fwdata_path}: {exc}"
+                )
+            yield project
+        finally:
+            try:
+                project.CloseProject()
+            except Exception:
+                pass
+            sandbox.__exit__(None, None, None)
+
+    return _session()
+
+
 @pytest.fixture
 def sena3_sandbox():
     """
@@ -1295,61 +1358,18 @@ def sena3_sandbox():
     Used by Phase E (destructive) tests so the user's real Sena 3
     project is never mutated.
     """
-    import pathlib
-
-    # FLEXLIBS_REQUIRE_LIVE=1 must convert every silent degradation into
-    # a hard failure, exactly as target_project / target_sandbox already
-    # do. Bare pytest.skip() here let a live-required session go green
-    # while verifying nothing -- the precise failure mode CLAUDE.md's
-    # fail-loud flag exists to prevent.
-    require_live = os.environ.get("FLEXLIBS_REQUIRE_LIVE") == "1"
-
-    def _unavailable(reason):
-        if require_live:
-            pytest.fail(
-                f"FLEXLIBS_REQUIRE_LIVE=1 but the Sena 3 sandbox is "
-                f"unavailable: {reason}. Refusing to skip a live "
-                f"verification."
-            )
-        pytest.skip(reason)
-
-    if "SIL.LCModel" not in sys.modules:
-        _unavailable("Requires SIL.LCModel (FieldWorks installed)")
-
-    repo_root = pathlib.Path(__file__).resolve().parent.parent
-    fixtures_dir = repo_root / "tests" / "fixtures"
-    backups = sorted(fixtures_dir.glob("Sena 3*.fwbackup"))
-    if not backups:
-        _unavailable(
-            f"No Sena 3 .fwbackup found in {fixtures_dir}; run "
-            "scripts/restore_sena3.py prerequisites or place the backup."
-        )
-
-    try:
-        from flexicon.code.FLExProject import FLExProject
-    except Exception as exc:
-        _unavailable(f"Could not import FLExProject: {exc}")
-
-    sandbox = _FwBackupSandbox(backups[-1], prefix="sena3_sandbox_")
-    fwdata_path = sandbox.__enter__()
-
-    project = FLExProject()
-    try:
-        try:
-            # undoable=False pinned deliberately -- see the note on target_sandbox.
-            project.OpenProject(str(fwdata_path), writeEnabled=True, undoable=False)
-        except Exception as exc:
-            sandbox.__exit__(None, None, None)
-            _unavailable(
-                f"OpenProject rejected sandbox path {fwdata_path}: {exc}"
-            )
+    with _sena3_sandbox_project_session() as project:
         yield project
-    finally:
-        try:
-            project.CloseProject()
-        except Exception:
-            pass
-        sandbox.__exit__(None, None, None)
+
+
+@pytest.fixture(scope="module")
+def sena3_sandbox_module():
+    """
+    Module-scoped variant of ``sena3_sandbox`` for large unittest suites
+    that share one project for the whole file (issue #958).
+    """
+    with _sena3_sandbox_project_session() as project:
+        yield project
 
 
 # ========== TARGET FIXTURES (write-path verification, blank scratch) ==========
