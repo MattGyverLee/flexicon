@@ -23,6 +23,7 @@ from flexicon.code.Lexicon.ExampleOperations import ExampleOperations
 from flexicon.code.Lexicon.LexEntryOperations import LexEntryOperations
 from flexicon.code.Lexicon.LexSenseOperations import LexSenseOperations
 from flexicon.code.Lexicon.PronunciationOperations import PronunciationOperations
+from flexicon.code.exceptions import FP_ParameterError
 from flexicon.sync import HierarchicalImporter
 from flexicon.sync.dependency_graph import DependencyGraph, DependencyType
 from flexicon.sync.tests.ops_fakes import spec_ops
@@ -217,7 +218,8 @@ class TestOwnedObjectsCreatedThroughOwner(unittest.TestCase):
         self.assertNotIn("create_blank_sense", bound)
 
     def test_failed_owner_blocks_children_instead_of_orphaning_them(self):
-        self.target_ops.Senses.Create.side_effect = RuntimeError("sense boom")
+        # A data error from the LCM side (#934: only data errors are recorded).
+        self.target_ops.Senses.Create.side_effect = FP_ParameterError("sense boom")
         result = self._run()
         self.assertEqual(self._created("Examples"), [])
         failed = {e.object_guid for e in result.errors}

@@ -46,7 +46,8 @@ class TestHierarchicalImporterLive:
         )
 
         assert result.num_errors == 0, [e.error_message for e in result.errors]
-        assert result.num_skipped == 1  # dry run: counted, nothing written
+        assert result.num_would_create == 1  # dry run: counted, nothing written (#934)
+        assert result.num_skipped == 0
         assert not importer._exists_in_target(guid)
 
     @pytest.mark.live_phase("HierarchicalImporter", "read")

@@ -194,7 +194,7 @@ class TestSyncResultSummary(unittest.TestCase):
 
         self.assertIn("Created: 1", summary)
         self.assertIn("Errors: 1", summary)
-        self.assertTrue("⚠" in summary or "error" in summary.lower())
+        self.assertTrue("[WARN]" in summary or "error" in summary.lower())
 
     def test_summary_success_indicator(self):
         """Test summary includes success indicator."""
@@ -203,14 +203,14 @@ class TestSyncResultSummary(unittest.TestCase):
         summary1 = result1.summary()
 
         # Successful sync should have positive indicator
-        self.assertIn("✅", summary1)
+        self.assertIn("[OK]", summary1)
 
         result2 = SyncResult("Phoneme")
         result2.add_error(SyncError("create", "g1", "Error"))
         summary2 = result2.summary()
 
         # Failed sync should have negative indicator
-        self.assertIn("⚠", summary2)
+        self.assertIn("[WARN]", summary2)
 
 
 class TestSyncResultExportLog(unittest.TestCase):

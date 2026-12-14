@@ -1498,9 +1498,9 @@ examples, POS and semantic domains fell through to a no-argument
   per object.
 - `FLExProject.Object()` returns a bare `ICmObject` (verified live), on
   which `DependencyResolver`'s `hasattr(obj, "SensesOS")` is False. The
-  importer's GUID lookups, the LCM `Owner` fallback and
-  `DependencyResolver._get_from_source` now `cast_to_concrete` the result;
-  before, the owned tree was silently never discovered.
+  importer's GUID lookups and the LCM `Owner` fallback now
+  `cast_to_concrete` the result; before, the owned tree was silently never
+  discovered. (`DependencyResolver` casts every object it reads since #933.)
 
 Behaviour change for `SyncEngine` / `SelectiveImport`: they still call
 `create_object` without a parent, so owned types (Senses, Allomorphs, ...)
@@ -1509,12 +1509,63 @@ now fail with a clear `FP_ParameterError` instead of a confusing LCM error.
 Known gaps (not fixed here): the writing-system gap first listed here
 (source default-WS text under the target's default writing system; live, a
 Sena `seh` example landed in Target's `etu`) is fixed by #939, below.
-`DependencyResolver.reference_map` types
+`DependencyResolver.reference_map` typed
 `LexSense.MorphoSyntaxAnalysisRA` as `PartOfSpeech`, but it is an
-entry-owned MSA, so with `resolve_references=True` that object is routed
-to `POS.Create` and reported as a per-object error (see #927). Morph types
+entry-owned MSA; fixed by #933 (below). Morph types
 are matched by analysis-language name; matching by their fixed GUIDs would
 be sturdier.
+
+---
+
+## Issues #933 / #934 / #927: DependencyResolver maps and HierarchicalImporter error policy
+
+**#933: resolver maps.** `DependencyResolver.ownership_map` /
+`reference_map` were never read against a real project.
+
+| Map entry (before) | Problem | Now |
+|---|---|---|
+| `LexSense.MorphoSyntaxAnalysisRA` -> `PartOfSpeech` | An entry-owned `IMoMorphSynAnalysis`, not a POS. With `resolve_references=True` the MSA was imported as a POS. | POS read through the cast MSA: `PartOfSpeechRA`, or `FromPartOfSpeechRA` / `ToPartOfSpeechRA` on a derivational MSA. The MSA is not in the graph. |
+| `LexEntry.VariantEntryTypesRS` (ownership) | An `ILexEntryRef` property, and RS was never read in the ownership map. | Removed. `EntryRefsOS` is not followed (no import path for `LexEntryRef`). |
+| `MoForm.PhonEnvironmentsRC` (ownership) | No such property (`PhoneEnvRC`, on stem/affix allomorphs only), RC never read. | Removed and not followed: environment import copies only a name, and references are not re-linked (#953). |
+| `LexEntry.VariantFormEntryBackRefs` (reference) | Back-references: the `ILexEntryRef` objects pointing AT the entry, typed as `LexEntry`. | Removed. |
+
+- `_read_path` casts each object to its concrete interface before reading
+  it. Collection items (`AlternateFormsOS` -> `IMoForm`) and atomic
+  references (`MorphoSyntaxAnalysisRA` -> `IMoMorphSynAnalysis`) are typed
+  as a base interface, which hides derived members.
+- The graph stores the cast object. A referenced object that is not in the
+  target is resolved from the object already read, not looked up again by
+  GUID.
+- A map entry whose suffix the resolver cannot read (RS / RC in the
+  ownership map, a back-reference) raises `ValueError` at construction.
+- Deliberately not followed: `ILexEntry.EntryRefsOS`,
+  `ILexEntry.MorphoSyntaxAnalysesOC`, `ILexSense.PicturesOS`,
+  `ILexSense.ExtendedNoteOS` and allomorph
+  `PhoneEnvRC`. The importer has no faithful creation path for them, and
+  every one would be a per-object error.
+- Open: imported senses are not linked to the POS / semantic domains
+  imported for them (#953). The default `validate_references=True` still
+  rejects nearly every entry, because `LinguisticValidator` checks the
+  sense's MSA and ignores what the import brings along (#962).
+
+**#934: error policy.**
+- `HierarchicalImporter` records only data errors per object
+  (`dependency_resolver.IMPORT_DATA_ERRORS`: `FP_RuntimeError` except
+  `FP_ReadOnlyError`, `ValueError`, .NET `System.Exception`, and the bare
+  `RuntimeError` merge_ops raises for data conditions). Everything else
+  propagates.
+- `MergeOperations.create_object` wraps all failures in `RuntimeError`, so
+  `is_import_data_error` classifies the original `__cause__` (#954).
+- `_get_operations` raises `FP_ParameterError` for a type with no accessor,
+  so an unsupported type stays a per-object error.
+- Dry runs count `SyncResult.num_would_create` instead of `num_skipped`.
+
+**#927.**
+- `import_related(config=...)` honours `allow_cycles` / `validate_all`.
+- Cycle breaking handles an open cycle list.
+- Log and exception text is ASCII.
+
+Verified live: `specs/933-resolver-maps/evidence/live-933.md`.
 
 ---
 
