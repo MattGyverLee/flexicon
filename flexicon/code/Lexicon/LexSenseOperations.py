@@ -172,7 +172,7 @@ class LexSenseOperations(BaseOperations):
         yield from walk(entry.SensesOS)
 
     @OperationsMethod
-    def Create(self, entry_or_hvo, gloss, wsHandle=None):
+    def Create(self, entry_or_hvo, gloss, wsHandle=None, guid=None):
         """
         Create a new sense for a lexical entry, or a subsense under a sense.
 
@@ -186,6 +186,10 @@ class LexSenseOperations(BaseOperations):
                 so sense and subsense parents take the same path.
             gloss (str): The gloss text for the sense.
             wsHandle: Optional writing system handle. Defaults to analysis WS.
+            guid (optional): GUID for the new sense (``System.Guid`` or
+                string), e.g. to keep a source sense's identity when
+                importing it (#973). None (default) mints a new one. If LCM
+                refuses it, a WARNING is logged and a new GUID is used.
 
         Returns:
             ILexSense: The newly created sense object.
@@ -234,11 +238,9 @@ class LexSenseOperations(BaseOperations):
         with self._TransactionCM(label):
             # Create the new sense using the factory
             factory = self.project.project.ServiceLocator.GetService(ILexSenseFactory)
-            new_sense = factory.Create()
-
-            # Add to the owning entry or parent sense (must be done
-            # before setting properties)
-            owner.SensesOS.Add(new_sense)
+            # Added to the end of the owning entry or parent sense's senses
+            # (must be done before setting properties)
+            new_sense = self._CreateOwnedWithGuid(factory, guid, owner, owner.SensesOS.Add, "ILexSense")
 
             # Set gloss
             mkstr = TsStringUtils.MakeString(gloss, wsHandle)

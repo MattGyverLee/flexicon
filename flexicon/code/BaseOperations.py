@@ -3638,14 +3638,7 @@ class BaseOperations:
         # GUID parsing happens BEFORE the transaction: a malformed GUID is a
         # caller error and must raise without opening an undo task (decision
         # D5's validate-then-mutate discipline).
-        guid_arg = guid
-        if isinstance(guid, str):
-            from System import Guid as _DotNetGuid
-            try:
-                guid_arg = _DotNetGuid.Parse(guid)
-            except Exception as exc:
-                raise FP_ParameterError(
-                    "guid %r is not a valid GUID" % (guid,)) from exc
+        guid_arg = self._ParseGuidArg(guid)
 
         # The attempt-then-fallback pair is ONE transaction. The failed
         # Create(Guid) is caught here rather than escaping, so the block still
@@ -3660,6 +3653,95 @@ class BaseOperations:
                     "identity. The requested GUID was NOT preserved.",
                     kind or type(factory).__name__, guid, type(exc).__name__, exc)
                 return factory.Create()
+
+    @staticmethod
+    def _ParseGuidArg(guid):
+        """A ``System.Guid`` for ``guid`` (a ``System.Guid`` or a string).
+
+        Raises:
+            FP_ParameterError: If ``guid`` is a string that is not a valid GUID.
+        """
+        if not isinstance(guid, str):
+            return guid
+        from System import Guid as _DotNetGuid
+        try:
+            return _DotNetGuid.Parse(guid)
+        except Exception as exc:
+            raise FP_ParameterError(
+                "guid %r is not a valid GUID" % (guid,)) from exc
+
+    def _CreateOwnedWithGuid(self, factory, guid, owner, attach, kind=None):
+        """
+        Create an owned object, keeping a caller-supplied GUID (#973).
+
+        Some LibLCM factories have no ``Create(Guid)`` overload (the one
+        ``_CreateWithGuid`` tries) but do have ``Create(Guid, owner)``, which
+        creates the object AND adds it to ``owner`` -- appended to the end of
+        an owning sequence. Verified in the LibLCM API index for
+        ILexEntryFactory (owner ILexDb), ILexSenseFactory (ILexEntry or
+        ILexSense), ILexExampleSentenceFactory (ILexSense), IPartOfSpeechFactory
+        and ICmSemanticDomainFactory (ICmPossibilityList or a parent item).
+
+        Must be called inside the caller's transaction.
+
+        Args:
+            factory: The LCM factory.
+            guid: The GUID to keep (``System.Guid`` or string), or None for a
+                new one.
+            owner: The owner passed to ``Create(Guid, owner)``.
+            attach: Called with the new object to add it to its owner when
+                the two-argument overload was not used (``guid`` None, or
+                pythonnet could not bind it and ``Create(Guid)`` or
+                ``Create()`` made an unowned object). Not called otherwise:
+                the overload has already attached it.
+            kind (str, optional): Name used in the warning logged when the
+                GUID could not be kept.
+
+        Returns:
+            The new object, owned by ``owner``.
+
+        Raises:
+            FP_ParameterError: If ``guid`` is not a valid GUID.
+
+        Note:
+            Order of attempts: ``Create(Guid, owner)``; then the concrete
+            factory's public ``Create(Guid)`` + ``attach`` (pythonnet cannot
+            bind the two-argument overload on PartOfSpeechFactory, live
+            2026-12-14); then ``Create()`` + ``attach`` with a WARNING (the
+            GUID is already in the project, say). Callers that rely on the
+            GUID compare it afterwards.
+        """
+        # Parsed before the transaction (validate-then-mutate, decision D5).
+        guid_arg = self._ParseGuidArg(guid) if guid is not None else None
+
+        # Joins the caller's transaction (nesting-aware); one bracket for the
+        # attempt and its fallback, as in _CreateWithGuid.
+        with self._TransactionCM(f"Create {kind}" if kind else "Create object"):
+            if guid_arg is not None:
+                try:
+                    return factory.Create(guid_arg, owner)
+                except Exception as exc:
+                    first = exc
+                # pythonnet cannot always reach the two-argument overload: on
+                # PartOfSpeechFactory it is an explicit interface
+                # implementation (live, 2026-12-14: "No method matches").
+                # The concrete factories have a public Create(Guid) instead
+                # (live reflection, #973), which makes an unowned object.
+                try:
+                    new_obj = factory.Create(guid_arg)
+                except Exception as exc:
+                    logging.getLogger("flexicon").warning(
+                        "%s: Create(Guid=%s, owner) failed (%s: %s) and Create(Guid) failed "
+                        "(%s: %s); falling back to a new identity. The requested GUID was NOT "
+                        "preserved.",
+                        kind or type(factory).__name__, guid, type(first).__name__, first,
+                        type(exc).__name__, exc)
+                else:
+                    attach(new_obj)
+                    return new_obj
+            new_obj = factory.Create()
+            attach(new_obj)
+            return new_obj
 
     def _ValidateParam(self, param: Any, param_name: str = "parameter") -> None:
         """

@@ -960,7 +960,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
     # --- Custom Domain Management ---
 
     @OperationsMethod
-    def Create(self, name, number, parent=None, wsHandle=None):
+    def Create(self, name, number, parent=None, wsHandle=None, guid=None):
         """
         Create a new custom semantic domain.
 
@@ -972,6 +972,10 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
             wsHandle: Optional writing system handle. Name and number are written to
                 this one alternative; when omitted, the default analysis WS.
                 Reads without a wsHandle use the best analysis alternative.
+            guid (optional): GUID for the new domain (``System.Guid`` or
+                string), e.g. to keep a source domain's identity when
+                importing it (#973). None (default) mints a new one. If LCM
+                refuses it, a WARNING is logged and a new GUID is used.
 
         Returns:
             ICmSemanticDomain: The newly created domain object.
@@ -1027,15 +1031,14 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         with self._TransactionCM(f"Create semantic domain {number}"):
             # Create the new domain using the factory
             factory = self.project.project.ServiceLocator.GetService(ICmSemanticDomainFactory)
-            new_domain = factory.Create()
-
             # Add to parent or top-level list (must be done before setting properties)
             if parent:
-                parent_obj = self._Resolve(parent, "CmSemanticDomain")
-                parent_obj.SubPossibilitiesOS.Add(new_domain)
+                owner = self._Resolve(parent, "CmSemanticDomain")
+                attach = owner.SubPossibilitiesOS.Add
             else:
-                domain_list = self.project.lp.SemanticDomainListOA
-                domain_list.PossibilitiesOS.Add(new_domain)
+                owner = self.project.lp.SemanticDomainListOA
+                attach = owner.PossibilitiesOS.Add
+            new_domain = self._CreateOwnedWithGuid(factory, guid, owner, attach, "ICmSemanticDomain")
 
             # Set name
             mkstr_name = TsStringUtils.MakeString(name, wsHandle)
