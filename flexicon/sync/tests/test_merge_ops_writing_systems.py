@@ -7,6 +7,12 @@ called the setter once per alternative WITHOUT the writing system, so every
 alternative landed in the target's default writing system, each overwriting
 the last.
 
+Since #941 the copy goes through the target ops' ApplySyncableProperties.
+The fake target ops below apply with the real
+``BaseOperations._apply_props_loop`` (the loop body of the base
+ApplySyncableProperties) on a fake multistring, so these tests exercise the
+real writing-system resolution, not a stand-in.
+
 These tests use small hand-written fakes rather than ``Mock`` because
 ``Mock`` answers ``hasattr`` for every name and accepts any call signature,
 which is exactly what hid the bug.
@@ -19,6 +25,7 @@ import logging
 import unittest
 from types import SimpleNamespace
 
+from flexicon.code.BaseOperations import _apply_props_loop
 from flexicon.code.exceptions import FP_ParameterError
 from flexicon.sync.merge_ops import MergeOperations
 
@@ -50,58 +57,50 @@ class _FakeSourceOps:
         return self._props
 
 
-class _FakeSenseOps:
-    """Target-side ops shaped like LexSenseOperations (wsHandle=None).
+class _FakeTsStringUtils:
+    @staticmethod
+    def MakeString(text, handle):
+        return SimpleNamespace(Text=text)
 
-    Stores one value per writing-system handle. A call without a handle
-    writes to the default handle -- the behaviour the bug relied on.
-    """
 
-    def __init__(self, project, initial=None):
-        self.project = project
+class _FakeMultiString:
+    """IMultiString stand-in: one text per writing-system handle."""
+
+    def __init__(self, initial=None):
         self.store = dict(initial or {})
         self.set_calls = []
 
-    def GetGloss(self, sense_or_hvo, wsHandle=None):
-        return self.store.get(wsHandle or DEFAULT_HANDLE, "")
+    def get_String(self, handle):
+        return SimpleNamespace(Text=self.store.get(handle))
 
-    def SetGloss(self, sense_or_hvo, text, wsHandle=None):
-        handle = wsHandle or DEFAULT_HANDLE
-        self.set_calls.append((text, handle))
-        self.store[handle] = text
+    def set_String(self, handle, ts_string):
+        self.set_calls.append((ts_string.Text, handle))
+        self.store[handle] = ts_string.Text
 
 
-class _FakeEtymologyOps:
-    """Target-side ops shaped like EtymologyOperations, whose WS parameter
-    is named ``ws`` rather than ``wsHandle``."""
+class _FakeApplyOps:
+    """Target ops whose ApplySyncableProperties is the real base loop."""
 
     def __init__(self, project):
         self.project = project
-        self.store = {}
+        self.apply_calls = []
 
-    def GetGloss(self, etymology_or_hvo, ws=None):
-        return self.store.get(ws or DEFAULT_HANDLE, "")
+    def _ws_by_id(self):
+        return {ws.Id: ws.Handle for ws in self.project.WritingSystems.GetAll()}
 
-    def SetGloss(self, etymology_or_hvo, text, ws=None):
-        self.store[ws or DEFAULT_HANDLE] = text
+    def GetSyncableProperties(self, item):
+        by_handle = {h: ws_id for ws_id, h in self._ws_by_id().items()}
+        return {"Gloss": {by_handle[h]: t for h, t in item.Gloss.store.items() if t}}
 
-
-class _FakeNoWsOps:
-    """Target-side ops whose setter cannot take a writing system at all."""
-
-    def __init__(self, project):
-        self.project = project
-        self.store = {}
-
-    def GetName(self, obj):
-        return self.store.get(DEFAULT_HANDLE, "")
-
-    def SetName(self, obj, name):
-        self.store[DEFAULT_HANDLE] = name
+    def ApplySyncableProperties(self, item, props, ws_map=None, fill_gaps=False):
+        self.apply_calls.append((dict(props), ws_map, fill_gaps))
+        _apply_props_loop(item, props, self._ws_by_id(), fill_gaps, ws_map=ws_map, _ts_string_utils=_FakeTsStringUtils)
 
 
-def _target_obj():
-    return SimpleNamespace(Hvo=4242, Guid="00000000-0000-0000-0000-000000000891")
+def _target_obj(initial=None):
+    return SimpleNamespace(
+        Hvo=4242, Guid="00000000-0000-0000-0000-000000000891", Gloss=_FakeMultiString(initial)
+    )
 
 
 class TestCopyPropertiesWritingSystems(unittest.TestCase):
@@ -111,103 +110,107 @@ class TestCopyPropertiesWritingSystems(unittest.TestCase):
         self.project = _fake_project({"en": EN_HANDLE, "fr": FR_HANDLE})
         self.merger = MergeOperations(self.project)
 
-    def _copy(self, props, target_ops):
-        return self.merger.copy_properties(
+    def _copy(self, props, target_obj, target_ops=None, **kwargs):
+        target_ops = target_ops or _FakeApplyOps(self.project)
+        changed = self.merger.copy_properties(
             source_obj=object(),
-            target_obj=_target_obj(),
+            target_obj=target_obj,
             source_ops=_FakeSourceOps(props),
             target_ops=target_ops,
+            **kwargs,
         )
+        return changed, target_ops
 
     def test_two_alternatives_land_in_their_own_writing_systems(self):
-        target_ops = _FakeSenseOps(self.project)
+        target = _target_obj()
 
-        changed = self._copy({"Gloss": {"en": "house", "fr": "maison"}}, target_ops)
+        changed, _ = self._copy({"Gloss": {"en": "house", "fr": "maison"}}, target)
 
         self.assertTrue(changed)
-        self.assertEqual(target_ops.store, {EN_HANDLE: "house", FR_HANDLE: "maison"})
-        self.assertCountEqual(target_ops.set_calls, [("house", EN_HANDLE), ("maison", FR_HANDLE)])
+        self.assertEqual(target.Gloss.store, {EN_HANDLE: "house", FR_HANDLE: "maison"})
 
     def test_default_writing_system_not_overwritten_by_other_alternative(self):
         # Order matters for the original bug: the last alternative won. Try
         # both orders so the default-WS alternative is first and last.
         for props in ({"en": "house", "fr": "maison"}, {"fr": "maison", "en": "house"}):
             with self.subTest(order=list(props)):
-                target_ops = _FakeSenseOps(self.project)
-                self._copy({"Gloss": props}, target_ops)
-                self.assertEqual(target_ops.store[DEFAULT_HANDLE], "house")
-                self.assertNotIn(("maison", DEFAULT_HANDLE), target_ops.set_calls)
+                target = _target_obj()
+                self._copy({"Gloss": props}, target)
+                self.assertEqual(target.Gloss.store[DEFAULT_HANDLE], "house")
+                self.assertNotIn(("maison", DEFAULT_HANDLE), target.Gloss.set_calls)
 
     def test_missing_target_writing_system_is_skipped_with_warning(self):
-        target_ops = _FakeSenseOps(self.project)
+        target = _target_obj()
 
         with self.assertLogs("flexicon", level="WARNING") as logs:
-            changed = self._copy({"Gloss": {"en": "house", "de": "Haus"}}, target_ops)
+            changed, _ = self._copy({"Gloss": {"en": "house", "de": "Haus"}}, target)
 
         self.assertTrue(changed)
         # The German text is dropped, not written into the default WS.
-        self.assertEqual(target_ops.store, {EN_HANDLE: "house"})
-        self.assertNotIn("Haus", [text for text, _ in target_ops.set_calls])
+        self.assertEqual(target.Gloss.store, {EN_HANDLE: "house"})
         self.assertTrue(any("'de'" in line and "Gloss" in line for line in logs.output), logs.output)
 
     def test_only_missing_writing_systems_reports_no_change(self):
-        target_ops = _FakeSenseOps(self.project, initial={EN_HANDLE: "keep me"})
+        target = _target_obj({EN_HANDLE: "keep me"})
 
         with self.assertLogs("flexicon", level="WARNING"):
-            changed = self._copy({"Gloss": {"de": "Haus"}}, target_ops)
+            changed, _ = self._copy({"Gloss": {"de": "Haus"}}, target)
 
         self.assertFalse(changed)
-        self.assertEqual(target_ops.store, {EN_HANDLE: "keep me"})
-        self.assertEqual(target_ops.set_calls, [])
+        self.assertEqual(target.Gloss.store, {EN_HANDLE: "keep me"})
+        self.assertEqual(target.Gloss.set_calls, [])
 
     def test_identical_alternatives_are_not_rewritten(self):
-        target_ops = _FakeSenseOps(self.project, initial={EN_HANDLE: "house", FR_HANDLE: "maison"})
+        target = _target_obj({EN_HANDLE: "house", FR_HANDLE: "maison"})
 
-        changed = self._copy({"Gloss": {"en": "house", "fr": "maison"}}, target_ops)
+        changed, ops = self._copy({"Gloss": {"en": "house", "fr": "maison"}}, target)
 
         self.assertFalse(changed)
-        self.assertEqual(target_ops.set_calls, [])
+        self.assertEqual(ops.apply_calls, [])
+        self.assertEqual(target.Gloss.set_calls, [])
 
-    def test_only_differing_alternative_is_written(self):
-        target_ops = _FakeSenseOps(self.project, initial={EN_HANDLE: "house", FR_HANDLE: "old"})
+    def test_differing_alternative_is_written(self):
+        target = _target_obj({EN_HANDLE: "house", FR_HANDLE: "old"})
 
-        changed = self._copy({"Gloss": {"en": "house", "fr": "maison"}}, target_ops)
+        changed, _ = self._copy({"Gloss": {"en": "house", "fr": "maison"}}, target)
 
         self.assertTrue(changed)
-        self.assertEqual(target_ops.set_calls, [("maison", FR_HANDLE)])
+        self.assertEqual(target.Gloss.store, {EN_HANDLE: "house", FR_HANDLE: "maison"})
 
     def test_case_divergent_writing_system_id_resolves(self):
         # Same normalized-match policy as BaseOperations.ApplySyncableProperties.
-        target_ops = _FakeSenseOps(self.project)
+        target = _target_obj()
 
-        self._copy({"Gloss": {"EN": "house", "fr": "maison"}}, target_ops)
+        self._copy({"Gloss": {"EN": "house", "fr": "maison"}}, target)
 
-        self.assertEqual(target_ops.store, {EN_HANDLE: "house", FR_HANDLE: "maison"})
+        self.assertEqual(target.Gloss.store, {EN_HANDLE: "house", FR_HANDLE: "maison"})
 
     def test_ambiguous_writing_system_id_raises(self):
         project = _fake_project({"en-US": 1, "en_us": 2})
         merger = MergeOperations(project)
-        target_ops = _FakeSenseOps(project)
+        target = _target_obj()
 
         with self.assertRaises(FP_ParameterError):
-            merger.copy_properties(object(), _target_obj(), _FakeSourceOps({"Gloss": {"EN-us": "x"}}), target_ops)
-        self.assertEqual(target_ops.set_calls, [])
+            merger.copy_properties(object(), target, _FakeSourceOps({"Gloss": {"EN-us": "x"}}), _FakeApplyOps(project))
+        self.assertEqual(target.Gloss.set_calls, [])
 
-    def test_setter_with_ws_parameter_named_ws(self):
-        target_ops = _FakeEtymologyOps(self.project)
+    def test_ws_map_sends_alternative_to_mapped_writing_system(self):
+        # #941: projects that use different Ids for the same writing system.
+        target = _target_obj()
 
-        self._copy({"Gloss": {"en": "far", "fr": "loin"}}, target_ops)
+        changed, ops = self._copy({"Gloss": {"en-GB": "colour"}}, target, ws_map={"en-GB": "en"})
 
-        self.assertEqual(target_ops.store, {EN_HANDLE: "far", FR_HANDLE: "loin"})
+        self.assertTrue(changed)
+        self.assertEqual(target.Gloss.store, {EN_HANDLE: "colour"})
+        self.assertEqual(ops.apply_calls[0][1], {"en-GB": "en"})
 
-    def test_setter_without_ws_parameter_is_not_written_to_default(self):
-        target_ops = _FakeNoWsOps(self.project)
+    def test_ws_map_identical_after_mapping_is_not_rewritten(self):
+        target = _target_obj({EN_HANDLE: "colour"})
 
-        with self.assertLogs("flexicon", level="WARNING"):
-            changed = self._copy({"Name": {"en": "noun", "fr": "nom"}}, target_ops)
+        changed, ops = self._copy({"Gloss": {"en-GB": "colour"}}, target, ws_map={"en-GB": "en"})
 
         self.assertFalse(changed)
-        self.assertEqual(target_ops.store, {})
+        self.assertEqual(ops.apply_calls, [])
 
     def test_writing_systems_resolved_against_target_ops_project(self):
         # The handle table comes from the project the target ops belong to,
@@ -215,11 +218,13 @@ class TestCopyPropertiesWritingSystems(unittest.TestCase):
         # attribute could hold the source project).
         wrong_project = _fake_project({"en": 100, "fr": 200})
         merger = MergeOperations(wrong_project)
-        target_ops = _FakeSenseOps(self.project)
+        target = _target_obj()
 
-        merger.copy_properties(object(), _target_obj(), _FakeSourceOps({"Gloss": {"en": "house", "fr": "maison"}}), target_ops)
+        merger.copy_properties(
+            object(), target, _FakeSourceOps({"Gloss": {"en": "house", "fr": "maison"}}), _FakeApplyOps(self.project)
+        )
 
-        self.assertEqual(target_ops.store, {EN_HANDLE: "house", FR_HANDLE: "maison"})
+        self.assertEqual(target.Gloss.store, {EN_HANDLE: "house", FR_HANDLE: "maison"})
 
 
 class _CountingMerger(MergeOperations):

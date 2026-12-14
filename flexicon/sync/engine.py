@@ -8,7 +8,7 @@ Date: 2025-11-26
 """
 
 import logging
-from typing import Optional, Union, Any, Callable, List
+from typing import Optional, Union, Any, Callable, Dict, List
 from enum import Enum
 
 from .diff import DiffEngine, DiffResult
@@ -237,6 +237,7 @@ class SyncEngine:
         filter_fn: Optional[Callable] = None,
         progress_callback: Optional[Callable[[str], None]] = None,
         dry_run: bool = False,
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> "SyncResult":
         """
         Synchronize objects from source to target project (write mode).
@@ -252,6 +253,9 @@ class SyncEngine:
             filter_fn: Optional filter function
             progress_callback: Optional callback for progress updates
             dry_run: If True, show what would happen without making changes
+            ws_map: Optional {source ws_id: target ws_id} for projects that
+                use different Ids for the same writing system. Writing
+                systems not in the map are matched by Id.
 
         Returns:
             SyncResult with statistics and details
@@ -335,7 +339,7 @@ class SyncEngine:
                         # For now, we skip objects that need parents (Phase 3 dependency handling)
                         if not dry_run:
                             created_obj = merger.create_object(
-                                target_ops=target_ops, source_obj=source_obj, source_ops=source_ops
+                                target_ops=target_ops, source_obj=source_obj, source_ops=source_ops, ws_map=ws_map
                             )
 
                             if created_obj is None:
@@ -384,6 +388,7 @@ class SyncEngine:
                                 source_obj=source_obj,
                                 source_ops=source_ops,
                                 target_ops=target_ops,
+                                ws_map=ws_map,
                             )
 
                             if changed:
