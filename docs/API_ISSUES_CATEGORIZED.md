@@ -1511,6 +1511,36 @@ Get silently returned `[]`.
 
 ---
 
+## PR #944: `Transaction()`, `Phonemes.Create` code, FieldWorks-not-found error
+
+**BREAKING (behavioural), 4.14.0.**
+
+- **`FLExProject.Transaction()` opened no unit of work under
+  `undoable=True`.** It returned the Phase 1 no-rollback label in every
+  mode, so a raw LCM write inside `with project.Transaction(...)` raised
+  `InvalidOperationException: Not in the right state to register a
+  change`, and nothing in the block was rolled back. On a write-enabled
+  `undoable=True` project it now returns `_NestingAwareTransaction`, the
+  same unit of work as `UndoableOperation()`: one Ctrl+Z step on a clean
+  exit, rollback of the whole block on an exception, joins an open unit of
+  work when nested. `SaveChanges()` inside the block now raises
+  `FP_TransactionError`. `undoable=False`, read-only projects and
+  `FromOpenProject()` views are unchanged. Migration:
+  `docs/MIGRATION_GUIDE.md`.
+- **`Phonemes.Create(rep)` left the phoneme with no code.** It removed the
+  factory's `***` placeholder (#17) and added nothing, so HermitCrab saw a
+  phoneme with no grapheme. `Create` now adds one `IPhCode` whose
+  `Representation` is `rep`, as the FieldWorks UI does; `ImportCatalog`
+  goes through `Create` and gets it too. `Create(x)` then `AddCode(x)`
+  now leaves a duplicate code.
+- **FieldWorks-not-found errors were bare `Exception`s.** A missing
+  FieldWorks, or a `FLEXICON_FW_DIR` / registry `RootCodeDir` that is
+  missing, unreadable or not a FieldWorks build, now raises
+  `FP_FieldWorksNotFoundError` (subclass of `FP_ProjectError`, exported at
+  top level) carrying `.path`, `.source` and a fix hint.
+
+---
+
 ## Conclusion
 
 **Progress Through Phase 0-3**:

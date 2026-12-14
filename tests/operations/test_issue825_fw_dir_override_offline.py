@@ -41,7 +41,7 @@ class TestFWDirOverride:
 
     def test_missing_dir_raises_clear_error(self, monkeypatch, tmp_path):
         monkeypatch.setenv(FLExGlobals.FW_DIR_ENV_VAR, str(tmp_path / "nope"))
-        with pytest.raises(Exception, match="FLEXICON_FW_DIR.*not an existing directory"):
+        with pytest.raises(Exception, match="FLEXICON_FW_DIR.*does not exist"):
             FLExGlobals.GetFWDirOverride()
 
     def test_dir_without_dlls_raises_clear_error(self, monkeypatch, tmp_path):

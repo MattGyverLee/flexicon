@@ -344,7 +344,8 @@ def test_p2_public_surface_matches_depth_table(target_sandbox_path):
     assert rows["open_undoable_false"] == (1, True)
     assert rows["open_undoable_true"] == (0, False)
     assert rows["transaction_block_undoable_false"] == (1, True)
-    assert rows["transaction_block_undoable_true"] == (0, False)
+    # Transaction() under undoable=True now opens a unit of work (depth 1).
+    assert rows["transaction_block_undoable_true"] == (1, False)
     assert rows["undoable_operation_block"] == (1, False)
     assert rows["after_abort_session_true"] == (1, True)
     assert rows["after_manual_end_nonundoable_task"] == (0, False)
@@ -1622,11 +1623,10 @@ def test_p10_savechanges_depth_blast_radius(target_sandbox_path):
         f"undoable=True (frozen P-2/T1 row 'undoable_operation_block'); "
         f"got {result_a['depth_before']}."
     )
-    assert result_b["depth_before"] == 0, (
-        f"Expected CurrentDepth == 0 inside Transaction() under "
-        f"undoable=True (frozen P-2/T1 row 'transaction_block_undoable_true'); "
-        f"got {result_b['depth_before']}. Transaction() would no longer be "
-        "depth-neutral in undoable=True mode -- report this, do not assume."
+    assert result_b["depth_before"] == 1, (
+        f"Expected CurrentDepth == 1 inside Transaction() under "
+        f"undoable=True (Transaction() opens a unit of work in this mode); "
+        f"got {result_b['depth_before']}."
     )
     assert result_c["depth_before"] == 1, (
         f"Expected CurrentDepth == 1 inside Transaction() under "
@@ -1660,22 +1660,22 @@ def test_p10_savechanges_depth_blast_radius(target_sandbox_path):
     # already-understood bare undoable=True case (SaveChanges() succeeds,
     # edit persists). Asserted on the measured value so a future change to
     # this mechanism is caught here, not silently re-baselined. ---
-    assert result_b["save_exc_msg"] is None, (
-        f"Case B (Transaction(), undoable=True, depth=0) was expected to "
-        f"match the bare undoable=True case and SUCCEED; SaveChanges() "
-        f"raised instead: {result_b['save_exc_msg']!r}. This is a NEW "
-        "finding if it reproduces -- report it, do not loosen this "
-        "assertion to match."
+    assert result_b["save_exc_msg"] is not None and result_b[
+        "save_exc_msg"
+    ].startswith("FP_TransactionError:"), (
+        f"Case B (Transaction(), undoable=True, depth=1) was expected to "
+        f"match case A and be refused by the depth guard; got "
+        f"{result_b['save_exc_msg']!r}."
     )
     assert result_b["on_disk_count"] == N_ENTRIES, (
         f"Case B (Transaction(), undoable=True, depth=0) was expected to "
         f"persist all {N_ENTRIES} entries; got "
         f"{result_b['on_disk_count']}/{N_ENTRIES}."
     )
-    assert result_b["depth_after"] == 0, (
-        f"Case B (Transaction(), undoable=True, depth=0) was expected to "
-        f"leave CurrentDepth unchanged at 0 (SaveChanges() succeeded "
-        f"normally, no guard involvement); got {result_b['depth_after']}."
+    assert result_b["depth_after"] == 1, (
+        f"Case B (Transaction(), undoable=True, depth=1) was expected to "
+        f"leave CurrentDepth unchanged at 1 across the refused "
+        f"SaveChanges(); got {result_b['depth_after']}."
     )
 
     # --- Case C: CHANGED by T8b (spec.md C21). Under the guard,

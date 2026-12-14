@@ -3,11 +3,11 @@
 Flexicon is a major version upgrade (2.0) with improvements to API consistency and user experience. This guide covers breaking changes and how to update your scripts.
 
 > **[WARN] Newest breaking change:**
-> [`project.GramCat` now addresses the Part of Speech list](#breaking-change-projectgramcat-now-addresses-the-part-of-speech-list).
-> Any script calling `project.GramCat.*` is affected: `GetAll` / `GetName` /
-> `GetSubcategories` now return categories instead of feature-structure types,
-> and `GramCat.Create()` raises. Sections in this guide are appended in the
-> order they were written; the newest is at the bottom.
+> [`Transaction()` is a real unit of work under `undoable=True`](#breaking-change-transaction-is-a-real-unit-of-work-under-undoabletrue-4140).
+> `undoable=True` scripts that call `SaveChanges()` inside a `Transaction()`
+> block, or that expect writes made before an exception in the block to
+> survive, are affected. Sections in this guide are appended in the order
+> they were written; the newest is at the bottom.
 
 ## Breaking Change: Empty Multistring Field Handling
 
@@ -1085,3 +1085,70 @@ project.ConstChartClauseMarkers.AddDependentClause(marker, row)  # or row.Hvo
 
 Callers passing a marker as the second argument (it previously never produced a
 valid collection) and keyword callers using the old parameter name.
+
+---
+
+## Breaking Change: `Transaction()` is a real unit of work under `undoable=True` (4.14.0)
+
+### What Changed
+
+On a project opened with `writeEnabled=True` and `undoable=True` (the
+default since 4.4.0), `project.Transaction(label)` now opens a liblcm
+unit of work, exactly like `UndoableOperation(label)`. Before 4.14.0 it
+returned a label that opened nothing: each Operations call inside the
+block committed its own unit of work, and a raw LCM write inside the
+block failed with `InvalidOperationException: Not in the right state to
+register a change`.
+
+| Behaviour inside `with project.Transaction(...)` (`undoable=True`) | Before 4.14.0 | 4.14.0 |
+|------|------|------|
+| Raw LCM write (`obj.Field = ...`, `set_String`) | Raises `InvalidOperationException` | Works |
+| Exception leaves the block | Earlier Operations calls in the block stay committed | Everything written in the block is rolled back, then the exception is re-raised |
+| Ctrl+Z / `project.Undo()` after the block | One step per Operations call | One step for the whole block, named by `label` |
+| `project.SaveChanges()` inside the block | Saved | Raises `FP_TransactionError` (a unit of work is open) |
+| Nested `Transaction()` / `UndoableOperation()` | Each committed separately | Joins the outer block; the outermost block owns commit and rollback |
+
+Unchanged: `undoable=False` projects, read-only projects, and views from
+`FromOpenProject()` (always `undoable=False`) still get the no-rollback
+label.
+
+### Migration
+
+```python
+# BEFORE: saved inside the block
+with project.Transaction("import"):
+    for word in words:
+        project.LexEntry.Create(word, "stem")
+    project.SaveChanges()          # 4.14.0: raises FP_TransactionError
+
+# AFTER: save once the block has exited
+with project.Transaction("import"):
+    for word in words:
+        project.LexEntry.Create(word, "stem")
+project.SaveChanges()
+```
+
+```python
+# BEFORE: relied on partial progress surviving a failure
+try:
+    with project.Transaction("import"):
+        for word in words:
+            project.LexEntry.Create(word, "stem")   # a failure on word 50 ...
+except Exception:
+    pass                                         # ... kept words 1-49
+
+# AFTER: to keep partial progress, give each item its own block
+for word in words:
+    try:
+        with project.Transaction(f"import {word}"):
+            project.LexEntry.Create(word, "stem")
+    except Exception as e:
+        print(f"skipped {word}: {e}")
+```
+
+### Who Is Affected
+
+`undoable=True` callers that call `SaveChanges()` inside a `Transaction()`
+block, that catch an exception from a `Transaction()` block and expect the
+writes before it to remain, or that count on one Ctrl+Z step per
+Operations call.

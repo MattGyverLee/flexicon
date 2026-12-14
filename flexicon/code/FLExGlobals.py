@@ -29,6 +29,8 @@ from Microsoft.Win32 import Registry, RegistryKey
 
 import logging
 
+from .exceptions import FP_FieldWorksNotFoundError
+
 logger = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------
@@ -84,8 +86,10 @@ def GetFWRegKey():
         if rKey and rKey.GetValue(FWREG_CODEDIR):
             return rKey
 
-    msg = "%s FieldWorks %s not found" % (python32or64, " or ".join(FW_SUPPORTED_VERSIONS))
-    raise Exception(msg)
+    raise FP_FieldWorksNotFoundError(
+        "%s FieldWorks %s not found in the registry (HKCU or HKLM)."
+        % (python32or64, " or ".join(FW_SUPPORTED_VERSIONS))
+    )
 
 
 # -------------------------------------------------------------------
@@ -109,18 +113,30 @@ def GetFWDirOverride():
         return None
 
     if not os.path.isdir(value):
-        raise Exception(
-            "%s is set to '%s', which is not an existing directory. "
-            "Point it at a FieldWorks build/install directory or unset it "
-            "to use the registry." % (FW_DIR_ENV_VAR, value)
+        raise FP_FieldWorksNotFoundError(
+            "%s is set to a directory that does not exist." % FW_DIR_ENV_VAR,
+            path=value,
+            source=FW_DIR_ENV_VAR,
+            hint="Point it at a FieldWorks build/install directory or unset it "
+            "to use the registry.",
+        )
+    if not os.access(value, os.R_OK | os.X_OK):
+        raise FP_FieldWorksNotFoundError(
+            "%s is set to a directory that cannot be read." % FW_DIR_ENV_VAR,
+            path=value,
+            source=FW_DIR_ENV_VAR,
+            hint="Check its permissions, point it at a readable FieldWorks "
+            "build/install directory, or unset it to use the registry.",
         )
     missing = [d for d in FW_REQUIRED_DLLS if not os.path.isfile(os.path.join(value, d))]
     if missing:
-        raise Exception(
-            "%s is set to '%s', but it does not contain the required "
-            "FieldWorks/LCM assemblies: %s. Point it at a FieldWorks "
-            "build/install directory or unset it to use the registry."
-            % (FW_DIR_ENV_VAR, value, ", ".join(missing))
+        raise FP_FieldWorksNotFoundError(
+            "%s is set to a directory that does not contain the required "
+            "FieldWorks/LCM assemblies: %s." % (FW_DIR_ENV_VAR, ", ".join(missing)),
+            path=value,
+            source=FW_DIR_ENV_VAR,
+            hint="Point it at a FieldWorks build/install directory or unset it "
+            "to use the registry.",
         )
     return os.path.abspath(value)
 
@@ -198,11 +214,12 @@ def InitialiseFWGlobals():
         else:
             # This can happen if there is a ghost registry entry for
             # an uninstalled FLEx
-            msg = "FieldWorks.exe not found in %s" % FWCodeDir
-            if rKey is None:
-                msg += " (from %s)" % FW_DIR_ENV_VAR
-            logger.error(msg)
-            raise Exception(msg)
+            source = FW_DIR_ENV_VAR if rKey is None else "registry"
+            err = FP_FieldWorksNotFoundError(
+                "FieldWorks.exe not found.", path=FWCodeDir, source=source
+            )
+            logger.error(err.message)
+            raise err
 
     FWExecutable = os.path.join(FWCodeDir, "FieldWorks.exe")
 
