@@ -9,7 +9,13 @@
 #   Source: sena3_sandbox (populated, read only here).
 #   Target: target_sandbox (a tempdir copy -- nothing can leak).
 #
-#   NOT YET EXECUTED. Written alongside the offline fix; run it with:
+#   #939: an object none of whose text is in a writing system Target has
+#   is skipped unless an imported child with such text relies on it; then
+#   it is created with FLEx's *** placeholder in its default slot. Sena 3
+#   vernacular text is 'seh', which Target lacks, so the expected tree is
+#   computed from which text Target can hold.
+#
+#   Run with:
 #     $env:FLEXLIBS_REQUIRE_LIVE = "1"
 #     python -m pytest tests/test_hierarchical_importer_live.py -m requires_live_project -q
 #
@@ -71,6 +77,31 @@ def _pick_source_entry(project):
     pytest.fail("Sena 3 has no copyable entry with an example sentence; pick another source")
 
 
+def _fits(project, multistring, target_ws_ids):
+    """True if some non-empty alternative is in a writing system the target has."""
+    return any(ws_id in target_ws_ids for ws_id in _alts(project, multistring))
+
+
+def _expected_tree(project, entry, target_ws_ids):
+    """Owned-tree counts the import should produce under the #939 ruling."""
+
+    def kept(sense):
+        return (
+            _fits(project, sense.Gloss, target_ws_ids)
+            or any(_fits(project, x.Example, target_ws_ids) for x in sense.ExamplesOS)
+            or any(kept(sub) for sub in sense.SensesOS)
+        )
+
+    senses = [s for s in entry.SensesOS if kept(s)]
+    return {
+        "senses": len(senses),
+        "subsenses": sum(1 for s in senses for sub in s.SensesOS if kept(sub)),
+        "examples": sum(1 for s in senses for x in s.ExamplesOS if _fits(project, x.Example, target_ws_ids)),
+        "alternate_forms": sum(1 for f in entry.AlternateFormsOS if _fits(project, f.Form, target_ws_ids)),
+        "pronunciations": sum(1 for p in entry.PronunciationsOS if _fits(project, p.Form, target_ws_ids)),
+    }
+
+
 def _owned_tree_counts(entry):
     senses = list(entry.SensesOS)
     return {
@@ -89,8 +120,9 @@ class TestHierarchicalImporterOwnedObjects:
         from flexicon.sync.dependency_resolver import DependencyConfig
 
         source_entry = _pick_source_entry(sena3_sandbox)
-        expected = _owned_tree_counts(source_entry)
-        entries_before = _count(target_sandbox.LexiconAllEntries())
+        target_ws_ids = {ws.Id for ws in target_sandbox.WritingSystems.GetAll()}
+        expected = _expected_tree(sena3_sandbox, source_entry, target_ws_ids)
+        guids_before = {str(e.Guid) for e in target_sandbox.LexiconAllEntries()}
 
         importer = HierarchicalImporter(sena3_sandbox, target_sandbox)
         # References (POS, semantic domains) are out of scope here; the
@@ -104,20 +136,31 @@ class TestHierarchicalImporterOwnedObjects:
 
         # Read back from the LCM -- re-query, do not trust the return values.
         entries_after = list(target_sandbox.LexiconAllEntries())
-        assert len(entries_after) == entries_before + 1
-        source_lf = sena3_sandbox.LexEntry.GetLexemeForm(source_entry)
-        matches = [e for e in entries_after if target_sandbox.LexEntry.GetLexemeForm(e) == source_lf]
-        assert matches, f"no target entry with lexeme form {source_lf!r}"
-        target_entry = matches[-1]
+        new_entries = [e for e in entries_after if str(e.Guid) not in guids_before]
+        assert len(new_entries) == 1, [str(e.Guid) for e in new_entries]
+        target_entry = new_entries[0]
+
+        src_lf = _alts(sena3_sandbox, source_entry.LexemeFormOA.Form)
+        tgt_lf = _alts(target_sandbox, target_entry.LexemeFormOA.Form)
+        default_vern = target_sandbox.WritingSystems.GetDefaultVernacular().Id
         print(
-            f"[INFO] source entry {source_lf!r} {source_entry.Guid}; target entries "
-            f"{entries_before} -> {len(entries_after)}; new target entry {target_entry.Guid}; "
-            f"changes {[(c.object_type, c.object_guid) for c in result.changes]}"
+            f"[INFO] source entry {source_entry.Guid} lexeme form {src_lf}; target entries "
+            f"{len(guids_before)} -> {len(entries_after)}; new target entry {target_entry.Guid} "
+            f"lexeme form {tgt_lf}; changes {[(c.object_type, c.object_guid) for c in result.changes]}; "
+            f"skipped {result.num_skipped}"
         )
+        if any(ws_id in target_ws_ids for ws_id in src_lf):
+            assert all(tgt_lf[w] == src_lf[w] for w in tgt_lf), (src_lf, tgt_lf)
+        else:
+            # #939: kept for its senses, with the placeholder -- not the
+            # source's seh text under the target's default vernacular.
+            assert tgt_lf.get(default_vern) == "***", tgt_lf
+            assert not set(src_lf.values()) & set(tgt_lf.values()), (src_lf, tgt_lf)
 
         actual = _owned_tree_counts(target_entry)
-        print(f"[INFO] source tree {expected}; target tree {actual}")
-        # No blank sense, no duplicated lexeme form as an alternate form.
+        print(f"[INFO] source tree {_owned_tree_counts(source_entry)}; expected {expected}; target tree {actual}")
+        # No blank sense, no duplicated lexeme form as an alternate form,
+        # and nothing created whose text the target cannot hold (#939).
         assert actual == expected
 
         for sense in target_entry.SensesOS:
@@ -130,6 +173,8 @@ class TestHierarchicalImporterOwnedObjects:
                 assert sub.Owner.Hvo == sense.Hvo
             for example in sense.ExamplesOS:
                 assert example.Owner.Hvo == sense.Hvo
+                # #939: no example text outside the writing systems it came from.
+                assert set(_alts(target_sandbox, example.Example)) <= target_ws_ids
         for form in target_entry.AlternateFormsOS:
             assert form.Owner.Hvo == target_entry.Hvo
         for pron in target_entry.PronunciationsOS:
