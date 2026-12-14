@@ -8,15 +8,13 @@ Date: 2025-11-26
 """
 
 import logging
-from typing import Optional, Union, Any, Callable, List, TYPE_CHECKING
+from typing import Optional, Union, Any, Callable, List
 from enum import Enum
 
 from .diff import DiffEngine, DiffResult
 from .match_strategies import MatchStrategy, GuidMatchStrategy
 from .conflict_resolvers import ConflictResolver, SourceWinsResolver
-
-if TYPE_CHECKING:
-    from .merge_ops import SyncChange, SyncError
+from .merge_ops import SyncChange, SyncError
 
 logger = logging.getLogger(__name__)
 
@@ -280,7 +278,7 @@ class SyncEngine:
             raise RuntimeError("Target project not opened with writeEnabled=True")
 
         # Phase 2: Full sync implementation
-        from .merge_ops import MergeOperations, SyncChange, SyncError
+        from .merge_ops import MergeOperations
 
         # Default to GUID strategy if not specified
         if match_strategy is None:
@@ -540,8 +538,6 @@ class SyncResult:
         self.num_deleted = 0
         self.num_skipped = 0
         self.num_errors = 0
-
-        from .merge_ops import SyncChange, SyncError
 
         self.changes: List[SyncChange] = []
         self.errors: List[SyncError] = []
