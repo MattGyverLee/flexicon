@@ -76,6 +76,9 @@ _AFFIX_TEMPLATE_SLOT_SIDES = {
 
 # What a rule_or_hvo may be: a compound rule, an inflectional affix
 # template, or an ad hoc co-prohibition (each a base class in the model).
+# "MoAdhocProhib" is the abstract base of MoAdhocProhibGr, MoMorphAdhocProhib
+# and MoAlloAdhocProhib; _Resolve matches by subclass (is_a), so this one entry
+# accepts all three. Live-verified: specs/923-morphrule-delete-adhoc/evidence/live-delete.md
 _RULE_CLASSES = ("MoCompoundRule", "MoInflAffixTemplate", "MoAdhocProhib")
 
 
