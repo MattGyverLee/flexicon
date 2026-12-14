@@ -45,8 +45,10 @@ Example::
 
     from flexicon.code.Grammar.prohibition_collection import ProhibitionCollection
 
-    # GetAllAdhocCoProhibitions() now returns ProhibitionCollection
-    prohibitions = morphRuleOps.GetAllAdhocCoProhibitions()
+    # GetAllAdhocCoProhibitions() yields raw LCM objects; the collection
+    # wraps each one in an AdhocProhibition.
+    prohibitions = ProhibitionCollection(
+        project.MorphRules.GetAllAdhocCoProhibitions())
     print(prohibitions)  # Shows type breakdown
     # ProhibitionCollection (12 total)
     #   MoAdhocProhibGr: 5 (42%)
@@ -87,7 +89,8 @@ class ProhibitionCollection(SmartCollection):
 
     Example::
 
-        prohibitions = morphRuleOps.GetAllAdhocCoProhibitions()
+        prohibitions = ProhibitionCollection(
+            project.MorphRules.GetAllAdhocCoProhibitions())
         print(prohibitions)  # Shows type breakdown
         morph = prohibitions.morpheme_prohibitions()  # Type filter
         custom = prohibitions.where(lambda p: p.is_morpheme_prohibition)
@@ -98,13 +101,21 @@ class ProhibitionCollection(SmartCollection):
         Initialize a ProhibitionCollection.
 
         Args:
-            items: Iterable of AdhocProhibition objects, or None for empty.
+            items: Iterable of AdhocProhibition wrappers or raw
+                IMoAdhocProhib objects (raw objects are wrapped), or None
+                for empty.
 
         Example::
 
             collection = ProhibitionCollection()
-            collection = ProhibitionCollection([prohib1, prohib2, prohib3])
+            collection = ProhibitionCollection(
+                project.MorphRules.GetAllAdhocCoProhibitions())
         """
+        if items is not None:
+            items = [
+                item if isinstance(item, AdhocProhibition) else AdhocProhibition(item)
+                for item in items
+            ]
         super().__init__(items)
 
     def filter(self, prohibition_type=None, where=None):
@@ -262,7 +273,7 @@ class ProhibitionCollection(SmartCollection):
 
             # Chain with other filters
             morph_subset = prohibitions.morpheme_prohibitions().where(
-                lambda p: p.MorphemeRA is not None
+                lambda p: p.first_item is not None
             )
 
         Notes:
@@ -289,7 +300,7 @@ class ProhibitionCollection(SmartCollection):
 
             # Chain with other filters
             allo_subset = prohibitions.allomorph_prohibitions().where(
-                lambda p: p.AllomorphRA is not None
+                lambda p: len(p.items) > 1
             )
 
         Notes:

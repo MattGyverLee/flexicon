@@ -14,61 +14,67 @@
 """
 Wrapper class for ad hoc morphosyntactic prohibition objects.
 
-This module provides AdhocProhibition, a wrapper class that transparently
-handles the three concrete types of morphosyntactic prohibitions:
-- MoAdhocProhibGr: Grammatical feature prohibitions
-- MoMorphAdhocProhib: Morpheme co-occurrence prohibitions
-- MoAlloAdhocProhib: Allomorph co-occurrence prohibitions
+``MoAdhocProhib`` is the abstract LCM base class. Every object in
+``MoMorphData.AdhocCoProhibitionsOC`` is one of three concrete classes:
 
-The wrapper exposes a unified interface for accessing common properties
-and provides convenience methods for checking type-specific capabilities
-without exposing the underlying ClassName or casting complexity.
+- ``MoAdhocProhibGr``: a named group of prohibitions
+- ``MoMorphAdhocProhib``: morphemes (MSAs) that may not co-occur
+- ``MoAlloAdhocProhib``: allomorphs (forms) that may not co-occur
 
-Problem:
-    Morphosyntactic prohibitions have different properties depending on
-    their concrete type:
-    - MoAdhocProhibGr: Feature-based restrictions
-    - MoMorphAdhocProhib: Morpheme-based restrictions
-    - MoAlloAdhocProhib: Allomorph-based restrictions
+The concrete classes share only ``Adjacency`` and ``Disabled``; the rest of
+their fields differ (issue #937, checked against
+``tests/contract/snapshots/liblcm_baseline.json`` and a live project):
 
-    All have GUID and ClassName, but differ in restriction properties.
+==================== ===========================================================
+Class                Fields the wrapper reads
+==================== ===========================================================
+MoAdhocProhibGr      Name (IMultiUnicode), Description (IMultiString),
+                     MembersOC, Adjacency, Disabled
+MoMorphAdhocProhib   FirstMorphemeRA (IMoMorphSynAnalysis), RestOfMorphsRS,
+                     Adjacency, Disabled
+MoAlloAdhocProhib    FirstAllomorphRA (IMoForm), RestOfAllosRS,
+                     Adjacency, Disabled
+==================== ===========================================================
 
-    Users working with mixed collections need to check ClassName and cast
-    to access type-specific properties, which is error-prone and verbose.
+There is no ``FeatureRA``, ``MorphemeRA``, ``ProhibitedMorphemeRA``,
+``AllomorphRA`` or ``ProhibitedAllomorphRA`` on any of these interfaces.
 
-Solution:
-    AdhocProhibition wrapper provides:
-    - Simple properties for common features (guid, prohibition_type)
-    - Capability check properties (is_grammatical_prohibition, etc.)
-    - Property access that works across all types
-    - Human-readable description of the prohibition
+The wrapper is read-only. Create prohibitions with
+``project.MorphRules.CreateAdhocProhibition`` and remove them with
+``project.MorphRules.Delete``.
 
 Example::
 
     from flexicon.code.Grammar.adhoc_prohibition import AdhocProhibition
 
-    # Wrap a prohibition from GetAllAdhocCoProhibitions()
-    prohib = morphRuleOps.GetAllAdhocCoProhibitions()[0]
-    wrapped = AdhocProhibition(prohib)
-
-    # Access common properties
-    print(wrapped.guid)  # Works for all prohibition types
-    print(wrapped.prohibition_type)  # "Grammatical", "Morpheme", or "Allomorph"
-
-    # Check capabilities
-    if wrapped.is_morpheme_prohibition:
-        # Access morpheme-specific properties
-        morpheme = wrapped.MorphemeRA
-        prohibited = wrapped.ProhibitedMorphemeRA
-
-    # Optional: Advanced users can access concrete types
-    if wrapped.as_morpheme_prohibition():
-        concrete = wrapped.as_morpheme_prohibition()
-        # Use concrete interface for advanced operations
+    for raw in project.MorphRules.GetAllAdhocCoProhibitions():
+        prohib = AdhocProhibition(raw)
+        print(prohib.prohibition_type, prohib.adjacency, prohib.disabled)
+        if prohib.is_morpheme_prohibition:
+            msas = prohib.items          # [FirstMorphemeRA] + RestOfMorphsRS
+        elif prohib.is_grammatical_prohibition:
+            print(prohib.name, len(prohib.members))
 """
 
 from ..Shared.wrapper_base import LCMObjectWrapper
-from ..lcm_casting import cast_to_concrete
+from ..Shared.string_utils import best_analysis_text
+
+
+# Concrete class name -> the LCM members this wrapper reads on it. The
+# contract test (tests/test_adhoc_prohibition_contract.py) checks every
+# entry against liblcm_baseline.json, so a member that does not exist on
+# the real interface fails offline.
+PROHIBITION_MEMBERS = {
+    "MoAdhocProhibGr": ("Name", "Description", "MembersOC", "Adjacency", "Disabled"),
+    "MoMorphAdhocProhib": ("FirstMorphemeRA", "RestOfMorphsRS", "Adjacency", "Disabled"),
+    "MoAlloAdhocProhib": ("FirstAllomorphRA", "RestOfAllosRS", "Adjacency", "Disabled"),
+}
+
+# Concrete class name -> (first-item member, rest-of-items member).
+_ITEM_MEMBERS = {
+    "MoMorphAdhocProhib": ("FirstMorphemeRA", "RestOfMorphsRS"),
+    "MoAlloAdhocProhib": ("FirstAllomorphRA", "RestOfAllosRS"),
+}
 
 
 class AdhocProhibition(LCMObjectWrapper):
@@ -87,11 +93,9 @@ class AdhocProhibition(LCMObjectWrapper):
 
     Example::
 
-        prohib = morphRuleOps.GetAllAdhocCoProhibitions()[0]
-        wrapped = AdhocProhibition(prohib)
-        print(wrapped.prohibition_type)
-        if wrapped.is_grammatical_prohibition:
-            print("This is a grammatical feature prohibition")
+        for raw in project.MorphRules.GetAllAdhocCoProhibitions():
+            wrapped = AdhocProhibition(raw)
+            print(wrapped.prohibition_type, len(wrapped.items))
     """
 
     def __init__(self, lcm_obj):
@@ -104,8 +108,8 @@ class AdhocProhibition(LCMObjectWrapper):
 
         Example::
 
-            prohib = collection[0]
-            wrapped = AdhocProhibition(prohib)
+            raw = next(iter(project.MorphRules.GetAllAdhocCoProhibitions()))
+            wrapped = AdhocProhibition(raw)
         """
         super().__init__(lcm_obj)
 
@@ -155,9 +159,10 @@ class AdhocProhibition(LCMObjectWrapper):
     @property
     def is_grammatical_prohibition(self):
         """
-        Check if this is a grammatical feature prohibition.
+        Check if this is a grammatical prohibition group (MoAdhocProhibGr).
 
-        Grammatical prohibitions restrict which feature values can combine.
+        A group has a Name and Description and owns other prohibitions in
+        MembersOC; it has no morpheme or allomorph items of its own.
 
         Returns:
             bool: True if this is a MoAdhocProhibGr, False otherwise.
@@ -165,7 +170,7 @@ class AdhocProhibition(LCMObjectWrapper):
         Example::
 
             if wrapped.is_grammatical_prohibition:
-                feature = wrapped.FeatureRA
+                print(wrapped.name, len(wrapped.members))
         """
         return self.class_type == "MoAdhocProhibGr"
 
@@ -182,17 +187,17 @@ class AdhocProhibition(LCMObjectWrapper):
         Example::
 
             if wrapped.is_morpheme_prohibition:
-                morph = wrapped.MorphemeRA
-                prohibited = wrapped.ProhibitedMorphemeRA
+                first_msa = wrapped.first_item
+                all_msas = wrapped.items
         """
         return self.class_type == "MoMorphAdhocProhib"
 
     @property
     def is_allomorph_prohibition(self):
         """
-        Check if this is an allomorph variant prohibition.
+        Check if this is an allomorph co-occurrence prohibition.
 
-        Allomorph prohibitions restrict which allomorph variants can combine.
+        Allomorph prohibitions restrict which allomorphs can combine.
 
         Returns:
             bool: True if this is a MoAlloAdhocProhib, False otherwise.
@@ -200,17 +205,163 @@ class AdhocProhibition(LCMObjectWrapper):
         Example::
 
             if wrapped.is_allomorph_prohibition:
-                allo = wrapped.AllomorphRA
-                prohibited = wrapped.ProhibitedAllomorphRA
+                first_form = wrapped.first_item
+                all_forms = wrapped.items
         """
         return self.class_type == "MoAlloAdhocProhib"
 
+    # ---- Fields shared by all three concrete classes ----
+
+    @property
+    def adjacency(self):
+        """
+        Get the adjacency setting (LCM ``Adjacency``, an int).
+
+        Present on all three concrete classes.
+
+        Returns:
+            int: The adjacency value.
+
+        Example::
+
+            print(wrapped.adjacency)
+        """
+        return int(self._concrete.Adjacency)
+
+    @property
+    def disabled(self):
+        """
+        Check whether this prohibition is disabled (LCM ``Disabled``).
+
+        Present on all three concrete classes.
+
+        Returns:
+            bool: True if the prohibition is disabled.
+
+        Example::
+
+            active = [p for p in prohibitions if not p.disabled]
+        """
+        return bool(self._concrete.Disabled)
+
+    # ---- MoAdhocProhibGr fields ----
+
+    @property
+    def name(self):
+        """
+        Get the best analysis name of a grammatical prohibition group.
+
+        Only MoAdhocProhibGr has a Name; morpheme and allomorph
+        prohibitions return "".
+
+        Returns:
+            str: The name, or "" if unset or not a group.
+
+        Example::
+
+            print(wrapped.name)
+        """
+        if not self.is_grammatical_prohibition:
+            return ""
+        return best_analysis_text(self._concrete.Name)
+
+    @property
+    def description(self):
+        """
+        Get the best analysis description of a grammatical prohibition group.
+
+        Only MoAdhocProhibGr has a Description; morpheme and allomorph
+        prohibitions return "".
+
+        Returns:
+            str: The description, or "" if unset or not a group.
+
+        Example::
+
+            print(wrapped.description)
+        """
+        if not self.is_grammatical_prohibition:
+            return ""
+        return best_analysis_text(self._concrete.Description)
+
+    @property
+    def members(self):
+        """
+        Get the prohibitions owned by a grammatical prohibition group.
+
+        Reads MoAdhocProhibGr.MembersOC and wraps each member. Morpheme and
+        allomorph prohibitions own nothing and return an empty list.
+
+        Returns:
+            list[AdhocProhibition]: The owned prohibitions, wrapped.
+
+        Example::
+
+            for child in wrapped.members:
+                print(child.prohibition_type)
+        """
+        if not self.is_grammatical_prohibition:
+            return []
+        return [AdhocProhibition(m) for m in self._concrete.MembersOC]
+
+    # ---- MoMorphAdhocProhib / MoAlloAdhocProhib fields ----
+
+    @property
+    def first_item(self):
+        """
+        Get the first morpheme or allomorph of the prohibition.
+
+        Reads FirstMorphemeRA (an IMoMorphSynAnalysis) on a morpheme
+        prohibition, or FirstAllomorphRA (an IMoForm) on an allomorph
+        prohibition. A grammatical group has no items and returns None.
+
+        Returns:
+            The MSA or form, or None if unset or not applicable.
+
+        Example::
+
+            first = wrapped.first_item
+        """
+        members = _ITEM_MEMBERS.get(self.class_type)
+        if members is None:
+            return None
+        return getattr(self._concrete, members[0])
+
+    @property
+    def items(self):
+        """
+        Get every morpheme or allomorph in the prohibition, in order.
+
+        Returns the first item followed by the rest: FirstMorphemeRA +
+        RestOfMorphsRS for a morpheme prohibition, FirstAllomorphRA +
+        RestOfAllosRS for an allomorph prohibition. This is the same list
+        ``CreateAdhocProhibition(kind, items=...)`` takes. A grammatical
+        group has no items and returns an empty list.
+
+        Returns:
+            list: The MSAs (morpheme) or forms (allomorph).
+
+        Example::
+
+            for msa in wrapped.items:
+                print(msa.Hvo)
+        """
+        members = _ITEM_MEMBERS.get(self.class_type)
+        if members is None:
+            return []
+        first_name, rest_name = members
+        first = getattr(self._concrete, first_name)
+        result = [] if first is None else [first]
+        result.extend(getattr(self._concrete, rest_name))
+        return result
+
+    # ---- Concrete-type escape hatches ----
+
     def as_grammatical_prohibition(self):
         """
-        Cast to grammatical prohibition type if applicable.
+        Return the concrete IMoAdhocProhibGr interface, if applicable.
 
-        For advanced users who need to access grammatical-specific properties
-        directly via the C# interface.
+        For advanced users who need the C# interface directly.
 
         Returns:
             IMoAdhocProhibGr: The concrete interface if this is a grammatical
@@ -220,8 +371,7 @@ class AdhocProhibition(LCMObjectWrapper):
 
             concrete = wrapped.as_grammatical_prohibition()
             if concrete:
-                feature = concrete.FeatureRA
-                feature_value = concrete.FeatureValueRA
+                print(concrete.MembersOC.Count)
         """
         if self.is_grammatical_prohibition:
             return self._concrete
@@ -229,10 +379,9 @@ class AdhocProhibition(LCMObjectWrapper):
 
     def as_morpheme_prohibition(self):
         """
-        Cast to morpheme prohibition type if applicable.
+        Return the concrete IMoMorphAdhocProhib interface, if applicable.
 
-        For advanced users who need to access morpheme-specific properties
-        directly via the C# interface.
+        For advanced users who need the C# interface directly.
 
         Returns:
             IMoMorphAdhocProhib: The concrete interface if this is a morpheme
@@ -242,8 +391,8 @@ class AdhocProhibition(LCMObjectWrapper):
 
             concrete = wrapped.as_morpheme_prohibition()
             if concrete:
-                morpheme = concrete.MorphemeRA
-                prohibited = concrete.ProhibitedMorphemeRA
+                first = concrete.FirstMorphemeRA
+                rest = list(concrete.RestOfMorphsRS)
         """
         if self.is_morpheme_prohibition:
             return self._concrete
@@ -251,10 +400,9 @@ class AdhocProhibition(LCMObjectWrapper):
 
     def as_allomorph_prohibition(self):
         """
-        Cast to allomorph prohibition type if applicable.
+        Return the concrete IMoAlloAdhocProhib interface, if applicable.
 
-        For advanced users who need to access allomorph-specific properties
-        directly via the C# interface.
+        For advanced users who need the C# interface directly.
 
         Returns:
             IMoAlloAdhocProhib: The concrete interface if this is an
@@ -264,8 +412,8 @@ class AdhocProhibition(LCMObjectWrapper):
 
             concrete = wrapped.as_allomorph_prohibition()
             if concrete:
-                allo = concrete.AllomorphRA
-                prohibited = concrete.ProhibitedAllomorphRA
+                first = concrete.FirstAllomorphRA
+                rest = list(concrete.RestOfAllosRS)
         """
         if self.is_allomorph_prohibition:
             return self._concrete
