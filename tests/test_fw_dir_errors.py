@@ -16,6 +16,7 @@ import os
 import subprocess
 import sys
 import types
+from pathlib import Path
 
 import pytest
 
@@ -85,10 +86,14 @@ class TestFwDirOverrideErrors:
 class TestImportWithBadFwDir:
     def test_import_flexicon_with_bad_fw_dir_raises_named_error(self, tmp_path):
         bad = str(tmp_path / "wrong_fw_dir")
-        env = dict(os.environ, FLEXICON_FW_DIR=bad)
+        # Import this checkout's flexicon, not whatever copy is installed:
+        # PYTHONPATH puts the repo root ahead of site-packages. (No -I: it
+        # would ignore PYTHONPATH and fall back to the installed package.)
+        repo_root = str(Path(__file__).resolve().parents[1])
+        env = dict(os.environ, FLEXICON_FW_DIR=bad, PYTHONPATH=repo_root)
 
         proc = subprocess.run(
-            [sys.executable, "-I", "-c", "import flexicon"],
+            [sys.executable, "-c", "import flexicon"],
             env=env,
             capture_output=True,
             text=True,
@@ -96,6 +101,8 @@ class TestImportWithBadFwDir:
         )
 
         assert proc.returncode != 0
+        # The traceback must come from this checkout's code.
+        assert os.path.normcase(repo_root) in os.path.normcase(proc.stderr)
         assert "FP_FieldWorksNotFoundError" in proc.stderr
         assert bad in proc.stderr
         assert "FLEXICON_FW_DIR" in proc.stderr
