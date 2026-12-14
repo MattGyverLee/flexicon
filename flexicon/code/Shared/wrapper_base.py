@@ -77,6 +77,9 @@ Usage Notes:
     - Equality and hashing use LCM ``Hvo`` (see ``lcm_identity_hvo``) so
       ``wrapper == raw_object`` and ``wrapper in sequence`` work when the
       underlying object is the same repository entry
+    - Assigning a name the wrapped LCM object has (``wrapped.Adjacency = 2``)
+      writes through to it; assigning an unknown public name raises
+      ``AttributeError`` rather than shadowing (issue #968)
     - Use get_property() for safe access with defaults
     - Use class_type property to check the concrete type
 """
@@ -199,6 +202,55 @@ class LCMObjectWrapper:
 
         # Property not found on either type
         raise AttributeError(f"'{type(self).__name__}' object and its wrapped LCM object have no attribute '{name}'")
+
+    def __setattr__(self, name, value):
+        """
+        Route attribute assignment to the wrapped LCM object (issue #968).
+
+        Without this, ``wrapped.Adjacency = 2`` would create a Python
+        attribute on the wrapper that shadows the LCM property: the LCM
+        never changes, yet later reads on the same wrapper return the new
+        value, so the write looks like it worked.
+
+        Resolution order:
+
+        1. Names starting with ``_`` are the wrapper's own private state
+           (``_obj``, ``_concrete``, subclass caches) and are set on the
+           wrapper. This must not touch ``_concrete``: ``__init__`` sets
+           ``_obj`` before ``_concrete`` exists.
+        2. Names defined on the wrapper class (``class_type``,
+           ``lcm_object``, subclass properties) use normal Python
+           assignment, so a property without a setter raises.
+        3. Names the wrapped LCM object has are written through to it, in
+           the same order ``__getattr__`` reads them (concrete type first,
+           then base interface). Errors from the LCM (read-only property,
+           wrong value type) propagate unchanged.
+        4. Any other name raises ``AttributeError``; a typo must not
+           silently land on the wrapper.
+
+        Raises:
+            AttributeError: If ``name`` is neither a wrapper attribute nor
+                an attribute of the wrapped LCM object.
+        """
+        if name.startswith("_") or hasattr(type(self), name):
+            object.__setattr__(self, name, value)
+            return
+
+        d = self.__dict__
+        for target in (d.get("_concrete"), d.get("_obj")):
+            # Decide known-ness with hasattr before writing: a .NET proxy
+            # (or a test mock) may accept any setattr, which would just
+            # move the shadowing down a layer.
+            if target is not None and hasattr(target, name):
+                setattr(target, name, value)
+                return
+
+        raise AttributeError(
+            f"Cannot set '{name}': neither '{type(self).__name__}' nor its "
+            f"wrapped LCM object has that attribute. To write an LCM "
+            f"property, use the operations class or set it on "
+            f".lcm_object."
+        )
 
     @property
     def class_type(self):

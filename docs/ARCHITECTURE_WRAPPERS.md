@@ -66,6 +66,14 @@ This is error-prone and clutters user code.
 
 Wrapper classes store both the base interface and the concrete type, then use `__getattr__()` to intelligently route property access.
 
+Assignment is routed the same way by `__setattr__()` (issue #968):
+`wrapped.Adjacency = 2` writes through to the LCM object (concrete type
+first, then base interface), so a write never lands on the Python wrapper
+and shadows the LCM value. LCM errors (for example a read-only property)
+propagate. A public name that neither the wrapper nor the LCM object has
+raises `AttributeError`; `_`-prefixed names stay on the wrapper for
+subclass state.
+
 ### How Wrappers Solve the Problem
 
 ```python

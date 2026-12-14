@@ -39,7 +39,9 @@ MoAlloAdhocProhib    FirstAllomorphRA (IMoForm), RestOfAllosRS,
 There is no ``FeatureRA``, ``MorphemeRA``, ``ProhibitedMorphemeRA``,
 ``AllomorphRA`` or ``ProhibitedAllomorphRA`` on any of these interfaces.
 
-The wrapper is read-only. Create prohibitions with
+The wrapper's own properties are read-only; assigning an LCM property
+(e.g. ``wrapped.Adjacency = 2``) writes through to the LCM object (issue
+#968). Create prohibitions with
 ``project.MorphRules.CreateAdhocProhibition`` and remove them with
 ``project.MorphRules.Delete``.
 
