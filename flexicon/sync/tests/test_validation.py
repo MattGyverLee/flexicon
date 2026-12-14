@@ -8,6 +8,7 @@ Date: 2025-11-27
 """
 
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock, MagicMock
 from datetime import datetime
 
@@ -19,6 +20,12 @@ from flexicon.sync.validation import (
     ValidationError,
 )
 
+
+
+def _lcm(guid, **attrs):
+    """A stand-in LCM object: only the attributes given exist (hasattr is
+    honest, unlike Mock, whose auto-attributes are not iterable)."""
+    return SimpleNamespace(Guid=guid, **attrs)
 
 class TestValidationIssue(unittest.TestCase):
     """Test ValidationIssue data class."""
@@ -113,7 +120,7 @@ class TestValidationResult(unittest.TestCase):
 
         self.assertIn("Critical Issues: 0", summary)
         self.assertIn("Warnings: 0", summary)
-        self.assertIn("✅", summary)
+        self.assertIn("[OK]", summary)
 
     def test_summary_with_critical_issues(self):
         """Test summary with critical issues."""
@@ -123,7 +130,7 @@ class TestValidationResult(unittest.TestCase):
         summary = result.summary()
 
         self.assertIn("Critical Issues: 1", summary)
-        self.assertIn("❌", summary)
+        self.assertIn("[FAIL]", summary)
 
     def test_summary_with_warnings_only(self):
         """Test summary with warnings but no critical."""
@@ -133,7 +140,7 @@ class TestValidationResult(unittest.TestCase):
         summary = result.summary()
 
         self.assertIn("Warnings: 1", summary)
-        self.assertIn("⚠", summary)
+        self.assertIn("[WARN]", summary)
         self.assertFalse(result.has_critical)
 
     def test_detailed_report(self):
@@ -179,71 +186,44 @@ class TestLinguisticValidator(unittest.TestCase):
 
     def test_validate_object_with_no_issues(self):
         """Test validation of object with no issues."""
-        # Simple object with no references
-        obj = Mock()
-        obj.Guid = Mock()
-        obj.Guid.__str__ = Mock(return_value="test-guid-123")
+        obj = _lcm("test-guid-123")  # no references, no owner
 
         result = self.validator.validate_before_create(
             source_obj=obj, source_project=self.source_project, object_type="SimpleType"
         )
 
-        # Should pass with no critical issues
-        self.assertFalse(result.has_critical)
+        self.assertEqual(result.issues, [])
 
     def test_validate_missing_pos_reference(self):
-        """Test validation detects missing POS reference."""
-        # Create sense with POS reference
-        sense = Mock()
-        sense.Guid = Mock()
-        sense.Guid.__str__ = Mock(return_value="sense-guid")
+        """A sense whose grammatical info names a POS the target lacks is CRITICAL.
 
-        # POS reference that doesn't exist in target
-        pos_ref = Mock()
-        pos_ref.Guid = Mock()
-        pos_ref.Guid.__str__ = Mock(return_value="pos-guid")
+        The POS behind the MSA is checked, not the MSA (#962).
+        """
+        msa = _lcm("msa-guid", PartOfSpeechRA=_lcm("pos-guid"))
+        sense = _lcm("sense-guid", MorphoSyntaxAnalysisRA=msa)
 
-        sense.MorphoSyntaxAnalysisRA = pos_ref
-
-        # Make target.Object return None (doesn't exist)
         self.target_project.Object = Mock(return_value=None)
 
         result = self.validator.validate_before_create(
             source_obj=sense, source_project=self.source_project, object_type="LexSense"
         )
 
-        # Should have critical issue
-        self.assertTrue(result.has_critical)
-        self.assertGreater(result.num_critical, 0)
-
-        # Check issue details
         critical_issues = [i for i in result.issues if i.severity == ValidationSeverity.CRITICAL]
-        self.assertTrue(any("POS" in i.message or "MSA" in i.message for i in critical_issues))
+        self.assertEqual(len(critical_issues), 1)
+        self.assertIn("Part of speech", critical_issues[0].message)
+        self.assertEqual(critical_issues[0].details["pos_guid"], "pos-guid")
 
     def test_validate_missing_semantic_domain(self):
         """Test validation detects missing semantic domain."""
-        sense = Mock()
-        sense.Guid = Mock()
-        sense.Guid.__str__ = Mock(return_value="sense-guid")
+        sense = _lcm("sense-guid", SemanticDomainsRC=[_lcm("domain-guid")])
 
-        # Semantic domain that doesn't exist
-        domain = Mock()
-        domain.Guid = Mock()
-        domain.Guid.__str__ = Mock(return_value="domain-guid")
-
-        sense.SemanticDomainsRC = [domain]
-
-        # Make target.Object return None
         self.target_project.Object = Mock(return_value=None)
 
         result = self.validator.validate_before_create(
             source_obj=sense, source_project=self.source_project, object_type="LexSense"
         )
 
-        # Should have critical issue
         self.assertTrue(result.has_critical)
-
-        # Check issue mentions semantic domain
         critical_issues = [i for i in result.issues if i.severity == ValidationSeverity.CRITICAL]
         self.assertTrue(any("semantic domain" in i.message.lower() for i in critical_issues))
 
@@ -286,38 +266,15 @@ class TestLinguisticValidator(unittest.TestCase):
         critical_issues = [i for i in result.issues if i.severity == ValidationSeverity.CRITICAL]
         self.assertTrue(any("morph type" in i.message.lower() for i in critical_issues))
 
-    def test_validate_warns_about_phonological_environments(self):
-        """Test validation warns about phonological environments."""
-        allomorph = Mock()
-        allomorph.Guid = Mock()
-        allomorph.Guid.__str__ = Mock(return_value="allo-guid")
-
-        # Has phonological environments - use actual list
-        env1 = Mock()
-        env2 = Mock()
-        allomorph.PhonologicalEnvironments = [env1, env2]
-
-        # Mock other attributes that might be checked. Mock() auto-vivifies
-        # unset attributes, so these must be stubbed to a falsy real-LCM
-        # shape or the validator's iterate/len() calls raise on a bare Mock.
-        allomorph.Owner = None
-        allomorph.MorphTypeRA = None
-        allomorph.MorphoSyntaxAnalysisRA = None
-        allomorph.SemanticDomainsRC = []
-        allomorph.ExamplesOS = []
-        allomorph.SensesOS = []
+    def test_phonological_environments_attribute_is_not_read(self):
+        """PhonologicalEnvironments is not an LCM property; the old check is gone (#962)."""
+        allomorph = _lcm("allo-guid", PhonologicalEnvironments=[_lcm("e1"), _lcm("e2")])
 
         result = self.validator.validate_before_create(
             source_obj=allomorph, source_project=self.source_project, object_type="Allomorph"
         )
 
-        # Should have warning
-        self.assertTrue(result.has_warnings)
-
-        # Check warning mentions environments
-        warnings = [i for i in result.issues if i.severity == ValidationSeverity.WARNING]
-        self.assertTrue(any("phonological environment" in i.message.lower() for i in warnings))
-        self.assertTrue(any("2" in i.message for i in warnings))  # Count = 2
+        self.assertFalse(any("environment" in i.message.lower() for i in result.issues))
 
     def test_validate_warns_about_examples(self):
         """Test validation warns about examples that won't be copied."""
@@ -465,39 +422,16 @@ class TestValidationIntegration(unittest.TestCase):
         target_project = Mock()
         source_project = Mock()
 
-        # Create sense with multiple issues
-        sense = Mock()
-        sense.Guid = Mock()
-        sense.Guid.__str__ = Mock(return_value="sense-guid-12345")
-
-        # Missing POS
-        pos = Mock()
-        pos.Guid = Mock()
-        pos.Guid.__str__ = Mock(return_value="pos-guid")
-        sense.MorphoSyntaxAnalysisRA = pos
-
-        # Missing semantic domain
-        domain = Mock()
-        domain.Guid = Mock()
-        domain.Guid.__str__ = Mock(return_value="domain-guid")
-        sense.SemanticDomainsRC = [domain]
-
-        # Has examples (warning) - use actual list
-        ex1 = Mock()
-        ex2 = Mock()
-        sense.ExamplesOS = [ex1, ex2]
-
-        # No gloss (info)
-        sense.Gloss = None
-        sense.Definition = None
-
-        # Mock other attributes. Mock() auto-vivifies unset attributes, so
-        # these must be stubbed to a falsy real-LCM shape or the validator's
-        # iterate/len()/hierarchy checks raise on a bare Mock.
-        sense.MorphTypeRA = None
-        sense.PhonologicalEnvironments = []
-        sense.SensesOS = []
-        sense.Owner = None
+        # Missing POS (behind the MSA), missing semantic domain, examples
+        # (warning), no gloss (info).
+        sense = _lcm(
+            "sense-guid-12345",
+            MorphoSyntaxAnalysisRA=_lcm("msa-guid", PartOfSpeechRA=_lcm("pos-guid")),
+            SemanticDomainsRC=[_lcm("domain-guid")],
+            ExamplesOS=[_lcm("ex1"), _lcm("ex2")],
+            Gloss=None,
+            Definition=None,
+        )
 
         # Make all lookups fail (objects don't exist in target)
         target_project.Object = Mock(return_value=None)
@@ -517,7 +451,7 @@ class TestValidationIntegration(unittest.TestCase):
 
         # Summary should block operation
         summary = result.summary()
-        self.assertIn("❌", summary)
+        self.assertIn("[FAIL]", summary)
         self.assertIn("CRITICAL", summary.upper())
 
 

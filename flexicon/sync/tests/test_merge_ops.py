@@ -200,18 +200,28 @@ class TestMergeOperationsCreate(unittest.TestCase):
         self.assertIsNone(bound["morphType"])
 
     def test_create_fails_raises_error(self):
-        """Test create operation that fails raises RuntimeError."""
+        """A failing Create() propagates with its own type, not wrapped in RuntimeError (#954)."""
         target_ops = spec_ops(LexEntryOperations)
-        target_ops.Create.side_effect = Exception("Creation failed")
+        target_ops.Create.side_effect = ValueError("Creation failed")
         source_ops = spec_ops(LexEntryOperations)
         source_ops.GetMorphType.return_value = None
 
         merger = MergeOperations(Mock(writeEnabled=True))
 
-        with self.assertRaises(RuntimeError) as ctx:
+        with self.assertRaises(ValueError) as ctx:
             merger.create_object(target_ops, Mock(), source_ops)
 
-        self.assertIn("creation failed", str(ctx.exception).lower())
+        self.assertEqual(str(ctx.exception), "Creation failed")
+
+    def test_create_programming_error_keeps_its_type(self):
+        """#954: a TypeError in the create path must not reach callers as RuntimeError."""
+        target_ops = spec_ops(LexEntryOperations)
+        target_ops.Create.side_effect = TypeError("bug")
+        source_ops = spec_ops(LexEntryOperations)
+        source_ops.GetMorphType.return_value = None
+
+        with self.assertRaises(TypeError):
+            MergeOperations(Mock(writeEnabled=True)).create_object(target_ops, Mock(), source_ops)
 
 
 def _morph_type(name):
@@ -339,7 +349,7 @@ class TestCreateStrategies(unittest.TestCase):
         """Every Create() rejects ''; say which field was empty instead."""
         target_ops, source_ops = spec_ops(LexSenseOperations), spec_ops(LexSenseOperations)
         source_ops.GetGloss.return_value = ""
-        with self.assertRaises(RuntimeError) as ctx:
+        with self.assertRaises(FP_ParameterError) as ctx:
             self.merger.create_object(target_ops, Mock(), source_ops, parent_obj=self.parent)
         self.assertIn("no gloss in the default writing system", str(ctx.exception))
         target_ops.Create.assert_not_called()
@@ -544,19 +554,19 @@ class TestMergeOperationsDelete(unittest.TestCase):
         target_ops.Delete.assert_called_once_with(target_obj)
 
     def test_delete_fails_raises_error(self):
-        """Test delete operation that fails raises RuntimeError."""
+        """A failing Delete() propagates with its own type (#954; it also lost its chain before)."""
         target_project = Mock(writeEnabled=True)
         target_ops = Mock()
         target_obj = Mock()
 
-        target_ops.Delete.side_effect = Exception("Delete failed")
+        target_ops.Delete.side_effect = KeyError("Delete failed")
 
         merger = MergeOperations(target_project)
 
-        with self.assertRaises(RuntimeError) as ctx:
+        with self.assertRaises(KeyError) as ctx:
             merger.delete_object(target_ops, target_obj, validate_safe=False)
 
-        self.assertIn("deletion failed", str(ctx.exception).lower())
+        self.assertIn("Delete failed", str(ctx.exception))
 
 
 class TestMergeOperationsIntegration(unittest.TestCase):

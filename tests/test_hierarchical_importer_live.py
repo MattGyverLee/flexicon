@@ -125,12 +125,10 @@ class TestHierarchicalImporterOwnedObjects:
         guids_before = {str(e.Guid) for e in target_sandbox.LexiconAllEntries()}
 
         importer = HierarchicalImporter(sena3_sandbox, target_sandbox)
-        # References (POS, semantic domains) are out of scope here; the
-        # owned tree is what #926/#932 fixed.
-        config = DependencyConfig(resolve_references=False)
-        result = importer.import_with_dependencies(
-            "LexEntry", [str(source_entry.Guid)], config=config, validate_references=False
-        )
+        # The default call (#962): references on, validation on. With
+        # references off, validation would now (correctly) refuse a sense
+        # whose part of speech Target lacks.
+        result = importer.import_with_dependencies("LexEntry", [str(source_entry.Guid)], config=DependencyConfig())
 
         assert result.num_errors == 0, [e.error_message for e in result.errors]
 

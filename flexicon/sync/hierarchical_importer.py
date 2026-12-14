@@ -46,6 +46,16 @@ LCM_TYPE_TO_ACCESSOR = {
     "PhEnvironment": "Environments",
 }
 
+# Source MSA class -> the MSAOperations method that makes the same kind of
+# MSA on the target sense (#953). MoDerivAffMsa is handled separately (it
+# names a From and a To part of speech).
+_MSA_CREATORS = {
+    "MoStemMsa": "CreateStem",
+    "MoInflAffMsa": "CreateInflAff",
+    "MoUnclassifiedAffixMsa": "CreateUnclassifiedAffix",
+}
+_MSA_POS_PROPS = ("PartOfSpeechRA", "FromPartOfSpeechRA", "ToPartOfSpeechRA")
+
 
 class HierarchicalImporter:
     """
@@ -353,6 +363,7 @@ class HierarchicalImporter:
 
         needed_cache = {}
         skipped = set()  # source GUIDs create_object chose not to create (#939)
+        created_senses = []  # (source GUID, source sense, target sense), for _link_senses
 
         for idx, (guid, obj_type) in enumerate(import_order):
             # Check if already exists
@@ -437,6 +448,8 @@ class HierarchicalImporter:
                     target_by_guid[guid] = created_obj
                     result.add_change(SyncChange(operation="create", object_type=obj_type, object_guid=guid))
                     imported_count += 1
+                    if obj_type in ("LexSense", "Senses"):
+                        created_senses.append((guid, node.obj, created_obj))
                 else:
                     # None: none of its text fits the target's writing
                     # systems and nothing relies on it (#939). Logged at
@@ -452,7 +465,115 @@ class HierarchicalImporter:
                 logger.error(f"Failed to import {guid}: {e}")
                 result.add_error(SyncError(operation="create", object_guid=guid, error_message=str(e)))
 
+        if created_senses:
+            self._link_senses(created_senses, target_by_guid, result)
+
         return imported_count
+
+    # ------------------------------------------------------------------
+    # Re-linking references (#953)
+    # ------------------------------------------------------------------
+
+    def _link_senses(self, created_senses: List[tuple], target_by_guid: dict, result: SyncResult) -> None:
+        """
+        Point each sense this run created at its part of speech and semantic domains (#953).
+
+        Runs after every object is created, so a reference imported later
+        in the order (or across a broken cycle) is there. Each source
+        reference is mapped to the target object made from it this run
+        (``target_by_guid``; created objects get new GUIDs) or, failing
+        that, to the target object with the same GUID (shared lists such
+        as the standard semantic domains). A reference found in neither is
+        left unset and logged at WARNING: with ``resolve_references=False``
+        it was never imported.
+
+        Grammatical info: a sense's part of speech lives on its MSA, which
+        the ENTRY owns. The first imported sense that uses a source MSA gets
+        a new MSA of the same class on its target entry, naming the mapped
+        part(s) of speech; later senses that shared that source MSA share
+        the new one too. Only the part of speech is carried over, not
+        inflection class, slots or features. The MSA is not reported as a
+        change of its own.
+
+        A failure to link one sense is recorded as a "link" error for it;
+        the sense itself stays imported.
+        """
+        senses_ops = self._get_operations(self.target_project, "LexSense")
+        msa_by_source = {}  # source MSA GUID -> target MSA
+        for guid, source_sense, target_sense in created_senses:
+            try:
+                self._link_grammatical_info(source_sense, target_sense, senses_ops, target_by_guid, msa_by_source)
+                self._link_semantic_domains(source_sense, target_sense, senses_ops, target_by_guid)
+            except Exception as e:
+                if not is_import_data_error(e):
+                    raise
+                logger.error(f"Failed to link the references of sense {guid}: {e}")
+                result.add_error(SyncError(operation="link", object_guid=guid, error_message=str(e)))
+
+    def _target_for(self, source_ref: Any, target_by_guid: dict) -> Optional[Any]:
+        """The target object for a source reference: made from it this run, or with its GUID."""
+        guid = str(source_ref.Guid)
+        found = target_by_guid.get(guid)
+        return found if found is not None else self._lookup_in_target(guid)
+
+    def _link_grammatical_info(
+        self, source_sense: Any, target_sense: Any, senses_ops: Any, target_by_guid: dict, msa_by_source: dict
+    ) -> None:
+        source_msa = getattr(source_sense, "MorphoSyntaxAnalysisRA", None)
+        if source_msa is None:
+            return
+        msa_guid = str(source_msa.Guid)
+        if msa_guid in msa_by_source:
+            senses_ops.SetGrammaticalInfo(target_sense, msa_by_source[msa_guid])
+            return
+
+        source_msa = cast_to_concrete(source_msa)  # typed IMoMorphSynAnalysis
+        msa_class = getattr(source_msa, "ClassName", None)
+        pos = {}
+        for prop in _MSA_POS_PROPS:
+            source_pos = getattr(source_msa, prop, None)
+            if source_pos is None:
+                continue
+            target_pos = self._target_for(source_pos, target_by_guid)
+            if target_pos is None:
+                logger.warning(
+                    f"Not setting the grammatical info of sense {source_sense.Guid}: its part of speech "
+                    f"{source_pos.Guid} is not in the target and was not imported"
+                )
+                return
+            pos[prop] = target_pos
+
+        msa_ops = self.target_project.MSA
+        if msa_class == "MoDerivAffMsa":
+            if "FromPartOfSpeechRA" not in pos:
+                logger.warning(
+                    f"Not setting the grammatical info of sense {source_sense.Guid}: its derivational "
+                    "MSA has no From part of speech, which the target MSA needs"
+                )
+                return
+            target_msa = msa_ops.CreateDerivAff(
+                target_sense, pos["FromPartOfSpeechRA"], to_pos=pos.get("ToPartOfSpeechRA")
+            )
+        elif msa_class in _MSA_CREATORS:
+            target_msa = getattr(msa_ops, _MSA_CREATORS[msa_class])(target_sense, pos.get("PartOfSpeechRA"))
+        else:
+            logger.warning(
+                f"Not setting the grammatical info of sense {source_sense.Guid}: "
+                f"importing a {msa_class} is not supported"
+            )
+            return
+        msa_by_source[msa_guid] = target_msa
+
+    def _link_semantic_domains(self, source_sense: Any, target_sense: Any, senses_ops: Any, target_by_guid: dict) -> None:
+        for source_domain in getattr(source_sense, "SemanticDomainsRC", None) or []:
+            target_domain = self._target_for(source_domain, target_by_guid)
+            if target_domain is None:
+                logger.warning(
+                    f"Not adding semantic domain {source_domain.Guid} to sense {source_sense.Guid}: "
+                    "it is not in the target and was not imported"
+                )
+                continue
+            senses_ops.AddSemanticDomain(target_sense, target_domain)  # skips one already there
 
     def _needed_by_others(self, graph: DependencyGraph, guid: str, cache: dict) -> bool:
         """
@@ -532,8 +653,18 @@ class HierarchicalImporter:
     def _validate_all(
         self, graph: DependencyGraph, import_order: List[tuple], progress_callback: Optional[Callable[[str], None]]
     ) -> List[ValidationResult]:
-        """Validate all objects in import order."""
+        """
+        Validate all objects in import order.
+
+        The validator is told what this run imports (#962): a reference to,
+        or owner among, those objects is satisfied. Only objects the
+        importer can create count; a MoMorphType node, say, has no import
+        path, so a reference to one must already be in the target.
+        """
         validation_issues = []
+        importing = {
+            g for g, n in graph.nodes.items() if n.obj is not None and n.object_type in LCM_TYPE_TO_ACCESSOR
+        }
 
         for idx, (guid, obj_type) in enumerate(import_order):
             node = graph.nodes.get(guid)
@@ -541,7 +672,9 @@ class HierarchicalImporter:
                 continue
 
             # Validate
-            validation = self.validator.validate_before_create(node.obj, self.source_project, obj_type)
+            validation = self.validator.validate_before_create(
+                node.obj, self.source_project, obj_type, importing_guids=importing
+            )
 
             if validation.has_critical:
                 validation_issues.append(validation)

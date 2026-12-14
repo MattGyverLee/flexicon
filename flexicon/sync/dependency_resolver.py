@@ -45,23 +45,22 @@ def is_import_data_error(exc: BaseException) -> bool:
     """
     True if ``exc`` is an expected data error (IMPORT_DATA_ERRORS).
 
-    MergeOperations.create_object re-raises every failure as a plain
-    ``RuntimeError`` chained ``from`` the original, so the chain is unwrapped
-    first and the ORIGINAL exception is classified: a TypeError inside
-    create_object is still a programming error. FP_ReadOnlyError is never
-    a per-object data error -- the whole import cannot proceed.
-
-    A bare ``RuntimeError`` (exactly that type, with no cause) at the end of
-    the chain counts as a data error: merge_ops raises it for data
-    conditions (e.g. Create() text that could not be moved out of the
-    wrong writing system). Python itself raises subclasses
-    (``RecursionError``, ``NotImplementedError``), which still propagate.
+    MergeOperations raises errors with their original type (#954), so the
+    exception is classified as it is: a TypeError inside create_object is a
+    programming error. FP_ReadOnlyError is never a per-object data error --
+    the whole import cannot proceed. A plain ``RuntimeError`` is not a data
+    error either: merge_ops raises ``FP_RuntimeError`` for its own data
+    conditions.
     """
-    while type(exc) is RuntimeError and exc.__cause__ is not None:
-        exc = exc.__cause__
     if isinstance(exc, FP_ReadOnlyError):
         return False
-    return type(exc) is RuntimeError or isinstance(exc, IMPORT_DATA_ERRORS)
+    return isinstance(exc, IMPORT_DATA_ERRORS)
+
+
+# Graph types whose items can be owned by an item of the same class: a
+# sub-category is owned by its parent part of speech, a sub-domain by its
+# parent semantic domain. An imported item needs its owner chain (#953).
+_SELF_OWNED_TYPES = {"PartOfSpeech": "PartOfSpeech", "CmSemanticDomain": "CmSemanticDomain"}
 
 # Property-name suffixes the resolver knows how to read.
 _SINGLE_SUFFIXES = ("OA", "RA")
@@ -312,6 +311,11 @@ class DependencyResolver:
             logger.debug(f"Object {guid} already exists in target, skipping dependencies")
             return
 
+        # A sub-category / sub-domain is created under its owner, so the owner
+        # must be in the target or imported first (#953). Followed whatever
+        # the depth limits: without it the item cannot be created at all.
+        self._resolve_owner_chain(obj, object_type, guid, graph, config, visited, current_owned_depth, current_ref_depth)
+
         # Resolve owned objects (children)
         if config.include_owned and current_owned_depth < config.max_owned_depth:
             owned_objects = self.get_owned_objects(obj, object_type)
@@ -368,6 +372,47 @@ class DependencyResolver:
                 else:
                     # Exists in target - just note the dependency
                     graph.add_object(ref_guid, ref_type, None)
+
+    def _resolve_owner_chain(
+        self,
+        obj: Any,
+        object_type: str,
+        guid: str,
+        graph: DependencyGraph,
+        config: DependencyConfig,
+        visited: Set[str],
+        current_owned_depth: int,
+        current_ref_depth: int,
+    ):
+        """Add the owner of a sub-POS / sub-domain as an OWNERSHIP dependency (#953).
+
+        Only an owner of the same class is followed; a top-level item is
+        owned by its possibility list, which is never imported. The owner is
+        resolved like any other object: if it is already in the target it
+        is added to the graph and goes no further.
+        """
+        owner_class = _SELF_OWNED_TYPES.get(object_type)
+        if owner_class is None:
+            return
+        owner = getattr(obj, "Owner", None)
+        if owner is None:
+            return
+        owner = cast_to_concrete(owner)  # Owner is typed ICmObject
+        if getattr(owner, "ClassName", None) != owner_class or not hasattr(owner, "Guid"):
+            return
+        owner_guid = str(owner.Guid)
+        if owner_guid not in graph:
+            graph.add_object(owner_guid, object_type, owner)
+        graph.add_dependency(guid, owner_guid, DependencyType.OWNERSHIP)
+        self._resolve_recursive(
+            obj=owner,
+            object_type=object_type,
+            graph=graph,
+            config=config,
+            visited=visited,
+            current_owned_depth=current_owned_depth,
+            current_ref_depth=current_ref_depth,
+        )
 
     def get_owned_objects(self, obj: Any, object_type: str) -> List[Tuple[Any, str]]:
         """

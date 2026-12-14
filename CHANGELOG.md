@@ -89,6 +89,19 @@ Targets 4.14.0.
   Behaviour change: `Create(x)` followed by `AddCode(phoneme, x)` now leaves
   a duplicate code; call `AddCode` only for further allophones.
 
+- **`MergeOperations` errors keep their own type (#954).**
+  `create_object`, `update_object` and `delete_object` used to re-raise
+  every exception as a plain `RuntimeError` ("Object creation failed: ...";
+  `delete_object` also dropped the chain). They now log and re-raise the
+  original exception, so a `TypeError` from a bug is no longer
+  indistinguishable from a data error. The data condition `merge_ops`
+  raised as a bare `RuntimeError` (Create() text stuck in a writing system
+  the source has no text for) is now `FP_RuntimeError`. Callers that caught
+  `RuntimeError` around these calls should catch `FP_RuntimeError` (data
+  errors), or `Exception` as `SyncEngine` and `SelectiveImport` do; see the
+  migration guide. `HierarchicalImporter` no longer unwraps `__cause__`,
+  and a plain `RuntimeError` is no longer classed as a data error.
+
 ### Added
 
 - **`FP_FieldWorksNotFoundError`** (a subclass of `FP_ProjectError`).
@@ -146,6 +159,36 @@ Targets 4.14.0.
     other single string. The base loop also writes any other
     `{ws_id: text}` value whose target field is a single `ITsString`
     (e.g. a paragraph's `Contents`) instead of failing on `set_String`.
+
+- **`HierarchicalImporter`'s default validation accepts real entries
+  (#962).** With `validate_references=True` (the default) the validator
+  checked a sense's MSA, which is owned by the entry and is never in the
+  target, and counted references the same run imports as missing. It now
+  checks the part of speech behind the MSA (`PartOfSpeechRA`, or
+  `From`/`ToPartOfSpeechRA` on a derivational MSA), and
+  `LinguisticValidator.validate_before_create` takes an optional
+  `importing_guids`: references, owners and owned examples/subsenses among
+  them are satisfied. `HierarchicalImporter` passes the importable objects
+  of its dependency graph; a morph type has no import path and must be in
+  the target. `SelectiveImport` passes nothing and keeps its one-object
+  checks. The existence check now treats `FP_ParameterError` (unknown GUID)
+  as "not in target"; before, it escaped to a catch-all that turned the
+  first missing reference into a WARNING and skipped the remaining checks.
+  That catch-all now records only data errors; programming errors
+  propagate. The bogus `PhonologicalEnvironments` check is gone, and
+  `summary()` prints `[FAIL]` / `[WARN]` / `[OK]` instead of emoji.
+- **`HierarchicalImporter` links imported senses to their part of speech
+  and semantic domains (#953).** After the objects are created, each new
+  sense gets an MSA on its new entry of the source MSA's class (stem,
+  inflectional, unclassified or derivational affix), naming the target
+  part(s) of speech made from (or shared with) the source's. Senses that
+  shared a source MSA share the new one. Semantic domains are added the
+  same way. A reference that is neither in the target nor imported is left
+  unset (WARNING); a refused link is recorded as a `link` error and the
+  sense is kept. Only the part of speech is carried over, not inflection
+  class, slots or features. `DependencyResolver` now adds the owner chain
+  of a referenced sub-category or sub-domain, so it is created under its
+  owner instead of failing with "Owner ... is not in the target".
 
 - **Sync copies every syncable field, and an allomorph's morph type
   (#941, #952).** `MergeOperations.copy_properties` (used by
@@ -272,9 +315,9 @@ Targets 4.14.0.
   collection items and atomic references come back typed as a base
   interface (`IMoForm`, `IMoMorphSynAnalysis`), which hides the derived
   members. A map entry with a suffix the resolver cannot read now raises at
-  construction instead of being silently skipped. Imported senses are still
-  not linked to the imported POS / domains (#953), and the default
-  `validate_references=True` still rejects most entries (#962).
+  construction instead of being silently skipped. (Linking imported senses
+  to the imported POS / domains, #953, and the default validation, #962,
+  are fixed above.)
 - **`HierarchicalImporter` no longer hides programming errors (#934).**
   `import_with_dependencies`, `import_related` and the per-object loop
   record only data errors in the `SyncResult`: `FP_RuntimeError`

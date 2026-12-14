@@ -258,11 +258,10 @@ class TestUpdateObjectCopyErrors(unittest.TestCase):
             with self.subTest(ops=type(ops).__name__):
                 merger = _CountingMerger(_fake_project({"en": EN_HANDLE}), FP_ParameterError("ambiguous ws"))
 
-                with self.assertRaises(RuntimeError) as ctx:
+                with self.assertRaises(FP_ParameterError):
                     merger.update_object(_target_obj(), object(), ops, ops)
 
                 self.assertEqual(merger.copy_calls, 1)
-                self.assertIsInstance(ctx.exception.__cause__, FP_ParameterError)
 
 
 if __name__ == "__main__":

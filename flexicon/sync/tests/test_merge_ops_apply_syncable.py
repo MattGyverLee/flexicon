@@ -415,12 +415,12 @@ class TestCreateObject(unittest.TestCase):
         source_ops = _SourceAllomorphOps(self.source_project, {"Form": {"seh-GB": "-ka"}, "IsAbstract": True})
         target_ops = AllomorphOperations(self.project, apply_error=FP_ParameterError("bad feature GUID"))
 
-        with self.assertRaises(RuntimeError) as ctx:
+        with self.assertRaises(FP_ParameterError) as ctx:
             MergeOperations(self.project).create_object(
                 target_ops, self.source_obj, source_ops, parent_obj=object(), ws_map={"seh-GB": "seh"}
             )
 
-        self.assertIsInstance(ctx.exception.__cause__, FP_ParameterError)
+        self.assertEqual(str(ctx.exception), "bad feature GUID")
         self.assertEqual([o.Guid for o in target_ops.deleted], ["new-allo"])
 
 
