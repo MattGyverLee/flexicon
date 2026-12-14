@@ -73,6 +73,7 @@ Example::
 """
 
 import logging
+from typing import Optional
 
 from ..Shared.string_utils import best_analysis_text, normalize_text
 from ..Shared.object_resolution import concrete, is_a

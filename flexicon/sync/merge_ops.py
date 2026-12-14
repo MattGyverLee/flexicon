@@ -8,9 +8,15 @@ Author: FlexTools Development Team
 Date: 2025-11-26
 """
 
+import inspect
 import logging
 from typing import Any, Dict, List, Optional
 from enum import Enum
+
+# Same source-ws_id -> target-handle resolver that
+# BaseOperations.ApplySyncableProperties uses (spec 250): exact match, then a
+# case/separator-tolerant match, raising FP_ParameterError on ambiguity.
+from ..code.BaseOperations import _resolve_ws_handle
 
 logger = logging.getLogger(__name__)
 
@@ -146,7 +152,7 @@ class MergeOperations:
 
         except Exception as e:
             logger.error(f"Failed to create object: {e}")
-            raise RuntimeError(f"Object creation failed: {e}")
+            raise RuntimeError(f"Object creation failed: {e}") from e
 
     def update_object(
         self, target_obj: Any, source_obj: Any, source_ops: Any, target_ops: Any, fields: Optional[List[str]] = None
@@ -197,22 +203,26 @@ class MergeOperations:
                 # Try to use CompareTo() if available for efficient difference detection
                 # This is the new sync framework integration
                 if hasattr(source_ops, "CompareTo"):
+                    # The try guards CompareTo only. copy_properties must run
+                    # at most once and its errors must propagate: inside this
+                    # try they were logged at debug as a CompareTo failure and
+                    # the copy was retried on top of partial writes.
+                    is_different = True
                     try:
                         is_different, differences = source_ops.CompareTo(
                             source_obj, target_obj, ops1=source_ops, ops2=target_ops
                         )
-
                         if is_different:
                             logger.debug(f"CompareTo detected {len(differences)} differences")
-                            # Copy all properties to apply the differences
-                            changed = self.copy_properties(source_obj, target_obj, source_ops, target_ops)
-                        else:
-                            logger.debug("CompareTo: No differences detected")
-                            changed = False
                     except Exception as e:
-                        # Fall back to traditional copy if CompareTo fails
+                        # Cannot tell whether they differ: copy everything.
                         logger.debug(f"CompareTo failed, falling back to copy_properties: {e}")
+
+                    if is_different:
                         changed = self.copy_properties(source_obj, target_obj, source_ops, target_ops)
+                    else:
+                        logger.debug("CompareTo: No differences detected")
+                        changed = False
                 else:
                     # Traditional approach: Update all common properties
                     changed = self.copy_properties(source_obj, target_obj, source_ops, target_ops)
@@ -226,7 +236,7 @@ class MergeOperations:
 
         except Exception as e:
             logger.error(f"Failed to update object: {e}")
-            raise RuntimeError(f"Object update failed: {e}")
+            raise RuntimeError(f"Object update failed: {e}") from e
 
     def delete_object(self, target_ops: Any, target_obj: Any, validate_safe: bool = True) -> bool:
         """
@@ -275,12 +285,23 @@ class MergeOperations:
         """
         Copy properties from source to target object.
 
-        This method first attempts to use the new GetSyncableProperties() method
-        from the sync framework if available. This provides complete, accurate
-        property coverage for all object types.
+        Reads the source with GetSyncableProperties() when the source ops
+        implement it, but copies only the keys in its setter table: Form,
+        Name, Gloss, Definition, Comment, CitationForm (plus MorphTypeRA).
+        Other syncable fields are not copied; use the target ops'
+        ApplySyncableProperties() for those.
 
-        If GetSyncableProperties() is not available, falls back to traditional
-        pattern matching of Get*/Set* methods for backwards compatibility.
+        Multistring values arrive as {source ws_id: text}. Each alternative
+        is written to the target writing system with the same Id (exact
+        match first, then case/separator-tolerant), never to the default
+        writing system. An alternative whose writing system the target lacks
+        is skipped and logged at WARNING. Alternatives already equal in the
+        target are not rewritten. A property that cannot be copied is logged
+        at WARNING.
+
+        If GetSyncableProperties() is not implemented, falls back to
+        pattern matching of Get*/Set* methods, which copies the default
+        writing system only.
 
         Args:
             source_obj: Source object to copy from
@@ -290,6 +311,10 @@ class MergeOperations:
 
         Returns:
             True if any properties were changed
+
+        Raises:
+            FP_ParameterError: If a source writing-system Id matches two
+                distinct target writing systems (ambiguous spelling).
 
         Example:
             >>> # Copy all properties
@@ -302,12 +327,27 @@ class MergeOperations:
         """
         changed = False
 
-        # NEW: Try to use GetSyncableProperties() if available (sync framework integration)
-        # This method provides comprehensive property coverage and is the preferred approach
+        # Use GetSyncableProperties() if available (sync framework integration)
         if hasattr(source_ops, "GetSyncableProperties"):
+            source_props = None
             try:
                 logger.debug("Using GetSyncableProperties() for property copying")
                 source_props = source_ops.GetSyncableProperties(source_obj)
+            except NotImplementedError as e:
+                # BaseOperations default: this ops class has no sync support.
+                logger.debug(f"GetSyncableProperties not implemented, falling back to pattern matching: {e}")
+            except Exception as e:
+                # Nothing has been written yet, so falling back is safe.
+                logger.warning(f"GetSyncableProperties failed, falling back to pattern matching: {e}")
+
+            # Only a non-empty dict takes this path; anything else falls
+            # through to the pattern-matching fallback below. Errors from
+            # here on must NOT fall back: the fallback writes default-WS
+            # text only, and would land on top of writes already made.
+            if isinstance(source_props, dict) and source_props:
+                # Target {ws_id: handle} table, built on first multistring
+                # property and shared across the rest of this call.
+                ws_lookup = {}
 
                 # Map syncable property names to their setter methods
                 # This mapping handles the conversion from property dict keys to operation methods
@@ -326,44 +366,42 @@ class MergeOperations:
                 for prop_name, prop_value in source_props.items():
                     setter_name = property_to_setter.get(prop_name)
 
-                    if setter_name and hasattr(target_ops, setter_name):
-                        try:
-                            # Get current value for comparison
-                            getter_name = setter_name.replace("Set", "Get")
-                            target_value = None
-                            if hasattr(target_ops, getter_name):
-                                target_value = getattr(target_ops, getter_name)(target_obj)
+                    if not (setter_name and hasattr(target_ops, setter_name)):
+                        continue
 
-                            # Only update if different
-                            # For MultiString properties (dicts), compare dict representations
-                            if prop_value != target_value:
-                                # Special handling for MultiString properties (represented as dicts)
-                                if isinstance(prop_value, dict):
-                                    # For each writing system in the source
-                                    for ws_tag, text in prop_value.items():
-                                        # Convert ws_tag to ws_handle and call setter
-                                        # This is simplified - actual implementation may need WSHandle conversion
-                                        getattr(target_ops, setter_name)(target_obj, text)
-                                        changed = True
-                                        logger.debug(f"Updated {prop_name}[{ws_tag}]: {text}")
-                                else:
-                                    # Simple property - just call setter
-                                    getattr(target_ops, setter_name)(target_obj, prop_value)
-                                    changed = True
-                                    logger.debug(f"Updated {prop_name}: {target_value} → {prop_value}")
+                    getter_name = setter_name.replace("Set", "Get")
 
-                        except Exception as e:
-                            # Non-critical - some properties may not be settable
-                            logger.debug(f"Could not copy {prop_name} via GetSyncableProperties: {e}")
+                    # MultiString property: {source ws_id: text}. Each
+                    # alternative goes to its own writing system (#891).
+                    if isinstance(prop_value, dict):
+                        if not ws_lookup:
+                            ws_lookup.update(self._target_ws_by_id(target_ops))
+                        if self._copy_multistring(
+                            prop_name, prop_value, target_obj, target_ops, getter_name, setter_name, ws_lookup
+                        ):
+                            changed = True
+                        continue
 
-                # If we successfully used GetSyncableProperties, return now
-                if changed or len(source_props) > 0:
-                    logger.debug(f"GetSyncableProperties processed {len(source_props)} properties")
-                    return changed
+                    try:
+                        # Get current value for comparison
+                        target_value = None
+                        if hasattr(target_ops, getter_name):
+                            target_value = getattr(target_ops, getter_name)(target_obj)
 
-            except Exception as e:
-                # Fall through to traditional approach if GetSyncableProperties fails
-                logger.debug(f"GetSyncableProperties failed, falling back to pattern matching: {e}")
+                        # Only update if different
+                        if prop_value != target_value:
+                            # Simple property - just call setter
+                            getattr(target_ops, setter_name)(target_obj, prop_value)
+                            changed = True
+                            logger.debug(f"Updated {prop_name}: {target_value} → {prop_value}")
+
+                    except Exception as e:
+                        # Some properties may not be settable on every type,
+                        # but a dropped value must be visible to the caller.
+                        logger.warning(f"Could not copy {prop_name} via GetSyncableProperties: {e}")
+
+                logger.debug(f"GetSyncableProperties processed {len(source_props)} properties")
+                return changed
 
         # FALLBACK: Traditional property pattern matching for backwards compatibility
         # This works with older operation classes that don't have GetSyncableProperties()
@@ -395,6 +433,98 @@ class MergeOperations:
                 except Exception as e:
                     # Non-critical - some properties may not apply to all objects
                     logger.debug(f"Could not copy {prop_name}: {e}")
+
+        return changed
+
+    def _target_ws_by_id(self, target_ops: Any) -> Dict[str, Any]:
+        """Build the target project's {ws_id: handle} table.
+
+        Taken from the project the target ops belong to, so the handles are
+        always the target's own. Handles are per-project and cannot be
+        carried over from the source.
+        """
+        project = getattr(target_ops, "project", None) or self.target_project
+        return {ws.Id: ws.Handle for ws in project.WritingSystems.GetAll()}
+
+    def _copy_multistring(
+        self,
+        prop_name: str,
+        ws_values: Dict[str, str],
+        target_obj: Any,
+        target_ops: Any,
+        getter_name: str,
+        setter_name: str,
+        target_ws_by_id: Dict[str, Any],
+    ) -> bool:
+        """Copy a {source ws_id: text} multistring alternative by alternative.
+
+        Each source writing-system Id is resolved to the TARGET project's
+        handle for that writing system and passed to the getter and setter,
+        so every alternative lands in its own writing system (issue #891).
+        The handle is passed positionally because the parameter name varies
+        between Operations classes (``wsHandle`` in most, ``ws`` in
+        EtymologyOperations).
+
+        A writing system the target project lacks is skipped and logged at
+        WARNING. It is never written to the default writing system. This is
+        the same policy as BaseOperations.ApplySyncableProperties (spec 250
+        Defect 3): source and target routinely differ in writing-system
+        coverage, so a partial overlap is not an error, but the drop is not
+        silent either. An ambiguous spelling raises FP_ParameterError (from
+        _resolve_ws_handle) rather than guessing.
+
+        Returns:
+            True if any alternative was written.
+        """
+        setter = getattr(target_ops, setter_name)
+        getter = getattr(target_ops, getter_name, None)
+        changed = False
+        index_cache = {}
+
+        for src_ws_id, text in ws_values.items():
+            if not text:
+                continue
+
+            tgt_handle = _resolve_ws_handle(target_ws_by_id, src_ws_id, _index_cache=index_cache)
+            if tgt_handle is None:
+                logger.warning(
+                    "copy_properties: dropping %s alt for writing system %r on %s Hvo=%s -- "
+                    "target project has no such writing system. Call "
+                    "WritingSystemOperations.Ensure(%r, ...) on the target first "
+                    "if this text should be kept.",
+                    prop_name,
+                    src_ws_id,
+                    type(target_obj).__name__,
+                    getattr(target_obj, "Hvo", "?"),
+                    src_ws_id,
+                )
+                continue
+
+            # A setter that cannot take a writing system would write to the
+            # default one -- the bug this method exists to prevent.
+            try:
+                inspect.signature(setter).bind(target_obj, text, tgt_handle)
+            except TypeError:
+                logger.warning(
+                    "copy_properties: %s.%s takes no writing-system argument; "
+                    "not copying %s alt for writing system %r.",
+                    type(target_ops).__name__,
+                    setter_name,
+                    prop_name,
+                    src_ws_id,
+                )
+                continue
+            except ValueError:
+                pass  # No introspectable signature; just call it.
+
+            try:
+                if getter is not None and getter(target_obj, tgt_handle) == text:
+                    continue
+                setter(target_obj, text, tgt_handle)
+                changed = True
+                logger.debug(f"Updated {prop_name}[{src_ws_id}]: {text}")
+            except Exception as e:
+                logger.warning(f"Could not copy {prop_name}[{src_ws_id}] via GetSyncableProperties: {e}")
 
         return changed
 

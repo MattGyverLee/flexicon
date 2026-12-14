@@ -12,6 +12,8 @@ from typing import List, Optional, Any, Callable, Dict, Set
 from enum import Enum
 from dataclasses import dataclass, field
 
+from .match_strategies import MatchStrategy
+
 logger = logging.getLogger(__name__)
 
 
