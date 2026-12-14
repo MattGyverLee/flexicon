@@ -100,6 +100,14 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **`AllomorphOperations.Delete` on a lexeme form with alternates promotes
+  the first alternate (#945).** It removed the first alternate from
+  `AlternateFormsOS` before assigning it to `LexemeFormOA`; removing an
+  object from an owning sequence deletes it, so the assignment always
+  raised `LcmObjectDeletedException`. The alternate is now assigned
+  directly: LCM moves it into the lexeme form and deletes the old lexeme
+  form, as the docstring describes.
+
 - **Sync writes each writing-system alternative to its own writing
   system (#891).** `MergeOperations.copy_properties` (reached from
   `SyncEngine.sync`, `SelectiveImport` and `HierarchicalImporter`) wrote
