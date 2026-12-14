@@ -23,9 +23,12 @@ Tests cover:
 - Backward compatibility
 """
 
-import pytest
+import json
+import pathlib
 import sys
 from unittest.mock import Mock, MagicMock, PropertyMock, patch
+
+import pytest
 
 # Try the real flexicon first (works when FieldWorks is installed). Only
 # fall back to mocking SIL.* if that fails (CI / no-FW environment).
@@ -42,53 +45,94 @@ except Exception:
     from flexicon.code.Grammar.adhoc_prohibition import AdhocProhibition
     from flexicon.code.Grammar.prohibition_collection import ProhibitionCollection
 
+from flexicon.code.Shared import wrapper_base
+
+_BASELINE = json.loads(
+    (pathlib.Path(__file__).resolve().parent / "contract" / "snapshots"
+     / "liblcm_baseline.json").read_text(encoding="utf-8")
+)
+
 
 # ============================================================================
 # Test Fixtures
 # ============================================================================
 
 
+def _baseline_members(interface):
+    """Property names of ``interface`` in liblcm_baseline.json (issue #937)."""
+    return list(_BASELINE["types"][interface]["properties"])
+
+
+def _multi(text):
+    """Fake IMultiUnicode / IMultiString with a best analysis alternative."""
+    multi = Mock()
+    multi.BestAnalysisAlternative.Text = text
+    return multi
+
+
+@pytest.fixture(autouse=True)
+def _no_pythonnet_cast(monkeypatch):
+    """Keep the spec'd fakes as ``_concrete``.
+
+    With SIL mocked, the real cast would return a MagicMock that accepts any
+    attribute and hide a wrong member name; with SIL loaded it fails on a
+    Mock and returns the object anyway. Pin the second behaviour.
+    """
+    monkeypatch.setattr(wrapper_base, "concrete", lambda obj: obj)
+
+
+# Each fake is spec_set to the real interface's members from the baseline,
+# so reading or assigning a member the LCM does not have raises
+# AttributeError instead of returning a Mock (the gap that hid #937).
+
+
 @pytest.fixture
 def mock_grammatical_prohibition():
-    """Create a mock grammatical feature prohibition."""
-    prohib = Mock()
+    """Create a mock grammatical prohibition group (IMoAdhocProhibGr)."""
+    prohib = Mock(spec_set=_baseline_members("IMoAdhocProhibGr"))
     prohib.ClassName = "MoAdhocProhibGr"
     prohib.Guid = "12345678-1234-1234-1234-123456789012"
     prohib.Owner = Mock()
-    prohib.FeatureRA = Mock()
-    prohib.FeatureValueRA = Mock()
-    prohib.ProhibitedFeatureValueRA = Mock()
+    prohib.Name = _multi("TEST_group")
+    prohib.Description = _multi("TEST_group desc")
+    prohib.MembersOC = []
+    prohib.Adjacency = 0
+    prohib.Disabled = False
     return prohib
 
 
 @pytest.fixture
 def mock_morpheme_prohibition():
-    """Create a mock morpheme co-occurrence prohibition."""
-    prohib = Mock()
+    """Create a mock morpheme co-occurrence prohibition (IMoMorphAdhocProhib)."""
+    prohib = Mock(spec_set=_baseline_members("IMoMorphAdhocProhib"))
     prohib.ClassName = "MoMorphAdhocProhib"
     prohib.Guid = "87654321-4321-4321-4321-210987654321"
     prohib.Owner = Mock()
-    prohib.MorphemeRA = Mock()
-    prohib.ProhibitedMorphemeRA = Mock()
+    prohib.FirstMorphemeRA = Mock(name="msa1")
+    prohib.RestOfMorphsRS = [Mock(name="msa2"), Mock(name="msa3")]
+    prohib.Adjacency = 2
+    prohib.Disabled = True
     return prohib
 
 
 @pytest.fixture
 def mock_allomorph_prohibition():
-    """Create a mock allomorph variant prohibition."""
-    prohib = Mock()
+    """Create a mock allomorph co-occurrence prohibition (IMoAlloAdhocProhib)."""
+    prohib = Mock(spec_set=_baseline_members("IMoAlloAdhocProhib"))
     prohib.ClassName = "MoAlloAdhocProhib"
     prohib.Guid = "abcdefab-cdef-abcd-efab-cdefabcdefab"
     prohib.Owner = Mock()
-    prohib.AllomorphRA = Mock()
-    prohib.ProhibitedAllomorphRA = Mock()
+    prohib.FirstAllomorphRA = Mock(name="form1")
+    prohib.RestOfAllosRS = [Mock(name="form2")]
+    prohib.Adjacency = 1
+    prohib.Disabled = False
     return prohib
 
 
 @pytest.fixture
 def mock_unknown_prohibition():
     """Create a mock prohibition with unknown type."""
-    prohib = Mock()
+    prohib = Mock(spec_set=["ClassName", "Guid", "Owner"])
     prohib.ClassName = "MoUnknownProhibition"
     prohib.Guid = "ffffffff-ffff-ffff-ffff-ffffffffffff"
     prohib.Owner = Mock()
@@ -620,3 +664,90 @@ class TestBackwardCompatibility:
 
         for item in collection:
             assert isinstance(item, AdhocProhibition)
+
+
+# ============================================================================
+# Real-member properties (issue #937)
+# ============================================================================
+
+
+class TestAdhocProhibitionRealMembers:
+    """The read surface maps onto members that exist on each interface."""
+
+    def test_adjacency_and_disabled_each_type(
+        self, mock_grammatical_prohibition, mock_morpheme_prohibition,
+        mock_allomorph_prohibition
+    ):
+        gr = AdhocProhibition(mock_grammatical_prohibition)
+        morph = AdhocProhibition(mock_morpheme_prohibition)
+        allo = AdhocProhibition(mock_allomorph_prohibition)
+        assert (gr.adjacency, gr.disabled) == (0, False)
+        assert (morph.adjacency, morph.disabled) == (2, True)
+        assert (allo.adjacency, allo.disabled) == (1, False)
+
+    def test_grammatical_name_description_members(self, mock_grammatical_prohibition,
+                                                   mock_morpheme_prohibition):
+        mock_grammatical_prohibition.MembersOC = [mock_morpheme_prohibition]
+        gr = AdhocProhibition(mock_grammatical_prohibition)
+        assert gr.name == "TEST_group"
+        assert gr.description == "TEST_group desc"
+        assert [m.prohibition_type for m in gr.members] == ["Morpheme"]
+        assert gr.items == []
+        assert gr.first_item is None
+
+    def test_grammatical_null_marker_name_is_empty(self, mock_grammatical_prohibition):
+        mock_grammatical_prohibition.Name = _multi("***")
+        assert AdhocProhibition(mock_grammatical_prohibition).name == ""
+
+    def test_morpheme_items_are_first_then_rest(self, mock_morpheme_prohibition):
+        morph = AdhocProhibition(mock_morpheme_prohibition)
+        first = mock_morpheme_prohibition.FirstMorphemeRA
+        rest = list(mock_morpheme_prohibition.RestOfMorphsRS)
+        assert morph.first_item is first
+        assert morph.items == [first] + rest
+        assert morph.name == "" and morph.description == "" and morph.members == []
+
+    def test_allomorph_items_are_first_then_rest(self, mock_allomorph_prohibition):
+        allo = AdhocProhibition(mock_allomorph_prohibition)
+        first = mock_allomorph_prohibition.FirstAllomorphRA
+        rest = list(mock_allomorph_prohibition.RestOfAllosRS)
+        assert allo.first_item is first
+        assert allo.items == [first] + rest
+        assert allo.members == []
+
+    def test_items_skip_unset_first(self, mock_allomorph_prohibition):
+        mock_allomorph_prohibition.FirstAllomorphRA = None
+        allo = AdhocProhibition(mock_allomorph_prohibition)
+        assert allo.first_item is None
+        assert allo.items == list(mock_allomorph_prohibition.RestOfAllosRS)
+
+    @pytest.mark.parametrize("member", [
+        "FeatureRA", "FeatureValueRA", "ProhibitedFeatureValueRA",
+        "MorphemeRA", "ProhibitedMorphemeRA",
+        "AllomorphRA", "ProhibitedAllomorphRA",
+    ])
+    def test_invented_members_raise(
+        self, member, mock_grammatical_prohibition, mock_morpheme_prohibition,
+        mock_allomorph_prohibition
+    ):
+        """The members the old docs promised do not exist on any interface."""
+        for fake in (mock_grammatical_prohibition, mock_morpheme_prohibition,
+                     mock_allomorph_prohibition):
+            with pytest.raises(AttributeError):
+                getattr(AdhocProhibition(fake), member)
+
+
+class TestProhibitionCollectionWrapsRawItems:
+    """ProhibitionCollection(GetAllAdhocCoProhibitions()) works on raw objects."""
+
+    def test_raw_items_are_wrapped(self, mock_grammatical_prohibition,
+                                   mock_morpheme_prohibition):
+        coll = ProhibitionCollection(
+            iter([mock_grammatical_prohibition, mock_morpheme_prohibition]))
+        assert all(isinstance(p, AdhocProhibition) for p in coll)
+        assert len(coll.morpheme_prohibitions()) == 1
+
+    def test_wrapped_items_are_not_rewrapped(self, mock_morpheme_prohibition):
+        wrapped = AdhocProhibition(mock_morpheme_prohibition)
+        coll = ProhibitionCollection([wrapped])
+        assert coll[0] is wrapped

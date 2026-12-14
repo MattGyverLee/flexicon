@@ -100,6 +100,19 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **`AdhocProhibition` reads the real LCM members (#937).** The wrapper,
+  `ProhibitionCollection` and `docs/USAGE_PROHIBITIONS.md` described
+  members that no ad hoc prohibition interface has (`FeatureRA`,
+  `MorphemeRA`, `ProhibitedMorphemeRA`, `AllomorphRA`,
+  `ProhibitedAllomorphRA`, ...). The wrapper now exposes `adjacency`,
+  `disabled`, `name`, `description` and `members` (group only), and
+  `first_item` / `items` (`FirstMorphemeRA` + `RestOfMorphsRS` or
+  `FirstAllomorphRA` + `RestOfAllosRS`). `ProhibitionCollection` now wraps
+  raw objects, so `ProhibitionCollection(project.MorphRules.GetAllAdhocCoProhibitions())`
+  works; the docs no longer claim `GetAllAdhocCoProhibitions()` returns a
+  collection. New offline contract test
+  `tests/test_adhoc_prohibition_contract.py` checks every member and class
+  name against `liblcm_baseline.json`.
 - **Sync copies every syncable field, and an allomorph's morph type
   (#941, #952).** `MergeOperations.copy_properties` (used by
   `SyncEngine.sync`, `SelectiveImport` and `HierarchicalImporter`) copied
