@@ -125,7 +125,16 @@ Targets 4.14.0.
   optional `guid=` (default None: a new GUID, as before). Allomorphs,
   pronunciations and etymologies still get new GUIDs (#978); a re-run does not reach them while
   their entry is already in the target (#978 covers `skip_existing=False`).
-
+- **Assigning an LCM property on a wrapper writes through (#968).**
+  `LCMObjectWrapper` had no `__setattr__`, so `wrapped.Adjacency = 2` (on
+  any wrapper: `AdhocProhibition`, `Allomorph`, `PhonologicalRule`, ...)
+  created a Python attribute that shadowed the LCM property; the LCM never
+  changed but later reads on the same wrapper returned the new value. A
+  name the wrapped object has is now set on it (concrete type first, then
+  base interface, matching reads); LCM errors such as a read-only property
+  propagate. Names neither the wrapper nor the LCM object has now raise
+  `AttributeError` instead of landing on the wrapper. `_`-prefixed names
+  and the wrapper's own properties are unchanged.
 - **`AdhocProhibition` reads the real LCM members (#937).** The wrapper,
   `ProhibitionCollection` and `docs/USAGE_PROHIBITIONS.md` described
   members that no ad hoc prohibition interface has (`FeatureRA`,
