@@ -10,9 +10,10 @@
 #     silently skipped by the base ApplySyncableProperties.
 #   - #956: LexEntry's LexemeForm key was never written (ILexEntry has no
 #     LexemeForm attribute; the text lives on LexemeFormOA.Form).
-#   - #957: single-string (ITsString) fields such as a sense's Source were
-#     read without their writing system and written to the target's
-#     default analysis writing system.
+#   - #957 / #970: single-string (ITsString) fields such as a sense's Source
+#     (and pronunciation CVPattern/Tone, notebook record Title) were read
+#     without their writing system and written to the target's default
+#     analysis writing system.
 #
 #   Hand-written fakes, not Mock (Mock answers hasattr for every name).
 #   Real TsStringUtils strings are used where an ITsString is needed; they
@@ -424,7 +425,7 @@ class TestReadTsStringByWs:
 
 
 class TestGetSyncableShapes:
-    """The ITsString fields named in #957 are read with _ReadTsStringByWs."""
+    """The ITsString fields named in #957 / #970 are read with _ReadTsStringByWs."""
 
     @pytest.mark.parametrize(
         "relpath, method_marker, fields",
@@ -435,6 +436,8 @@ class TestGetSyncableShapes:
              ("ImportResidue",)),
             ("Lexicon/ExampleOperations.py", "def GetSyncableProperties",
              ("Reference",)),
+            ("Lexicon/PronunciationOperations.py", "def GetSyncableProperties",
+             ("CVPattern", "Tone")),
         ],
     )
     def test_fields_read_by_ws(self, relpath, method_marker, fields):
@@ -443,9 +446,81 @@ class TestGetSyncableShapes:
         root = pathlib.Path(base_mod.__file__).parent
         text = (root / relpath).read_text(encoding="utf-8")
         start = text.index(method_marker)
-        block = text[start:text.index("def ApplySyncableProperties", start)]
+        end = len(text)
+        for marker in ("def ApplySyncableProperties", "def CompareTo"):
+            try:
+                end = min(end, text.index(marker, start + len(method_marker)))
+            except ValueError:
+                continue
+        block = text[start:end]
         for field in fields:
             assert f'props["{field}"] = self._ReadTsStringByWs(item.{field})' in block
+
+    def test_datanotebook_title_read_by_ws(self):
+        import pathlib
+
+        root = pathlib.Path(base_mod.__file__).parent
+        text = (root / "Notebook/DataNotebookOperations.py").read_text(encoding="utf-8")
+        start = text.index("def GetSyncableProperties")
+        end = text.index("def CompareTo", start)
+        block = text[start:end]
+        assert 'props["Title"] = self._ReadTsStringByWs(record.Title)' in block
+
+
+class Test970PronunciationAndNotebook:
+    """#970: CVPattern, Tone and notebook Title round-trip per writing system."""
+
+    def test_pronunciation_get_syncable_emits_ws_dicts(self, monkeypatch):
+        from SIL.LCModel.Core.Text import TsStringUtils
+
+        from flexicon.code.Lexicon.PronunciationOperations import PronunciationOperations
+
+        ops = _ops(PronunciationOperations, _Project(wss=(("pt", 9), ("en", 7))), monkeypatch)
+        form = _MultiString()
+        for handle in (9, 7):
+            form.set_String(handle, TsStringUtils.MakeString("", handle))
+        item = SimpleNamespace(
+            Form=form,
+            CVPattern=TsStringUtils.MakeString("CVC", 9),
+            Tone=TsStringUtils.MakeString("HL", 9),
+        )
+        props = ops.GetSyncableProperties(item)
+        assert props["CVPattern"] == {"pt": "CVC"}
+        assert props["Tone"] == {"pt": "HL"}
+
+    def test_pronunciation_apply_keeps_writing_system(self, monkeypatch):
+        from flexicon.code.Lexicon.PronunciationOperations import PronunciationOperations
+
+        ops = _ops(
+            PronunciationOperations, _Project(wss=(("en", 7), ("pt", 9))), monkeypatch,
+        )
+        item = SimpleNamespace(
+            Guid="p1", ClassName="LexPronunciation", Owner=None,
+            Form=_MultiString(), CVPattern=None, Tone=None,
+        )
+        ops.ApplySyncableProperties(item, {"CVPattern": {"pt": "CVC"}, "Tone": {"pt": "HL"}})
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        assert ITsString(item.CVPattern).Text == "CVC"
+        assert ITsString(item.CVPattern).get_Properties(0).GetIntPropValues(1, 0)[0] == 9
+        assert ITsString(item.Tone).Text == "HL"
+        assert ITsString(item.Tone).get_Properties(0).GetIntPropValues(1, 0)[0] == 9
+
+    def test_notebook_title_get_syncable_emits_ws_dict(self, monkeypatch):
+        from SIL.LCModel.Core.Text import TsStringUtils
+
+        from flexicon.code.Notebook.DataNotebookOperations import DataNotebookOperations
+
+        ops = _ops(DataNotebookOperations, _Project(wss=(("en", 7),)), monkeypatch)
+        record = SimpleNamespace(
+            Title=TsStringUtils.MakeString("TEST title", 7),
+            TypeRA=None, StatusRA=None, ConfidenceRA=None,
+        )
+        monkeypatch.setattr(ops, "_ValidateParam", lambda *a: None)
+        monkeypatch.setattr(ops, "_Resolve", lambda item, *a: record)
+        monkeypatch.setattr(ops, "_ReadRecordContent", lambda r: "body")
+        props = ops.GetSyncableProperties(record)
+        assert props["Title"] == {"en": "TEST title"}
 
 
 # ============================================================================

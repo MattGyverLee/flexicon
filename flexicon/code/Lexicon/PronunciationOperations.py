@@ -405,13 +405,17 @@ class PronunciationOperations(BaseOperations):
                     form_dict[ws_def.Id] = text
         props["Form"] = form_dict
 
-        # CVPattern / Tone - single-string (ITsString) fields on
-        # ILexPronunciation (issue #826). Emitted as plain strings; the base
-        # apply loop wraps them back into an ITsString.
-        for _name in ("CVPattern", "Tone"):
-            props[_name] = (
-                self._ReadTsString(getattr(item, _name)) if hasattr(item, _name) else ""
-            )
+        # CVPattern / Tone - single-string (ITsString) fields (#826, #970).
+        # Emitted per writing system so apply does not retag them in the
+        # target's default analysis writing system (#957).
+        if hasattr(item, "CVPattern"):
+            props["CVPattern"] = self._ReadTsStringByWs(item.CVPattern)
+        else:
+            props["CVPattern"] = {}
+        if hasattr(item, "Tone"):
+            props["Tone"] = self._ReadTsStringByWs(item.Tone)
+        else:
+            props["Tone"] = {}
 
         # Reference Atomic (RA) properties
         # LocationRA - CV pattern location

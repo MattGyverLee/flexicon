@@ -19,6 +19,14 @@ TEST_TITLE = "TEST_352 title"
 TEST_CONTENT = "First paragraph.\nSecond paragraph."
 
 
+def _default_analysis_ws_id(project):
+    handle = project.project.DefaultAnalWs
+    for ws in project.WritingSystems.GetAll():
+        if ws.Handle == handle:
+            return ws.Id
+    raise AssertionError("no default analysis WS")
+
+
 class Test352DataNotebookTitleContentRoundTrip:
     @pytest.mark.live_phase("DataNotebookOperations", "add")
     def test_create_readback_title_content(self, target_sandbox):
@@ -29,7 +37,7 @@ class Test352DataNotebookTitleContentRoundTrip:
             assert op.GetContent(rec) == TEST_CONTENT
             assert op.Find(TEST_TITLE) is not None
             props = op.GetSyncableProperties(rec)
-            assert props["Title"] == TEST_TITLE
+            assert props["Title"] == {_default_analysis_ws_id(target_sandbox): TEST_TITLE}
             assert props["Text"] == TEST_CONTENT
         finally:
             op.Delete(rec)

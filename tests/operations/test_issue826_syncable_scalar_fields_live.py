@@ -86,11 +86,13 @@ class TestIssue826Live:
         for name, val in (("CVPattern", "CVC"), ("Tone", "HL")):
             setattr(p1, name, TsStringUtils.MakeString(val, handle))
         props = p.Pronunciations.GetSyncableProperties(p1)
-        assert props["CVPattern"] == "CVC" and props["Tone"] == "HL", props
+        assert props["CVPattern"] == {ws_id: "CVC"} and props["Tone"] == {ws_id: "HL"}, props
         p.Pronunciations.ApplySyncableProperties(
             p2, {"CVPattern": props["CVPattern"], "Tone": props["Tone"]})
         assert ITsString(p2.CVPattern).Text == "CVC"  # read back from LCM
         assert ITsString(p2.Tone).Text == "HL"
+        assert ITsString(p2.CVPattern).get_Properties(0).GetIntPropValues(1, 0)[0] == handle
+        assert ITsString(p2.Tone).get_Properties(0).GetIntPropValues(1, 0)[0] == handle
 
     def test_text_source_accessors_and_sync(self, target_sandbox):
         p = target_sandbox

@@ -183,6 +183,8 @@ Targets 4.14.0.
     other single string. The base loop also writes any other
     `{ws_id: text}` value whose target field is a single `ITsString`
     (e.g. a paragraph's `Contents`) instead of failing on `set_String`.
+  - The same `{ws_id: text}` read shape now covers pronunciation
+    `CVPattern` and `Tone` and notebook record `Title` (#970).
 
 - **`HierarchicalImporter`'s default validation accepts real entries
   (#962).** With `validate_references=True` (the default) the validator
