@@ -621,10 +621,12 @@ class LexSenseOperations(BaseOperations):
         # do NOT iterate ws handles here. (Same field name as
         # ILexEtymology.Source / IStText.Source which ARE IMultiString --
         # distinct LCM type.) Issue #40, corrected Category 8 ref: commit 3bbbcd9.
+        # Emitted as {ws_id: text} from the string's own writing system so
+        # ApplySyncableProperties writes it back in that one (#957).
         if hasattr(item, "Source"):
-            props["Source"] = self._ReadTsString(item.Source)
+            props["Source"] = self._ReadTsStringByWs(item.Source)
         else:
-            props["Source"] = ""
+            props["Source"] = {}
 
         # Restrictions - usage restrictions (IMultiString)
         restrictions_dict = {}
@@ -675,18 +677,17 @@ class LexSenseOperations(BaseOperations):
         # (taxonomic name, bibliographic source, LIFT import carry-over),
         # are surfaced via Get/Set accessors elsewhere on this class, and
         # are copied by __copy_sense_content; the sync surface mirrors
-        # those round-trip contracts. Read via _ReadTsString so the
-        # values come out as plain Python strings (or "" for unset),
-        # consistent with the Source block above at the SocioLinguistics
-        # section. (issue #93)
+        # those round-trip contracts. (issue #93) Emitted as {ws_id: text}
+        # ({} for unset), like Source above, so the writing system survives
+        # the round trip (#957).
         if hasattr(item, "ScientificName"):
-            props["ScientificName"] = self._ReadTsString(item.ScientificName)
+            props["ScientificName"] = self._ReadTsStringByWs(item.ScientificName)
         else:
-            props["ScientificName"] = ""
+            props["ScientificName"] = {}
         if hasattr(item, "ImportResidue"):
-            props["ImportResidue"] = self._ReadTsString(item.ImportResidue)
+            props["ImportResidue"] = self._ReadTsStringByWs(item.ImportResidue)
         else:
-            props["ImportResidue"] = ""
+            props["ImportResidue"] = {}
 
         # SenseTypeRA - sense type (e.g., "main entry", "variant", etc.)
         # Atomic reference to ICmPossibility. Serialize as GUID string. (P2)

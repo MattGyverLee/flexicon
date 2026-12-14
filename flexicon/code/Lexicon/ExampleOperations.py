@@ -425,13 +425,13 @@ class ExampleOperations(BaseOperations):
         # Reference - ILexExampleSentence.Reference is ITsString (single-string),
         # NOT IMultiString. Treating it as IMultiString with a WS-handle loop would
         # raise AttributeError at runtime because ITsString has no get_String(handle)
-        # method. Use _ReadTsString instead. (P0 bug fix -- Category 8 same-name
-        # field: ILexEtymology.Reference is IMultiString, ILexExampleSentence.Reference
-        # is ITsString.)
+        # method. (P0 bug fix -- Category 8 same-name field: ILexEtymology.Reference
+        # is IMultiString, ILexExampleSentence.Reference is ITsString.) Emitted as
+        # {ws_id: text} so its writing system survives the round trip (#957).
         if hasattr(item, "Reference"):
-            props["Reference"] = self._ReadTsString(item.Reference)
+            props["Reference"] = self._ReadTsStringByWs(item.Reference)
         else:
-            props["Reference"] = ""
+            props["Reference"] = {}
 
         # TranslationsOC - owned collection of ICmTranslation objects.
         # Each ICmTranslation has:
@@ -466,7 +466,6 @@ class ExampleOperations(BaseOperations):
         Apply a syncable-properties dict onto an ILexExampleSentence item.
 
         Extends the base implementation to handle:
-        - Reference: ITsString (not IMultiString) -- set via default analysis WS.
         - TranslationsOC: owned collection of ICmTranslation objects. Strategy is
           clear-and-rebuild (v1 choice: simpler than index-based reconciliation;
           acceptable because the diff layer identifies examples by GUID and replaces
@@ -478,15 +477,22 @@ class ExampleOperations(BaseOperations):
             ws_map: Optional source->target writing-system Id mapping.
             fill_gaps (bool): When True, only write fields whose current target
                 value is empty/absent; passed through to BaseOperations.
-                Reference/TranslationsOC are always applied regardless (domain
-                has not ruled on them).
+                TranslationsOC is always applied regardless (domain has not
+                ruled on it).
+
+        Note:
+            Reference (a single ITsString) is applied by the base class, in
+            the writing system of its ``{ws_id: text}`` value through
+            ``ws_map`` (#957); it used to be forced into the target's default
+            analysis writing system. Like every other single string it now
+            honours fill_gaps.
         """
         import logging as _logging
         _log = _logging.getLogger(__name__)
 
         self._EnsureWriteEnabled()
 
-        _special_fields = ("Reference", "TranslationsOC")
+        _special_fields = ("TranslationsOC",)
         remaining_props = {}
         special_props = {}
         for k, v in props.items():
@@ -498,13 +504,6 @@ class ExampleOperations(BaseOperations):
         with self._TransactionCM("Apply example sync properties"):
             # Apply plain / multistring fields via base class.
             super().ApplySyncableProperties(item, remaining_props, ws_map=ws_map, fill_gaps=fill_gaps)
-
-            # --- Reference (ITsString, single-string) ---
-            if "Reference" in special_props:
-                ref_text = special_props["Reference"] or ""
-                if ref_text:
-                    ws_handle = self.project.project.DefaultAnalWs
-                    item.Reference = TsStringUtils.MakeString(ref_text, ws_handle)
 
             # --- TranslationsOC (owned collection -- clear-and-rebuild) ---
             # V1 choice: clear all existing ICmTranslation objects and recreate from

@@ -113,6 +113,40 @@ Targets 4.14.0.
   collection. New offline contract test
   `tests/test_adhoc_prohibition_contract.py` checks every member and class
   name against `liblcm_baseline.json`.
+
+- **`ApplySyncableProperties` resolves references, writes the lexeme form,
+  and keeps single strings in their writing system (#955, #956, #957).**
+  - `*RA` references given as GUID strings (an allomorph's `MorphTypeRA`,
+    a sense's `StatusRA` and `MorphoSyntaxAnalysisRA`, a pronunciation's
+    `LocationRA`, a morph bundle's `SenseRA` / `MsaRA` / `MorphRA`, ...)
+    are now resolved in the target project and assigned by the base
+    `ApplySyncableProperties`. They used to be skipped silently unless the
+    class override handled them, so a direct caller got no reference
+    (#955). A GUID the target lacks, an object of the wrong type, a morph
+    type that would turn a stem allomorph into an affix one or the
+    reverse, and an MSA of another entry are skipped with a WARNING.
+    `None` still never clears a reference; under `fill_gaps` an existing
+    reference is kept.
+  - `LexEntryOperations.ApplySyncableProperties` writes the `LexemeForm`
+    key to the entry's `LexemeFormOA.Form`, per writing system, honouring
+    `ws_map` and `fill_gaps` (#956). It matched no ILexEntry attribute and
+    was dropped, so a sync update never brought a lexeme-form change
+    across. An entry with no lexeme-form allomorph is skipped with a
+    WARNING.
+  - **Shape change:** `GetSyncableProperties` now returns the
+    single-string (`ITsString`) fields a sense's `Source`,
+    `ScientificName` and `ImportResidue`, an entry's `ImportResidue` and
+    an example's `Reference` as `{ws_id: text}` (`{}` when empty) instead
+    of a plain `str`, and `ApplySyncableProperties` writes them in that
+    writing system, through `ws_map` (#957). They used to land in the
+    target's default analysis writing system whatever their language.
+    A plain `str` is still accepted on apply and goes to the default
+    analysis writing system, as before. `ExampleOperations` no longer
+    special-cases `Reference`, so it now honours `fill_gaps` like any
+    other single string. The base loop also writes any other
+    `{ws_id: text}` value whose target field is a single `ITsString`
+    (e.g. a paragraph's `Contents`) instead of failing on `set_String`.
+
 - **Sync copies every syncable field, and an allomorph's morph type
   (#941, #952).** `MergeOperations.copy_properties` (used by
   `SyncEngine.sync`, `SelectiveImport` and `HierarchicalImporter`) copied

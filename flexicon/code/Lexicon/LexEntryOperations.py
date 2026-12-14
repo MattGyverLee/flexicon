@@ -601,11 +601,11 @@ class LexEntryOperations(BaseOperations):
 
         # ImportResidue - import residue from LIFT files.
         # ILexEntry.ImportResidue is ITsString (single-string), not a plain str.
-        # Route through _ReadTsString to extract plain Python str. (P0 fix)
+        # Emitted as {ws_id: text} so its writing system survives (#957).
         if hasattr(item, "ImportResidue"):
-            props["ImportResidue"] = self._ReadTsString(item.ImportResidue)
+            props["ImportResidue"] = self._ReadTsStringByWs(item.ImportResidue)
         else:
-            props["ImportResidue"] = ""
+            props["ImportResidue"] = {}
 
         # Reference Atomic (RA) properties
         # MainEntriesOrSensesRS is a Reference Sequence (not included as it's complex)
@@ -620,8 +620,15 @@ class LexEntryOperations(BaseOperations):
 
         Extends the base implementation to handle the two reference-collection
         fields (DoNotPublishInRC, DoNotShowMainEntryInRC) which are serialized
-        as frozensets of GUID strings by GetSyncableProperties. All other fields
-        delegate to the base class.
+        as frozensets of GUID strings by GetSyncableProperties, and the
+        ``LexemeForm`` key (#956). All other fields delegate to the base class.
+
+        ``LexemeForm`` ({ws_id: text}) is not an ILexEntry attribute: it is
+        written to the entry's lexeme-form allomorph (``LexemeFormOA.Form``),
+        per writing system, honouring ``ws_map`` and ``fill_gaps`` like any
+        multistring. An entry with no lexeme-form allomorph is skipped with a
+        WARNING: the allomorph's class (stem or affix) depends on a morph
+        type the props do not carry, so it is not created here.
 
         Domain ruling: under fill_gaps=True the RC fields are skipped entirely
         because an empty frozenset is a complete intended value ("publish
@@ -646,9 +653,14 @@ class LexEntryOperations(BaseOperations):
         _rc_fields = ("DoNotPublishInRC", "DoNotShowMainEntryInRC")
         remaining_props = {}
         rc_props = {}
+        lexeme_form = None
         for k, v in props.items():
             if k in _rc_fields:
                 rc_props[k] = v
+            elif k == "LexemeForm":
+                # Not an ILexEntry attribute; the base loop would skip it
+                # silently (#956). Applied to LexemeFormOA below.
+                lexeme_form = v
             else:
                 remaining_props[k] = v
 
@@ -671,6 +683,20 @@ class LexEntryOperations(BaseOperations):
         with self._TransactionCM("Apply entry properties"):
             # Apply plain / multistring fields via base class.
             super().ApplySyncableProperties(item, remaining_props, ws_map=ws_map, fill_gaps=fill_gaps)
+
+            # --- LexemeForm -> LexemeFormOA.Form (#956) ---
+            if isinstance(lexeme_form, dict) and any(lexeme_form.values()):
+                form_obj = item.LexemeFormOA
+                if form_obj is None:
+                    _log.warning(
+                        "[WARN] ApplySyncableProperties: entry %s has no lexeme-form "
+                        "allomorph; LexemeForm %r not written",
+                        getattr(item, "Guid", "?"), lexeme_form,
+                    )
+                else:
+                    super().ApplySyncableProperties(
+                        form_obj, {"Form": lexeme_form}, ws_map=ws_map, fill_gaps=fill_gaps
+                    )
 
             pub_guid_map = None  # Lazy: only built if an RC field is present.
 
