@@ -409,7 +409,9 @@ class ExampleOperations(BaseOperations):
             dict: Dictionary mapping property names to their values:
                 - MultiString properties as dicts {ws: text}
                 - Atomic properties as simple values
-                - Does NOT include Owning Sequence (OS) properties (translations)
+                - TranslationsOC: list of dicts, one per owned ICmTranslation:
+                  ``{"Guid": str, "Translation": {ws: text}, "TypeRA": str or
+                  None}``. ``TypeRA`` is None for a translation with no type.
         """
         props = {}
 
@@ -438,6 +440,7 @@ class ExampleOperations(BaseOperations):
 
         # TranslationsOC - owned collection of ICmTranslation objects.
         # Each ICmTranslation has:
+        #   Guid: its identity, kept by ApplySyncableProperties (#985)
         #   Translation: IMultiString (text per writing system)
         #   TypeRA: ICmPossibility (e.g. "Free translation") -- serialized as GUID string
         # Serialize as a list of dicts (order-preserving, matching TranslationsOC order).
@@ -456,6 +459,7 @@ class ExampleOperations(BaseOperations):
                 if hasattr(trans, "TypeRA") and trans.TypeRA is not None:
                     type_guid = str(trans.TypeRA.Guid)
                 translations_list.append({
+                    "Guid": str(trans.Guid),
                     "Translation": trans_text_dict,
                     "TypeRA": type_guid,
                 })
@@ -469,10 +473,10 @@ class ExampleOperations(BaseOperations):
         Apply a syncable-properties dict onto an ILexExampleSentence item.
 
         Extends the base implementation to handle:
-        - TranslationsOC: owned collection of ICmTranslation objects. Strategy is
-          clear-and-rebuild (v1 choice: simpler than index-based reconciliation;
-          acceptable because the diff layer identifies examples by GUID and replaces
-          them as a unit). A comment marks where v2 could do smarter merging.
+        - TranslationsOC: owned collection of ICmTranslation objects. The target
+          ends up with exactly the payload's translations, matched by GUID: one
+          the example already owns is updated in place, a missing one is created
+          with the source GUID (#985), and any other is removed.
 
         Args:
             item: Target ILexExampleSentence (must already exist in target project).
@@ -483,6 +487,17 @@ class ExampleOperations(BaseOperations):
                 TranslationsOC is always applied regardless (domain has not
                 ruled on it).
 
+        Raises:
+            FP_ParameterError: If a translation cannot be kept as given. The
+                example and its translations are left unchanged when:
+
+                - its type is not in this project's translation types (#986).
+                  Add the type first, or set the row's ``TypeRA`` to None to
+                  keep the text without a type;
+                - its ``Guid`` is malformed, repeated, or already used by an
+                  object outside this example (#985). To copy an example
+                  within one project, remove the ``Guid`` keys first.
+
         Note:
             Reference (a single ITsString) is applied by the base class, in
             the writing system of its ``{ws_id: text}`` value through
@@ -490,9 +505,6 @@ class ExampleOperations(BaseOperations):
             analysis writing system. Like every other single string it now
             honours fill_gaps.
         """
-        import logging as _logging
-        _log = _logging.getLogger(__name__)
-
         self._EnsureWriteEnabled()
 
         _special_fields = ("TranslationsOC",)
@@ -504,151 +516,210 @@ class ExampleOperations(BaseOperations):
             else:
                 remaining_props[k] = v
 
+        translations_data = special_props.get("TranslationsOC")
+        plan = None
+        if isinstance(translations_data, list):
+            # Everything that can be rejected is rejected here, before the
+            # first write, so a bad row never costs existing translations.
+            plan = self.__PlanTranslations(item, translations_data, ws_map)
+        elif "TranslationsOC" in special_props:
+            logger.warning(
+                "[WARN] ApplySyncableProperties: TranslationsOC expected list, "
+                "got %s -- skipping", type(translations_data).__name__
+            )
+
         with self._TransactionCM("Apply example sync properties"):
             # Apply plain / multistring fields via base class.
             super().ApplySyncableProperties(item, remaining_props, ws_map=ws_map, fill_gaps=fill_gaps)
+            if plan is not None:
+                self.__WriteTranslations(item, plan)
 
-            # --- TranslationsOC (owned collection -- clear-and-rebuild) ---
-            # V1 choice: clear all existing ICmTranslation objects and recreate from
-            # the serialized list. This is safe for cross-project sync where the target
-            # example was just created. A future v2 could reconcile by TypeRA GUID to
-            # preserve locally-authored translations not present in the source.
-            if "TranslationsOC" in special_props:
-                translations_data = special_props["TranslationsOC"]
-                if not isinstance(translations_data, list):
-                    _log.warning(
-                        "[WARN] ApplySyncableProperties: TranslationsOC expected list, "
-                        "got %s -- skipping", type(translations_data).__name__
+    def __TranslationTypesByGuid(self):
+        """Translation types of this project (TranslationTagsOA, including
+        subtypes) as ``{lower-case GUID string: ICmPossibility}``."""
+        types = {}
+        tags = self.project.lp.TranslationTagsOA
+        pending = list(tags.PossibilitiesOS) if tags is not None else []
+        while pending:
+            tag = pending.pop(0)
+            types[str(tag.Guid).lower()] = tag
+            pending.extend(getattr(tag, "SubPossibilitiesOS", None) or ())
+        return types
+
+    def __GuidInUse(self, guid):
+        """
+        True if any object in this project has ``guid``.
+
+        Checked up front because LCM does not refuse the clash:
+        ``ICmTranslationFactory.Create(owner, type, guid)`` silently makes a
+        second object with the same GUID (live, 2026-12-15, #985).
+        """
+        # Every FLExProject has Object(); only reduced stand-in projects that
+        # cannot look objects up lack it.
+        lookup = getattr(self.project, "Object", None)
+        if lookup is None:
+            return False
+        try:
+            lookup(guid)
+        except FP_ParameterError:
+            return False
+        return True
+
+    def __PlanTranslations(self, item, translations_data, ws_map):
+        """
+        Check a TranslationsOC payload against ``item`` without writing.
+
+        Returns:
+            list: One ``(existing, guid, type_obj, create_type, alts)`` per
+                row: the ICmTranslation to update or None to create one, the
+                ``System.Guid`` to create it with (None for a new one), the
+                type to store (None for untyped), the type to pass to the
+                factory, and ``[(ws handle, text)]``.
+
+        Raises:
+            FP_ParameterError: See ApplySyncableProperties.
+        """
+        target_ws_by_id = {
+            ws.Id: ws.Handle for ws in self.project.WritingSystems.GetAll()
+        }
+        # Normalized WS-id index, built at most once per apply call (spec 250
+        # C-D4-4).
+        ws_resolve_cache = {}
+        types = self.__TranslationTypesByGuid()
+        existing_by_guid = {
+            str(trans.Guid).lower(): trans for trans in item.TranslationsOC
+        }
+
+        plan = []
+        seen = set()
+        for row in translations_data:
+            if not isinstance(row, dict):
+                logger.warning(
+                    "[WARN] ApplySyncableProperties: TranslationsOC entry "
+                    "is not a dict -- skipped"
+                )
+                continue
+
+            # A payload without "Guid" (written before #985) gets a new one;
+            # an empty GUID is an error, as elsewhere (#336).
+            guid = None
+            existing = None
+            if row.get("Guid") is not None:
+                guid = self._ParseGuidArg(row["Guid"])
+                key = str(guid).lower()
+                if key in seen:
+                    raise FP_ParameterError(
+                        f"TranslationsOC lists translation GUID {key} twice"
                     )
-                else:
-                    # Resolve target writing systems once.
-                    target_ws_by_id = {
-                        ws.Id: ws.Handle
-                        for ws in self.project.WritingSystems.GetAll()
+                seen.add(key)
+                existing = existing_by_guid.get(key)
+                if existing is None and self.__GuidInUse(guid):
+                    # Never fall back to a new GUID: the caller would not know
+                    # the identity was lost (#985).
+                    raise FP_ParameterError(
+                        f"Translation GUID {key} already belongs to another "
+                        "object in this project. Remove the Guid key to copy "
+                        "the translation under a new GUID."
+                    )
+
+            type_obj = None
+            type_guid = row.get("TypeRA")
+            if type_guid:
+                type_obj = types.get(str(type_guid).lower())
+                if type_obj is None:
+                    raise FP_ParameterError(
+                        f"Translation type {type_guid} is not in this project's "
+                        "translation types, so the translation cannot be copied "
+                        "with its type. Add the type first, or set TypeRA to None "
+                        "to keep the text without a type."
+                    )
+            # ICmTranslationFactory has no Create() without a type, so an
+            # untyped translation borrows one that is cleared afterwards.
+            create_type = type_obj
+            if create_type is None and existing is None:
+                create_type = next(iter(types.values()), None)
+                if create_type is None:
+                    raise FP_ParameterError(
+                        "This project has no translation types; LCM needs one "
+                        "to create a translation, even an untyped one."
+                    )
+
+            alts = []
+            for src_ws_id, text in (row.get("Translation") or {}).items():
+                if not text:
+                    continue
+                tgt_ws_id = src_ws_id
+                if ws_map:
+                    tgt_ws_id = ws_map.get(src_ws_id, tgt_ws_id)
+                # Raises on an ambiguous normalized spelling (C-D4-3 step 2b).
+                tgt_handle = _resolve_ws_handle(
+                    target_ws_by_id, tgt_ws_id, _index_cache=ws_resolve_cache
+                )
+                if tgt_handle is None:
+                    # Not an error: source and target projects legitimately
+                    # differ in writing systems (spec 250 Defect 3). Always
+                    # logged, mirroring BaseOperations._apply_props_loop.
+                    logger.warning(
+                        "ApplySyncableProperties: dropping "
+                        "ICmTranslation.Translation alt for "
+                        "writing system %r (resolved target id "
+                        "%r) on %s Hvo=%s -- target project has "
+                        "no such writing system, active or in "
+                        "its LDML store. Call "
+                        "WritingSystemOperations.Ensure(tgt_ws_id, "
+                        "...) first to activate or create it if "
+                        "this text should be kept.",
+                        src_ws_id, tgt_ws_id,
+                        type(item).__name__, getattr(item, "Hvo", "?"),
+                    )
+                    continue
+                alts.append((tgt_handle, text))
+
+            plan.append((existing, guid, type_obj, create_type, alts))
+        return plan
+
+    def __WriteTranslations(self, item, plan):
+        """
+        Make ``item.TranslationsOC`` match ``plan`` (from __PlanTranslations).
+
+        Joins the caller's transaction (nesting-aware).
+        """
+        kept = {str(row[0].Guid).lower() for row in plan if row[0] is not None}
+        stale = [
+            trans for trans in item.TranslationsOC
+            if str(trans.Guid).lower() not in kept
+        ]
+
+        with self._TransactionCM("Apply example translations"):
+            for trans in stale:
+                self._Members(item, "TranslationsOC").remove(trans)
+
+            all_handles = [ws.Handle for ws in self.project.WritingSystems.GetAll()]
+            for existing, guid, type_obj, create_type, alts in plan:
+                trans = existing
+                if trans is None:
+                    factory = self.project.project.ServiceLocator.GetService(ICmTranslationFactory)
+                    guid_args = () if guid is None else (guid,)
+                    trans = factory.Create(item, create_type, *guid_args)
+                    item.TranslationsOC.Add(trans)
+                trans.TypeRA = type_obj
+                if existing is not None:
+                    # Only touch what differs, so unchanged text keeps its
+                    # embedded formatting.
+                    current = {
+                        handle: ITsString(trans.Translation.get_String(handle)).Text
+                        for handle in all_handles
                     }
-                    # Lazily-built normalized WS-id side-index, memoized
-                    # across every alt resolved within this one apply call
-                    # (spec 250 C-D4-4: build at most once per apply call).
-                    # Mirrors BaseOperations._apply_props_loop's
-                    # ``_ws_resolve_cache`` and #266's
-                    # ``__ApplyBasicIPASymbol`` cache.
-                    _ws_resolve_cache = {}
-
-                    # Build a GUID->object map for the translation type possibility list.
-                    # Translation types live in LangProject.TranslationTagsOA.
-                    type_guid_map = {}
-                    try:
-                        for tt in self.project.lp.TranslationTagsOA.PossibilitiesOS:
-                            type_guid_map[str(tt.Guid)] = tt
-                    except Exception as exc:
-                        _log.warning(
-                            "[WARN] ApplySyncableProperties: could not enumerate "
-                            "TranslationTagsOA: %s", exc
-                        )
-
-                    # Clear existing translations on the target example.
-                    item.TranslationsOC.Clear()
-
-                    for trans_dict in translations_data:
-                        if not isinstance(trans_dict, dict):
-                            _log.warning(
-                                "[WARN] ApplySyncableProperties: TranslationsOC entry "
-                                "is not a dict -- skipped"
-                            )
-                            continue
-
-                        # Resolve TypeRA by GUID before Create() -- factory requires a non-null possibility.
-                        type_guid_str = trans_dict.get("TypeRA")
-                        type_obj = None
-                        if type_guid_str:
-                            type_obj = type_guid_map.get(type_guid_str)
-                            if type_obj is None:
-                                _log.warning(
-                                    "[WARN] ApplySyncableProperties: TranslationsOC "
-                                    "TypeRA GUID %s not found in target project's "
-                                    "TranslationTagsOA -- translation skipped",
-                                    type_guid_str
-                                )
-                        if type_obj is None:
-                            _log.warning(
-                                "[WARN] ApplySyncableProperties: TranslationsOC entry "
-                                "has no resolvable TypeRA -- translation skipped"
-                            )
-                            continue
-
-                        # Resolve every alt's target writing system BEFORE
-                        # creating/attaching the ICmTranslation (issue #267).
-                        # _resolve_ws_handle can raise FP_ParameterError on
-                        # an ambiguous normalized spelling (C-D4-3 step 2b);
-                        # doing this resolution up front means that raise
-                        # happens before ICmTranslationFactory.Create /
-                        # TranslationsOC.Add, so no zero-alt ICmTranslation
-                        # is ever left owned by the example -- the operation
-                        # stays total by construction rather than relying on
-                        # the enclosing transaction to roll back a partially
-                        # built object.
-                        trans_text_dict = trans_dict.get("Translation", {})
-                        resolved_alts = []
-                        for src_ws_id, text in trans_text_dict.items():
-                            if not text:
-                                continue
-                            tgt_ws_id = src_ws_id
-                            if ws_map:
-                                tgt_ws_id = ws_map.get(src_ws_id, tgt_ws_id)
-                            tgt_handle = _resolve_ws_handle(
-                                target_ws_by_id, tgt_ws_id,
-                                _index_cache=_ws_resolve_cache
-                            )
-                            if tgt_handle is None:
-                                # Target genuinely lacks this WS (absent
-                                # under both exact and normalized matching
-                                # -- an ambiguous spelling already raised
-                                # above via _resolve_ws_handle). NOT an
-                                # error: source and target projects
-                                # legitimately differ in writing-system
-                                # coverage (Defect 3, deliberately
-                                # unchanged -- see #266's identical
-                                # treatment). The drop is no longer
-                                # silent, mirroring BaseOperations
-                                # ._apply_props_loop's own Defect 3 fix:
-                                # unconditionally logged, not gated behind
-                                # a strict= kwarg whose False default
-                                # would preserve the silent behaviour
-                                # (CLAUDE.md "Don't Add a Flag for
-                                # Behaviour That Should Be
-                                # Unconditional"). The example (not the
-                                # translation) is named because at this
-                                # point the ICmTranslation has not been
-                                # created yet -- resolution happens before
-                                # creation/attachment (see above).
-                                _log.warning(
-                                    "ApplySyncableProperties: dropping "
-                                    "ICmTranslation.Translation alt for "
-                                    "writing system %r (resolved target id "
-                                    "%r) on %s Hvo=%s -- target project has "
-                                    "no such writing system, active or in "
-                                    "its LDML store. Call "
-                                    "WritingSystemOperations.Ensure(tgt_ws_id, "
-                                    "...) first to activate or create it if "
-                                    "this text should be kept.",
-                                    src_ws_id, tgt_ws_id,
-                                    type(item).__name__, getattr(item, "Hvo", "?"),
-                                )
-                                continue
-                            resolved_alts.append((tgt_handle, text))
-
-                        # Create a new ICmTranslation owned by this example.
-                        new_trans = self.project.project.ServiceLocator.GetService(
-                            ICmTranslationFactory
-                        ).Create(item, type_obj)
-                        item.TranslationsOC.Add(new_trans)
-
-                        # Set Translation IMultiString per writing system.
-                        for tgt_handle, text in resolved_alts:
-                            new_trans.Translation.set_String(
-                                tgt_handle,
-                                TsStringUtils.MakeString(text, tgt_handle)
-                            )
+                    wanted = dict(alts)
+                    for handle, text in current.items():
+                        if text and handle not in wanted:
+                            trans.Translation.set_String(handle, None)
+                    alts = [(h, text) for h, text in alts if current.get(h) != text]
+                for tgt_handle, text in alts:
+                    trans.Translation.set_String(
+                        tgt_handle,
+                        TsStringUtils.MakeString(text, tgt_handle)
+                    )
 
     @OperationsMethod
     def CompareTo(self, item1, item2, ops1=None, ops2=None):

@@ -113,6 +113,24 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **Example translations keep their GUID when synced (#985).**
+  `ExampleOperations.GetSyncableProperties` now gives each `TranslationsOC`
+  row a `Guid`, and `ApplySyncableProperties` creates the translation with it.
+  Apply matches by GUID: a translation the example already owns is updated in
+  place, a missing one is created, any other is removed. It used to clear the
+  collection and recreate everything under new GUIDs. A GUID that another
+  object in the target already uses raises `FP_ParameterError`; to copy an
+  example within one project, remove the `Guid` keys first. Rows without
+  `Guid` still work and get a new one. `CompareTo` now reports examples whose
+  translations differ only by GUID, so examples copied by an earlier version
+  show as modified until they are synced again.
+- **Example translations are no longer dropped for lack of a type (#986).**
+  `ExampleOperations.ApplySyncableProperties` keeps an untyped translation as
+  untyped, and finds types nested under another type. A type the target
+  project lacks now raises `FP_ParameterError` instead of skipping the
+  translation with a log warning; add the type, or set the row's `TypeRA` to
+  None to keep the text without one. All rows are checked before anything is
+  written, so a rejected payload leaves the example as it was.
 - **`HierarchicalImporter` keeps source order and source GUIDs (#972,
   #973).** Sibling senses, subsenses and examples used to be created in
   GUID order, so an imported entry's senses could come out renumbered;

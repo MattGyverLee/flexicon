@@ -457,15 +457,12 @@ class TestApplyTranslationsOCOrphanRegression:
             "ICmTranslationFactory.Create, not after."
         )
 
-    def test_ambiguous_alt_in_second_of_two_translations_leaves_first_intact_and_no_orphan(
+    def test_ambiguous_alt_in_second_of_two_translations_creates_neither(
         self, example_ops_class, fp_parameter_error
     ):
-        """A prior, fully-resolved translation in the same TranslationsOC
-        list is unaffected by a later entry's raise (the loop has no
-        per-entry transaction of its own -- each dict is applied as it is
-        reached) -- but the SECOND (raising) entry must still create zero
-        ICmTranslation objects, i.e. no zero-alt orphan for the entry that
-        actually raised."""
+        """Since #986 every row is checked before the first write, so a
+        raising second entry leaves the example untouched: no half-applied
+        list and no zero-alt orphan."""
         ops, project = _make_ops(
             example_ops_class, [_FakeWs("en-US", 1), _FakeWs("en-us", 2)]
         )
@@ -481,13 +478,8 @@ class TestApplyTranslationsOCOrphanRegression:
         with pytest.raises(fp_parameter_error):
             ops.ApplySyncableProperties(item, props)
 
-        # Exactly one ICmTranslation was ever created (the first entry);
-        # the second entry's ambiguity raised before its own Create() call.
-        assert len(project._factory.create_calls) == 1
-        assert len(item.TranslationsOC) == 1
-        assert item.TranslationsOC[0].Translation._store[1].Text == (
-            "first, resolves fine"
-        )
+        assert project._factory.create_calls == []
+        assert len(item.TranslationsOC) == 0
 
 
 # ============================================================================
