@@ -551,8 +551,8 @@ class ExampleOperations(BaseOperations):
         True if any object in this project has ``guid``.
 
         Checked up front because LCM does not refuse the clash:
-        ``ICmTranslationFactory.Create(owner, type, guid)`` silently makes a
-        second object with the same GUID (live, 2026-12-15, #985).
+        ``ICmTranslationFactory.Create(owner, type, guid)`` returns normally for
+        a GUID another example's translation already has (live, 2026-12-15, #985).
         """
         # Every FLExProject has Object(); only reduced stand-in projects that
         # cannot look objects up lack it.

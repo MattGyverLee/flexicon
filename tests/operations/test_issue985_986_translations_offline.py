@@ -167,6 +167,17 @@ class TestTranslationGuid:
             "unchanged text must not be rewritten"
         )
 
+    def test_round_trip_with_a_minimal_stand_in_project(self):
+        """GramTrans checks #985 with fakes like these: no project.Object and
+        a target with only TranslationsOC. Keep that shape working."""
+        ops = _ops()
+        del ops.project.Object
+        target = NS(TranslationsOC=_Owning())
+        ops.ApplySyncableProperties(
+            target, ops.GetSyncableProperties(_example(_trans(G1, "one")))
+        )
+        assert _rows(target) == [(G1, "one", TYPE.Guid)]
+
     def test_existing_translation_is_updated_and_others_removed(self):
         kept = _trans(G1, "old")
         kept.Translation[FR] = _tss("vieux", FR)
