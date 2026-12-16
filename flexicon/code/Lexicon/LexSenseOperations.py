@@ -29,7 +29,6 @@ from SIL.LCModel import (
     ICmSemanticDomain,
     ICmPicture,
     ICmPictureFactory,
-    ICmTranslationFactory,
     IReversalIndexEntry,
     LexEntryTags,
 )
@@ -498,13 +497,15 @@ class LexSenseOperations(BaseOperations):
                     # method's own Source/ScientificName/ImportResidue
                     # fields above, issues #31/#93).
                     new_example.Reference = example.Reference
-                    # Deep copy translations
+                    # Deep copy translations (#988: factory needs owner+type)
+                    ex_ops = self.project.Examples
                     for translation in example.TranslationsOC:
-                        trans_factory = self.project.project.ServiceLocator.GetService(ICmTranslationFactory)
-                        new_trans = trans_factory.Create()
-                        new_example.TranslationsOC.Add(new_trans)
-                        new_trans.Translation.CopyAlternatives(translation.Translation)
-                        new_trans.TypeRA = translation.TypeRA
+                        new_trans = ex_ops._CreateTranslationOnExample(
+                            new_example, translation.TypeRA
+                        )
+                        new_trans.Translation.CopyAlternatives(
+                            translation.Translation
+                        )
 
                 # Deep copy subsenses — recursively targeting the duplicate sense
                 for subsense in source.SensesOS:

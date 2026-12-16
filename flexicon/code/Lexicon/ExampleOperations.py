@@ -379,19 +379,13 @@ class ExampleOperations(BaseOperations):
 
             # Handle owned objects if deep=True
             if deep:
-                # Duplicate translations
                 for translation in source.TranslationsOC:
-                    if translation.TypeRA is None:
-                        logger.warning(
-                            "Duplicate: skipping translation copy -- source TypeRA is null"
-                        )
-                        continue
-                    trans_factory = self.project.project.ServiceLocator.GetService(ICmTranslationFactory)
-                    new_trans = trans_factory.Create(duplicate, translation.TypeRA)
-                    duplicate.TranslationsOC.Add(new_trans)
-
-                    # Copy translation properties
-                    new_trans.Translation.CopyAlternatives(translation.Translation)
+                    new_trans = self._CreateTranslationOnExample(
+                        duplicate, translation.TypeRA
+                    )
+                    new_trans.Translation.CopyAlternatives(
+                        translation.Translation
+                    )
 
             return duplicate
 
@@ -633,12 +627,10 @@ class ExampleOperations(BaseOperations):
                         "with its type. Add the type first, or set TypeRA to None "
                         "to keep the text without a type."
                     )
-            # ICmTranslationFactory has no Create() without a type, so an
-            # untyped translation borrows one that is cleared afterwards.
-            create_type = type_obj
-            if create_type is None and existing is None:
-                create_type = next(iter(types.values()), None)
-                if create_type is None:
+            # ICmTranslationFactory has no Create() without a type; planning
+            # only needs to know whether creation would be possible.
+            if type_obj is None and existing is None:
+                if not types:
                     raise FP_ParameterError(
                         "This project has no translation types; LCM needs one "
                         "to create a translation, even an untyped one."
@@ -675,8 +667,36 @@ class ExampleOperations(BaseOperations):
                     continue
                 alts.append((tgt_handle, text))
 
-            plan.append((existing, guid, type_obj, create_type, alts))
+            plan.append((existing, guid, type_obj, alts))
         return plan
+
+    def _CreateTranslationOnExample(self, example, stored_type_ra=None, guid=None):
+        """
+        Create an owned ``ICmTranslation`` on ``example``.
+
+        ``ICmTranslationFactory`` exposes only ``Create(owner, type[, guid])``
+        (#988). When ``stored_type_ra`` is None, a project translation type is
+        borrowed for the factory call and ``TypeRA`` is set to None afterwards
+        (#986).
+        """
+        with self._TransactionCM("Create example translation"):
+            create_type = stored_type_ra
+            if create_type is None:
+                types = self.__TranslationTypesByGuid()
+                create_type = next(iter(types.values()), None)
+                if create_type is None:
+                    raise FP_ParameterError(
+                        "This project has no translation types; LCM needs one "
+                        "to create a translation, even an untyped one."
+                    )
+            factory = self.project.project.ServiceLocator.GetService(
+                ICmTranslationFactory
+            )
+            guid_args = () if guid is None else (guid,)
+            trans = factory.Create(example, create_type, *guid_args)
+            example.TranslationsOC.Add(trans)
+            trans.TypeRA = stored_type_ra
+            return trans
 
     def __WriteTranslations(self, item, plan):
         """
@@ -695,14 +715,12 @@ class ExampleOperations(BaseOperations):
                 self._Members(item, "TranslationsOC").remove(trans)
 
             all_handles = [ws.Handle for ws in self.project.WritingSystems.GetAll()]
-            for existing, guid, type_obj, create_type, alts in plan:
+            for existing, guid, type_obj, alts in plan:
                 trans = existing
                 if trans is None:
-                    factory = self.project.project.ServiceLocator.GetService(ICmTranslationFactory)
-                    guid_args = () if guid is None else (guid,)
-                    trans = factory.Create(item, create_type, *guid_args)
-                    item.TranslationsOC.Add(trans)
-                trans.TypeRA = type_obj
+                    trans = self._CreateTranslationOnExample(item, type_obj, guid)
+                else:
+                    trans.TypeRA = type_obj
                 if existing is not None:
                     # Only touch what differs, so unchanged text keeps its
                     # embedded formatting.
@@ -1065,10 +1083,7 @@ class ExampleOperations(BaseOperations):
 
         with self._TransactionCM("Set translation"):
             if translation is None:
-                # Create new translation
-                factory = self.project.project.ServiceLocator.GetService(ICmTranslationFactory)
-                translation = factory.Create()
-                example.TranslationsOC.Add(translation)
+                translation = self._CreateTranslationOnExample(example)
 
             # Set the translation text
             mkstr = TsStringUtils.MakeString(text, wsHandle)
