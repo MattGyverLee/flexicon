@@ -379,19 +379,13 @@ class ExampleOperations(BaseOperations):
 
             # Handle owned objects if deep=True
             if deep:
-                # Duplicate translations
                 for translation in source.TranslationsOC:
-                    if translation.TypeRA is None:
-                        logger.warning(
-                            "Duplicate: skipping translation copy -- source TypeRA is null"
-                        )
-                        continue
-                    trans_factory = self.project.project.ServiceLocator.GetService(ICmTranslationFactory)
-                    new_trans = trans_factory.Create(duplicate, translation.TypeRA)
-                    duplicate.TranslationsOC.Add(new_trans)
-
-                    # Copy translation properties
-                    new_trans.Translation.CopyAlternatives(translation.Translation)
+                    new_trans = self._CreateTranslationOnExample(
+                        duplicate, translation.TypeRA
+                    )
+                    new_trans.Translation.CopyAlternatives(
+                        translation.Translation
+                    )
 
             return duplicate
 
@@ -685,21 +679,24 @@ class ExampleOperations(BaseOperations):
         borrowed for the factory call and ``TypeRA`` is set to None afterwards
         (#986).
         """
-        create_type = stored_type_ra
-        if create_type is None:
-            types = self.__TranslationTypesByGuid()
-            create_type = next(iter(types.values()), None)
+        with self._TransactionCM("Create example translation"):
+            create_type = stored_type_ra
             if create_type is None:
-                raise FP_ParameterError(
-                    "This project has no translation types; LCM needs one "
-                    "to create a translation, even an untyped one."
-                )
-        factory = self.project.project.ServiceLocator.GetService(ICmTranslationFactory)
-        guid_args = () if guid is None else (guid,)
-        trans = factory.Create(example, create_type, *guid_args)
-        example.TranslationsOC.Add(trans)
-        trans.TypeRA = stored_type_ra
-        return trans
+                types = self.__TranslationTypesByGuid()
+                create_type = next(iter(types.values()), None)
+                if create_type is None:
+                    raise FP_ParameterError(
+                        "This project has no translation types; LCM needs one "
+                        "to create a translation, even an untyped one."
+                    )
+            factory = self.project.project.ServiceLocator.GetService(
+                ICmTranslationFactory
+            )
+            guid_args = () if guid is None else (guid,)
+            trans = factory.Create(example, create_type, *guid_args)
+            example.TranslationsOC.Add(trans)
+            trans.TypeRA = stored_type_ra
+            return trans
 
     def __WriteTranslations(self, item, plan):
         """

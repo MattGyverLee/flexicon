@@ -3588,7 +3588,10 @@ class BaseOperations:
         Checked before ``Create(Guid)`` because some factories do not refuse a
         clash (live on ``ICmTranslationFactory``, 2026-12-15, #990).
         """
-        lookup = getattr(self.project, "Object", None)
+        project = getattr(self, "project", None)
+        if project is None:
+            return False
+        lookup = getattr(project, "Object", None)
         if lookup is None:
             return False
         try:
