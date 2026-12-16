@@ -25,6 +25,9 @@ G1 = "a0985986-0000-4000-8000-000000000001"
 G2 = "a0985986-0000-4000-8000-000000000002"
 G3 = "a0985986-0000-4000-8000-000000000003"
 UNKNOWN_TYPE = "a0985986-0000-4000-8000-0000000000ff"
+G4_NAME = "a0985994-0000-4000-8000-000000000001"
+G4_ABBREV = "a0985994-0000-4000-8000-000000000002"
+G4_NO_MATCH = "a0985994-0000-4000-8000-000000000003"
 
 
 def _read(project, example):
@@ -125,6 +128,67 @@ def test_translation_guid_and_untyped_text(target_sandbox):
         assert final == {G1: (first[G1][0], None, None)}
         with pytest.raises(FP_ParameterError):
             project.Object(G2)
+    finally:
+        project.LexEntry.Delete(entry)
+
+
+def test_translation_type_resolve_by_name_and_abbrev(target_sandbox):
+    """#994: unknown TypeRA GUID falls back to TypeName, then TypeAbbrev."""
+    from flexicon.code.Shared.string_utils import best_analysis_text
+
+    project = target_sandbox
+    ops = project.Examples
+    ws_id = next(
+        w.Id for w in project.WritingSystems.GetAll()
+        if w.Handle == project.project.DefaultAnalWs
+    )
+    tag = list(project.lp.TranslationTagsOA.PossibilitiesOS)[0]
+    type_guid = str(tag.Guid)
+    type_name = best_analysis_text(tag.Name)
+    type_abbrev = best_analysis_text(tag.Abbreviation)
+
+    def row(guid, text, **extra):
+        base = {"Guid": guid, "Translation": {ws_id: text}, "TypeRA": UNKNOWN_TYPE}
+        base.update(extra)
+        return base
+
+    entry = project.LexEntry.Create("TEST_994_entry")
+    try:
+        ex = ops.Create(entry.SensesOS[0], "TEST_994_type_resolve")
+        print("\n#994 pre-state:", _read(project, ex))
+        assert _read(project, ex) == {}
+
+        ops.ApplySyncableProperties(
+            ex,
+            {"TranslationsOC": [row(G4_NAME, "by-name", TypeName=type_name)]},
+        )
+        by_name = _read(project, ex)
+        print("#994 after TypeName resolve:", by_name)
+        assert by_name[G4_NAME][1:] == ("by-name", type_guid)
+
+        ops.ApplySyncableProperties(
+            ex,
+            {"TranslationsOC": [row(G4_ABBREV, "by-abbrev", TypeAbbrev=type_abbrev)]},
+        )
+        by_abbrev = _read(project, ex)
+        print("#994 after TypeAbbrev resolve:", by_abbrev)
+        assert by_abbrev[G4_ABBREV][1:] == ("by-abbrev", type_guid)
+
+        ops.ApplySyncableProperties(
+            ex,
+            {
+                "TranslationsOC": [
+                    row(
+                        G4_NO_MATCH,
+                        "orphan-label",
+                        TypeName="ZZZ_no_such_translation_type_994",
+                    )
+                ]
+            },
+        )
+        no_match = _read(project, ex)
+        print("#994 unknown label (untyped warning):", no_match)
+        assert no_match[G4_NO_MATCH][1:] == ("orphan-label", None)
     finally:
         project.LexEntry.Delete(entry)
 
