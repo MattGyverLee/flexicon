@@ -1028,9 +1028,31 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
     @OperationsMethod
     def DeleteValue(self, value_or_hvo):
         """
-        Delete a symbolic value (IFsSymFeatVal) under a closed inflection feature.
+        Delete an inflection feature value (IFsSymFeatVal).
 
-        Removes the value from its owning feature's ValuesOC.
+        Removes the value from its owning closed feature's ``ValuesOC``
+        inside a unit of work. Use this to delete inflection / morphosyntactic
+        symbolic values; do not route through ``PhonFeatures.DeleteValue``,
+        which is phonological-only.
+
+        Args:
+            value_or_hvo: The ``IFsSymFeatVal`` object or HVO to delete.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If ``value_or_hvo`` is None.
+            FP_ParameterError: If the value has no owner, the owner is not a
+                closed feature, the value is not in ``ValuesOC``, or
+                ``ReferringObjects`` is non-empty (feature structures on MSAs
+                reference values via ``FsClosedValue``).
+
+        Example:
+            >>> infl = project.InflectionFeatures
+            >>> vals = infl.FeatureGetValues(person_feat)
+            >>> infl.DeleteValue(vals[-1])
+
+        See Also:
+            CreateValue, FeatureGetValues, PhonFeatureOperations.DeleteValue
         """
         self._EnsureWriteEnabled()
         self._ValidateParam(value_or_hvo, "value_or_hvo")
@@ -1038,26 +1060,39 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         val = self._Resolve(value_or_hvo, "FsSymFeatVal")
 
         owner = val.Owner
-        if owner is not None:
-            # ValuesOC is declared on IFsClosedFeature; cast so pythonnet
-            # surfaces the typed collection accessor. Only invalid-owner cast
-            # failures are swallowed (issue #848); membership errors must raise.
-            try:
-                feat = IFsClosedFeature(owner)
-            except (AttributeError, System.InvalidCastException):
-                return
+        if owner is None:
+            raise FP_ParameterError(
+                "Cannot delete inflection feature value: value has no Owner"
+            )
 
-            # Membership by HVO (issue #848). Same proxy gap as phonology
-            # DeleteValue (#816); inflection lacked the public wrapper until now.
-            target_hvo = int(val.Hvo)
-            members = self._Members(feat, "ValuesOC")
-            member_to_remove = members.get(target_hvo)
-            if member_to_remove is None:
-                raise FP_ParameterError(
-                    "Value is not a member of ValuesOC"
-                )
-            with self._TransactionCM("Delete inflection feature value"):
-                members.remove(member_to_remove)
+        # ValuesOC is declared on IFsClosedFeature; cast so pythonnet
+        # surfaces the typed collection accessor (issue #992).
+        try:
+            feat = IFsClosedFeature(owner)
+        except (AttributeError, System.InvalidCastException) as exc:
+            raise FP_ParameterError(
+                "Cannot delete inflection feature value: owner is not an "
+                "IFsClosedFeature"
+            ) from exc
+
+        refs = getattr(val, "ReferringObjects", None)
+        if refs is not None and refs.Count > 0:
+            raise FP_ParameterError(
+                "Cannot delete inflection feature value while ReferringObjects "
+                "is non-empty"
+            )
+
+        # Membership by HVO (issue #848). Same proxy gap as phonology
+        # DeleteValue (#816).
+        target_hvo = int(val.Hvo)
+        members = self._Members(feat, "ValuesOC")
+        member_to_remove = members.get(target_hvo)
+        if member_to_remove is None:
+            raise FP_ParameterError(
+                "Value is not a member of ValuesOC"
+            )
+        with self._TransactionCM("Delete inflection feature value"):
+            members.remove(member_to_remove)
 
     @OperationsMethod
     def CreateClosedFeatureWithValues(

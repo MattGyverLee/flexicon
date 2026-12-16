@@ -1394,6 +1394,9 @@ Phase 5a/d expanded the surface to match PhonFeatureOperations for symmetry.
 #### `project.InflectionFeatures.CreateValue(feature_or_hvo, name, abbreviation, value_marker=None)`
 **Replaces:** `IFsSymFeatValFactory.Create()`, `IFsClosedFeature.ValuesOC.Add()` (ownership-first), name/abbreviation set.
 
+#### `project.InflectionFeatures.DeleteValue(value_or_hvo)`
+**Replaces:** `IFsClosedFeature.ValuesOC.Remove()` inside a unit of work. Deletes inflection / morphosyntactic symbolic values (`IFsSymFeatVal`); refuses when `ReferringObjects` is non-empty. Prefer this over `PhonFeatures.DeleteValue` for inflection values.
+
 #### `project.InflectionFeatures.CreateClosedFeatureWithValues(name, abbreviation, values, catalogSourceId=None)`
 **Replaces:** Compound of `Create(type="closed")` + N×`CreateValue()`. Validates the `[(value_name, value_abbreviation), ...]` tuples up front. Returns `(feature, [values])`.
 
