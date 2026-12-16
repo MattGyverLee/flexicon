@@ -35,6 +35,8 @@ from SIL.LCModel import (
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
+from ..Shared.compare_to import CompareToDifferences
+
 # Import flexlibs exceptions
 from ..FLExProject import (
     FP_ParameterError,
@@ -845,12 +847,14 @@ class ExampleOperations(BaseOperations):
             ops2: Optional ExampleOperations instance for item2.
 
         Returns:
-            tuple: ``(is_different, differences_dict)`` where each property
-            name maps to ``(value_from_item1, value_from_item2)``. When
-            ``TranslationsOC`` differs only by per-row GUIDs (same text and
-            type at each index, e.g. after an older clear-and-rebuild sync),
-            the dict also contains ``__guid_only_keys__``: a tuple naming
-            those properties so sync callers can filter cosmetic drift (#995).
+            tuple: ``(is_different, differences)`` where ``differences`` is a
+            :class:`~flexicon.code.Shared.compare_to.CompareToDifferences`
+            mapping each property name to ``(value_from_item1,
+            value_from_item2)``. When ``TranslationsOC`` differs only by
+            per-row GUIDs (same text and type at each index, e.g. after an
+            older clear-and-rebuild sync), those rows stay in ``differences``
+            and the property name is listed on ``differences.guid_only_keys``
+            so sync callers can filter cosmetic drift (#995, #1007).
         """
         ops1 = ops1 or self
         ops2 = ops2 or self
@@ -858,7 +862,7 @@ class ExampleOperations(BaseOperations):
         props1 = ops1.GetSyncableProperties(item1)
         props2 = ops2.GetSyncableProperties(item2)
 
-        differences = {}
+        differences = CompareToDifferences()
         guid_only_keys = []
         all_keys = set(props1.keys()) | set(props2.keys())
         for key in all_keys:
@@ -873,11 +877,9 @@ class ExampleOperations(BaseOperations):
                     guid_only_keys.append(key)
 
         if guid_only_keys:
-            differences["__guid_only_keys__"] = tuple(guid_only_keys)
+            differences.guid_only_keys = tuple(guid_only_keys)
 
-        is_different = any(
-            k != "__guid_only_keys__" for k in differences
-        )
+        is_different = bool(differences)
         return is_different, differences
 
     @OperationsMethod
