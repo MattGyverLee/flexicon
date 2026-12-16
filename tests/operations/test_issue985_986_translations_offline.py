@@ -20,8 +20,6 @@ import pytest
 G1 = "aaaaaaaa-0000-0000-0000-000000000001"
 G2 = "aaaaaaaa-0000-0000-0000-000000000002"
 G3 = "aaaaaaaa-0000-0000-0000-000000000003"
-TYPE = NS(Guid="11111111-1111-1111-1111-111111111111")
-SUBTYPE = NS(Guid="22222222-2222-2222-2222-222222222222")
 UNKNOWN_TYPE = "99999999-9999-9999-9999-999999999999"
 EN, FR = 7, 8
 
@@ -43,6 +41,14 @@ class _Multi(dict):
         super().__init__(*args)
         self.writes = []
 
+    @property
+    def BestAnalysisAlternative(self):
+        for tss in self.values():
+            if getattr(tss, "Text", ""):
+                return tss
+        ws = next(iter(self.keys()), EN)
+        return self.get(ws) or _tss("", ws)
+
     def get_String(self, ws):
         return self.get(ws) or _tss("", ws)
 
@@ -52,6 +58,26 @@ class _Multi(dict):
             self.pop(ws, None)
         else:
             self[ws] = tss
+
+
+TYPE_GUID = "11111111-1111-1111-1111-111111111111"
+
+
+def _literal_type():
+    return NS(
+        Guid=TYPE_GUID,
+        Name=_Multi({EN: _tss("Literal translation", EN)}),
+        Abbreviation=_Multi({EN: _tss("lit", EN)}),
+    )
+
+
+def _subtype():
+    return NS(
+        Guid="22222222-2222-2222-2222-222222222222",
+        Name=_Multi({EN: _tss("Subtype label", EN)}),
+        Abbreviation=_Multi(),
+        SubPossibilitiesOS=[],
+    )
 
 
 class _Owning(list):
@@ -71,7 +97,12 @@ class _Owning(list):
 _hvo = iter(range(1000, 100000))
 
 
-def _trans(guid, text=None, type_obj=TYPE, ws=EN):
+_MISSING = object()
+
+
+def _trans(guid, text=None, type_obj=_MISSING, ws=EN):
+    if type_obj is _MISSING:
+        type_obj = _literal_type()
     return NS(Hvo=next(_hvo), Guid=guid, TypeRA=type_obj,
               Translation=_Multi({ws: _tss(text, ws)} if text else {}))
 
@@ -92,7 +123,9 @@ class _Factory:
         return new
 
 
-def _ops(types=(TYPE,), used=()):
+def _ops(types=None, used=()):
+    if types is None:
+        types = (_literal_type(),)
     from flexicon.code.FLExProject import FP_ParameterError
     from flexicon.code.Lexicon.ExampleOperations import ExampleOperations
 
@@ -107,7 +140,11 @@ def _ops(types=(TYPE,), used=()):
         writeEnabled=True,
         Object=_object,
         WritingSystems=NS(GetAll=lambda: [NS(Id="en", Handle=EN), NS(Id="fr", Handle=FR)]),
-        lp=NS(TranslationTagsOA=NS(PossibilitiesOS=list(types))),
+        lp=NS(
+            TranslationTagsOA=NS(PossibilitiesOS=list(types)),
+            CurrentAnalysisWritingSystems=[NS(Handle=EN)],
+            CurrentVernacularWritingSystems=[],
+        ),
         project=NS(ServiceLocator=NS(GetService=lambda _t: factory), DefaultAnalWs=EN),
         GetDefaultAnalysisWSHandle=lambda: EN,
     )
@@ -129,15 +166,16 @@ def _rows(example):
     ]
 
 
-def _row(guid=None, text="text", type_guid=TYPE.Guid, ws="en"):
+def _row(guid=None, text="text", type_guid=TYPE_GUID, ws="en", **extra):
     row = {"Translation": {ws: text}, "TypeRA": type_guid}
     if guid is not None:
         row["Guid"] = guid
+    row.update(extra)
     return row
 
 
-def _apply(ops, example, *rows):
-    ops.ApplySyncableProperties(example, {"TranslationsOC": list(rows)})
+def _apply(ops, example, *rows, **kwargs):
+    ops.ApplySyncableProperties(example, {"TranslationsOC": list(rows)}, **kwargs)
 
 
 def _param_error():
@@ -156,7 +194,7 @@ class TestTranslationGuid:
         props = ops.GetSyncableProperties(source)
 
         ops.ApplySyncableProperties(target, props)
-        assert _rows(target) == [(G1, "one", TYPE.Guid), (G2, "two", TYPE.Guid)]
+        assert _rows(target) == [(G1, "one", TYPE_GUID), (G2, "two", TYPE_GUID)]
         assert ops.GetSyncableProperties(target) == props
 
         before = list(target.TranslationsOC)
@@ -176,7 +214,7 @@ class TestTranslationGuid:
         ops.ApplySyncableProperties(
             target, ops.GetSyncableProperties(_example(_trans(G1, "one")))
         )
-        assert _rows(target) == [(G1, "one", TYPE.Guid)]
+        assert _rows(target) == [(G1, "one", TYPE_GUID)]
 
     def test_existing_translation_is_updated_and_others_removed(self):
         kept = _trans(G1, "old")
@@ -186,7 +224,7 @@ class TestTranslationGuid:
         _apply(_ops(), target, _row(G1.upper(), "new"), _row(G3, "added"))
 
         assert target.TranslationsOC[0] is kept
-        assert _rows(target) == [(G1, "new", TYPE.Guid), (G3, "added", TYPE.Guid)]
+        assert _rows(target) == [(G1, "new", TYPE_GUID), (G3, "added", TYPE_GUID)]
         assert FR not in kept.Translation, "an alternative absent from the source is cleared"
 
     def test_payload_without_guid_still_works(self):
@@ -231,15 +269,51 @@ class TestTranslationWithoutUsableType:
         _apply(_ops(types=()), target, _row(G1, type_guid=None))
         assert _rows(target) == [(G1, "text", None)]
 
-    def test_type_missing_from_target_raises_and_changes_nothing(self):
+    def test_type_missing_from_target_keeps_text_untyped(self):
+        ops = _ops()
+        target = _example(_trans(G1, "old"))
+        before = _rows(target)
+        _apply(ops, target, _row(G2), _row(G3, type_guid=UNKNOWN_TYPE))
+        assert _rows(target) == [(G2, "text", TYPE_GUID), (G3, "text", None)]
+        assert len(ops.factory.calls) == 2
+
+    def test_type_missing_strict_raises_and_changes_nothing(self):
         ops = _ops()
         target = _example(_trans(G1, "old"))
         before = _rows(target)
         with _param_error() as excinfo:
-            _apply(ops, target, _row(G2), _row(G3, type_guid=UNKNOWN_TYPE))
+            _apply(
+                ops,
+                target,
+                _row(G2),
+                _row(G3, type_guid=UNKNOWN_TYPE),
+                strict_translation_types=True,
+            )
         assert UNKNOWN_TYPE in str(excinfo.value)
         assert _rows(target) == before
         assert ops.factory.calls == []
+
+    def test_type_resolved_by_name_when_guid_absent_in_target(self):
+        target = _example()
+        _apply(
+            _ops(),
+            target,
+            _row(
+                G1,
+                type_guid=UNKNOWN_TYPE,
+                TypeName="Literal translation",
+            ),
+        )
+        assert _rows(target) == [(G1, "text", TYPE_GUID)]
+
+    def test_type_resolved_by_abbreviation_when_guid_absent(self):
+        target = _example()
+        _apply(
+            _ops(),
+            target,
+            _row(G1, type_guid=UNKNOWN_TYPE, TypeAbbrev="lit"),
+        )
+        assert _rows(target) == [(G1, "text", TYPE_GUID)]
 
     def test_untyped_into_project_without_types_raises(self):
         target = _example(_trans(G1, "old"))
@@ -249,7 +323,13 @@ class TestTranslationWithoutUsableType:
         assert _rows(target) == before
 
     def test_nested_type_is_found(self):
-        parent = NS(Guid=UNKNOWN_TYPE, SubPossibilitiesOS=[SUBTYPE])
+        sub = _subtype()
+        parent = NS(
+            Guid=UNKNOWN_TYPE,
+            Name=_Multi(),
+            Abbreviation=_Multi(),
+            SubPossibilitiesOS=[sub],
+        )
         target = _example()
-        _apply(_ops(types=[parent]), target, _row(G1, type_guid=SUBTYPE.Guid))
-        assert _rows(target) == [(G1, "text", SUBTYPE.Guid)]
+        _apply(_ops(types=[parent]), target, _row(G1, type_guid=sub.Guid))
+        assert _rows(target) == [(G1, "text", sub.Guid)]

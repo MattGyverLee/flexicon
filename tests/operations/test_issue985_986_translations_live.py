@@ -91,11 +91,29 @@ def test_translation_guid_and_untyped_text(target_sandbox):
         with pytest.raises(FP_ParameterError):
             project.Object(clash_new)
 
-        # A type the target lacks: raise, existing translations intact.
+        # A type the target lacks: keep text untyped (#994); strict still raises.
+        apply(
+            ex1,
+            row(G1, "retyped?", UNKNOWN_TYPE),
+            row(G2, first[G2][1], None),
+        )
+        retyped = _read(project, ex1)
+        print("unknown type (non-strict):", retyped)
+        assert retyped[G1][1:] == ("retyped?", None)
+        assert retyped[G2] == first[G2]
+
         with pytest.raises(FP_ParameterError) as excinfo:
-            apply(ex1, row(G1, "lost?", UNKNOWN_TYPE))
-        print("unknown type:", excinfo.value)
-        assert _read(project, ex1) == first
+            ops.ApplySyncableProperties(
+                ex1,
+                {
+                    "TranslationsOC": [
+                        row(G1, "lost?", UNKNOWN_TYPE),
+                    ]
+                },
+                strict_translation_types=True,
+            )
+        print("unknown type (strict):", excinfo.value)
+        assert _read(project, ex1) == retyped
 
         # Update in place, clear an absent alternative, remove the rest.
         apply(ex1, {"Guid": G1, "Translation": {}, "TypeRA": None})

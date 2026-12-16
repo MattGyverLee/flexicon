@@ -41,7 +41,8 @@ from ..FLExProject import (
 )
 
 # Import string utilities
-from ..Shared.string_utils import normalize_text
+from ..Shared.string_utils import normalize_match_key, normalize_text
+from ..Shared.ws_text import candidate_texts, read_text
 from ..Shared.object_resolution import concrete
 
 # Shared withdrawal message for the five example media methods (issue #831).
@@ -456,19 +457,31 @@ class ExampleOperations(BaseOperations):
                         if text:
                             trans_text_dict[ws_def.Id] = text
                 type_guid = None
+                type_name = None
+                type_abbrev = None
                 if hasattr(trans, "TypeRA") and trans.TypeRA is not None:
-                    type_guid = str(trans.TypeRA.Guid)
-                translations_list.append({
+                    type_ra = trans.TypeRA
+                    type_guid = str(type_ra.Guid)
+                    type_name = read_text(type_ra.Name) or None
+                    type_abbrev = read_text(type_ra.Abbreviation) or None
+                row_out = {
                     "Guid": str(trans.Guid),
                     "Translation": trans_text_dict,
                     "TypeRA": type_guid,
-                })
+                }
+                if type_name:
+                    row_out["TypeName"] = type_name
+                if type_abbrev:
+                    row_out["TypeAbbrev"] = type_abbrev
+                translations_list.append(row_out)
         props["TranslationsOC"] = translations_list
 
         return props
 
     @OperationsMethod
-    def ApplySyncableProperties(self, item, props, ws_map=None, fill_gaps=False):
+    def ApplySyncableProperties(
+        self, item, props, ws_map=None, fill_gaps=False, strict_translation_types=False
+    ):
         """
         Apply a syncable-properties dict onto an ILexExampleSentence item.
 
@@ -486,14 +499,20 @@ class ExampleOperations(BaseOperations):
                 value is empty/absent; passed through to BaseOperations.
                 TranslationsOC is always applied regardless (domain has not
                 ruled on it).
+            strict_translation_types (bool): When False (default), a
+                translation whose ``TypeRA`` GUID is absent in the target is
+                matched by ``TypeName`` / ``TypeAbbrev`` when present, then
+                kept as untyped text with a warning (#994). When True, that
+                case raises instead (the #991 behaviour).
 
         Raises:
             FP_ParameterError: If a translation cannot be kept as given. The
                 example and its translations are left unchanged when:
 
-                - its type is not in this project's translation types (#986).
-                  Add the type first, or set the row's ``TypeRA`` to None to
-                  keep the text without a type;
+                - ``strict_translation_types`` is True and its type cannot be
+                  resolved in this project's translation types (#994);
+                - its ``TypeRA`` GUID is absent, no name/abbrev matches, and
+                  ``strict_translation_types`` is True;
                 - its ``Guid`` is malformed, repeated, or already used by an
                   object outside this example (#985). To copy an example
                   within one project, remove the ``Guid`` keys first.
@@ -521,7 +540,12 @@ class ExampleOperations(BaseOperations):
         if isinstance(translations_data, list):
             # Everything that can be rejected is rejected here, before the
             # first write, so a bad row never costs existing translations.
-            plan = self.__PlanTranslations(item, translations_data, ws_map)
+            plan = self.__PlanTranslations(
+                item,
+                translations_data,
+                ws_map,
+                strict_translation_types=strict_translation_types,
+            )
         elif "TranslationsOC" in special_props:
             logger.warning(
                 "[WARN] ApplySyncableProperties: TranslationsOC expected list, "
@@ -534,17 +558,72 @@ class ExampleOperations(BaseOperations):
             if plan is not None:
                 self.__WriteTranslations(item, plan)
 
-    def __TranslationTypesByGuid(self):
-        """Translation types of this project (TranslationTagsOA, including
-        subtypes) as ``{lower-case GUID string: ICmPossibility}``."""
-        types = {}
+    def __WalkTranslationTypes(self):
+        """Each translation type in TranslationTagsOA, including subtypes."""
         tags = self.project.lp.TranslationTagsOA
         pending = list(tags.PossibilitiesOS) if tags is not None else []
         while pending:
             tag = pending.pop(0)
-            types[str(tag.Guid).lower()] = tag
+            yield tag
             pending.extend(getattr(tag, "SubPossibilitiesOS", None) or ())
-        return types
+
+    def __TranslationTypesByGuid(self):
+        """Translation types as ``{lower-case GUID string: ICmPossibility}``."""
+        return {str(tag.Guid).lower(): tag for tag in self.__WalkTranslationTypes()}
+
+    def __TranslationTypesByLabel(self):
+        """Normalized type name/abbreviation -> ICmPossibility (first wins)."""
+        lp = self.project.lp
+        by_label = {}
+        for tag in self.__WalkTranslationTypes():
+            for attr in ("Name", "Abbreviation"):
+                field = getattr(tag, attr, None)
+                if field is None:
+                    continue
+                for text in candidate_texts(field, lp):
+                    key = normalize_match_key(text, casefold=True).strip()
+                    if key and key not in by_label:
+                        by_label[key] = tag
+        return by_label
+
+    def __MatchTranslationType(self, row, types_by_guid, types_by_label, strict):
+        """
+        Map a TranslationsOC row to a target ICmPossibility, or None (untyped).
+
+        Order: ``TypeRA`` GUID, ``TypeName``, ``TypeAbbrev`` (#994).
+        """
+        type_guid = row.get("TypeRA")
+        if not type_guid:
+            return None
+
+        type_obj = types_by_guid.get(str(type_guid).lower())
+        if type_obj is not None:
+            return type_obj
+
+        for label in (row.get("TypeName"), row.get("TypeAbbrev")):
+            if not label:
+                continue
+            key = normalize_match_key(label, casefold=True).strip()
+            if key:
+                type_obj = types_by_label.get(key)
+                if type_obj is not None:
+                    return type_obj
+
+        if strict:
+            raise FP_ParameterError(
+                f"Translation type {type_guid} is not in this project's "
+                "translation types, so the translation cannot be copied "
+                "with its type. Add the type first, or set TypeRA to None "
+                "to keep the text without a type."
+            )
+
+        logger.warning(
+            "[WARN] ApplySyncableProperties: translation type %s is not in "
+            "this project and did not match any type name or abbreviation; "
+            "keeping translation text without a type.",
+            type_guid,
+        )
+        return None
 
     def __GuidInUse(self, guid):
         """
@@ -565,7 +644,7 @@ class ExampleOperations(BaseOperations):
             return False
         return True
 
-    def __PlanTranslations(self, item, translations_data, ws_map):
+    def __PlanTranslations(self, item, translations_data, ws_map, strict_translation_types=False):
         """
         Check a TranslationsOC payload against ``item`` without writing.
 
@@ -586,6 +665,7 @@ class ExampleOperations(BaseOperations):
         # C-D4-4).
         ws_resolve_cache = {}
         types = self.__TranslationTypesByGuid()
+        types_by_label = self.__TranslationTypesByLabel()
         existing_by_guid = {
             str(trans.Guid).lower(): trans for trans in item.TranslationsOC
         }
@@ -622,17 +702,12 @@ class ExampleOperations(BaseOperations):
                         "the translation under a new GUID."
                     )
 
-            type_obj = None
-            type_guid = row.get("TypeRA")
-            if type_guid:
-                type_obj = types.get(str(type_guid).lower())
-                if type_obj is None:
-                    raise FP_ParameterError(
-                        f"Translation type {type_guid} is not in this project's "
-                        "translation types, so the translation cannot be copied "
-                        "with its type. Add the type first, or set TypeRA to None "
-                        "to keep the text without a type."
-                    )
+            type_obj = self.__MatchTranslationType(
+                row,
+                types,
+                types_by_label,
+                strict_translation_types,
+            )
             # ICmTranslationFactory has no Create() without a type, so an
             # untyped translation borrows one that is cleared afterwards.
             create_type = type_obj
