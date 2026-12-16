@@ -469,6 +469,40 @@ class TestWsMapPlumbing(unittest.TestCase):
         self.assertEqual(merger.create_object.call_args.kwargs["ws_map"], self.WS_MAP)
         self.assertEqual(merger.update_object.call_args.kwargs["ws_map"], self.WS_MAP)
 
+    def test_sync_update_details_use_merger_last_update_replacements(self):
+        source, target = Mock(writeEnabled=True), Mock(writeEnabled=True)
+        engine = SyncEngine(source, target)
+        diff = SimpleNamespace(
+            num_new=0,
+            num_modified=1,
+            num_deleted=0,
+            new_changes=[],
+            modified_changes=[
+                SimpleNamespace(source_guid="b", target_guid="b", details={})
+            ],
+        )
+        merger = Mock()
+        merger.update_object.return_value = True
+        merger.GetLastUpdateTranslationGuidReplacements.return_value = {
+            "aaaaaaaa-1111-1111-1111-111111111111": "bbbbbbbb-2222-2222-2222-222222222222",
+        }
+        resolver = Mock()
+        resolver.resolve.side_effect = lambda s, t, sp, tp: s
+
+        with patch.object(engine, "compare", return_value=diff), \
+                patch.object(engine, "_get_operations", return_value=Mock()), \
+                patch.object(engine, "_resolve_resolver", return_value=resolver), \
+                patch("flexicon.sync.merge_ops.MergeOperations", return_value=merger):
+            result = engine.sync("LexExampleSentence", conflict_resolver="source_wins")
+
+        update_changes = [c for c in result.changes if c.operation == "update"]
+        self.assertEqual(len(update_changes), 1)
+        self.assertEqual(
+            update_changes[0].details["translation_guid_replacements"],
+            merger.GetLastUpdateTranslationGuidReplacements.return_value,
+        )
+        merger.GetLastUpdateTranslationGuidReplacements.assert_called()
+
     def test_selective_import_passes_ws_map_to_create(self):
         importer = SelectiveImport(Mock(writeEnabled=True), Mock(writeEnabled=True))
         importer.merger = Mock()

@@ -3,6 +3,7 @@ MergeOperations records ExampleOperations translation Guid remaps (#1012).
 """
 
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 from flexicon.sync.merge_ops import MergeOperations
@@ -10,7 +11,7 @@ from flexicon.sync.merge_ops import MergeOperations
 
 class _FakeExampleApplyOps:
     def __init__(self, replacements):
-        self._replacements = replacements
+        self._last_translation_guid_replacements = dict(replacements)
         self.applied = []
 
     def GetSyncableProperties(self, obj):
@@ -20,7 +21,7 @@ class _FakeExampleApplyOps:
         self.applied.append((item, props, ws_map, fill_gaps))
 
     def GetLastTranslationGuidReplacements(self):
-        return dict(self._replacements)
+        return dict(self._last_translation_guid_replacements)
 
 
 class TestMergeOpsTranslationGuidRemap(unittest.TestCase):
@@ -45,6 +46,29 @@ class TestMergeOpsTranslationGuidRemap(unittest.TestCase):
                 "aaaaaaaa-1111-1111-1111-111111111111": "bbbbbbbb-2222-2222-2222-222222222222",
             },
         )
+        self.assertEqual(
+            merger.GetLastUpdateTranslationGuidReplacements(),
+            {
+                "aaaaaaaa-1111-1111-1111-111111111111": "bbbbbbbb-2222-2222-2222-222222222222",
+            },
+        )
+        self.assertEqual(target_ops.GetLastTranslationGuidReplacements(), {})
+
+    def test_update_object_clears_last_update_when_unchanged(self):
+        project = Mock(writeEnabled=True)
+        merger = MergeOperations(project)
+        target_ops = _FakeExampleApplyOps(
+            {"aaaaaaaa-1111-1111-1111-111111111111": "bbbbbbbb-2222-2222-2222-222222222222"}
+        )
+        source_ops = SimpleNamespace(
+            CompareTo=lambda *a, **k: (False, {}),
+        )
+        merger._last_update_translation_guid_replacements = {"stale": "stale"}
+
+        changed = merger.update_object(Mock(), Mock(), source_ops, target_ops)
+
+        self.assertFalse(changed)
+        self.assertEqual(merger.GetLastUpdateTranslationGuidReplacements(), {})
 
     def test_remap_rows_no_op_without_replacements(self):
         rows = [{"Guid": "a", "Translation": {"en": "t"}}]

@@ -564,7 +564,6 @@ class DiffEngine:
         return f"Object {str(obj.Guid)[:8]}..."
 
     @staticmethod
-    @staticmethod
     def _translation_rows_equal_ignoring_guid(
         rows1: Optional[List[Any]], rows2: Optional[List[Any]]
     ) -> bool:

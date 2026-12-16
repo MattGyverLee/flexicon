@@ -25,6 +25,7 @@ def test_create_with_guid_avoids_duplicate_when_guid_taken(target_sandbox):
     sandbox = target_sandbox
     infl_ops = sandbox.InflectionFeatures
     entry = sandbox.LexEntry.Create("TEST_990_entry")
+    entry_b = None
     try:
         sense = entry.SensesOS[0]
         pos = list(sandbox.POS.GetAll())[0]
@@ -42,13 +43,20 @@ def test_create_with_guid_avoids_duplicate_when_guid_taken(target_sandbox):
             second = infl_ops._CreateWithGuid(
                 fs_factory, guid=REQUESTED_FS, kind="IFsFeatStruc clash"
             )
+            entry_b = sandbox.LexEntry.Create("TEST_990_entry_b")
+            sense_b = entry_b.SensesOS[0]
+            stem_b = sandbox.MSA.CreateStem(sense_b, pos)
+            stem_b.MsFeaturesOA = second
 
-        actual = str(second.Guid).lower()
+        actual = str(sandbox.Object(second.Hvo).Guid).lower()
         print("\n#990 IFsFeatStruc clash: requested=%s first=%s second=%s" % (
             REQUESTED_FS, str(first.Guid), actual))
+        assert actual != "00000000-0000-0000-0000-000000000000"
         assert actual != REQUESTED_FS.lower()
         assert sandbox.Object(REQUESTED_FS).Hvo == first.Hvo
     finally:
+        if entry_b is not None:
+            sandbox.LexEntry.Delete(entry_b)
         sandbox.LexEntry.Delete(entry)
 
 
