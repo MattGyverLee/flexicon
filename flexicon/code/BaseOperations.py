@@ -2512,7 +2512,7 @@ class BaseOperations:
                     {...nested C4 dict...}}}``; and
                 (b) the LEGACY FLAT LIST shipped by
                     ``NaturalClassOperations``/``PhonemeOperations``:
-                    ``[{"FeatureGuid": ..., "ValueGuid": ...}, ...]``.
+                    ``[{"FeatureGuid": ..., "ValueGuid": ..., "SpecGuid": optional}, ...]``.
                 The shape is detected by ``isinstance(spec_dict, dict)``
                 -- a list (or ``None``, treated as ``[]``) is handled as
                 legacy; a dict is handled as C4. Legacy is NOT rewritten
@@ -2714,8 +2714,17 @@ class BaseOperations:
             # Every guard above stays outside the transaction: a spec that
             # fails to resolve raises/continues before any transaction
             # opens, so no empty named undo entry is ever created.
+            # Optional row identity for C4a exporters (#1026).
+            spec_guid = spec.get("SpecGuid")
             with self._TransactionCM("Add feature value"):
-                closed_value = cv_factory.Create()
+                if spec_guid:
+                    closed_value = self._CreateWithGuid(
+                        cv_factory,
+                        guid=spec_guid,
+                        kind="closed feature spec",
+                    )
+                else:
+                    closed_value = cv_factory.Create()
                 struct.FeatureSpecsOC.Add(closed_value)
                 cv = self._CastFsClosedValue(closed_value)
                 cv.FeatureRA = feat_obj
