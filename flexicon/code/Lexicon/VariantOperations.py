@@ -704,6 +704,20 @@ class VariantOperations(BaseOperations):
                     citation_dict[ws_def.Id] = text
         props["CitationForm"] = citation_dict
 
+        # LiteralMeaning on the owning entry (issue #1031 / #826). Same
+        # IMultiString shape as LexEntryOperations.GetSyncableProperties.
+        literal_dict = {}
+        if owner is not None and hasattr(owner, "LiteralMeaning"):
+            for ws_def in self.project.WritingSystems.GetAll():
+                text = normalize_text(
+                    ITsString(
+                        owner.LiteralMeaning.get_String(ws_def.Handle)
+                    ).Text
+                )
+                if text:
+                    literal_dict[ws_def.Id] = text
+        props["LiteralMeaning"] = literal_dict
+
         return props
 
     @OperationsMethod
@@ -712,8 +726,8 @@ class VariantOperations(BaseOperations):
         Apply syncable properties onto an ILexEntryRef.
 
         Handles reference-sequence fields (issue #884), owning-entry **LexemeForm**
-        (issue #886) and **CitationForm** (issue #888), and delegates other
-        scalar fields to BaseOperations.
+        (issue #886), **CitationForm** (issue #888), **LiteralMeaning** (issue
+        #1031), and delegates other scalar fields to BaseOperations.
         """
         import logging as _logging
         import System as _System
@@ -729,6 +743,7 @@ class VariantOperations(BaseOperations):
         variant = self._Resolve(item, "LexEntryRef")
         lexeme_form = props.get("LexemeForm")
         citation_form = props.get("CitationForm")
+        literal_meaning = props.get("LiteralMeaning")
         rs_props = {
             k: props[k] for k in self.__ENTRY_REF_SYNC_RS_KEYS if k in props
         }
@@ -736,7 +751,7 @@ class VariantOperations(BaseOperations):
             k: v
             for k, v in props.items()
             if k not in self.__ENTRY_REF_SYNC_RS_KEYS
-            and k not in ("LexemeForm", "CitationForm")
+            and k not in ("LexemeForm", "CitationForm", "LiteralMeaning")
         }
 
         with self._TransactionCM("Apply variant reference properties"):
@@ -753,6 +768,8 @@ class VariantOperations(BaseOperations):
                 owner_entry_props["LexemeForm"] = lexeme_form
             if citation_form is not None:
                 owner_entry_props["CitationForm"] = citation_form
+            if literal_meaning is not None:
+                owner_entry_props["LiteralMeaning"] = literal_meaning
             if owner_entry_props:
                 owner = self._GetTypedOwner(variant)
                 if owner is not None:
