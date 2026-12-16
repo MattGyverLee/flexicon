@@ -641,7 +641,7 @@ class CustomFieldOperations(BaseOperations):
         class_name = obj.ClassName
 
         # Find the field
-        field_id = self.FindField(class_name, field_name)
+        field_id = self._FindFieldForObject(class_name, field_name)
         if field_id is None:
             raise FP_ParameterError(f"Custom field '{field_name}' not found for {class_name}")
 
@@ -706,7 +706,7 @@ class CustomFieldOperations(BaseOperations):
         class_name = obj.ClassName
 
         # Find the field
-        field_id = self.FindField(class_name, field_name)
+        field_id = self._FindFieldForObject(class_name, field_name)
         if field_id is None:
             raise FP_ParameterError(f"Custom field '{field_name}' not found for {class_name}")
 
@@ -779,7 +779,7 @@ class CustomFieldOperations(BaseOperations):
         class_name = obj.ClassName
 
         # Find the field
-        field_id = self.FindField(class_name, field_name)
+        field_id = self._FindFieldForObject(class_name, field_name)
         if field_id is None:
             raise FP_ParameterError(f"Custom field '{field_name}' not found for {class_name}")
 
@@ -846,7 +846,7 @@ class CustomFieldOperations(BaseOperations):
         class_name = obj.ClassName
 
         # Find the field
-        field_id = self.FindField(class_name, field_name)
+        field_id = self._FindFieldForObject(class_name, field_name)
         if field_id is None:
             raise FP_ParameterError(f"Custom field '{field_name}' not found for {class_name}")
 
@@ -906,7 +906,7 @@ class CustomFieldOperations(BaseOperations):
         class_name = obj.ClassName
 
         # Find the field
-        field_id = self.FindField(class_name, field_name)
+        field_id = self._FindFieldForObject(class_name, field_name)
         if field_id is None:
             raise FP_ParameterError(f"Custom field '{field_name}' not found for {class_name}")
 
@@ -966,7 +966,7 @@ class CustomFieldOperations(BaseOperations):
         class_name = obj.ClassName
 
         # Find the field
-        field_id = self.FindField(class_name, field_name)
+        field_id = self._FindFieldForObject(class_name, field_name)
         if field_id is None:
             raise FP_ParameterError(f"Custom field '{field_name}' not found for {class_name}")
 
@@ -1260,7 +1260,7 @@ class CustomFieldOperations(BaseOperations):
         class_name = obj.ClassName
 
         # Find the field
-        field_id = self.FindField(class_name, field_name)
+        field_id = self._FindFieldForObject(class_name, field_name)
         if field_id is None:
             raise FP_ParameterError(f"Custom field '{field_name}' not found for {class_name}")
 
@@ -1321,7 +1321,7 @@ class CustomFieldOperations(BaseOperations):
         class_name = obj.ClassName
 
         # Find the field
-        field_id = self.FindField(class_name, field_name)
+        field_id = self._FindFieldForObject(class_name, field_name)
         if field_id is None:
             raise FP_ParameterError(f"Custom field '{field_name}' not found for {class_name}")
 
@@ -1338,6 +1338,40 @@ class CustomFieldOperations(BaseOperations):
             self.project.LexiconSetListFieldMultiple(obj, field_id, values)
 
     # --- Private Helper Methods ---
+
+    def _FindFieldForObject(self, class_name, field_name):
+        """Find a custom field on class_name or an LCM superclass (#987).
+
+        Value methods pass the object's concrete ClassName (e.g.
+        MoStemAllomorph); fields declared on MoForm must still match.
+        """
+        if not field_name or not str(field_name).strip():
+            return None
+
+        target = normalize_match_key(field_name, casefold=False)
+        try:
+            class_id = self._GetClassID(class_name)
+        except FP_ParameterError:
+            return None
+
+        mdc = IFwMetaDataCacheManaged(self.project.project.MetaDataCacheAccessor)
+        seen = set()
+        while class_id is not None and class_id not in seen:
+            seen.add(class_id)
+            for flid in mdc.GetFields(class_id, False, int(CellarPropertyTypeFilter.All)):
+                if self.project.project.GetIsCustomField(flid):
+                    label = mdc.GetFieldLabel(flid)
+                    if normalize_match_key(label, casefold=False) == target:
+                        return flid
+            try:
+                base_id = mdc.GetBaseClsId(class_id)
+            except (AttributeError, KeyError, ValueError, System.Exception):
+                base_id = None
+            if base_id is None or base_id == class_id:
+                break
+            class_id = base_id
+
+        return None
 
     def _GetClassID(self, class_name):
         """

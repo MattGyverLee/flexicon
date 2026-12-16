@@ -288,44 +288,6 @@ def _same_value(source_value: Any, target_value: Any, ws_map: Optional[Dict[str,
     return False
 
 
-_ALLOMORPH_CLASSES = ("MoStemAllomorph", "MoAffixAllomorph", "MoAffixProcess")
-
-
-def _morph_type_fits(target_obj: Any, morph_type: Any) -> bool:
-    """False if morph_type would put a stem type on an affix allomorph or
-    the reverse (the allomorph's LCM class is fixed by its morph type)."""
-    class_name = getattr(target_obj, "ClassName", None)
-    if class_name not in _ALLOMORPH_CLASSES:
-        return True
-    try:
-        # Imports SIL.LCModel, so only on this (live) path.
-        from ..code.Shared.morph_type_utils import is_stem_morph_type
-
-        is_stem = is_stem_morph_type(morph_type)
-    except Exception as e:
-        logger.debug(f"Could not classify morph type: {e}")
-        return True
-    return is_stem == (class_name == "MoStemAllomorph")
-
-
-def _owning_entry(obj: Any) -> Any:
-    """The LexEntry that owns obj (or obj itself), or None."""
-    for _ in range(50):  # owner chains are short; never loop forever
-        if obj is None:
-            return None
-        if getattr(obj, "ClassName", None) == "LexEntry":
-            return obj
-        obj = getattr(obj, "Owner", None)
-    return None
-
-
-def _same_entry(msa: Any, target_obj: Any) -> bool:
-    """True if msa is owned by the entry that owns target_obj."""
-    msa_entry = _owning_entry(getattr(msa, "Owner", None))
-    target_entry = _owning_entry(target_obj)
-    return msa_entry is not None and target_entry is not None and str(msa_entry.Guid) == str(target_entry.Guid)
-
-
 class MergeOperations:
     """
     Execute sync operations safely.
@@ -778,13 +740,10 @@ class MergeOperations:
         - A morph type that would turn a stem allomorph into an affix one
           or the reverse (WARNING): the LCM class is fixed at creation.
 
-        Reference-atomic fields (``*RA``, a GUID string) that the override
-        does not resolve are looked up by GUID in the target project
-        afterwards (#952): an allomorph's ``MorphTypeRA`` (morph types
-        have the same GUIDs in every project), a sense's ``StatusRA``,
-        and so on. A GUID the target lacks, or an object of the wrong
-        type, is skipped with a WARNING. An MSA is only assigned if it
-        belongs to the target object's own entry.
+        Reference-atomic fields (``*RA``, a GUID string) are resolved in
+        the target project by ``ApplySyncableProperties`` (#955); a GUID
+        the target lacks, or an object of the wrong type, is skipped with
+        a WARNING there.
 
         Multistring values arrive as {source ws_id: text}. Each alternative
         goes to the target writing system with the same Id, or with the Id
@@ -920,14 +879,8 @@ class MergeOperations:
             logger.debug("copy_properties: target already matches the source")
             return False
 
-        references = {k: v for k, v in props.items() if k.endswith("RA") and isinstance(v, str) and v}
-
         with self._transaction(target_ops, "Copy syncable properties"):
             target_ops.ApplySyncableProperties(target_obj, props, ws_map=ws_map, fill_gaps=False)
-            # ApplySyncableProperties leaves a GUID-string reference it has
-            # no override for untouched (the base loop cannot assign a str
-            # to an object property), so resolve what is still different.
-            references_changed = self._copy_references(references, target_obj, target_ops)
 
         self._record_translation_guid_replacements(target_ops)
 
@@ -937,7 +890,7 @@ class MergeOperations:
         after = self._read_target_props(target_ops, target_obj)
         if after is None:
             return True
-        return after != before or references_changed
+        return after != before
 
     @staticmethod
     def _read_target_props(target_ops: Any, target_obj: Any) -> Optional[Dict[str, Any]]:
@@ -969,65 +922,6 @@ class MergeOperations:
         if factory is None:
             return contextlib.nullcontext()
         return factory(label)
-
-    def _copy_references(self, references: Dict[str, str], target_obj: Any, target_ops: Any) -> bool:
-        """Assign each {*RA key: source GUID} to the target object with that GUID
-        in the target project (#952). Returns True if any was assigned."""
-        project = getattr(target_ops, "project", None) or self.target_project
-        changed = False
-        for key, guid in references.items():
-            if not hasattr(target_obj, key):
-                continue
-            current = getattr(target_obj, key, None)
-            if current is not None and str(current.Guid).lower() == guid.lower():
-                continue  # already right (or set by the class's own override)
-            try:
-                ref = cast_to_concrete(project.Object(guid))
-            except Exception as e:
-                logger.warning(
-                    "copy_properties: not copying %s on %s: the target project has no object "
-                    "with GUID %s (%s)",
-                    key,
-                    _guid_of(target_obj),
-                    guid,
-                    e,
-                )
-                continue
-            if key == "MorphTypeRA" and not _morph_type_fits(target_obj, ref):
-                logger.warning(
-                    "copy_properties: not copying MorphTypeRA on %s: morph type %s is a %s type, but "
-                    "the target is a %s; changing between stem and affix needs a new allomorph",
-                    _guid_of(target_obj),
-                    guid,
-                    "stem" if target_obj.ClassName != "MoStemAllomorph" else "non-stem",
-                    target_obj.ClassName,
-                )
-                continue
-            if str(getattr(ref, "ClassName", "")).endswith("Msa") and not _same_entry(ref, target_obj):
-                logger.warning(
-                    "copy_properties: not copying %s on %s: MSA %s belongs to another entry in "
-                    "the target project",
-                    key,
-                    _guid_of(target_obj),
-                    guid,
-                )
-                continue
-            try:
-                setattr(target_obj, key, ref)
-            except Exception as e:
-                logger.warning(
-                    "copy_properties: not copying %s on %s: target object %s (%s) cannot be "
-                    "assigned there: %s",
-                    key,
-                    _guid_of(target_obj),
-                    guid,
-                    getattr(ref, "ClassName", "?"),
-                    e,
-                )
-                continue
-            changed = True
-            logger.debug(f"Updated {key}: {guid}")
-        return changed
 
     # ------------------------------------------------------------------
     # Per-writing-system helpers (#891, #939)
