@@ -15,14 +15,8 @@ import logging
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrScriptureNote,  # kept for liblcm contract scan
-    IScrScriptureNoteFactory,
-    ICmAgent,  # kept for liblcm contract scan
-    ICmBaseAnnotation,  # kept for liblcm contract scan
     ICmBaseAnnotationFactory,
     ICmBaseAnnotationRepository,
-    ICmAnnotationDefn,
-    ICmPossibility,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
@@ -411,8 +405,8 @@ class NoteOperations(BaseOperations):
         # concrete owner so the typed collection is reachable (the
         # previous hasattr checks silently no-opped, leaving the
         # duplicate orphaned).
-        source = item_or_hvo if not isinstance(item_or_hvo, int) else self.project.Object(item_or_hvo)
-        # project.Object() / raw views are bare ICmObject (no Comment); cast
+        source = self._Resolve(item_or_hvo, "CmBaseAnnotation")
+        # Raw project.Object() views are bare ICmObject (no Comment); cast
         # to the concrete note internally (issue #658).
         source = concrete(source)
         discussion_parent = self.__GetDiscussionParent(source)

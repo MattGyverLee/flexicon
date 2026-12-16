@@ -61,7 +61,7 @@ from .affix_slot import AffixSlot
 from ..Shared.object_resolution import concrete
 
 try:
-    from SIL.LCModel import IPartOfSpeech, PartOfSpeechTags  # IPartOfSpeech kept for liblcm contract scan
+    from SIL.LCModel import IPartOfSpeech, PartOfSpeechTags
 except ImportError:
     # Mock for testing without FieldWorks installed
     IPartOfSpeech = None

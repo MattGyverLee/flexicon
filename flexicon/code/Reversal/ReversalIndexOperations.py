@@ -17,10 +17,8 @@ from ..Shared.string_utils import normalize_match_key
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IReversalIndex,  # kept for liblcm contract scan
     IReversalIndexFactory,
     IReversalIndexRepository,
-    ILangProject,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils

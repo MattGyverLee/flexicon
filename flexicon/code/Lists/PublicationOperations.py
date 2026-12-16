@@ -13,18 +13,14 @@
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmPossibility,  # kept for liblcm contract scan
     ICmPossibilityFactory,
-    ICmPossibilityRepository,
 )
-from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 from System import DateTime
 
 # Import flexlibs exceptions
 from ..FLExProject import (
     FP_ParameterError,
-    FP_NullParameterError,
 )
 from ..BaseOperations import OperationsMethod, wrap_enumerable
 from .possibility_item_base import PossibilityItemOperations

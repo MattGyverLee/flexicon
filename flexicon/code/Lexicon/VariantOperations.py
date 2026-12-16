@@ -16,14 +16,7 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ILexEntry,  # kept for liblcm contract scan
-    ILexEntryInflType,  # kept for liblcm contract scan
-    ILexEntryRef,  # kept for liblcm contract scan
     ILexEntryRefFactory,
-    ILexEntryType,
-    ILexEntryTypeRepository,
-    IMoInflAffixSlot,  # kept for liblcm contract scan
-    IVariantComponentLexeme,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
@@ -1401,7 +1394,7 @@ class VariantOperations(BaseOperations):
         resolved = []
         for guid_str in incoming:
             try:
-                resolved.append(self.project.Object(system_guid.Guid(guid_str)))
+                resolved.append(self._Resolve(guid_str, "CmObject"))
             except Exception as exc:
                 log.warning(
                     "[WARN] ApplySyncableProperties: %s GUID %s not found in "

@@ -24,14 +24,11 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from SIL.LCModel import (
     ILexSense,
     ILexSenseFactory,
-    ILexEntry,  # kept for liblcm contract scan
     ILexExampleSentenceFactory,
-    ICmSemanticDomain,
-    ICmPicture,
     ICmPictureFactory,
-    IReversalIndexEntry,
     LexEntryTags,
-)
+    ILexEntry,
+)  # noqa: F401 -- ILexEntry: offline test monkeypatch seam
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 from SIL.LCModel.Utils import ReflectionHelper
@@ -762,8 +759,7 @@ class LexSenseOperations(BaseOperations):
                 guid_str = special_props["SenseTypeRA"]
                 if guid_str:
                     try:
-                        import System
-                        obj = self.project.Object(System.Guid(guid_str))
+                        obj = self._Resolve(guid_str, "CmObject")
                         item.SenseTypeRA = obj
                     except Exception as exc:
                         _log.warning(
@@ -4266,12 +4262,8 @@ class LexSenseOperations(BaseOperations):
         non-string ClassName on a stand-in) answers True and flows to
         Create, which applies the entry-path default.
         """
-        if isinstance(parent_or_hvo, int):
-            class_name = getattr(
-                self.project.Object(parent_or_hvo), "ClassName", None
-            )
-        else:
-            class_name = getattr(parent_or_hvo, "ClassName", None)
+        parent = self._Resolve(parent_or_hvo, ("LexSense", "LexEntry"))
+        class_name = getattr(parent, "ClassName", None)
         return not (isinstance(class_name, str) and class_name != "LexSense")
 
     def __WSHandleAnalysis(self, wsHandle):

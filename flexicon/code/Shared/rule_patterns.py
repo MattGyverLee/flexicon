@@ -33,7 +33,7 @@ Greek-variable identity is preserved by re-using the SAME
 IPhFeatureConstraint object across multiple NC pattern elements.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)

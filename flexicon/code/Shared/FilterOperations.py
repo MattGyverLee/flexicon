@@ -25,18 +25,8 @@ import json
 import os
 
 # Import FLEx LCM types
-from SIL.LCModel import (
-    ICmFilter,
-    ICmFilterFactory,
-    IFsClosedFeature,
-    ILexEntry,
-    IWfiWordform,
-    IText,
-    ICmObjectRepository,
-)
 
 from SIL.LCModel.Core.KernelInterfaces import ITsString
-from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions
 from ..FLExProject import (

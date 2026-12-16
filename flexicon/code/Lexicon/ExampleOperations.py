@@ -26,10 +26,7 @@ from ..BaseOperations import (
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ILexExampleSentence,
     ILexExampleSentenceFactory,
-    ILexSense,  # kept for liblcm contract scan
-    ICmTranslation,
     ICmTranslationFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString

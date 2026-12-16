@@ -49,15 +49,9 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IMoStemAllomorph,  # kept for liblcm contract scan
-    IMoAffixAllomorph,  # kept for liblcm contract scan
-    IMoAffixForm,  # kept for liblcm contract scan
     IMoStemAllomorphFactory,
     IMoAffixAllomorphFactory,
-    ILexEntry,  # kept for liblcm contract scan
     ILexEntryRepository,
-    IPartOfSpeech,  # kept for liblcm contract scan
-    IPhEnvironment,  # kept for liblcm contract scan
     LexEntryTags,
     PartOfSpeechTags,
 )
@@ -502,13 +496,11 @@ class AllomorphOperations(BaseOperations):
         # class_name identifies so PhoneEnvRC is reachable below.
         concrete_source = None
         if class_name == "MoStemAllomorph":
-            from SIL.LCModel import IMoStemAllomorph, IMoStemAllomorphFactory  # kept for liblcm contract scan
-
+            from SIL.LCModel import IMoStemAllomorphFactory
             factory = self.project.project.ServiceLocator.GetService(IMoStemAllomorphFactory)
             concrete_source = concrete(source)
         elif class_name == "MoAffixAllomorph":
-            from SIL.LCModel import IMoAffixAllomorph, IMoAffixAllomorphFactory  # kept for liblcm contract scan
-
+            from SIL.LCModel import IMoAffixAllomorphFactory
             factory = self.project.project.ServiceLocator.GetService(IMoAffixAllomorphFactory)
             concrete_source = concrete(source)
         else:

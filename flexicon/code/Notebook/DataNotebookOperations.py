@@ -17,21 +17,12 @@ logger = logging.getLogger(__name__)
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IRnGenericRec,  # kept for liblcm contract scan
     IRnGenericRecFactory,
-    ICmPossibility,
-    ICmPossibilityRepository,
-    ICmPerson,
-    IText,  # kept for liblcm contract scan
-    ICmFile,
-    ICmFileFactory,
     IStTextFactory,
-    IStTxtPara,  # kept for liblcm contract scan
     IStTxtParaFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
-from System import Guid, DateTime
 import System
 
 # Import flexlibs exceptions

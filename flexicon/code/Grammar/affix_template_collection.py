@@ -56,7 +56,6 @@ Example::
 """
 
 from ..Shared.smart_collection import SmartCollection
-from .affix_template import AffixTemplate
 
 
 class AffixTemplateCollection(SmartCollection):

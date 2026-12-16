@@ -36,22 +36,21 @@ from ..BaseOperations import BaseOperations, OperationsMethod
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmPossibility,  # kept for liblcm contract scan
-    IMoStemMsa,  # kept for liblcm contract scan
     IMoStemMsaFactory,
-    IMoDerivAffMsa,  # kept for liblcm contract scan
     IMoDerivAffMsaFactory,
-    IMoInflAffMsa,  # kept for liblcm contract scan
     IMoInflAffMsaFactory,
-    IMoUnclassifiedAffixMsa,  # kept for liblcm contract scan
     IMoUnclassifiedAffixMsaFactory,
-    ILexSense,  # kept for liblcm contract scan
-    ILexEntry,  # kept for liblcm contract scan
     ILexEntryRepository,
     IWfiMorphBundleRepository,
     LexEntryTags,
     MsaType,
-)
+    ILexEntry,
+    IMoStemMsa,
+    IMoDerivAffMsa,
+    IMoInflAffMsa,
+    IMoUnclassifiedAffixMsa,
+    ICmPossibility,
+)  # noqa: F401 -- offline test monkeypatch seam
 from SIL.LCModel.DomainServices import SandboxGenericMSA
 
 import clr
@@ -59,8 +58,6 @@ import clr
 # Import flexlibs exceptions
 from ..FLExProject import (
     FP_ParameterError,
-    FP_ReadOnlyError,
-    FP_NullParameterError,
 )
 
 # Import the read-side wrapper + smart collection this module's GetAll

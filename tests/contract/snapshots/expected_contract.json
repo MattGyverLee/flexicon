@@ -12,23 +12,13 @@
       "FwRegistryHelper",
       "FwUtils",
       "StartupException",
-      "ThreadHelper",
       "VersionInfoProvider"
-    ],
-    "SIL.FieldWorks.FdoUi": [
-      "FwLcmUI"
-    ],
-    "SIL.FieldWorks.FwCoreDlgs": [
-      "ChooseLangProjectDialog"
     ],
     "SIL.LCModel": [
       "DsConstChartTags",
       "FileSelection",
-      "IAnalysis",
-      "ICmAgent",
       "ICmAgentEvaluation",
       "ICmAgentFactory",
-      "ICmAnnotationDefn",
       "ICmAnnotationDefnFactory",
       "ICmAnnotationDefnRepository",
       "ICmAnthroItem",
@@ -36,51 +26,35 @@
       "ICmBaseAnnotation",
       "ICmBaseAnnotationFactory",
       "ICmBaseAnnotationRepository",
-      "ICmDomainQ",
       "ICmDomainQFactory",
-      "ICmFile",
       "ICmFileFactory",
       "ICmFileRepository",
-      "ICmFilter",
-      "ICmFilterFactory",
-      "ICmFolder",
       "ICmFolderFactory",
       "ICmLocation",
       "ICmLocationFactory",
       "ICmMediaFactory",
       "ICmObject",
-      "ICmObjectRepository",
-      "ICmOverlay",
       "ICmOverlayFactory",
-      "ICmPerson",
       "ICmPersonFactory",
       "ICmPersonRepository",
-      "ICmPicture",
       "ICmPictureFactory",
       "ICmPossibility",
       "ICmPossibilityFactory",
-      "ICmPossibilityList",
       "ICmPossibilityListFactory",
       "ICmPossibilityRepository",
       "ICmSemanticDomain",
       "ICmSemanticDomainFactory",
-      "ICmTranslation",
       "ICmTranslationFactory",
-      "IConstChartClauseMarker",
       "IConstChartClauseMarkerFactory",
       "IConstChartMovedTextMarker",
       "IConstChartMovedTextMarkerFactory",
       "IConstChartRow",
       "IConstChartRowFactory",
-      "IConstChartTag",
       "IConstChartTagFactory",
       "IConstChartWordGroup",
       "IConstChartWordGroupFactory",
-      "IDsChart",
       "IDsConstChart",
       "IDsConstChartFactory",
-      "IDsConstChartRepository",
-      "IDsDiscourseData",
       "IDsDiscourseDataFactory",
       "IFsClosedFeature",
       "IFsClosedFeatureFactory",
@@ -97,35 +71,23 @@
       "IFsFeatStrucTypeFactory",
       "IFsSymFeatVal",
       "IFsSymFeatValFactory",
-      "ILangProject",
       "ILcmUI",
       "ILexEntry",
       "ILexEntryFactory",
-      "ILexEntryInflType",
-      "ILexEntryRef",
       "ILexEntryRefFactory",
       "ILexEntryRepository",
-      "ILexEntryType",
-      "ILexEntryTypeRepository",
-      "ILexEtymology",
       "ILexEtymologyFactory",
-      "ILexExampleSentence",
       "ILexExampleSentenceFactory",
-      "ILexPronunciation",
       "ILexPronunciationFactory",
-      "ILexRefType",
       "ILexRefTypeFactory",
       "ILexRefTypeRepository",
-      "ILexReference",
       "ILexReferenceFactory",
       "ILexSense",
       "ILexSenseFactory",
       "ILexSenseRepository",
       "IMoAdhocProhibGr",
       "IMoAdhocProhibGrFactory",
-      "IMoAffixAllomorph",
       "IMoAffixAllomorphFactory",
-      "IMoAffixForm",
       "IMoAlloAdhocProhib",
       "IMoAlloAdhocProhibFactory",
       "IMoDerivAffMsa",
@@ -134,10 +96,8 @@
       "IMoEndoCompoundFactory",
       "IMoExoCompound",
       "IMoExoCompoundFactory",
-      "IMoForm",
       "IMoInflAffMsa",
       "IMoInflAffMsaFactory",
-      "IMoInflAffixSlot",
       "IMoInflAffixSlotFactory",
       "IMoInflAffixTemplate",
       "IMoInflAffixTemplateFactory",
@@ -145,13 +105,9 @@
       "IMoInflClassFactory",
       "IMoMorphAdhocProhib",
       "IMoMorphAdhocProhibFactory",
-      "IMoMorphSynAnalysis",
-      "IMoMorphType",
-      "IMoStemAllomorph",
       "IMoStemAllomorphFactory",
       "IMoStemMsa",
       "IMoStemMsaFactory",
-      "IMoStratum",
       "IMoStratumFactory",
       "IMoUnclassifiedAffixMsa",
       "IMoUnclassifiedAffixMsaFactory",
@@ -159,77 +115,44 @@
       "IMultiUnicode",
       "IPartOfSpeech",
       "IPartOfSpeechFactory",
-      "IPhCode",
       "IPhCodeFactory",
-      "IPhEnvironment",
       "IPhEnvironmentFactory",
-      "IPhFeatureConstraint",
       "IPhFeatureConstraintFactory",
-      "IPhIterationContextFactory",
       "IPhMetathesisRule",
       "IPhMetathesisRuleFactory",
-      "IPhNCFeatures",
       "IPhNCFeaturesFactory",
-      "IPhNCSegments",
       "IPhNCSegmentsFactory",
-      "IPhNaturalClass",
-      "IPhPhoneme",
       "IPhPhonemeFactory",
       "IPhRegularRule",
       "IPhRegularRuleFactory",
       "IPhSegRuleRHS",
       "IPhSegRuleRHSFactory",
-      "IPhSegmentRuleFactory",
-      "IPhSequenceContext",
       "IPhSequenceContextFactory",
       "IPhSimpleContextBdryFactory",
-      "IPhSimpleContextNC",
       "IPhSimpleContextNCFactory",
       "IPhSimpleContextSeg",
       "IPhSimpleContextSegFactory",
-      "IReversalIndex",
-      "IReversalIndexEntry",
       "IReversalIndexEntryFactory",
       "IReversalIndexFactory",
       "IReversalIndexRepository",
-      "IRnGenericRec",
       "IRnGenericRecFactory",
-      "IScrBook",
-      "IScrBookAnnotations",
       "IScrBookAnnotationsFactory",
       "IScrBookFactory",
-      "IScrBookRepository",
-      "IScrDraft",
       "IScrDraftFactory",
-      "IScrScriptureNote",
       "IScrScriptureNoteFactory",
-      "IScrSection",
       "IScrSectionFactory",
-      "IScrTxtPara",
       "IScrTxtParaFactory",
-      "IScripture",
       "ISegment",
       "ISegmentFactory",
-      "ISegmentRepository",
-      "IStStyle",
-      "IStText",
       "IStTextFactory",
-      "IStTxtPara",
       "IStTxtParaFactory",
-      "IText",
       "ITextFactory",
       "ITextRepository",
       "IUndoStackManager",
-      "IVariantComponentLexeme",
-      "IWfiAnalysis",
       "IWfiAnalysisFactory",
-      "IWfiAnalysisRepository",
-      "IWfiGloss",
       "IWfiGlossFactory",
-      "IWfiMorphBundle",
       "IWfiMorphBundleFactory",
       "IWfiMorphBundleRepository",
-      "IWfiWordform",
       "IWfiWordformFactory",
       "IWfiWordformRepository",
       "LcmCache",
@@ -242,7 +165,6 @@
       "LexEntryRefTags",
       "LexEntryTags",
       "LexExampleSentenceTags",
-      "LexRefTypeTags",
       "LexSenseTags",
       "MessageType",
       "MoFormTags",
@@ -252,11 +174,9 @@
       "PartOfSpeechTags",
       "ReversalIndexEntryTags",
       "ScrDraftType",
-      "SpecialWritingSystemCodes",
       "TextTags",
       "WfiAnalysisTags",
       "WfiGlossTags",
-      "WfiMorphBundleTags",
       "WfiWordformTags",
       "YesNoCancel"
     ],
@@ -273,7 +193,6 @@
       "FwObjDataTypes",
       "FwTextPropType",
       "IActionHandler",
-      "ITsStrBldr",
       "ITsString"
     ],
     "SIL.LCModel.Core.Text": [
@@ -296,8 +215,7 @@
     ],
     "SIL.WritingSystems": [
       "IWritingSystemChangeLogDataMapper",
-      "Sldr",
-      "WritingSystemDefinition"
+      "Sldr"
     ]
   },
   "type_usage": {
@@ -605,7 +523,6 @@
     "ICmBaseAnnotationFactory",
     "ICmDomainQFactory",
     "ICmFileFactory",
-    "ICmFilterFactory",
     "ICmFolderFactory",
     "ICmLocationFactory",
     "ICmMediaFactory",
@@ -657,14 +574,12 @@
     "IPhCodeFactory",
     "IPhEnvironmentFactory",
     "IPhFeatureConstraintFactory",
-    "IPhIterationContextFactory",
     "IPhMetathesisRuleFactory",
     "IPhNCFeaturesFactory",
     "IPhNCSegmentsFactory",
     "IPhPhonemeFactory",
     "IPhRegularRuleFactory",
     "IPhSegRuleRHSFactory",
-    "IPhSegmentRuleFactory",
     "IPhSequenceContextFactory",
     "IPhSimpleContextBdryFactory",
     "IPhSimpleContextNCFactory",
@@ -691,51 +606,29 @@
     "ICmAnnotationDefnRepository",
     "ICmBaseAnnotationRepository",
     "ICmFileRepository",
-    "ICmObjectRepository",
     "ICmPersonRepository",
     "ICmPossibilityRepository",
-    "IDsConstChartRepository",
     "ILexEntryRepository",
-    "ILexEntryTypeRepository",
     "ILexRefTypeRepository",
     "ILexSenseRepository",
     "IReversalIndexRepository",
-    "IScrBookRepository",
-    "ISegmentRepository",
     "ITextRepository",
-    "IWfiAnalysisRepository",
     "IWfiMorphBundleRepository",
     "IWfiWordformRepository"
   ],
   "interfaces": [
     "IActionHandler",
-    "IAnalysis",
-    "ICmAgent",
     "ICmAgentEvaluation",
-    "ICmAnnotationDefn",
     "ICmAnthroItem",
     "ICmBaseAnnotation",
-    "ICmDomainQ",
-    "ICmFile",
-    "ICmFilter",
-    "ICmFolder",
     "ICmLocation",
     "ICmObject",
-    "ICmOverlay",
-    "ICmPerson",
-    "ICmPicture",
     "ICmPossibility",
-    "ICmPossibilityList",
     "ICmSemanticDomain",
-    "ICmTranslation",
-    "IConstChartClauseMarker",
     "IConstChartMovedTextMarker",
     "IConstChartRow",
-    "IConstChartTag",
     "IConstChartWordGroup",
-    "IDsChart",
     "IDsConstChart",
-    "IDsDiscourseData",
     "IFsClosedFeature",
     "IFsClosedValue",
     "IFsComplexFeature",
@@ -745,88 +638,40 @@
     "IFsFeatStrucType",
     "IFsSymFeatVal",
     "IFwMetaDataCacheManaged",
-    "ILangProject",
     "ILcmUI",
     "ILexEntry",
-    "ILexEntryInflType",
-    "ILexEntryRef",
-    "ILexEntryType",
-    "ILexEtymology",
-    "ILexExampleSentence",
-    "ILexPronunciation",
-    "ILexRefType",
-    "ILexReference",
     "ILexSense",
     "IMoAdhocProhibGr",
-    "IMoAffixAllomorph",
-    "IMoAffixForm",
     "IMoAlloAdhocProhib",
     "IMoDerivAffMsa",
     "IMoEndoCompound",
     "IMoExoCompound",
-    "IMoForm",
     "IMoInflAffMsa",
-    "IMoInflAffixSlot",
     "IMoInflAffixTemplate",
     "IMoInflClass",
     "IMoMorphAdhocProhib",
-    "IMoMorphSynAnalysis",
-    "IMoMorphType",
-    "IMoStemAllomorph",
     "IMoStemMsa",
-    "IMoStratum",
     "IMoUnclassifiedAffixMsa",
     "IMultiString",
     "IMultiUnicode",
     "IPartOfSpeech",
-    "IPhCode",
-    "IPhEnvironment",
-    "IPhFeatureConstraint",
     "IPhMetathesisRule",
-    "IPhNCFeatures",
-    "IPhNCSegments",
-    "IPhNaturalClass",
-    "IPhPhoneme",
     "IPhRegularRule",
     "IPhSegRuleRHS",
-    "IPhSequenceContext",
-    "IPhSimpleContextNC",
     "IPhSimpleContextSeg",
-    "IReversalIndex",
-    "IReversalIndexEntry",
-    "IRnGenericRec",
-    "IScrBook",
-    "IScrBookAnnotations",
-    "IScrDraft",
-    "IScrScriptureNote",
-    "IScrSection",
-    "IScrTxtPara",
-    "IScripture",
     "ISegment",
-    "IStStyle",
-    "IStText",
-    "IStTxtPara",
-    "IText",
     "IThreadedProgress",
-    "ITsStrBldr",
     "ITsString",
     "IUndoStackManager",
-    "IVariantComponentLexeme",
-    "IWfiAnalysis",
-    "IWfiGloss",
-    "IWfiMorphBundle",
-    "IWfiWordform",
     "IWritingSystemChangeLogDataMapper"
   ],
   "classes": [
     "CellarPropertyType",
     "CellarPropertyTypeFilter",
-    "ChooseLangProjectDialog",
     "DsConstChartTags",
     "FileSelection",
     "FwAppArgs",
     "FwDirectoryFinder",
-    "FwLcmUI",
     "FwObjDataTypes",
     "FwRegistryHelper",
     "FwTextPropType",
@@ -842,7 +687,6 @@
     "LexEntryRefTags",
     "LexEntryTags",
     "LexExampleSentenceTags",
-    "LexRefTypeTags",
     "LexSenseTags",
     "MessageType",
     "MoFormTags",
@@ -859,19 +703,15 @@
     "ScrDraftType",
     "SingleThreadedSynchronizeInvoke",
     "Sldr",
-    "SpecialWritingSystemCodes",
     "StartupException",
     "TextTags",
-    "ThreadHelper",
     "TsStringUtils",
     "UndoableUnitOfWorkHelper",
     "VersionInfoProvider",
     "WfiAnalysisTags",
     "WfiGlossTags",
-    "WfiMorphBundleTags",
     "WfiWordformTags",
     "WorkerThreadException",
-    "WritingSystemDefinition",
     "WritingSystemServices",
     "XmlList",
     "XmlTranslatedLists",
@@ -905,6 +745,7 @@
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString",
           "ITsString",
+          "ITsString",
           "ITsString"
         ]
       },
@@ -922,9 +763,6 @@
     "code/Discourse/ConstChartCellTagOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmPossibility",
-          "IConstChartRow",
-          "IConstChartTag",
           "IConstChartTagFactory"
         ]
       },
@@ -933,9 +771,7 @@
     "code/Discourse/ConstChartClauseMarkerOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "IConstChartClauseMarker",
           "IConstChartClauseMarkerFactory",
-          "IConstChartRow",
           "IConstChartWordGroup"
         ]
       },
@@ -944,11 +780,8 @@
     "code/Discourse/ConstChartMarkerOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmPossibility",
           "ICmPossibilityFactory",
-          "ICmPossibilityList",
           "ICmPossibilityListFactory",
-          "IDsDiscourseData",
           "IDsDiscourseDataFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -974,9 +807,7 @@
         "SIL.LCModel": [
           "IConstChartMovedTextMarker",
           "IConstChartMovedTextMarkerFactory",
-          "IConstChartRow",
-          "IConstChartWordGroup",
-          "IDsConstChart"
+          "IConstChartRow"
         ]
       },
       "type_usage": {}
@@ -984,12 +815,8 @@
     "code/Discourse/ConstChartOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmPossibility",
-          "IConstChartRow",
           "IDsConstChart",
           "IDsConstChartFactory",
-          "IDsConstChartRepository",
-          "IDsDiscourseData",
           "IDsDiscourseDataFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -1013,10 +840,7 @@
     "code/Discourse/ConstChartRowOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "IConstChartRow",
-          "IConstChartRowFactory",
-          "IConstChartWordGroup",
-          "IDsConstChart"
+          "IConstChartRowFactory"
         ]
       },
       "type_usage": {}
@@ -1024,9 +848,6 @@
     "code/Discourse/ConstChartWordGroupOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "IAnalysis",
-          "IConstChartRow",
-          "IConstChartWordGroup",
           "IConstChartWordGroupFactory",
           "ISegment"
         ]
@@ -1098,15 +919,7 @@
           "ProgressDialogWithTask"
         ],
         "SIL.FieldWorks.Common.FwUtils": [
-          "FwDirectoryFinder",
-          "FwUtils",
-          "ThreadHelper"
-        ],
-        "SIL.FieldWorks.FdoUi": [
-          "FwLcmUI"
-        ],
-        "SIL.FieldWorks.FwCoreDlgs": [
-          "ChooseLangProjectDialog"
+          "FwDirectoryFinder"
         ]
       },
       "type_usage": {
@@ -1147,41 +960,20 @@
     "code/FLExProject.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmObjectRepository",
           "ICmPossibility",
-          "ICmPossibilityList",
           "ICmPossibilityRepository",
-          "ICmSemanticDomain",
-          "ILexEntry",
           "ILexEntryRefFactory",
           "ILexEntryRepository",
-          "ILexRefTypeRepository",
-          "ILexSense",
-          "IMoMorphType",
-          "IReversalIndex",
-          "IReversalIndexEntry",
-          "ISegmentRepository",
-          "IStTxtPara",
-          "ITextRepository",
           "IUndoStackManager",
-          "IWfiAnalysis",
-          "IWfiAnalysisRepository",
-          "IWfiWordformRepository",
           "LcmDataMigrationForbiddenException",
           "LcmFileLockedException",
           "LcmInvalidClassException",
           "LcmInvalidFieldException",
           "LexEntryRefTags",
-          "LexEntryTags",
-          "LexExampleSentenceTags",
-          "LexSenseTags",
-          "MoFormTags",
           "ReversalIndexEntryTags",
-          "SpecialWritingSystemCodes",
           "TextTags",
           "WfiAnalysisTags",
           "WfiGlossTags",
-          "WfiMorphBundleTags",
           "WfiWordformTags"
         ],
         "SIL.LCModel.Core.Cellar": [
@@ -1196,7 +988,6 @@
           "FwObjDataTypes",
           "FwTextPropType",
           "FwTextPropType",
-          "ITsStrBldr",
           "ITsString"
         ],
         "SIL.LCModel.Core.Text": [
@@ -1205,9 +996,6 @@
         "SIL.LCModel.Utils": [
           "ReflectionHelper",
           "WorkerThreadException"
-        ],
-        "SIL.LCModel.Application.ApplicationServices": [
-          "XmlTranslatedLists"
         ],
         "SIL.FieldWorks.Common.FwUtils": [
           "FwAppArgs",
@@ -1352,8 +1140,6 @@
     "code/Grammar/EnvironmentOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmObjectRepository",
-          "IPhEnvironment",
           "IPhEnvironmentFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -1382,12 +1168,9 @@
           "ICmPossibilityListFactory",
           "IFsClosedFeature",
           "IFsClosedFeatureFactory",
-          "IFsClosedValue",
-          "IFsClosedValueFactory",
           "IFsComplexFeature",
           "IFsComplexFeatureFactory",
           "IFsFeatDefn",
-          "IFsFeatStruc",
           "IFsFeatStrucFactory",
           "IFsFeatStrucType",
           "IFsFeatStrucTypeFactory",
@@ -1448,15 +1231,9 @@
       "imports": {
         "SIL.LCModel": [
           "IFsClosedValue",
-          "IFsClosedValueFactory",
           "IFsFeatStruc",
-          "IFsFeatStrucFactory",
-          "IPhNCFeatures",
           "IPhNCFeaturesFactory",
-          "IPhNCSegments",
-          "IPhNCSegmentsFactory",
-          "IPhNaturalClass",
-          "IPhPhoneme"
+          "IPhNCSegmentsFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -1479,15 +1256,7 @@
     "code/Grammar/PhonemeOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmObjectRepository",
-          "IFsClosedFeature",
-          "IFsClosedValue",
-          "IFsClosedValueFactory",
-          "IFsFeatStruc",
-          "IFsFeatStrucFactory",
-          "IPhCode",
           "IPhCodeFactory",
-          "IPhPhoneme",
           "IPhPhonemeFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -1514,10 +1283,7 @@
           "IFsClosedFeature",
           "IFsClosedFeatureFactory",
           "IFsClosedValue",
-          "IFsClosedValueFactory",
           "IFsFeatDefn",
-          "IFsFeatStruc",
-          "IFsFeatStrucFactory",
           "IFsSymFeatVal",
           "IFsSymFeatValFactory"
         ],
@@ -1550,17 +1316,11 @@
     "code/Grammar/PhonologicalRuleOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmObjectRepository",
-          "IPhFeatureConstraint",
           "IPhFeatureConstraintFactory",
-          "IPhIterationContextFactory",
           "IPhRegularRuleFactory",
           "IPhSegRuleRHSFactory",
-          "IPhSegmentRuleFactory",
-          "IPhSequenceContext",
           "IPhSequenceContextFactory",
           "IPhSimpleContextBdryFactory",
-          "IPhSimpleContextNC",
           "IPhSimpleContextNCFactory",
           "IPhSimpleContextSegFactory"
         ],
@@ -1586,9 +1346,7 @@
       "imports": {
         "SIL.LCModel": [
           "ILexEntryRepository",
-          "IMoInflAffixSlot",
           "IMoInflAffixSlotFactory",
-          "IPartOfSpeech",
           "IPartOfSpeechFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -1612,7 +1370,6 @@
     "code/Grammar/StratumOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "IMoStratum",
           "IMoStratumFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -1692,19 +1449,11 @@
     "code/Lexicon/AllomorphOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ILexEntry",
           "ILexEntryRepository",
-          "IMoAffixAllomorph",
-          "IMoAffixAllomorph",
           "IMoAffixAllomorphFactory",
           "IMoAffixAllomorphFactory",
-          "IMoAffixForm",
-          "IMoStemAllomorph",
-          "IMoStemAllomorph",
           "IMoStemAllomorphFactory",
           "IMoStemAllomorphFactory",
-          "IPartOfSpeech",
-          "IPhEnvironment",
           "LexEntryTags",
           "PartOfSpeechTags"
         ],
@@ -1741,8 +1490,6 @@
     "code/Lexicon/EtymologyOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ILexEntry",
-          "ILexEtymology",
           "ILexEtymologyFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -1772,11 +1519,8 @@
     "code/Lexicon/ExampleOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmTranslation",
           "ICmTranslationFactory",
-          "ILexExampleSentence",
-          "ILexExampleSentenceFactory",
-          "ILexSense"
+          "ILexExampleSentenceFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -1800,18 +1544,13 @@
       "imports": {
         "SIL.LCModel": [
           "ICmMediaFactory",
-          "ILexEntry",
           "ILexEntryFactory",
-          "ILexEntryRef",
           "ILexEntryRefFactory",
           "ILexEntryRepository",
           "ILexEtymologyFactory",
           "ILexPronunciationFactory",
-          "ILexSense",
           "ILexSenseFactory",
           "IMoAffixAllomorphFactory",
-          "IMoForm",
-          "IMoMorphType",
           "IMoStemAllomorphFactory",
           "LexEntryRefTags"
         ],
@@ -1843,14 +1582,9 @@
       "imports": {
         "SIL.LCModel": [
           "ICmPossibilityListFactory",
-          "ILexEntry",
-          "ILexRefType",
           "ILexRefTypeFactory",
           "ILexRefTypeRepository",
-          "ILexReference",
-          "ILexReferenceFactory",
-          "ILexSense",
-          "LexRefTypeTags"
+          "ILexReferenceFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString",
@@ -1875,15 +1609,11 @@
     "code/Lexicon/LexSenseOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmPicture",
           "ICmPictureFactory",
-          "ICmSemanticDomain",
-          "ICmTranslationFactory",
           "ILexEntry",
           "ILexExampleSentenceFactory",
           "ILexSense",
           "ILexSenseFactory",
-          "IReversalIndexEntry",
           "LexEntryTags"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -1927,7 +1657,6 @@
           "ICmPossibility",
           "ILexEntry",
           "ILexEntryRepository",
-          "ILexSense",
           "IMoDerivAffMsa",
           "IMoDerivAffMsaFactory",
           "IMoInflAffMsa",
@@ -1965,10 +1694,7 @@
     "code/Lexicon/PronunciationOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmFile",
           "ICmMediaFactory",
-          "ILexEntry",
-          "ILexPronunciation",
           "ILexPronunciationFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -1992,7 +1718,6 @@
     "code/Lexicon/SemanticDomainOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmDomainQ",
           "ICmDomainQFactory",
           "ICmSemanticDomain",
           "ICmSemanticDomainFactory",
@@ -2019,14 +1744,7 @@
     "code/Lexicon/VariantOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ILexEntry",
-          "ILexEntryInflType",
-          "ILexEntryRef",
-          "ILexEntryRefFactory",
-          "ILexEntryType",
-          "ILexEntryTypeRepository",
-          "IMoInflAffixSlot",
-          "IVariantComponentLexeme"
+          "ILexEntryRefFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -2049,10 +1767,8 @@
     "code/Lists/AgentOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmAgent",
           "ICmAgentEvaluation",
-          "ICmAgentFactory",
-          "ICmPerson"
+          "ICmAgentFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -2093,18 +1809,8 @@
       "imports": {
         "SIL.LCModel": [
           "DsConstChartTags",
-          "ICmOverlay",
           "ICmOverlayFactory",
-          "ICmPossibility",
-          "ICmPossibilityFactory",
-          "IDsConstChart",
-          "IDsConstChartFactory"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
-        ],
-        "SIL.LCModel.Core.Text": [
-          "TsStringUtils"
+          "IDsConstChart"
         ]
       },
       "type_usage": {
@@ -2144,12 +1850,7 @@
         "SIL.LCModel": [
           "ICmPossibility",
           "ICmPossibilityFactory",
-          "ICmPossibilityList",
-          "ICmPossibilityListFactory",
-          "ICmPossibilityRepository"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
+          "ICmPossibilityListFactory"
         ],
         "SIL.LCModel.Core.Text": [
           "TsStringUtils"
@@ -2169,12 +1870,7 @@
     "code/Lists/PublicationOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmPossibility",
-          "ICmPossibilityFactory",
-          "ICmPossibilityRepository"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
+          "ICmPossibilityFactory"
         ],
         "SIL.LCModel.Core.Text": [
           "TsStringUtils"
@@ -2195,9 +1891,6 @@
       "imports": {
         "SIL.LCModel": [
           "ITextRepository"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
         ],
         "SIL.LCModel.Core.Text": [
           "TsStringUtils"
@@ -2220,8 +1913,7 @@
           "ITsString"
         ],
         "SIL.LCModel": [
-          "ICmBaseAnnotation",
-          "IScrScriptureNote"
+          "ICmBaseAnnotation"
         ]
       },
       "type_usage": {}
@@ -2231,13 +1923,7 @@
         "SIL.LCModel": [
           "ICmAnthroItem",
           "ICmAnthroItemFactory",
-          "ICmPerson",
-          "ICmPossibility",
-          "ICmPossibilityListFactory",
-          "IText"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
+          "ICmPossibilityListFactory"
         ],
         "SIL.LCModel.Core.Text": [
           "TsStringUtils"
@@ -2257,17 +1943,9 @@
     "code/Notebook/DataNotebookOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmFile",
-          "ICmFileFactory",
-          "ICmPerson",
-          "ICmPossibility",
-          "ICmPossibilityRepository",
-          "IRnGenericRec",
           "IRnGenericRecFactory",
           "IStTextFactory",
-          "IStTxtPara",
-          "IStTxtParaFactory",
-          "IText"
+          "IStTxtParaFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -2291,11 +1969,7 @@
       "imports": {
         "SIL.LCModel": [
           "ICmLocation",
-          "ICmLocationFactory",
-          "ICmPossibilityRepository"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
+          "ICmLocationFactory"
         ],
         "SIL.LCModel.Core.Text": [
           "TsStringUtils"
@@ -2315,14 +1989,8 @@
     "code/Notebook/NoteOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmAgent",
-          "ICmAnnotationDefn",
-          "ICmBaseAnnotation",
           "ICmBaseAnnotationFactory",
-          "ICmBaseAnnotationRepository",
-          "ICmPossibility",
-          "IScrScriptureNote",
-          "IScrScriptureNoteFactory"
+          "ICmBaseAnnotationRepository"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -2345,16 +2013,8 @@
     "code/Notebook/PersonOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmLocation",
-          "ICmPerson",
           "ICmPersonFactory",
-          "ICmPersonRepository",
-          "ICmPossibility",
-          "ICmPossibilityRepository",
-          "ILangProject"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
+          "ICmPersonRepository"
         ],
         "SIL.LCModel.Core.Text": [
           "TsStringUtils"
@@ -2374,9 +2034,6 @@
     "code/Reversal/ReversalIndexEntryOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ILexSense",
-          "IReversalIndex",
-          "IReversalIndexEntry",
           "IReversalIndexEntryFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -2400,8 +2057,6 @@
     "code/Reversal/ReversalIndexOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ILangProject",
-          "IReversalIndex",
           "IReversalIndexFactory",
           "IReversalIndexRepository"
         ],
@@ -2426,10 +2081,7 @@
     "code/Scripture/ScrAnnotationsOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "IScrBook",
-          "IScrBookAnnotations",
-          "IScrBookAnnotationsFactory",
-          "IScrScriptureNote"
+          "IScrBookAnnotationsFactory"
         ]
       },
       "type_usage": {}
@@ -2437,11 +2089,7 @@
     "code/Scripture/ScrBookOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "IScrBook",
-          "IScrBookFactory",
-          "IScrBookRepository",
-          "IScrSection",
-          "IScripture"
+          "IScrBookFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -2464,9 +2112,7 @@
     "code/Scripture/ScrDraftOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "IScrDraft",
           "IScrDraftFactory",
-          "IScripture",
           "ScrDraftType"
         ]
       },
@@ -2475,20 +2121,13 @@
     "code/Scripture/ScrNoteOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "IScrBook",
-          "IScrBookAnnotations",
           "IScrBookAnnotationsFactory",
-          "IScrScriptureNote",
           "IScrScriptureNoteFactory",
-          "IScrTxtPara",
           "IStTextFactory",
           "IStTextFactory",
           "IStTxtParaFactory",
           "IStTxtParaFactory",
           "IStTxtParaFactory"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
         ],
         "SIL.LCModel.Core.Text": [
           "TsStringUtils"
@@ -2508,16 +2147,9 @@
     "code/Scripture/ScrSectionOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "IScrBook",
-          "IScrSection",
           "IScrSectionFactory",
-          "IScrTxtPara",
-          "IStText",
           "IStTextFactory",
           "IStTxtParaFactory"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
         ],
         "SIL.LCModel.Core.Text": [
           "TsStringUtils"
@@ -2537,14 +2169,8 @@
     "code/Scripture/ScrTxtParaOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "IScrSection",
-          "IScrTxtPara",
           "IScrTxtParaFactory",
-          "IStStyle",
           "IStTextFactory"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
         ],
         "SIL.LCModel.Core.Text": [
           "TsStringUtils"
@@ -2586,20 +2212,8 @@
     },
     "code/Shared/FilterOperations.py": {
       "imports": {
-        "SIL.LCModel": [
-          "ICmFilter",
-          "ICmFilterFactory",
-          "ICmObjectRepository",
-          "IFsClosedFeature",
-          "ILexEntry",
-          "IText",
-          "IWfiWordform"
-        ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
-        ],
-        "SIL.LCModel.Core.Text": [
-          "TsStringUtils"
         ]
       },
       "type_usage": {}
@@ -2622,10 +2236,8 @@
     "code/Shared/MediaOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmFile",
           "ICmFileFactory",
           "ICmFileRepository",
-          "ICmFolder",
           "ICmFolderFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -2703,11 +2315,8 @@
     "code/System/AnnotationDefOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmAnnotationDefn",
           "ICmAnnotationDefnFactory",
-          "ICmAnnotationDefnRepository",
-          "ICmPossibility",
-          "ICmPossibilityList"
+          "ICmAnnotationDefnRepository"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -2730,13 +2339,8 @@
     "code/System/CheckOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmPossibility",
           "ICmPossibilityFactory",
-          "ICmPossibilityList",
-          "ICmPossibilityListFactory",
-          "ILexEntry",
-          "IText",
-          "IWfiWordform"
+          "ICmPossibilityListFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -2759,12 +2363,6 @@
     "code/System/CustomFieldOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmObjectRepository",
-          "ICmPossibilityRepository",
-          "ILexEntry",
-          "ILexExampleSentence",
-          "ILexSense",
-          "IMoForm",
           "LexEntryTags",
           "LexExampleSentenceTags",
           "LexSenseTags",
@@ -2776,12 +2374,6 @@
         ],
         "SIL.LCModel.Infrastructure": [
           "IFwMetaDataCacheManaged"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
-        ],
-        "SIL.LCModel.Core.Text": [
-          "TsStringUtils"
         ]
       },
       "type_usage": {
@@ -2827,17 +2419,11 @@
     },
     "code/System/ProjectSettingsOperations.py": {
       "imports": {
-        "SIL.LCModel": [
-          "ILangProject"
-        ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
         ],
         "SIL.LCModel.Core.Text": [
           "TsStringUtils"
-        ],
-        "SIL.WritingSystems": [
-          "WritingSystemDefinition"
         ]
       },
       "type_usage": {
@@ -2853,22 +2439,12 @@
     },
     "code/System/WritingSystemOperations.py": {
       "imports": {
-        "SIL.LCModel": [
-          "IMultiString",
-          "IMultiUnicode",
-          "SpecialWritingSystemCodes"
-        ],
         "SIL.LCModel.DomainServices": [
           "WritingSystemServices"
         ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
-        ],
-        "SIL.LCModel.Core.Text": [
-          "TsStringUtils"
-        ],
-        "SIL.WritingSystems": [
-          "WritingSystemDefinition"
+        "SIL.LCModel": [
+          "IMultiString",
+          "IMultiUnicode"
         ]
       },
       "type_usage": {
@@ -2885,22 +2461,9 @@
     "code/TextsWords/DiscourseOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmPossibility",
-          "IConstChartClauseMarker",
-          "IConstChartClauseMarkerFactory",
-          "IConstChartMovedTextMarker",
-          "IConstChartMovedTextMarkerFactory",
-          "IConstChartRow",
           "IConstChartRowFactory",
-          "IConstChartTag",
-          "IConstChartWordGroup",
-          "IConstChartWordGroupFactory",
-          "IDsChart",
-          "IDsConstChart",
           "IDsConstChartFactory",
-          "IDsDiscourseData",
-          "IDsDiscourseDataFactory",
-          "IText"
+          "IDsDiscourseDataFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -2923,9 +2486,7 @@
     "code/TextsWords/ParagraphOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "IStTxtPara",
-          "IStTxtParaFactory",
-          "IText"
+          "IStTxtParaFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -2948,9 +2509,7 @@
     "code/TextsWords/SegmentOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ISegment",
-          "ISegmentFactory",
-          "IStTxtPara"
+          "ISegmentFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
           "ITsString"
@@ -2973,11 +2532,8 @@
     "code/TextsWords/TextOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmPossibility",
           "IStTextFactory",
-          "IStTxtPara",
           "IStTxtParaFactory",
-          "IText",
           "ITextFactory",
           "ITextRepository"
         ],
@@ -3002,19 +2558,11 @@
     "code/TextsWords/WfiAnalysisOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ICmAgent",
-          "ICmAgentEvaluation",
           "IPartOfSpeech",
-          "IWfiAnalysis",
           "IWfiAnalysisFactory",
-          "IWfiAnalysisRepository",
           "IWfiGlossFactory",
           "IWfiMorphBundleFactory",
-          "IWfiWordform",
           "Opinions"
-        ],
-        "SIL.LCModel.Core.KernelInterfaces": [
-          "ITsString"
         ],
         "SIL.LCModel.Core.Text": [
           "TsStringUtils"
@@ -3042,8 +2590,6 @@
     "code/TextsWords/WfiGlossOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "IWfiAnalysis",
-          "IWfiGloss",
           "IWfiGlossFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -3067,12 +2613,6 @@
     "code/TextsWords/WfiMorphBundleOperations.py": {
       "imports": {
         "SIL.LCModel": [
-          "ILexSense",
-          "IMoForm",
-          "IMoInflClass",
-          "IMoMorphSynAnalysis",
-          "IWfiAnalysis",
-          "IWfiMorphBundle",
           "IWfiMorphBundleFactory"
         ],
         "SIL.LCModel.Core.KernelInterfaces": [
@@ -3099,7 +2639,6 @@
           "IWfiAnalysisFactory",
           "IWfiGlossFactory",
           "IWfiMorphBundleFactory",
-          "IWfiWordform",
           "IWfiWordformFactory",
           "IWfiWordformRepository"
         ],
@@ -3208,12 +2747,12 @@
   },
   "summary": {
     "total_files_with_lcm_deps": 84,
-    "total_unique_imports": 271,
-    "total_modules": 14,
-    "total_factories": 87,
-    "total_repositories": 18,
-    "total_interfaces": 109,
-    "total_classes": 57,
+    "total_unique_imports": 193,
+    "total_modules": 12,
+    "total_factories": 84,
+    "total_repositories": 12,
+    "total_interfaces": 47,
+    "total_classes": 50,
     "total_type_usages_tracked": 37
   }
 }

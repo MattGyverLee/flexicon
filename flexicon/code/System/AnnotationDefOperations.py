@@ -13,15 +13,11 @@
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmAnnotationDefn,  # kept for liblcm contract scan
     ICmAnnotationDefnRepository,
     ICmAnnotationDefnFactory,
-    ICmPossibility,
-    ICmPossibilityList,  # kept for liblcm contract scan
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
-from System import Guid, DateTime
 
 # Import flexlibs exceptions
 from ..FLExProject import (
@@ -1199,7 +1195,7 @@ class AnnotationDefOperations(BaseOperations):
         """Get syncable properties for cross-project synchronization."""
         self._ValidateParam(item, "item")
 
-        anno_def = item if not isinstance(item, int) else self.project.Object(item)
+        anno_def = self._Resolve(item, "CmAnnotationDefn")
         wsHandle = self.__WSHandle(None)
 
         props = {}

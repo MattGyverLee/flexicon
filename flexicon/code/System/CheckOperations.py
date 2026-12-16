@@ -18,17 +18,11 @@ logger = logging.getLogger(__name__)
 import clr
 
 clr.AddReference("System")
-import System
 from datetime import datetime
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmPossibility,  # kept for liblcm contract scan
     ICmPossibilityFactory,
-    ICmPossibilityList,  # kept for liblcm contract scan
-    ILexEntry,  # kept for liblcm contract scan
-    IWfiWordform,
-    IText,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils

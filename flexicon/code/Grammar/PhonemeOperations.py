@@ -21,22 +21,13 @@ from ..BaseOperations import (
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IPhPhoneme,  # kept for liblcm contract scan
     IPhPhonemeFactory,
-    IPhCode,
     IPhCodeFactory,
-    IFsFeatStruc,
-    IFsFeatStrucFactory,
-    IFsClosedFeature,  # kept for liblcm contract scan
-    IFsClosedValue,  # kept for liblcm contract scan
-    IFsClosedValueFactory,
-    ICmObjectRepository,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
 # .NET Guid for GUID-aligned FeaturesOA rewiring during sync.
-import System
 
 
 # Import flexlibs exceptions

@@ -20,10 +20,8 @@ import shutil
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmFile,  # kept for liblcm contract scan
     ICmFileFactory,
     ICmFileRepository,
-    ICmFolder,
     ICmFolderFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString

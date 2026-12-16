@@ -48,8 +48,8 @@ from SIL.LCModel import (
     IMoAdhocProhibGrFactory,
     IMoMorphAdhocProhibFactory,
     IMoAlloAdhocProhibFactory,
-    IPartOfSpeech,  # kept for liblcm contract scan
-)
+    IPartOfSpeech,
+)  # noqa: F401 -- IPartOfSpeech: offline test monkeypatch seam
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
@@ -1163,8 +1163,8 @@ class MorphRuleOperations(BaseOperations):
             # Resolution hoisted out of both branches so an unresolvable HVO
             # raises before the transaction opens (reference-setter decision,
             # batch 8), collapsing the two assignments into one bracket.
-            if stratum is not None and isinstance(stratum, int):
-                stratum = self.project.Object(stratum)
+            if stratum is not None:
+                stratum = self._Resolve(stratum, "MoStratum")
 
             with self._TransactionCM("Set rule stratum"):
                 rule.StratumRA = stratum

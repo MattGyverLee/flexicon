@@ -17,9 +17,7 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 # Import FLEx LCM types
 from SIL.LCModel import (
     ILexEntryRepository,
-    IMoInflAffixSlot,  # kept for liblcm contract scan
     IMoInflAffixSlotFactory,
-    IPartOfSpeech,  # kept for liblcm contract scan
     IPartOfSpeechFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString

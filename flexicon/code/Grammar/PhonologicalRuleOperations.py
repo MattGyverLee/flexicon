@@ -19,17 +19,11 @@ from ..Shared.string_utils import normalize_match_key
 from SIL.LCModel import (
     IPhRegularRuleFactory,  # Fixed: was IPhPhonRuleFactory
     IPhSegRuleRHSFactory,
-    IPhSegmentRuleFactory,
-    IPhSimpleContextNC,
     IPhSimpleContextNCFactory,
     IPhSimpleContextSegFactory,
     IPhSimpleContextBdryFactory,
-    IPhSequenceContext,  # kept for liblcm contract scan
     IPhSequenceContextFactory,
     IPhFeatureConstraintFactory,
-    IPhFeatureConstraint,
-    IPhIterationContextFactory,
-    ICmObjectRepository,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
@@ -563,8 +557,8 @@ class PhonologicalRuleOperations(BaseOperations):
             # Resolution hoisted out of both branches so an unresolvable HVO
             # raises before the transaction opens (reference-setter decision,
             # batch 8), collapsing the two assignments into one bracket.
-            if stratum is not None and isinstance(stratum, int):
-                stratum = self.project.Object(stratum)
+            if stratum is not None:
+                stratum = self._Resolve(stratum, "MoStratum")
 
             with self._TransactionCM("Set rule stratum"):
                 rule.StratumRA = stratum

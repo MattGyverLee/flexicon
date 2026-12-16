@@ -17,7 +17,6 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IMoStratum,  # kept for liblcm contract scan
     IMoStratumFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString

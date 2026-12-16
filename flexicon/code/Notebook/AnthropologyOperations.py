@@ -24,13 +24,8 @@
 from SIL.LCModel import (
     ICmAnthroItem,
     ICmAnthroItemFactory,
-    IText,  # kept for liblcm contract scan
-    ICmPerson,  # kept for liblcm contract scan
-    ICmPossibility,  # kept for liblcm contract scan
 )
-from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
-from System import Guid, DateTime
 
 # Import flexlibs exceptions
 from ..FLExProject import (

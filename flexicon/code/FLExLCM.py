@@ -18,7 +18,6 @@ import os
 import clr
 
 clr.AddReference("System")
-import System
 
 clr.AddReference("FwUtils")
 clr.AddReference("FieldWorks")
@@ -36,14 +35,9 @@ from SIL.LCModel.Core.Cellar import CellarPropertyType as _LCMCellarPropertyType
 
 from SIL.FieldWorks import ProjectId
 from SIL.FieldWorks.Common.Controls import ProgressDialogWithTask
-from SIL.FieldWorks.Common.FwUtils import ThreadHelper
 from SIL.FieldWorks.Common.FwUtils import FwDirectoryFinder
-from SIL.FieldWorks.Common.FwUtils import FwUtils
-from SIL.FieldWorks.FdoUi import FwLcmUI
-from SIL.FieldWorks.FwCoreDlgs import ChooseLangProjectDialog
 
 # Import Python mirror of CellarPropertyType constants
-from .Shared.lcm_constants import CellarPropertyType
 from .headless_ui import HeadlessLcmUI, HeadlessThreadedProgress
 
 # --- Globals --------------------------------------------------------

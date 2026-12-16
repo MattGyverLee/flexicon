@@ -13,8 +13,6 @@ import clr
 clr.AddReference("System")
 
 from SIL.LCModel import (
-    IText,  # kept for liblcm contract scan
-    IStTxtPara,  # kept for liblcm contract scan
     IStTxtParaFactory,
 )
 

@@ -14,22 +14,15 @@
 import clr
 
 clr.AddReference("System")
-import System
 
 from SIL.LCModel import (
-    IWfiAnalysis,  # kept for liblcm contract scan
     IWfiAnalysisFactory,
-    IWfiAnalysisRepository,
-    IWfiWordform,  # kept for liblcm contract scan
     IWfiGlossFactory,
     IWfiMorphBundleFactory,
     IPartOfSpeech,
-    ICmAgentEvaluation,
-    ICmAgent,  # kept for liblcm contract scan
     Opinions,
 )
 
-from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
 from ..FLExProject import (
@@ -597,10 +590,11 @@ class WfiAnalysisOperations(BaseOperations):
         # resolution step is guarded; wrong-class / other errors still raise.
         if isinstance(analysis_or_hvo, int):
             try:
-                self.project.Object(analysis_or_hvo)
+                analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
             except FP_ParameterError:
                 return False
-        analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
+        else:
+            analysis = self._Resolve(analysis_or_hvo, "WfiAnalysis")
 
         # Check if analysis is in wordform's analyses
         return self._Members(wordform, "AnalysesOC").contains(analysis)

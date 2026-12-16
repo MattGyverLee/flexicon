@@ -15,10 +15,7 @@
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 from SIL.LCModel import (
-    IConstChartTag,  # kept for liblcm contract scan
     IConstChartTagFactory,
-    IConstChartRow,  # kept for liblcm contract scan
-    ICmPossibility,  # kept for liblcm contract scan
 )
 
 from ..FLExProject import (

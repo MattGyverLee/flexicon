@@ -30,10 +30,7 @@ from SIL.LCModel import (
     IFsClosedFeatureFactory,
     IFsSymFeatVal,
     IFsSymFeatValFactory,
-    IFsFeatStruc,
-    IFsFeatStrucFactory,
     IFsClosedValue,
-    IFsClosedValueFactory,
     IFsFeatDefn,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString

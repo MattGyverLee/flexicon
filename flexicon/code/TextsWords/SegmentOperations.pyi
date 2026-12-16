@@ -4,7 +4,7 @@
 #   Type stubs for SegmentOperations
 #
 
-from typing import Any, Optional, Iterator
+from typing import Any, Optional
 from ..BaseOperations import BaseOperations, EnumerableWrapper
 
 class SegmentOperations(BaseOperations[Any]):

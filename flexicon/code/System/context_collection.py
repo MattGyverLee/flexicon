@@ -69,7 +69,6 @@ Example::
 """
 
 from ..Shared.smart_collection import SmartCollection
-from .phonological_context import PhonologicalContext
 
 
 class ContextCollection(SmartCollection):

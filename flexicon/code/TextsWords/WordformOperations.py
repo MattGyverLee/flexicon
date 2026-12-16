@@ -22,7 +22,6 @@ clr.AddReference("System")
 from SIL.LCModel import (
     IWfiWordformRepository,
     IWfiWordformFactory,
-    IWfiWordform,  # kept for liblcm contract scan
     IWfiAnalysisFactory,
     IWfiGlossFactory,
     IWfiMorphBundleFactory,

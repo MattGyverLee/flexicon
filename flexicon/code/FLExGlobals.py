@@ -15,8 +15,6 @@
 import sys
 import os
 import platform
-import glob
-import shutil
 
 import clr
 import System
@@ -25,7 +23,7 @@ clr.AddReference("System.Data")
 
 from System import Environment
 from System.Reflection import Assembly
-from Microsoft.Win32 import Registry, RegistryKey
+from Microsoft.Win32 import Registry
 
 import logging
 

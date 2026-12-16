@@ -29,9 +29,7 @@ _LCM_LOCATION_GEO_UNSUPPORTED = (
 from SIL.LCModel import (
     ICmLocation,
     ICmLocationFactory,
-    ICmPossibilityRepository,
 )
-from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 from System import DateTime
 

@@ -495,8 +495,7 @@ class Annotation(LCMObjectWrapper):
             - Replies can themselves have replies (nested threading)
         """
         try:
-            from SIL.LCModel import ICmBaseAnnotation, IScrScriptureNote  # IScrScriptureNote kept for liblcm contract scan
-
+            from SIL.LCModel import ICmBaseAnnotation
             try:
                 if is_a(self._obj.ClassName, "ScrScriptureNote"):
                     return list(concrete(self._obj).ResponsesOS)

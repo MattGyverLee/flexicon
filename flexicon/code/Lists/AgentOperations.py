@@ -14,9 +14,7 @@
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmAgent,
     ICmAgentFactory,
-    ICmPerson,  # kept for liblcm contract scan
     ICmAgentEvaluation,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
@@ -24,12 +22,12 @@ from SIL.LCModel.Core.Text import TsStringUtils
 import System
 
 # Import flexlibs exceptions
-from ..FLExProject import FP_ParameterError, FP_NullParameterError
+from ..FLExProject import FP_ParameterError
 from ..BaseOperations import OperationsMethod
 from .possibility_item_base import PossibilityItemOperations
 from ..Shared.collection_membership import Members
 from ..Shared.string_utils import normalize_match_key
-from ..Shared.ws_text import read_text, name_matches
+from ..Shared.ws_text import name_matches
 
 
 class AgentOperations(PossibilityItemOperations):

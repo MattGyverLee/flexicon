@@ -4,7 +4,7 @@
 #   Type stubs for ProjectSettingsOperations
 #
 
-from typing import Any, Optional, Iterator
+from typing import Any, Optional
 from ..BaseOperations import BaseOperations
 
 class ProjectSettingsOperations(BaseOperations[Any]):

@@ -16,10 +16,7 @@ from ..BaseOperations import BaseOperations, OperationsMethod
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrBook,  # kept for liblcm contract scan
-    IScrBookAnnotations,  # kept for liblcm contract scan
     IScrBookAnnotationsFactory,
-    IScrScriptureNote,
 )
 
 # Import flexlibs exceptions

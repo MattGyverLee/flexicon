@@ -16,14 +16,9 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrBook,  # kept for liblcm contract scan
-    IScrSection,  # kept for liblcm contract scan
     IScrSectionFactory,
-    IScrTxtPara,
-    IStText,
     IStTextFactory,
 )
-from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions

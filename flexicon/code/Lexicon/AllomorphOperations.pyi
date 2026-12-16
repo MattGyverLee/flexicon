@@ -4,7 +4,7 @@
 #   Type stubs for AllomorphOperations
 #
 
-from typing import Any, Optional, Iterator
+from typing import Any, Optional
 from ..BaseOperations import BaseOperations
 from .allomorph_collection import AllomorphCollection
 

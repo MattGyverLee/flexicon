@@ -61,7 +61,6 @@ behaviour.
 import logging
 
 import clr
-import System
 from System import DateTime
 
 from SIL.LCModel import ILcmUI, MessageType, FileSelection, YesNoCancel

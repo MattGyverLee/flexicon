@@ -4,7 +4,7 @@
 #   Type stubs for PhonologicalRuleOperations
 #
 
-from typing import Any, Optional, Iterator, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING
 from ..BaseOperations import BaseOperations
 from .rule_collection import RuleCollection
 

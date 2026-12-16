@@ -70,7 +70,6 @@ Example::
 """
 
 from ..Shared.smart_collection import SmartCollection
-from .morphosyntax_analysis import MorphosyntaxAnalysis
 
 
 class MSACollection(SmartCollection):

@@ -16,9 +16,7 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ILexEtymology,  # kept for liblcm contract scan
     ILexEtymologyFactory,
-    ILexEntry,  # kept for liblcm contract scan
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
@@ -567,7 +565,7 @@ class EtymologyOperations(BaseOperations):
                     item.LanguageRS.Clear()
                     for guid_str in language_rs_guids:
                         try:
-                            obj = self.project.Object(_System.Guid(guid_str))
+                            obj = self._Resolve(guid_str, "CmObject")
                             item.LanguageRS.Add(obj)
                         except Exception as exc:
                             _log.warning(

@@ -71,7 +71,6 @@ Example::
 """
 
 from ..Shared.smart_collection import SmartCollection
-from .annotation import Annotation
 
 try:
     from System import DateTime

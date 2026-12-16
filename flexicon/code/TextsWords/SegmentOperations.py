@@ -17,9 +17,7 @@ import clr
 clr.AddReference("System")
 
 from SIL.LCModel import (
-    ISegment,
     ISegmentFactory,
-    IStTxtPara,
 )
 
 from SIL.LCModel.Core.KernelInterfaces import ITsString
@@ -27,9 +25,7 @@ from SIL.LCModel.Core.Text import TsStringUtils
 
 from ..Shared.arg_checks import require_lcm_object
 from ..FLExProject import (
-    FP_NullParameterError,
     FP_ParameterError,
-    FP_ReadOnlyError,
 )
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
@@ -261,10 +257,7 @@ class SegmentOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        if isinstance(analysis_or_hvo, int):
-            token = self.project.Object(analysis_or_hvo)
-        else:
-            token = require_lcm_object(analysis_or_hvo, "IAnalysis")
+        token = self._Resolve(analysis_or_hvo, "Analysis")
 
         # Only IWfiGloss carries a chosen word gloss. Dispatch on ClassName --
         # pythonnet isinstance() against IWfiGloss is False for the base

@@ -4,7 +4,7 @@
 #   Type stubs for PersonOperations
 #
 
-from typing import Any, Optional, Iterator
+from typing import Any, Optional
 from ..BaseOperations import BaseOperations, EnumerableWrapper
 
 class PersonOperations(BaseOperations[Any]):

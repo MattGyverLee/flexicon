@@ -17,14 +17,9 @@ from ..Shared.string_utils import normalize_text, normalize_match_key
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ILexReference,  # kept for liblcm contract scan
     ILexReferenceFactory,
-    ILexRefType,  # kept for liblcm contract scan
     ILexRefTypeFactory,
     ILexRefTypeRepository,
-    ILexEntry,
-    ILexSense,
-    LexRefTypeTags,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
@@ -1483,7 +1478,7 @@ class LexReferenceOperations(BaseOperations):
                 resolved = []
                 for guid_str in targets_rs_val:
                     try:
-                        obj = self.project.Object(_System.Guid(guid_str))
+                        obj = self._Resolve(guid_str, "CmObject")
                         resolved.append(obj)
                     except Exception as exc:
                         _log.warning(

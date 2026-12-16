@@ -15,15 +15,10 @@ logger = logging.getLogger(__name__)
 import clr
 
 clr.AddReference("System")
-import System
 
 from SIL.LCModel import (
     IDsConstChart,
-    IDsConstChartFactory,
-    ICmOverlay,  # kept for liblcm contract scan
     ICmOverlayFactory,
-    ICmPossibility,
-    ICmPossibilityFactory,
 )
 
 try:
@@ -33,12 +28,9 @@ except ImportError:
     class DsConstChartTags:
         kClassId = 0
 
-from SIL.LCModel.Core.KernelInterfaces import ITsString
-from SIL.LCModel.Core.Text import TsStringUtils
 
 from ..FLExProject import (
     FP_ParameterError,
-    FP_NullParameterError,
 )
 from ..BaseOperations import OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key

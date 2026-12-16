@@ -4,7 +4,7 @@
 #   Type stubs for CustomFieldOperations
 #
 
-from typing import Any, List, Optional, Iterator, Tuple
+from typing import Any, List, Optional, Tuple
 from ..BaseOperations import BaseOperations
 
 class CustomFieldOperations(BaseOperations[Any]):

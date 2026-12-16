@@ -19,10 +19,6 @@ from ..Shared.string_utils import normalize_match_key
 from SIL.LCModel import (
     IDsConstChart,
     IDsConstChartFactory,
-    IDsConstChartRepository,  # kept for liblcm contract scan
-    IDsDiscourseData,  # kept for liblcm contract scan
-    IConstChartRow,  # kept for liblcm contract scan
-    ICmPossibility,  # kept for liblcm contract scan
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils

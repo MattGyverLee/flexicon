@@ -19,8 +19,6 @@ from SIL.LCModel import (
     IConstChartMovedTextMarker,
     IConstChartMovedTextMarkerFactory,
     IConstChartRow,
-    IConstChartWordGroup,  # kept for liblcm contract scan
-    IDsConstChart,  # kept for liblcm contract scan
 )
 
 # Import flexlibs exceptions

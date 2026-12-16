@@ -16,10 +16,7 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IConstChartWordGroup,  # kept for liblcm contract scan
     IConstChartWordGroupFactory,
-    IConstChartRow,  # kept for liblcm contract scan
-    IAnalysis,  # kept for liblcm contract scan
     ISegment,
 )
 

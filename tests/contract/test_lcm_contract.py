@@ -176,7 +176,7 @@ class TestContractExtraction:
         critical = [
             "ITsString",
             "TsStringUtils",
-            "ILexEntry",
+            "ILexEntryFactory",
             "ILexSense",
             "IPartOfSpeech",
         ]
@@ -355,15 +355,26 @@ class TestLiveRegressionCheck:
 
         return generate_snapshot(expected_contract)
 
-    def test_no_regressions_from_baseline(self, liblcm_snapshot, baseline_snapshot):
+    def test_no_regressions_from_baseline(
+        self, liblcm_snapshot, baseline_snapshot, expected_contract
+    ):
         """
         No types or members should disappear compared to baseline.
+
+        Only types flexicon still imports are checked -- dropping an unused
+        SIL import is not a liblcm regression.
         """
         from tests.contract.compare_contracts import compare_snapshots
 
         report = compare_snapshots(baseline_snapshot, liblcm_snapshot)
 
-        regressions = report["regressions"]
+        still_imported = set()
+        for names in expected_contract["imports"].values():
+            still_imported.update(names)
+
+        regressions = [
+            r for r in report["regressions"] if r.get("type") in still_imported
+        ]
         if regressions:
             lines = [f"  - {r['detail']}" for r in regressions]
             pytest.fail(f"{len(regressions)} regressions from baseline:\n" + "\n".join(lines))

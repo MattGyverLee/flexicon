@@ -13,13 +13,10 @@ import clr
 clr.AddReference("System")
 
 from SIL.LCModel import (
-    IText,  # kept for liblcm contract scan
     ITextFactory,
     IStTextFactory,
     IStTxtParaFactory,
     ITextRepository,
-    IStTxtPara,  # kept for liblcm contract scan
-    ICmPossibility,  # kept for liblcm contract scan
 )
 
 from SIL.LCModel.Core.KernelInterfaces import ITsString

@@ -63,7 +63,6 @@ Example::
 """
 
 from ..Shared.smart_collection import SmartCollection
-from .allomorph import Allomorph
 
 
 class AllomorphCollection(SmartCollection):

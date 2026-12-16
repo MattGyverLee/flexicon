@@ -15,12 +15,6 @@ import System
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmObjectRepository,
-    ICmPossibilityRepository,
-    ILexEntry,
-    ILexSense,
-    ILexExampleSentence,
-    IMoForm,
     LexEntryTags,
     LexSenseTags,
     LexExampleSentenceTags,
@@ -36,8 +30,6 @@ from SIL.LCModel.Infrastructure import (
     IFwMetaDataCacheManaged,
 )
 
-from SIL.LCModel.Core.KernelInterfaces import ITsString
-from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions
 from ..FLExProject import (
@@ -636,8 +628,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -701,8 +692,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -774,8 +764,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -792,7 +781,7 @@ class CustomFieldOperations(BaseOperations):
             if field_type in FLExLCM.CellarMultiStringTypes and ws is not None:
                 # Clear only the specified writing system
                 wsHandle = self.project.WSHandle(ws)
-                mua = self.project.project.DomainDataByFlid.get_MultiStringProp(hvo, field_id)
+                mua = self.project.project.DomainDataByFlid.get_MultiStringProp(obj.Hvo, field_id)
                 mua.set_String(wsHandle, None)
             else:
                 # Clear all writing systems (or single-value field)
@@ -841,8 +830,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -901,8 +889,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -961,8 +948,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -1255,8 +1241,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -1316,8 +1301,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
