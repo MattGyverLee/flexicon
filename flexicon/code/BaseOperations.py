@@ -3581,6 +3581,22 @@ class BaseOperations:
 
         return _NestingAwareTransaction(self.project, label)
 
+    def _GuidAlreadyInProject(self, guid):
+        """
+        True if ``guid`` already resolves to an object in this project.
+
+        Checked before ``Create(Guid)`` because some factories do not refuse a
+        clash (live on ``ICmTranslationFactory``, 2026-12-15, #990).
+        """
+        lookup = getattr(self.project, "Object", None)
+        if lookup is None:
+            return False
+        try:
+            lookup(guid)
+        except FP_ParameterError:
+            return False
+        return True
+
     def _CreateWithGuid(self, factory, guid=None, kind=None):
         """
         Create an object through an LCM factory, preserving a caller-supplied GUID.
@@ -3612,10 +3628,11 @@ class BaseOperations:
             FP_ParameterError: If ``guid`` was supplied but is not a valid GUID.
 
         Note:
-            If the GUID is already present in the project, LCM raises and this
-            falls back to a fresh identity, logging a warning that names the
-            GUID. Callers that must not silently lose identity should check for
-            an existing object first (see the ``Find``/``Get*`` helpers).
+            If the GUID is already present in the project, this falls back to
+            a fresh identity and logs a warning. LCM does not always refuse the
+            clash (#990), so the lookup is done before calling the factory.
+            Callers that must not silently lose identity should check first
+            (see the ``Find``/``Get*`` helpers).
 
         Example:
             >>> # Reproduce a paragraph from another project under its own GUID
@@ -3645,6 +3662,12 @@ class BaseOperations:
         # exits cleanly and commits the fallback object -- the identity-loss
         # warning, not a rollback, is the documented outcome.
         with self._TransactionCM(label):
+            if self._GuidAlreadyInProject(guid_arg):
+                logging.getLogger("flexicon").warning(
+                    "%s: GUID %s is already in this project; falling back to a "
+                    "new identity. The requested GUID was NOT preserved.",
+                    kind or type(factory).__name__, guid)
+                return factory.Create()
             try:
                 return factory.Create(guid_arg)
             except Exception as exc:
@@ -3707,9 +3730,9 @@ class BaseOperations:
             Order of attempts: ``Create(Guid, owner)``; then the concrete
             factory's public ``Create(Guid)`` + ``attach`` (pythonnet cannot
             bind the two-argument overload on PartOfSpeechFactory, live
-            2026-12-14); then ``Create()`` + ``attach`` with a WARNING (the
-            GUID is already in the project, say). Callers that rely on the
-            GUID compare it afterwards.
+            2026-12-14); then ``Create()`` + ``attach``. If the GUID is
+            already in the project, falls back without calling ``Create(Guid)``
+            because LCM does not always refuse the clash (#990).
         """
         # Parsed before the transaction (validate-then-mutate, decision D5).
         guid_arg = self._ParseGuidArg(guid) if guid is not None else None
@@ -3718,6 +3741,14 @@ class BaseOperations:
         # attempt and its fallback, as in _CreateWithGuid.
         with self._TransactionCM(f"Create {kind}" if kind else "Create object"):
             if guid_arg is not None:
+                if self._GuidAlreadyInProject(guid_arg):
+                    logging.getLogger("flexicon").warning(
+                        "%s: GUID %s is already in this project; falling back to a "
+                        "new identity. The requested GUID was NOT preserved.",
+                        kind or type(factory).__name__, guid)
+                    new_obj = factory.Create()
+                    attach(new_obj)
+                    return new_obj
                 try:
                     return factory.Create(guid_arg, owner)
                 except Exception as exc:
