@@ -20,6 +20,20 @@ G1 = "a0985995-0000-4000-8000-000000000001"
 G2 = "a0985995-0000-4000-8000-000000000002"
 
 
+def _read_translations(project, example):
+    from SIL.LCModel import ILexExampleSentence
+
+    fresh = ILexExampleSentence(project.Object(example.Hvo))
+    ws = project.project.DefaultAnalWs
+    return {
+        str(t.Guid): (
+            t.Translation.get_String(ws).Text,
+            None if t.TypeRA is None else str(t.TypeRA.Guid),
+        )
+        for t in fresh.TranslationsOC
+    }
+
+
 def test_compareto_flags_translation_guid_only_difference(target_sandbox):
     project = target_sandbox
     ops = project.Examples
@@ -42,7 +56,13 @@ def test_compareto_flags_translation_guid_only_difference(target_sandbox):
         ops.ApplySyncableProperties(ex_a, {"TranslationsOC": [row(G1)]})
         ops.ApplySyncableProperties(ex_b, {"TranslationsOC": [row(G2)]})
 
+        pre_a = _read_translations(project, ex_a)
+        pre_b = _read_translations(project, ex_b)
+        print("\n#995 pre-state ex_a:", pre_a)
+        print("#995 pre-state ex_b:", pre_b)
+
         is_diff, differences = ops.CompareTo(ex_a, ex_b)
+        print("#995 CompareTo:", is_diff, differences)
 
         assert is_diff is True
         assert differences.get("__guid_only_keys__") == ("TranslationsOC",)
