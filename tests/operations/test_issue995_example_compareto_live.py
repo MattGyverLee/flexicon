@@ -45,7 +45,8 @@ def test_compareto_flags_translation_guid_only_difference(target_sandbox):
         is_diff, differences = ops.CompareTo(ex_a, ex_b)
 
         assert is_diff is True
-        assert differences.get("__guid_only_keys__") == ("TranslationsOC",)
+        assert differences.guid_only_keys == ("TranslationsOC",)
+        assert "__guid_only_keys__" not in differences
         assert differences["TranslationsOC"][0][0]["Guid"] == G1
         assert differences["TranslationsOC"][1][0]["Guid"] == G2
     finally:

@@ -125,8 +125,10 @@ Targets 4.14.0.
   can show translation drift (GUID-only) until they are synced again.
 - **`ExampleOperations.CompareTo` marks GUID-only translation drift (#995).**
   When ``TranslationsOC`` differs only by per-row GUIDs (same text and type at
-  each index), ``CompareTo`` still reports the difference but adds
-  ``__guid_only_keys__`` so sync callers can filter cosmetic drift.
+  each index), ``CompareTo`` still reports the difference and lists the
+  property on ``differences.guid_only_keys`` (``CompareToDifferences`` dict)
+  so sync callers can filter cosmetic drift without breaking
+  ``for k, (a, b) in differences.items()`` (#1007).
 - **Example translations are no longer dropped for lack of a type (#986).**
   `ExampleOperations.ApplySyncableProperties` keeps an untyped translation as
   untyped, and finds types nested under another type. A type the target

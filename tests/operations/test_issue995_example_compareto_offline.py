@@ -54,7 +54,9 @@ class TestExampleCompareToGuidOnlyTranslations:
 
         assert is_diff is True
         assert "TranslationsOC" in differences
-        assert differences["__guid_only_keys__"] == ("TranslationsOC",)
+        assert differences.guid_only_keys == ("TranslationsOC",)
+        unpacked = list(differences.items())
+        assert all(len(pair) == 2 for _, pair in unpacked)
 
     def test_translation_text_difference_is_not_guid_only(self, monkeypatch):
         rows_a = [_row(G1, text="one")]
@@ -70,7 +72,7 @@ class TestExampleCompareToGuidOnlyTranslations:
 
         assert is_diff is True
         assert "TranslationsOC" in differences
-        assert "__guid_only_keys__" not in differences
+        assert differences.guid_only_keys == ()
 
     def test_identical_examples_report_no_difference(self, monkeypatch):
         rows = [_row(G1)]
@@ -95,4 +97,4 @@ class TestExampleCompareToGuidOnlyTranslations:
 
         assert is_diff is True
         assert "Example" in differences
-        assert differences.get("__guid_only_keys__") == ("TranslationsOC",)
+        assert differences.guid_only_keys == ("TranslationsOC",)
