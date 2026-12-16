@@ -82,17 +82,18 @@ def test_translation_guid_and_untyped_text(target_sandbox):
         print("after re-apply:", _read(project, ex1))
         assert _read(project, ex1) == first
 
-        # A GUID owned by another example: raise, change neither.
+        # A GUID owned by another example: create row gets a fresh identity (#1008).
         apply(ex2, row(G3, "mine"))
         second = _read(project, ex2)
         clash_new = "a0985986-0000-4000-8000-000000000004"
-        with pytest.raises(FP_ParameterError) as excinfo:
-            apply(ex2, row(clash_new, "new"), row(G1, "stolen"))
-        print("GUID clash:", excinfo.value)
-        assert _read(project, ex2) == second
+        apply(ex2, row(clash_new, "new"), row(G1, "stolen"))
+        after_clash = _read(project, ex2)
+        print("GUID clash regenerated:", after_clash)
+        assert clash_new in after_clash
+        assert G1 not in after_clash
+        assert len(after_clash) == 2
         assert _read(project, ex1) == first
-        with pytest.raises(FP_ParameterError):
-            project.Object(clash_new)
+        assert project.Object(G1).Owner.Hvo == ex1.Hvo
 
         # A type the target lacks: keep text untyped (#994); strict still raises.
         apply(
