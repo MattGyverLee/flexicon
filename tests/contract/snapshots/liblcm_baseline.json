@@ -1,8 +1,8 @@
 {
   "metadata": {
     "liblcm_version": "11.0.0.0",
-    "liblcm_informational_version": "11.0.0-beta.161+Branch.master.Sha.b87d9f972f472624dfafeabdfd397be3f481436a",
-    "generated_at": "2026-09-08T15:18:18.627100Z",
+    "liblcm_informational_version": "11.0.0-beta.173+Branch.master.Sha.8f855bc14ce36446ee2254544ed2f6fa98dff618",
+    "generated_at": "2026-12-16T20:12:35.297848Z",
     "python_version": "3.14.5 (tags/v3.14.5:5607950, May 10 2026, 10:43:50) [MSC v.1944 64 bit (AMD64)]",
     "platform": "win32"
   },
@@ -2936,6 +2936,124 @@
         }
       }
     },
+    "FwTextPropType": {
+      "found": true,
+      "properties": [
+        "ktptAlign",
+        "ktptBackColor",
+        "ktptBaseWs",
+        "ktptBold",
+        "ktptBorderBottom",
+        "ktptBorderColor",
+        "ktptBorderLeading",
+        "ktptBorderTop",
+        "ktptBorderTrailing",
+        "ktptBulNumFontInfo",
+        "ktptBulNumScheme",
+        "ktptBulNumStartAt",
+        "ktptBulNumTxtAft",
+        "ktptBulNumTxtBef",
+        "ktptCellBorderWidth",
+        "ktptCellPadding",
+        "ktptCellSpacing",
+        "ktptCharStyle",
+        "ktptCustomBullet",
+        "ktptDirectionDepth",
+        "ktptEditable",
+        "ktptFieldName",
+        "ktptFirstIndent",
+        "ktptFontFamily",
+        "ktptFontSize",
+        "ktptFontVariations",
+        "ktptForeColor",
+        "ktptHyphenate",
+        "ktptItalic",
+        "ktptKeepTogether",
+        "ktptKeepWithNext",
+        "ktptLeadingIndent",
+        "ktptLineHeight",
+        "ktptMarginBottom",
+        "ktptMarginLeading",
+        "ktptMarginTop",
+        "ktptMarginTrailing",
+        "ktptMarkItem",
+        "ktptMaxLines",
+        "ktptMswMarginTop",
+        "ktptNamedStyle",
+        "ktptObjData",
+        "ktptOffset",
+        "ktptPadBottom",
+        "ktptPadLeading",
+        "ktptPadTop",
+        "ktptPadTrailing",
+        "ktptParaColor",
+        "ktptParaStyle",
+        "ktptRelLineHeight",
+        "ktptRightToLeft",
+        "ktptSetRowDefaults",
+        "ktptSpaceAfter",
+        "ktptSpaceBefore",
+        "ktptSpellCheck",
+        "ktptSuperscript",
+        "ktptTabDef",
+        "ktptTabList",
+        "ktptTableRule",
+        "ktptTags",
+        "ktptTrailingIndent",
+        "ktptUnderColor",
+        "ktptUnderline",
+        "ktptWidowOrphanControl",
+        "ktptWs",
+        "ktptWsStyle",
+        "value__"
+      ],
+      "methods": [
+        "CompareTo",
+        "Equals",
+        "Finalize",
+        "Format",
+        "GetHashCode",
+        "GetName",
+        "GetNames",
+        "GetType",
+        "GetTypeCode",
+        "GetUnderlyingType",
+        "GetValues",
+        "HasFlag",
+        "IsDefined",
+        "MemberwiseClone",
+        "Overloads",
+        "Parse",
+        "ReferenceEquals",
+        "ToObject",
+        "ToString",
+        "TryParse"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {
+        "CompareTo": [
+          [
+            "Object"
+          ]
+        ],
+        "HasFlag": [
+          [
+            "Enum"
+          ]
+        ],
+        "GetTypeCode": [
+          []
+        ]
+      },
+      "interfaces": [
+        "System.IComparable",
+        "System.IConvertible",
+        "System.IFormattable"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {}
+    },
     "FwUtils": {
       "found": true,
       "properties": [
@@ -4568,6 +4686,155 @@
       "implements_idisposable": false,
       "reflected_properties": {}
     },
+    "ICmBaseAnnotationRepository": {
+      "found": true,
+      "properties": [
+        "Count"
+      ],
+      "methods": [
+        "AllInstances",
+        "Equals",
+        "GetHashCode",
+        "GetObject",
+        "GetType",
+        "ToString",
+        "TryGetObject",
+        "get_Count"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {},
+      "interfaces": [
+        "SIL.LCModel.IRepository`1[[SIL.LCModel.ICmBaseAnnotation, SIL.LCModel, Version=11.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {}
+    },
+    "ICmDomainQ": {
+      "found": true,
+      "properties": [
+        "AllOwnedObjects",
+        "Cache",
+        "CanDelete",
+        "ChooserNameTS",
+        "ClassID",
+        "ClassName",
+        "DeletionTextTSS",
+        "ExampleSentences",
+        "ExampleWords",
+        "Guid",
+        "Hvo",
+        "Id",
+        "IndexInOwner",
+        "IsValidObject",
+        "ObjectIdName",
+        "OwnOrd",
+        "OwnedObjects",
+        "Owner",
+        "OwningFlid",
+        "Question",
+        "ReferringObjects",
+        "Self",
+        "Services",
+        "ShortName",
+        "ShortNameTSS",
+        "SortKey",
+        "SortKey2",
+        "SortKey2Alpha",
+        "SortKeyWs"
+      ],
+      "methods": [
+        "AllReferencedObjects",
+        "CheckConstraints",
+        "Delete",
+        "Equals",
+        "GetHashCode",
+        "GetObject",
+        "GetType",
+        "IsFieldRelevant",
+        "IsFieldRequired",
+        "IsOwnedBy",
+        "MergeObject",
+        "OwnerOfClass",
+        "PostClone",
+        "ReferenceTargetCandidates",
+        "ReferenceTargetOwner",
+        "ToString",
+        "get_AllOwnedObjects",
+        "get_Cache",
+        "get_CanDelete",
+        "get_ChooserNameTS",
+        "get_ClassID",
+        "get_ClassName",
+        "get_DeletionTextTSS",
+        "get_ExampleSentences",
+        "get_ExampleWords",
+        "get_Guid",
+        "get_Hvo",
+        "get_Id",
+        "get_IndexInOwner",
+        "get_IsValidObject",
+        "get_ObjectIdName",
+        "get_OwnOrd",
+        "get_OwnedObjects",
+        "get_Owner",
+        "get_OwningFlid",
+        "get_Question",
+        "get_ReferringObjects",
+        "get_Self",
+        "get_Services",
+        "get_ShortName",
+        "get_ShortNameTSS",
+        "get_SortKey",
+        "get_SortKey2",
+        "get_SortKey2Alpha",
+        "get_SortKeyWs"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {},
+      "interfaces": [
+        "SIL.LCModel.ICmObject",
+        "SIL.LCModel.ICmObjectOrId"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {
+        "Question": {
+          "type": "IMultiUnicode",
+          "can_read": true,
+          "can_write": false
+        },
+        "ExampleWords": {
+          "type": "IMultiUnicode",
+          "can_read": true,
+          "can_write": false
+        },
+        "ExampleSentences": {
+          "type": "IMultiString",
+          "can_read": true,
+          "can_write": false
+        }
+      }
+    },
+    "ICmDomainQFactory": {
+      "found": true,
+      "properties": [],
+      "methods": [
+        "Create",
+        "Equals",
+        "GetHashCode",
+        "GetType",
+        "ToString"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {},
+      "interfaces": [
+        "SIL.LCModel.ILcmFactory`1[[SIL.LCModel.ICmDomainQ, SIL.LCModel, Version=11.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {}
+    },
     "ICmFile": {
       "found": true,
       "properties": [
@@ -5256,6 +5523,25 @@
       "implements_idisposable": false,
       "reflected_properties": {}
     },
+    "ICmMediaFactory": {
+      "found": true,
+      "properties": [],
+      "methods": [
+        "Create",
+        "Equals",
+        "GetHashCode",
+        "GetType",
+        "ToString"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {},
+      "interfaces": [
+        "SIL.LCModel.ILcmFactory`1[[SIL.LCModel.ICmMedia, SIL.LCModel, Version=11.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {}
+    },
     "ICmObject": {
       "found": true,
       "properties": [
@@ -5599,6 +5885,133 @@
       },
       "interfaces": [
         "SIL.LCModel.IRepository`1[[SIL.LCModel.ICmObject, SIL.LCModel, Version=11.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {}
+    },
+    "ICmOverlay": {
+      "found": true,
+      "properties": [
+        "AllOwnedObjects",
+        "Cache",
+        "CanDelete",
+        "ChooserNameTS",
+        "ClassID",
+        "ClassName",
+        "DeletionTextTSS",
+        "Guid",
+        "Hvo",
+        "Id",
+        "IndexInOwner",
+        "IsValidObject",
+        "Name",
+        "ObjectIdName",
+        "OwnOrd",
+        "OwnedObjects",
+        "Owner",
+        "OwningFlid",
+        "PossItemsRC",
+        "PossListRA",
+        "ReferringObjects",
+        "Self",
+        "Services",
+        "ShortName",
+        "ShortNameTSS",
+        "SortKey",
+        "SortKey2",
+        "SortKey2Alpha",
+        "SortKeyWs"
+      ],
+      "methods": [
+        "AllReferencedObjects",
+        "CheckConstraints",
+        "Delete",
+        "Equals",
+        "GetHashCode",
+        "GetObject",
+        "GetType",
+        "IsFieldRelevant",
+        "IsFieldRequired",
+        "IsOwnedBy",
+        "MergeObject",
+        "OwnerOfClass",
+        "PostClone",
+        "ReferenceTargetCandidates",
+        "ReferenceTargetOwner",
+        "ToString",
+        "get_AllOwnedObjects",
+        "get_Cache",
+        "get_CanDelete",
+        "get_ChooserNameTS",
+        "get_ClassID",
+        "get_ClassName",
+        "get_DeletionTextTSS",
+        "get_Guid",
+        "get_Hvo",
+        "get_Id",
+        "get_IndexInOwner",
+        "get_IsValidObject",
+        "get_Name",
+        "get_ObjectIdName",
+        "get_OwnOrd",
+        "get_OwnedObjects",
+        "get_Owner",
+        "get_OwningFlid",
+        "get_PossItemsRC",
+        "get_PossListRA",
+        "get_ReferringObjects",
+        "get_Self",
+        "get_Services",
+        "get_ShortName",
+        "get_ShortNameTSS",
+        "get_SortKey",
+        "get_SortKey2",
+        "get_SortKey2Alpha",
+        "get_SortKeyWs",
+        "set_Name",
+        "set_PossListRA"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {},
+      "interfaces": [
+        "SIL.LCModel.ICmObject",
+        "SIL.LCModel.ICmObjectOrId"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {
+        "Name": {
+          "type": "String",
+          "can_read": true,
+          "can_write": true
+        },
+        "PossListRA": {
+          "type": "ICmPossibilityList",
+          "can_read": true,
+          "can_write": true
+        },
+        "PossItemsRC": {
+          "type": "ILcmReferenceCollection`1",
+          "can_read": true,
+          "can_write": false
+        }
+      }
+    },
+    "ICmOverlayFactory": {
+      "found": true,
+      "properties": [],
+      "methods": [
+        "Create",
+        "Equals",
+        "GetHashCode",
+        "GetType",
+        "ToString"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {},
+      "interfaces": [
+        "SIL.LCModel.ILcmFactory`1[[SIL.LCModel.ICmOverlay, SIL.LCModel, Version=11.0.0.0, Culture=neutral, PublicKeyToken=null]]"
       ],
       "implements_idisposable": false,
       "reflected_properties": {}
@@ -11120,6 +11533,200 @@
       "implements_idisposable": false,
       "reflected_properties": {}
     },
+    "ILexEntryInflType": {
+      "found": true,
+      "properties": [
+        "AbbrAndName",
+        "AbbrevHierarchyString",
+        "Abbreviation",
+        "AllOwnedObjects",
+        "BackColor",
+        "Cache",
+        "CanDelete",
+        "ChooserNameTS",
+        "ClassID",
+        "ClassName",
+        "ConfidenceRA",
+        "DateCreated",
+        "DateModified",
+        "DeletionTextTSS",
+        "Description",
+        "DiscussionOA",
+        "ForeColor",
+        "GlossAppend",
+        "GlossPrepend",
+        "Guid",
+        "HelpId",
+        "Hidden",
+        "Hvo",
+        "Id",
+        "IndexInOwner",
+        "InflFeatsOA",
+        "IsDefaultDiscourseTemplate",
+        "IsOnlyTextMarkupTag",
+        "IsProtected",
+        "IsThisOrDescendantInUseAsChartColumn",
+        "IsValidObject",
+        "MainPossibility",
+        "Name",
+        "NameHierarchyString",
+        "ObjectIdName",
+        "OwnOrd",
+        "OwnedObjects",
+        "Owner",
+        "OwningFlid",
+        "OwningList",
+        "OwningPossibility",
+        "ReallyReallyAllPossibilities",
+        "ReferringObjects",
+        "ResearchersRC",
+        "RestrictionsRC",
+        "ReverseAbbr",
+        "ReverseName",
+        "Self",
+        "Services",
+        "ShortName",
+        "ShortNameTSS",
+        "SlotsRC",
+        "SortKey",
+        "SortKey2",
+        "SortKey2Alpha",
+        "SortKeyWs",
+        "SortSpec",
+        "StatusRA",
+        "SubPossibilitiesOS",
+        "UnderColor",
+        "UnderStyle"
+      ],
+      "methods": [
+        "AllReferencedObjects",
+        "CheckConstraints",
+        "ConvertLexEntryType",
+        "Delete",
+        "Equals",
+        "GetHashCode",
+        "GetObject",
+        "GetType",
+        "IsFieldRelevant",
+        "IsFieldRequired",
+        "IsOwnedBy",
+        "MergeObject",
+        "MoveIfNeeded",
+        "OwnerOfClass",
+        "PostClone",
+        "ReferenceTargetCandidates",
+        "ReferenceTargetOwner",
+        "SubPossibilities",
+        "ToString",
+        "get_AbbrAndName",
+        "get_AbbrevHierarchyString",
+        "get_Abbreviation",
+        "get_AllOwnedObjects",
+        "get_BackColor",
+        "get_Cache",
+        "get_CanDelete",
+        "get_ChooserNameTS",
+        "get_ClassID",
+        "get_ClassName",
+        "get_ConfidenceRA",
+        "get_DateCreated",
+        "get_DateModified",
+        "get_DeletionTextTSS",
+        "get_Description",
+        "get_DiscussionOA",
+        "get_ForeColor",
+        "get_GlossAppend",
+        "get_GlossPrepend",
+        "get_Guid",
+        "get_HelpId",
+        "get_Hidden",
+        "get_Hvo",
+        "get_Id",
+        "get_IndexInOwner",
+        "get_InflFeatsOA",
+        "get_IsDefaultDiscourseTemplate",
+        "get_IsOnlyTextMarkupTag",
+        "get_IsProtected",
+        "get_IsThisOrDescendantInUseAsChartColumn",
+        "get_IsValidObject",
+        "get_MainPossibility",
+        "get_Name",
+        "get_NameHierarchyString",
+        "get_ObjectIdName",
+        "get_OwnOrd",
+        "get_OwnedObjects",
+        "get_Owner",
+        "get_OwningFlid",
+        "get_OwningList",
+        "get_OwningPossibility",
+        "get_ReallyReallyAllPossibilities",
+        "get_ReferringObjects",
+        "get_ResearchersRC",
+        "get_RestrictionsRC",
+        "get_ReverseAbbr",
+        "get_ReverseName",
+        "get_Self",
+        "get_Services",
+        "get_ShortName",
+        "get_ShortNameTSS",
+        "get_SlotsRC",
+        "get_SortKey",
+        "get_SortKey2",
+        "get_SortKey2Alpha",
+        "get_SortKeyWs",
+        "get_SortSpec",
+        "get_StatusRA",
+        "get_SubPossibilitiesOS",
+        "get_UnderColor",
+        "get_UnderStyle",
+        "set_BackColor",
+        "set_ConfidenceRA",
+        "set_DateCreated",
+        "set_DateModified",
+        "set_DiscussionOA",
+        "set_ForeColor",
+        "set_HelpId",
+        "set_Hidden",
+        "set_InflFeatsOA",
+        "set_IsProtected",
+        "set_SortSpec",
+        "set_StatusRA",
+        "set_UnderColor",
+        "set_UnderStyle"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {},
+      "interfaces": [
+        "SIL.LCModel.ICmObject",
+        "SIL.LCModel.ICmObjectOrId",
+        "SIL.LCModel.ICmPossibility",
+        "SIL.LCModel.ILexEntryType"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {
+        "GlossPrepend": {
+          "type": "IMultiUnicode",
+          "can_read": true,
+          "can_write": false
+        },
+        "GlossAppend": {
+          "type": "IMultiUnicode",
+          "can_read": true,
+          "can_write": false
+        },
+        "InflFeatsOA": {
+          "type": "IFsFeatStruc",
+          "can_read": true,
+          "can_write": true
+        },
+        "SlotsRC": {
+          "type": "ILcmReferenceCollection`1",
+          "can_read": true,
+          "can_write": false
+        }
+      }
+    },
     "ILexEntryRef": {
       "found": true,
       "properties": [
@@ -11368,6 +11975,7 @@
       "methods": [
         "AllInstances",
         "CollectHomographs",
+        "CorrectHomographNumbers",
         "Equals",
         "FindEntriesForWordform",
         "FindEntryForWordform",
@@ -11422,6 +12030,11 @@
           [
             "String",
             "IMoMorphType"
+          ]
+        ],
+        "CorrectHomographNumbers": [
+          [
+            "ILexEntry"
           ]
         ],
         "HomographMorphOrder": [
@@ -13257,6 +13870,25 @@
         }
       }
     },
+    "IMoAdhocProhibGrFactory": {
+      "found": true,
+      "properties": [],
+      "methods": [
+        "Create",
+        "Equals",
+        "GetHashCode",
+        "GetType",
+        "ToString"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {},
+      "interfaces": [
+        "SIL.LCModel.ILcmFactory`1[[SIL.LCModel.IMoAdhocProhibGr, SIL.LCModel, Version=11.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {}
+    },
     "IMoAffixAllomorph": {
       "found": true,
       "properties": [
@@ -13661,6 +14293,25 @@
           "can_write": false
         }
       }
+    },
+    "IMoAlloAdhocProhibFactory": {
+      "found": true,
+      "properties": [],
+      "methods": [
+        "Create",
+        "Equals",
+        "GetHashCode",
+        "GetType",
+        "ToString"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {},
+      "interfaces": [
+        "SIL.LCModel.ILcmFactory`1[[SIL.LCModel.IMoAlloAdhocProhib, SIL.LCModel, Version=11.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {}
     },
     "IMoDerivAffMsa": {
       "found": true,
@@ -14677,6 +15328,25 @@
         }
       }
     },
+    "IMoInflAffixSlotFactory": {
+      "found": true,
+      "properties": [],
+      "methods": [
+        "Create",
+        "Equals",
+        "GetHashCode",
+        "GetType",
+        "ToString"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {},
+      "interfaces": [
+        "SIL.LCModel.ILcmFactory`1[[SIL.LCModel.IMoInflAffixSlot, SIL.LCModel, Version=11.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {}
+    },
     "IMoInflAffixTemplate": {
       "found": true,
       "properties": [
@@ -15130,6 +15800,25 @@
           "can_write": false
         }
       }
+    },
+    "IMoMorphAdhocProhibFactory": {
+      "found": true,
+      "properties": [],
+      "methods": [
+        "Create",
+        "Equals",
+        "GetHashCode",
+        "GetType",
+        "ToString"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {},
+      "interfaces": [
+        "SIL.LCModel.ILcmFactory`1[[SIL.LCModel.IMoMorphAdhocProhib, SIL.LCModel, Version=11.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {}
     },
     "IMoMorphSynAnalysis": {
       "found": true,
@@ -23003,6 +23692,83 @@
       "implements_idisposable": false,
       "reflected_properties": {}
     },
+    "IThreadedProgress": {
+      "found": true,
+      "properties": [
+        "AllowCancel",
+        "Canceled",
+        "Canceling",
+        "IsCanceling",
+        "IsIndeterminate",
+        "Maximum",
+        "Message",
+        "Minimum",
+        "Position",
+        "StepSize",
+        "SynchronizeInvoke",
+        "Title"
+      ],
+      "methods": [
+        "Equals",
+        "GetHashCode",
+        "GetType",
+        "RunTask",
+        "Step",
+        "ToString",
+        "add_Canceling",
+        "get_AllowCancel",
+        "get_Canceled",
+        "get_IsCanceling",
+        "get_IsIndeterminate",
+        "get_Maximum",
+        "get_Message",
+        "get_Minimum",
+        "get_Position",
+        "get_StepSize",
+        "get_SynchronizeInvoke",
+        "get_Title",
+        "remove_Canceling",
+        "set_AllowCancel",
+        "set_IsIndeterminate",
+        "set_Maximum",
+        "set_Message",
+        "set_Minimum",
+        "set_Position",
+        "set_StepSize",
+        "set_Title"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {
+        "RunTask": [
+          [
+            "Func`3",
+            "Object[]"
+          ],
+          [
+            "Boolean",
+            "Func`3",
+            "Object[]"
+          ]
+        ]
+      },
+      "interfaces": [
+        "SIL.LCModel.Utils.IProgress"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {
+        "Canceled": {
+          "type": "Boolean",
+          "can_read": true,
+          "can_write": false
+        },
+        "IsCanceling": {
+          "type": "Boolean",
+          "can_read": true,
+          "can_write": false
+        }
+      }
+    },
     "ITsStrBldr": {
       "found": true,
       "properties": [
@@ -24381,6 +25147,51 @@
       ],
       "implements_idisposable": false,
       "reflected_properties": {}
+    },
+    "IWritingSystemChangeLogDataMapper": {
+      "found": true,
+      "properties": [
+        "FilePath"
+      ],
+      "methods": [
+        "AppendEvent",
+        "Equals",
+        "GetHashCode",
+        "GetType",
+        "Read",
+        "ToString",
+        "Write",
+        "get_FilePath",
+        "set_FilePath"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {
+        "Read": [
+          [
+            "WritingSystemChangeLog"
+          ]
+        ],
+        "Write": [
+          [
+            "WritingSystemChangeLog"
+          ]
+        ],
+        "AppendEvent": [
+          [
+            "WritingSystemLogEvent"
+          ]
+        ]
+      },
+      "interfaces": [],
+      "implements_idisposable": false,
+      "reflected_properties": {
+        "FilePath": {
+          "type": "String",
+          "can_read": true,
+          "can_write": true
+        }
+      }
     },
     "LcmCache": {
       "found": true,
@@ -26611,6 +27422,114 @@
         }
       }
     },
+    "ScrDraftType": {
+      "found": true,
+      "properties": [
+        "ImportedVersion",
+        "SavedVersion",
+        "value__"
+      ],
+      "methods": [
+        "CompareTo",
+        "Equals",
+        "Finalize",
+        "Format",
+        "GetHashCode",
+        "GetName",
+        "GetNames",
+        "GetType",
+        "GetTypeCode",
+        "GetUnderlyingType",
+        "GetValues",
+        "HasFlag",
+        "IsDefined",
+        "MemberwiseClone",
+        "Overloads",
+        "Parse",
+        "ReferenceEquals",
+        "ToObject",
+        "ToString",
+        "TryParse"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {
+        "CompareTo": [
+          [
+            "Object"
+          ]
+        ],
+        "HasFlag": [
+          [
+            "Enum"
+          ]
+        ],
+        "GetTypeCode": [
+          []
+        ]
+      },
+      "interfaces": [
+        "System.IComparable",
+        "System.IConvertible",
+        "System.IFormattable"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {}
+    },
+    "SingleThreadedSynchronizeInvoke": {
+      "found": true,
+      "properties": [
+        "InvokeRequired"
+      ],
+      "methods": [
+        "BeginInvoke",
+        "EndInvoke",
+        "Equals",
+        "Finalize",
+        "GetHashCode",
+        "GetType",
+        "Invoke",
+        "MemberwiseClone",
+        "Overloads",
+        "ReferenceEquals",
+        "ToString",
+        "get_InvokeRequired"
+      ],
+      "error": null,
+      "constructors": [
+        []
+      ],
+      "method_signatures": {
+        "BeginInvoke": [
+          [
+            "Delegate",
+            "Object[]"
+          ]
+        ],
+        "EndInvoke": [
+          [
+            "IAsyncResult"
+          ]
+        ],
+        "Invoke": [
+          [
+            "Delegate",
+            "Object[]"
+          ]
+        ]
+      },
+      "interfaces": [
+        "System.ComponentModel.ISynchronizeInvoke"
+      ],
+      "implements_idisposable": false,
+      "reflected_properties": {
+        "InvokeRequired": {
+          "type": "Boolean",
+          "can_read": true,
+          "can_write": false
+        }
+      }
+    },
     "Sldr": {
       "found": true,
       "properties": [
@@ -28301,6 +29220,376 @@
         }
       }
     },
+    "WritingSystemServices": {
+      "found": true,
+      "properties": [
+        "AbbreviationTextProperties",
+        "CurrentReversalWsId",
+        "FallbackUserWsId",
+        "kwsAllReversalIndex",
+        "kwsAnal",
+        "kwsAnalVerns",
+        "kwsAnals",
+        "kwsFirstAnal",
+        "kwsFirstAnalOrVern",
+        "kwsFirstPronunciation",
+        "kwsFirstVern",
+        "kwsFirstVernOrAnal",
+        "kwsFirstVernOrNamed",
+        "kwsLim",
+        "kwsPronunciation",
+        "kwsPronunciations",
+        "kwsReversalIndex",
+        "kwsVern",
+        "kwsVernAnals",
+        "kwsVernInParagraph",
+        "kwsVerns"
+      ],
+      "methods": [
+        "ActualWs",
+        "DeleteWritingSystem",
+        "Equals",
+        "FallbackUserWs",
+        "Finalize",
+        "FindAllWritingSystemsWithText",
+        "FindOrCreateSomeWritingSystem",
+        "FindOrCreateWritingSystem",
+        "GetAllWritingSystems",
+        "GetCurrentThenRemainingActiveWss",
+        "GetHashCode",
+        "GetMagicStringAlt",
+        "GetMagicWsIdFromName",
+        "GetMagicWsNameFromId",
+        "GetReversalIndexEntryWritingSystem",
+        "GetReversalIndexWritingSystems",
+        "GetType",
+        "GetWritingSystem",
+        "GetWritingSystemIdsFromLabel",
+        "GetWritingSystemList",
+        "GetWritingSystems",
+        "InitializePronunciationWritingSystems",
+        "InterpretWsLabel",
+        "MemberwiseClone",
+        "MergeWritingSystems",
+        "Overloads",
+        "PluralMagicWsToSingularMagicWs",
+        "ReferenceEquals",
+        "SmartMagicWsToSimpleMagicWs",
+        "ToString",
+        "TryWs",
+        "UpdateWritingSystemFields",
+        "UpdateWritingSystemId",
+        "WssFromHvos",
+        "get_AbbreviationTextProperties",
+        "get_CurrentReversalWsId",
+        "get_FallbackUserWsId",
+        "set_CurrentReversalWsId"
+      ],
+      "error": null,
+      "constructors": [],
+      "method_signatures": {
+        "SmartMagicWsToSimpleMagicWs": [
+          [
+            "Int32"
+          ]
+        ],
+        "PluralMagicWsToSingularMagicWs": [
+          [
+            "Int32"
+          ]
+        ],
+        "GetWritingSystem": [
+          [
+            "LcmCache",
+            "XmlNode",
+            "CoreWritingSystemDefinition",
+            "Int32"
+          ],
+          [
+            "LcmCache",
+            "ISilDataAccess",
+            "XmlNode",
+            "CoreWritingSystemDefinition",
+            "Int32",
+            "Int32",
+            "Int32"
+          ],
+          [
+            "LcmCache",
+            "XmlNode",
+            "CoreWritingSystemDefinition",
+            "Int32",
+            "Int32",
+            "Int32"
+          ]
+        ],
+        "GetWritingSystems": [
+          [
+            "LcmCache",
+            "XmlNode"
+          ]
+        ],
+        "GetAllWritingSystems": [
+          [
+            "LcmCache",
+            "XmlNode",
+            "CoreWritingSystemDefinition",
+            "Int32",
+            "Int32"
+          ],
+          [
+            "LcmCache",
+            "String",
+            "CoreWritingSystemDefinition",
+            "Int32",
+            "Int32"
+          ]
+        ],
+        "InterpretWsLabel": [
+          [
+            "LcmCache",
+            "String",
+            "CoreWritingSystemDefinition",
+            "Int32",
+            "Int32",
+            "CoreWritingSystemDefinition"
+          ],
+          [
+            "LcmCache",
+            "ISilDataAccess",
+            "String",
+            "CoreWritingSystemDefinition",
+            "Int32",
+            "Int32",
+            "CoreWritingSystemDefinition",
+            "Int32&"
+          ],
+          [
+            "LcmCache",
+            "String",
+            "CoreWritingSystemDefinition",
+            "Int32",
+            "Int32",
+            "CoreWritingSystemDefinition",
+            "Int32&"
+          ]
+        ],
+        "ActualWs": [
+          [
+            "LcmCache",
+            "String",
+            "Int32",
+            "Int32"
+          ],
+          [
+            "LcmCache",
+            "Int32",
+            "Int32",
+            "Int32"
+          ],
+          [
+            "LcmCache",
+            "ISilDataAccess",
+            "Int32",
+            "Int32",
+            "Int32"
+          ]
+        ],
+        "GetMagicWsIdFromName": [
+          [
+            "String"
+          ]
+        ],
+        "GetReversalIndexEntryWritingSystem": [
+          [
+            "LcmCache",
+            "Int32",
+            "CoreWritingSystemDefinition"
+          ]
+        ],
+        "GetMagicStringAlt": [
+          [
+            "LcmCache",
+            "Int32",
+            "Int32",
+            "Int32"
+          ],
+          [
+            "LcmCache",
+            "Int32",
+            "Int32",
+            "Int32",
+            "Boolean",
+            "Int32&"
+          ],
+          [
+            "LcmCache",
+            "ISilDataAccess",
+            "Int32",
+            "Int32",
+            "Int32",
+            "Boolean",
+            "Int32&"
+          ]
+        ],
+        "TryWs": [
+          [
+            "LcmCache",
+            "Int32",
+            "Int32",
+            "Int32",
+            "Int32",
+            "Int32&",
+            "ITsString&"
+          ],
+          [
+            "LcmCache",
+            "Int32",
+            "Int32",
+            "Int32",
+            "Int32&",
+            "ITsString&"
+          ]
+        ],
+        "FallbackUserWs": [
+          [
+            "LcmCache"
+          ]
+        ],
+        "GetMagicWsNameFromId": [
+          [
+            "Int32"
+          ]
+        ],
+        "GetReversalIndexWritingSystems": [
+          [
+            "LcmCache",
+            "Int32",
+            "Boolean"
+          ]
+        ],
+        "WssFromHvos": [
+          [
+            "LcmCache",
+            "Int32[]"
+          ]
+        ],
+        "GetWritingSystemList": [
+          [
+            "LcmCache",
+            "Int32",
+            "Boolean"
+          ],
+          [
+            "LcmCache",
+            "Int32",
+            "Int32",
+            "Boolean"
+          ],
+          [
+            "LcmCache",
+            "Int32",
+            "Int32",
+            "Boolean",
+            "Boolean"
+          ]
+        ],
+        "GetCurrentThenRemainingActiveWss": [
+          [
+            "IEnumerable`1",
+            "ICollection`1",
+            "Boolean"
+          ]
+        ],
+        "FindOrCreateWritingSystem": [
+          [
+            "LcmCache",
+            "String",
+            "String",
+            "Boolean",
+            "Boolean",
+            "CoreWritingSystemDefinition&"
+          ]
+        ],
+        "FindOrCreateSomeWritingSystem": [
+          [
+            "LcmCache",
+            "String",
+            "String",
+            "Boolean",
+            "Boolean",
+            "CoreWritingSystemDefinition&"
+          ]
+        ],
+        "UpdateWritingSystemFields": [
+          [
+            "LcmCache",
+            "String",
+            "String"
+          ]
+        ],
+        "FindAllWritingSystemsWithText": [
+          [
+            "LcmCache"
+          ]
+        ],
+        "DeleteWritingSystem": [
+          [
+            "LcmCache",
+            "CoreWritingSystemDefinition"
+          ]
+        ],
+        "MergeWritingSystems": [
+          [
+            "LcmCache",
+            "CoreWritingSystemDefinition",
+            "CoreWritingSystemDefinition"
+          ]
+        ],
+        "UpdateWritingSystemId": [
+          [
+            "LcmCache",
+            "CoreWritingSystemDefinition",
+            "Int32",
+            "String"
+          ]
+        ],
+        "InitializePronunciationWritingSystems": [
+          [
+            "LcmCache"
+          ]
+        ],
+        "GetWritingSystemIdsFromLabel": [
+          [
+            "LcmCache",
+            "String",
+            "CoreWritingSystemDefinition",
+            "Int32",
+            "Int32",
+            "CoreWritingSystemDefinition"
+          ]
+        ]
+      },
+      "interfaces": [],
+      "implements_idisposable": false,
+      "reflected_properties": {
+        "CurrentReversalWsId": {
+          "type": "Int32",
+          "can_read": true,
+          "can_write": true
+        },
+        "AbbreviationTextProperties": {
+          "type": "ITsTextProps",
+          "can_read": true,
+          "can_write": false
+        },
+        "FallbackUserWsId": {
+          "type": "String",
+          "can_read": true,
+          "can_write": false
+        }
+      }
+    },
     "XmlList": {
       "found": true,
       "properties": [],
@@ -28542,6 +29831,60 @@
         "get_Subscriber",
         "get_SuppressErrorBeep",
         "set_SuppressErrorBeep"
+      ]
+    },
+    "GenDate": {
+      "missing_properties": [
+        "PrecisionType"
+      ],
+      "missing_methods": [],
+      "extra_properties": [
+        "Day",
+        "IsAD",
+        "IsEmpty",
+        "MaxMonth",
+        "MaxYear",
+        "MinDay",
+        "MinMonth",
+        "MinYear",
+        "Month",
+        "Precision",
+        "UnknownDay",
+        "UnknownMonth",
+        "UnknownYear",
+        "Year"
+      ],
+      "extra_methods": [
+        "CompareTo",
+        "Equals",
+        "Finalize",
+        "GetHashCode",
+        "GetType",
+        "LoadFromString",
+        "MemberwiseClone",
+        "Overloads",
+        "PrecisionType",
+        "ReferenceEquals",
+        "ToInt",
+        "ToLongString",
+        "ToShortString",
+        "ToSortString",
+        "ToString",
+        "ToXMLExportShortString",
+        "TryParse",
+        "ValidateParts",
+        "get_Day",
+        "get_IsAD",
+        "get_IsEmpty",
+        "get_Month",
+        "get_Precision",
+        "get_Year",
+        "op_Equality",
+        "op_GreaterThan",
+        "op_GreaterThanOrEqual",
+        "op_Inequality",
+        "op_LessThan",
+        "op_LessThanOrEqual"
       ]
     },
     "IActionHandler": {
@@ -28796,7 +30139,6 @@
       "missing_methods": [],
       "extra_properties": [
         "DefaultUserId",
-        "IsInitialized",
         "LanguageTags",
         "Sil",
         "SldrCachePath",
@@ -28821,6 +30163,8 @@
     },
     "TsStringUtils": {
       "missing_properties": [
+        "MakePropsBldr",
+        "MakeStrBldr",
         "MakeString"
       ],
       "missing_methods": [],
@@ -28869,8 +30213,6 @@
         "IsWordForming",
         "MakeIncStrBldr",
         "MakeProps",
-        "MakePropsBldr",
-        "MakeStrBldr",
         "MemberwiseClone",
         "MergeString",
         "NormalizeNfd",
@@ -28922,6 +30264,74 @@
         "set_RollBack"
       ]
     },
+    "WritingSystemServices": {
+      "missing_properties": [
+        "DeleteWritingSystem"
+      ],
+      "missing_methods": [],
+      "extra_properties": [
+        "AbbreviationTextProperties",
+        "CurrentReversalWsId",
+        "FallbackUserWsId",
+        "kwsAllReversalIndex",
+        "kwsAnal",
+        "kwsAnalVerns",
+        "kwsAnals",
+        "kwsFirstAnal",
+        "kwsFirstAnalOrVern",
+        "kwsFirstPronunciation",
+        "kwsFirstVern",
+        "kwsFirstVernOrAnal",
+        "kwsFirstVernOrNamed",
+        "kwsLim",
+        "kwsPronunciation",
+        "kwsPronunciations",
+        "kwsReversalIndex",
+        "kwsVern",
+        "kwsVernAnals",
+        "kwsVernInParagraph",
+        "kwsVerns"
+      ],
+      "extra_methods": [
+        "ActualWs",
+        "Equals",
+        "FallbackUserWs",
+        "Finalize",
+        "FindAllWritingSystemsWithText",
+        "FindOrCreateSomeWritingSystem",
+        "FindOrCreateWritingSystem",
+        "GetAllWritingSystems",
+        "GetCurrentThenRemainingActiveWss",
+        "GetHashCode",
+        "GetMagicStringAlt",
+        "GetMagicWsIdFromName",
+        "GetMagicWsNameFromId",
+        "GetReversalIndexEntryWritingSystem",
+        "GetReversalIndexWritingSystems",
+        "GetType",
+        "GetWritingSystem",
+        "GetWritingSystemIdsFromLabel",
+        "GetWritingSystemList",
+        "GetWritingSystems",
+        "InitializePronunciationWritingSystems",
+        "InterpretWsLabel",
+        "MemberwiseClone",
+        "MergeWritingSystems",
+        "Overloads",
+        "PluralMagicWsToSingularMagicWs",
+        "ReferenceEquals",
+        "SmartMagicWsToSimpleMagicWs",
+        "ToString",
+        "TryWs",
+        "UpdateWritingSystemFields",
+        "UpdateWritingSystemId",
+        "WssFromHvos",
+        "get_AbbreviationTextProperties",
+        "get_CurrentReversalWsId",
+        "get_FallbackUserWsId",
+        "set_CurrentReversalWsId"
+      ]
+    },
     "XmlTranslatedLists": {
       "missing_properties": [
         "ImportTranslatedListsForWs"
@@ -28947,10 +30357,10 @@
     }
   },
   "summary": {
-    "total_types_checked": 253,
-    "types_found": 253,
+    "total_types_checked": 271,
+    "types_found": 271,
     "types_missing": 0,
-    "types_with_member_mismatches": 11
+    "types_with_member_mismatches": 13
   },
   "missing_types": []
 }
