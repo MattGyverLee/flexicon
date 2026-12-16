@@ -351,8 +351,8 @@ class HierarchicalImporter:
         Entries, senses, examples, parts of speech and semantic domains are
         created with their SOURCE GUID (#973), so a later run finds them in
         the target and does not create them again. Types whose LCM factory
-        cannot take a GUID (allomorphs, pronunciations, etymologies) get a
-        new one; ``target_by_guid`` maps each source GUID to its target
+        types whose Operations ``Create`` does not take ``guid`` mint a new
+        one; ``target_by_guid`` maps each source GUID to its target
         object: what this run created, plus what already existed in the
         target under the same GUID. An
         owned object's target owner is looked up there; if the owner is not

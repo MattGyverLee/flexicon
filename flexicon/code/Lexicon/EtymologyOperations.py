@@ -157,7 +157,7 @@ class EtymologyOperations(BaseOperations):
                 yield etymology
 
     @OperationsMethod
-    def Create(self, entry_or_hvo, source=None, form=None, gloss=None, ws=None):
+    def Create(self, entry_or_hvo, source=None, form=None, gloss=None, ws=None, guid=None):
         """
         Create a new etymology for a lexical entry.
 
@@ -167,6 +167,9 @@ class EtymologyOperations(BaseOperations):
             form (str, optional): The etymological form in source language.
             gloss (str, optional): The meaning in source language.
             ws: Optional writing system handle. Defaults to analysis WS.
+            guid (optional): GUID for the new etymology (``System.Guid`` or
+                string), e.g. to keep a source etymology's identity when
+                importing it (#973, #978). None (default) mints a new one.
 
         Returns:
             ILexEtymology: The newly created etymology object.
@@ -210,12 +213,10 @@ class EtymologyOperations(BaseOperations):
         wsHandle = self.__WSHandleAnalysis(ws)
 
         with self._TransactionCM("Create etymology"):
-            # Create the new etymology using the factory
             factory = self.project.project.ServiceLocator.GetService(ILexEtymologyFactory)
-            new_etymology = factory.Create()
-
-            # Add to entry's etymology collection (must be done before setting properties)
-            entry.EtymologyOS.Add(new_etymology)
+            new_etymology = self._CreateOwnedWithGuid(
+                factory, guid, entry, entry.EtymologyOS.Add, "ILexEtymology"
+            )
 
             # Set optional fields if provided.
             # NOTE (live-reflection, 2026-08-18): ILexEtymology has NO

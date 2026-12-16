@@ -39,7 +39,7 @@ from flexicon.sync.tests.test_importer_962_953_954 import (
 SENSE_GUIDS = ["s-c", "s-b", "s-a"]
 
 
-def _entry(guid, *senses, alt_forms=(), prons=()):
+def _entry(guid, *senses, alt_forms=(), prons=(), etymologies=()):
     lexeme_form = FakeLcm(f"lf-{guid}", "MoStemAllomorph", MorphTypeRA=MORPH_TYPE_STEM)
     return FakeLcm(
         guid,
@@ -48,7 +48,7 @@ def _entry(guid, *senses, alt_forms=(), prons=()):
         AlternateFormsOS=list(alt_forms),
         PronunciationsOS=list(prons),
         SensesOS=list(senses),
-        EtymologyOS=[],
+        EtymologyOS=list(etymologies),
     )
 
 
@@ -66,7 +66,16 @@ class _Importer(_Base):
         self.target_objects = {"mt-stem": MORPH_TYPE_STEM}
         self.target_objects.update(target_objects or {})
         imp.target_project.Object.side_effect = self._lookup
-        for accessor in ("LexEntry", "Senses", "Examples", "Allomorphs", "Pronunciations", "POS", "SemanticDomains"):
+        for accessor in (
+            "LexEntry",
+            "Senses",
+            "Examples",
+            "Allomorphs",
+            "Pronunciations",
+            "Etymology",
+            "POS",
+            "SemanticDomains",
+        ):
             self._keep_guid(getattr(self.targets, accessor))
         return imp
 
@@ -176,7 +185,13 @@ class TestSourceGuidsKept973(_Importer):
         sense.ExamplesOS = [_example("x1")]
         sense.ExamplesOS[0].Owner = sense
         alt = FakeLcm("af1", "MoStemAllomorph", MorphTypeRA=MORPH_TYPE_STEM)
-        entry = _entry("e1", sense, alt_forms=[alt], prons=[FakeLcm("pr1", "LexPronunciation")])
+        entry = _entry(
+            "e1",
+            sense,
+            alt_forms=[alt],
+            prons=[FakeLcm("pr1", "LexPronunciation")],
+            etymologies=[FakeLcm("et1", "LexEtymology")],
+        )
         imp = self._importer([entry])
         result = imp.import_with_dependencies("LexEntry", ["e1"])
         self.assertEqual(result.num_errors, 0, [e.error_message for e in result.errors])
@@ -193,9 +208,9 @@ class TestSourceGuidsKept973(_Importer):
         self.assertEqual(self._guid_passed("Examples"), ["x1"])
         self.assertEqual(self._guid_passed("POS"), ["pos-new"])
         self.assertEqual(self._guid_passed("SemanticDomains"), ["sd-new"])
-        # No GUID overload in LCM: Create has no guid parameter to pass.
-        self.assertEqual(self._guid_passed("Allomorphs"), [None])
-        self.assertEqual(self._guid_passed("Pronunciations"), [None])
+        self.assertEqual(self._guid_passed("Allomorphs"), ["af1"])
+        self.assertEqual(self._guid_passed("Pronunciations"), ["pr1"])
+        self.assertEqual(self._guid_passed("Etymology"), ["et1"])
 
     def test_second_run_on_the_same_importer_creates_nothing(self):
         """Also guards the resolver's existence cache: a stale 'not in

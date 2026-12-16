@@ -128,7 +128,17 @@ def _target_project(targets, objects=None):
     tgt = Mock()
     tgt.writeEnabled = True
     tgt.Object = Mock(side_effect=lookup)
-    for accessor in ("LexEntry", "Senses", "Examples", "Allomorphs", "Pronunciations", "POS", "SemanticDomains", "MSA"):
+    for accessor in (
+        "LexEntry",
+        "Senses",
+        "Examples",
+        "Allomorphs",
+        "Pronunciations",
+        "Etymology",
+        "POS",
+        "SemanticDomains",
+        "MSA",
+    ):
         setattr(tgt, accessor, getattr(targets, accessor))
     return tgt
 
