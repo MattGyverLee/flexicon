@@ -1397,6 +1397,15 @@ Phase 5a/d expanded the surface to match PhonFeatureOperations for symmetry.
 #### `project.InflectionFeatures.DeleteValue(value_or_hvo)`
 **Replaces:** `IFsClosedFeature.ValuesOC.Remove()` inside a unit of work. Deletes inflection / morphosyntactic symbolic values (`IFsSymFeatVal`); refuses when `ReferringObjects` is non-empty. Prefer this over `PhonFeatures.DeleteValue` for inflection values.
 
+#### `project.InflectionFeatures.GetInflectableFeatures(pos_or_hvo)` / `GetFeatureType(feature_or_hvo)`
+**Replaces:** Read `IPartOfSpeech.InflectableFeatsRC` (cast to closed/complex) and discriminate feature defs by `ClassName`.
+
+#### `project.InflectionFeatures.AddInflectableFeature(pos_or_hvo, feature_or_hvo)` / `RemoveInflectableFeature(pos_or_hvo, feature_or_hvo)`
+**Replaces:** `IPartOfSpeech.InflectableFeatsRC.Add` / `.Remove` inside a unit of work (idempotent add).
+
+#### `project.InflectionFeatures.TypeGetFeatures(type_or_hvo)` / `TypeAddFeature(type_or_hvo, feature_or_hvo)` / `TypeRemoveFeature(type_or_hvo, feature_or_hvo)`
+**Replaces:** Read / mutate `IFsFeatStrucType.FeaturesRS` for structure-type feature groupings.
+
 #### `project.InflectionFeatures.CreateClosedFeatureWithValues(name, abbreviation, values, catalogSourceId=None)`
 **Replaces:** Compound of `Create(type="closed")` + N×`CreateValue()`. Validates the `[(value_name, value_abbreviation), ...]` tuples up front. Returns `(feature, [values])`.
 

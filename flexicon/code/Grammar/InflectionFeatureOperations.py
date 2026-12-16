@@ -1846,6 +1846,221 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
             return "complex"
         return class_name
 
+    @OperationsMethod
+    def AddInflectableFeature(self, pos_or_hvo, feature_or_hvo):
+        """
+        Attach a morphosyntactic feature to a POS inflectable-features list.
+
+        Writes ``IPartOfSpeech.InflectableFeatsRC`` so catalog-imported
+        features (``CreateFromCatalog`` / ``INFL:<id>``) become usable in
+        ``MakeFeatStruc`` for that part of speech.
+
+        Args:
+            pos_or_hvo: The ``IPartOfSpeech`` object or HVO.
+            feature_or_hvo: The ``IFsFeatDefn`` object or HVO to attach.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If either parameter is None.
+            FP_ParameterError: If the POS has no ``InflectableFeatsRC``.
+
+        Example:
+            >>> infl = project.InflectionFeatures
+            >>> verb = project.POS.Find("Verb")
+            >>> tense = infl.CreateFromCatalog("INFL:fTense")
+            >>> infl.AddInflectableFeature(verb, tense)
+
+        Notes:
+            - Idempotent: adding a feature already present is a no-op.
+            - Membership test stays outside the transaction (issue #993).
+
+        See Also:
+            RemoveInflectableFeature, GetInflectableFeatures, MakeFeatStruc
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(pos_or_hvo, "pos_or_hvo")
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
+
+        rc = getattr(pos, "InflectableFeatsRC", None)
+        if rc is None:
+            raise FP_ParameterError(
+                "Part of speech has no InflectableFeatsRC collection"
+            )
+
+        members = Members(rc, kind="RC", name="InflectableFeatsRC")
+        if not members.contains(feature):
+            with self._TransactionCM("Add inflectable feature to POS"):
+                members.add(feature)
+
+    @OperationsMethod
+    def RemoveInflectableFeature(self, pos_or_hvo, feature_or_hvo):
+        """
+        Remove a feature from a POS inflectable-features list.
+
+        Args:
+            pos_or_hvo: The ``IPartOfSpeech`` object or HVO.
+            feature_or_hvo: The ``IFsFeatDefn`` object or HVO to detach.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If either parameter is None.
+            FP_ParameterError: If the POS has no ``InflectableFeatsRC``.
+
+        Example:
+            >>> infl = project.InflectionFeatures
+            >>> verb = project.POS.Find("Verb")
+            >>> infl.RemoveInflectableFeature(verb, tense_feat)
+
+        Notes:
+            - Removing a feature not present is a no-op (reference collection).
+
+        See Also:
+            AddInflectableFeature, GetInflectableFeatures
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(pos_or_hvo, "pos_or_hvo")
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
+
+        rc = getattr(pos, "InflectableFeatsRC", None)
+        if rc is None:
+            raise FP_ParameterError(
+                "Part of speech has no InflectableFeatsRC collection"
+            )
+
+        members = Members(rc, kind="RC", name="InflectableFeatsRC")
+        with self._TransactionCM("Remove inflectable feature from POS"):
+            members.remove(feature)
+
+    @OperationsMethod
+    def TypeGetFeatures(self, type_or_hvo):
+        """
+        List feature definitions grouped under a feature-structure type.
+
+        Reads ``IFsFeatStrucType.FeaturesRS`` and casts each element like
+        ``GetInflectableFeatures`` so callers can discriminate closed vs
+        complex features without ``ClassName`` probing.
+
+        Args:
+            type_or_hvo: The ``IFsFeatStrucType`` object or HVO.
+
+        Returns:
+            list: Cast feature definitions, or empty when ``FeaturesRS`` is
+            absent or empty.
+
+        Raises:
+            FP_NullParameterError: If ``type_or_hvo`` is None.
+
+        Example:
+            >>> infl = project.InflectionFeatures
+            >>> agr = infl.TypeFind("tSubjAgr")
+            >>> infl.TypeGetFeatures(agr)
+
+        See Also:
+            TypeAddFeature, TypeRemoveFeature, TypeFind, TypeCreate
+        """
+        self._ValidateParam(type_or_hvo, "type_or_hvo")
+
+        ftype = self._Resolve(type_or_hvo, "FsFeatStrucType")
+        features_rs = getattr(ftype, "FeaturesRS", None)
+        if features_rs is None:
+            return []
+
+        return [self.__CastFeatureDefn(raw) for raw in features_rs]
+
+    @OperationsMethod
+    def TypeAddFeature(self, type_or_hvo, feature_or_hvo):
+        """
+        Add a feature definition to a feature-structure type.
+
+        Writes ``IFsFeatStrucType.FeaturesRS`` (for example, attach ``person``
+        and noun-class features to a ``Subject agreement`` type).
+
+        Args:
+            type_or_hvo: The ``IFsFeatStrucType`` object or HVO.
+            feature_or_hvo: The ``IFsFeatDefn`` object or HVO to add.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If either parameter is None.
+            FP_ParameterError: If the type has no ``FeaturesRS``.
+
+        Example:
+            >>> infl = project.InflectionFeatures
+            >>> agr_type = infl.TypeFind("tSubjAgr")
+            >>> person = infl.Find("person")
+            >>> infl.TypeAddFeature(agr_type, person)
+
+        Notes:
+            - Idempotent: does not append a duplicate when already present.
+
+        See Also:
+            TypeRemoveFeature, TypeGetFeatures, TypeCreate
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(type_or_hvo, "type_or_hvo")
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+
+        ftype = self._Resolve(type_or_hvo, "FsFeatStrucType")
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
+
+        rs = getattr(ftype, "FeaturesRS", None)
+        if rs is None:
+            raise FP_ParameterError(
+                "Feature-structure type has no FeaturesRS collection"
+            )
+
+        members = Members(rs, kind="RS", name="FeaturesRS")
+        if not members.contains(feature):
+            with self._TransactionCM("Add feature to inflection struct type"):
+                members.add(feature)
+
+    @OperationsMethod
+    def TypeRemoveFeature(self, type_or_hvo, feature_or_hvo):
+        """
+        Remove a feature definition from a feature-structure type.
+
+        Args:
+            type_or_hvo: The ``IFsFeatStrucType`` object or HVO.
+            feature_or_hvo: The ``IFsFeatDefn`` object or HVO to remove.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If either parameter is None.
+            FP_ParameterError: If the type has no ``FeaturesRS``.
+
+        Example:
+            >>> infl = project.InflectionFeatures
+            >>> infl.TypeRemoveFeature(agr_type, person_feat)
+
+        Notes:
+            - Removing a feature not present is a no-op.
+
+        See Also:
+            TypeAddFeature, TypeGetFeatures
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(type_or_hvo, "type_or_hvo")
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+
+        ftype = self._Resolve(type_or_hvo, "FsFeatStrucType")
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
+
+        rs = getattr(ftype, "FeaturesRS", None)
+        if rs is None:
+            raise FP_ParameterError(
+                "Feature-structure type has no FeaturesRS collection"
+            )
+
+        members = Members(rs, kind="RS", name="FeaturesRS")
+        with self._TransactionCM("Remove feature from inflection struct type"):
+            members.remove(feature)
+
     # ========================================================================
     # CATALOG (eticGlossList) IMPORT METHODS
     # ========================================================================
