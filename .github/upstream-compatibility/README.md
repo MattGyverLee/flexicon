@@ -87,6 +87,7 @@ This workflow runs the complete test suite against actual FLEx installation:
 ## Files in This Directory
 
 - **`last-working-commit.txt`**: Contains the SHA of the last upstream liblcm commit that passed all tests
+- **`last-api-monitor-sha.txt`**: Last upstream liblcm HEAD processed by the API monitor (keyword watch scans only newer commits)
 - **`README.md`**: This file, documenting the compatibility monitoring system
 
 ## Interpreting Results

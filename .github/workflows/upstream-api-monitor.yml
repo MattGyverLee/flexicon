@@ -14,6 +14,15 @@ on:
         description: 'LibLCM commit/branch/tag to analyze'
         required: false
         default: 'master'
+      dry_run:
+        description: 'If true, do not open issues or commit state updates'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  issues: write
 
 jobs:
   monitor-api:
@@ -25,6 +34,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: flexlibs
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Checkout upstream liblcm
         uses: actions/checkout@v4
@@ -32,7 +42,7 @@ jobs:
           repository: sillsdev/liblcm
           ref: ${{ github.event.inputs.liblcm_ref || 'master' }}
           path: liblcm
-          fetch-depth: 10  # Get some history for comparison
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -45,7 +55,6 @@ jobs:
         run: |
           cd liblcm
 
-          # Get latest commit info
           COMMIT_SHA=$(git rev-parse HEAD)
           COMMIT_DATE=$(git log -1 --format=%ci)
           COMMIT_MSG=$(git log -1 --format=%s)
@@ -56,17 +65,10 @@ jobs:
           echo "commit_msg=$COMMIT_MSG" >> $GITHUB_OUTPUT
           echo "commit_author=$COMMIT_AUTHOR" >> $GITHUB_OUTPUT
 
-          echo "Latest upstream commit: $COMMIT_SHA"
-          echo "Date: $COMMIT_DATE"
-          echo "Author: $COMMIT_AUTHOR"
-          echo "Message: $COMMIT_MSG"
-
-          # Check for significant changes in public APIs
           echo "## Files Changed in Recent Commits" > api_changes.md
           git log -5 --oneline >> api_changes.md
           echo "" >> api_changes.md
 
-          # Look for changes in key interface files
           echo "## Recent Changes to Public APIs" >> api_changes.md
           git diff HEAD~5..HEAD --stat -- "*.cs" | grep -i "LCM\|Interface\|Public" >> api_changes.md || echo "No API changes detected" >> api_changes.md
 
@@ -79,7 +81,6 @@ jobs:
           echo "" >> ../liblcm_deps.md
           echo "### .NET Assemblies Referenced:" >> ../liblcm_deps.md
 
-          # Extract all clr.AddReference calls related to LCM
           grep -r "clr.AddReference" --include="*.py" . | \
             grep -i "LCM\|FieldWorks\|FW\|SIL" | \
             sort -u >> ../liblcm_deps.md || echo "None found" >> ../liblcm_deps.md
@@ -87,7 +88,6 @@ jobs:
           echo "" >> ../liblcm_deps.md
           echo "### Classes/Namespaces Imported:" >> ../liblcm_deps.md
 
-          # Extract imports from SIL namespaces
           grep -r "from SIL" --include="*.py" . | \
             sort -u >> ../liblcm_deps.md || echo "None found" >> ../liblcm_deps.md
 
@@ -97,137 +97,31 @@ jobs:
         shell: bash
         run: |
           cd liblcm
-
-          # Create API surface snapshot
-          echo "Creating API surface snapshot..."
-
-          # Count public interfaces, classes, methods
           find . -name "*.cs" -type f | wc -l > api_snapshot.txt
           echo "C# Files: $(cat api_snapshot.txt)"
-
-          # Extract public class/interface declarations
           grep -r "public class\|public interface" --include="*.cs" . | \
             wc -l >> api_snapshot.txt
-
-          # Look for deprecated attributes
           DEPRECATED_COUNT=$(grep -r "\[Obsolete\]" --include="*.cs" . | wc -l || echo 0)
           echo "Deprecated items: $DEPRECATED_COUNT" >> api_snapshot.txt
-
           echo "snapshot_created=true" >> $GITHUB_OUTPUT
 
       - name: Deep API Analysis
-        id: deep_analysis
         shell: bash
         run: |
-          # Extract flexlibs API usage patterns
-          echo "## Deep API Analysis" > deep_api_analysis.md
-          echo "" >> deep_api_analysis.md
+          python flexlibs/.github/scripts/upstream_api_monitor.py deep-report \
+            --code-root flexlibs/flexicon/code \
+            --liblcm-root liblcm \
+            --out deep_api_analysis.md
 
-          echo "### FlexLibs SIL.LCModel Class Usage" >> deep_api_analysis.md
-          echo "" >> deep_api_analysis.md
-
-          # Extract all unique SIL.LCModel classes used by flexlibs
-          cd flexlibs
-          grep -r "from SIL\.LCModel import" --include="*.py" . | \
-            sed 's/.*from SIL\.LCModel import //' | \
-            tr ',' '\n' | \
-            sed 's/^ *//' | \
-            sed 's/ *$//' | \
-            grep -v "^$" | \
-            sort -u > ../flexlibs_classes.txt
-
-          # Also extract SIL.LCModel.Core classes
-          grep -r "from SIL\.LCModel\.Core" --include="*.py" . | \
-            sed 's/.*from SIL\.LCModel\.Core\.[^ ]* import //' | \
-            tr ',' '\n' | \
-            sed 's/^ *//' | \
-            sed 's/ *$//' | \
-            grep -v "^$" | \
-            sort -u >> ../flexlibs_classes.txt
-
-          # Extract SIL.LCModel.Infrastructure classes
-          grep -r "from SIL\.LCModel\.Infrastructure import" --include="*.py" . | \
-            sed 's/.*from SIL\.LCModel\.Infrastructure import //' | \
-            tr ',' '\n' | \
-            sed 's/^ *//' | \
-            sed 's/ *$//' | \
-            grep -v "^$" | \
-            sort -u >> ../flexlibs_classes.txt
-
-          # Remove duplicates
-          sort -u ../flexlibs_classes.txt > ../flexlibs_classes_unique.txt
-
-          echo "FlexLibs uses the following classes from SIL.LCModel:" >> ../deep_api_analysis.md
-          echo '```' >> ../deep_api_analysis.md
-          cat ../flexlibs_classes_unique.txt >> ../deep_api_analysis.md
-          echo '```' >> ../deep_api_analysis.md
-          echo "" >> ../deep_api_analysis.md
-
-          # Now check which of these exist in the latest liblcm
-          cd ../liblcm
-          echo "### Checking Class Availability in Latest LibLCM" >> ../deep_api_analysis.md
-          echo "" >> ../deep_api_analysis.md
-
-          MISSING_CLASSES=""
-          FOUND_CLASSES=""
-
-          while IFS= read -r class_name; do
-            # Skip empty lines and comments
-            [ -z "$class_name" ] && continue
-            [[ "$class_name" == \#* ]] && continue
-
-            # Search for the class in liblcm C# files
-            if grep -r "class $class_name\|interface I$class_name" --include="*.cs" . > /dev/null 2>&1; then
-              FOUND_CLASSES="${FOUND_CLASSES}${class_name}\n"
-            else
-              MISSING_CLASSES="${MISSING_CLASSES}${class_name}\n"
-            fi
-          done < ../flexlibs_classes_unique.txt
-
-          echo "#### Classes Found in Latest LibLCM:" >> ../deep_api_analysis.md
-          echo '```' >> ../deep_api_analysis.md
-          echo -e "$FOUND_CLASSES" | grep -v "^$" | sort >> ../deep_api_analysis.md
-          echo '```' >> ../deep_api_analysis.md
-          echo "" >> ../deep_api_analysis.md
-
-          if [ -n "$MISSING_CLASSES" ]; then
-            echo "#### ⚠️ Classes NOT Found (May Be Renamed/Removed):" >> ../deep_api_analysis.md
-            echo '```' >> ../deep_api_analysis.md
-            echo -e "$MISSING_CLASSES" | grep -v "^$" | sort >> ../deep_api_analysis.md
-            echo '```' >> ../deep_api_analysis.md
-            echo "missing_classes=true" >> $GITHUB_OUTPUT
-          else
-            echo "#### ✅ All FlexLibs Classes Found in Latest LibLCM" >> ../deep_api_analysis.md
-            echo "missing_classes=false" >> $GITHUB_OUTPUT
-          fi
-
-          echo "" >> ../deep_api_analysis.md
-
-          # Check recent commits for mentions of flexlibs-used classes
-          echo "### Recent Commits Affecting FlexLibs Classes" >> ../deep_api_analysis.md
-          echo "" >> ../deep_api_analysis.md
-
-          RELEVANT_COMMITS=""
-          while IFS= read -r class_name; do
-            [ -z "$class_name" ] && continue
-            [[ "$class_name" == \#* ]] && continue
-
-            # Search recent commits for mentions of this class
-            COMMITS=$(git log -10 --oneline --all-match --grep="$class_name" 2>/dev/null || echo "")
-            if [ -n "$COMMITS" ]; then
-              RELEVANT_COMMITS="${RELEVANT_COMMITS}For class '$class_name':\n${COMMITS}\n\n"
-            fi
-          done < ../flexlibs_classes_unique.txt
-
-          if [ -n "$RELEVANT_COMMITS" ]; then
-            echo '```' >> ../deep_api_analysis.md
-            echo -e "$RELEVANT_COMMITS" >> ../deep_api_analysis.md
-            echo '```' >> ../deep_api_analysis.md
-          else
-            echo "No recent commits mention flexlibs-used classes by name." >> ../deep_api_analysis.md
-          fi
-
-          cd ..
+      - name: Check for potential breaking changes
+        id: breaking_check
+        shell: bash
+        run: |
+          python flexlibs/.github/scripts/upstream_api_monitor.py breaking \
+            --liblcm-root liblcm \
+            --state-file flexlibs/.github/upstream-compatibility/last-api-monitor-sha.txt \
+            --format github-actions \
+            --out-json breaking_matches.json >> $GITHUB_OUTPUT
 
       - name: Create monitoring report
         shell: bash
@@ -253,11 +147,8 @@ jobs:
 
           cat liblcm_deps.md >> monitoring_report.md
 
-          # Add deep API analysis if it exists
           if [ -f deep_api_analysis.md ]; then
-            cat >> monitoring_report.md << 'EOF'
-
-          EOF
+            echo "" >> monitoring_report.md
             cat deep_api_analysis.md >> monitoring_report.md
           fi
 
@@ -268,19 +159,7 @@ jobs:
           - Review recent commits: https://github.com/sillsdev/liblcm/commits/master
           - Check for breaking changes in namespaces used by flexlibs
           - Monitor for new FLEx releases that incorporate these changes
-          EOF
-
-          if [ "${{ steps.deep_analysis.outputs.missing_classes }}" == "true" ]; then
-            cat >> monitoring_report.md << 'EOF'
-
-          ## ⚠️ Action Required
-          - Some classes used by flexlibs may have been renamed or removed in latest liblcm
-          - Review the Deep API Analysis section above for details
-          - Investigate whether these changes affect flexlibs functionality
-          EOF
-          fi
-
-          cat >> monitoring_report.md << 'EOF'
+          - For LCM contract diffs, use tests/contract on the self-hosted compatibility workflow
 
           ---
           *Generated automatically by upstream API monitor*
@@ -299,63 +178,51 @@ jobs:
           echo "# Upstream LibLCM Monitoring Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           cat monitoring_report.md >> $GITHUB_STEP_SUMMARY
-
-      - name: Check for potential breaking changes
-        id: breaking_check
-        shell: bash
-        run: |
-          cd liblcm
-
-          # Look for keywords that might indicate breaking changes
-          BREAKING_KEYWORDS="breaking|removed|deprecated|obsolete|renamed|replaced"
-
-          RECENT_COMMITS=$(git log -20 --oneline)
-          POTENTIAL_BREAKING=$(echo "$RECENT_COMMITS" | grep -iE "$BREAKING_KEYWORDS" || echo "")
-
-          if [ -n "$POTENTIAL_BREAKING" ]; then
-            echo "potential_breaking=true" >> $GITHUB_OUTPUT
-            echo "## ⚠️ Potential Breaking Changes Detected" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ steps.breaking_check.outputs.potential_breaking }}" == "true" ]; then
             echo "" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            echo "$POTENTIAL_BREAKING" >> $GITHUB_STEP_SUMMARY
+            echo "## Keyword watch (new commits since last monitor HEAD)" >> $GITHUB_STEP_SUMMARY
+            echo '```json' >> $GITHUB_STEP_SUMMARY
+            cat breaking_matches.json >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           else
-            echo "potential_breaking=false" >> $GITHUB_OUTPUT
-            echo "✅ No obvious breaking changes in recent commit messages" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "No keyword-watch commits since last processed upstream HEAD." >> $GITHUB_STEP_SUMMARY
           fi
 
       - name: Create issue for potential breaking changes
-        if: steps.breaking_check.outputs.potential_breaking == 'true'
+        if: ${{ steps.breaking_check.outputs.potential_breaking == 'true' && !(github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run == 'true') }}
         uses: actions/github-script@v7
         with:
           script: |
-            const commitSha = '${{ steps.analyze.outputs.commit_sha }}';
-            const commitMsg = '${{ steps.analyze.outputs.commit_msg }}';
-
-            // Check if issue already exists for this commit
+            const fs = require('fs');
+            const matches = JSON.parse(fs.readFileSync('breaking_matches.json', 'utf8'));
             const existingIssues = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,
               state: 'open',
-              labels: ['upstream-watch']
+              labels: 'upstream-watch',
             });
 
-            const issueExists = existingIssues.data.some(issue =>
-              issue.body && issue.body.includes(commitSha.substring(0, 7))
-            );
+            const openBodies = existingIssues.data.map((issue) => issue.body || '');
 
-            if (!issueExists) {
+            for (const { sha, subject } of matches) {
+              const shortSha = sha.substring(0, 7);
+              const alreadyOpen = openBodies.some((body) => body.includes(shortSha));
+              if (alreadyOpen) {
+                continue;
+              }
+
               const body = `## Potential Breaking Changes in Upstream LibLCM
 
-            Automated monitoring detected potential breaking changes in the upstream repository.
+            Automated monitoring detected a commit message keyword in upstream liblcm (not a confirmed API break).
 
-            ### Commit Details
-            - **SHA**: [\`${commitSha.substring(0, 7)}\`](https://github.com/sillsdev/liblcm/commit/${commitSha})
-            - **Message**: ${commitMsg}
+            ### Matched commit
+            - **SHA**: [\`${shortSha}\`](https://github.com/sillsdev/liblcm/commit/${sha})
+            - **Message**: ${subject}
             - **View changes**: [Compare on GitHub](https://github.com/sillsdev/liblcm/commits/master)
 
             ### Action Required
-            1. Review the upstream commits for actual breaking changes
+            1. Review the matched upstream commit for actual breaking changes
             2. Check if any changes affect flexlibs' API usage
             3. Monitor for new FieldWorks releases
             4. Test flexlibs compatibility when new FLEx version is available
@@ -369,8 +236,34 @@ jobs:
               await github.rest.issues.create({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                title: `Upstream watch: Potential breaking changes detected`,
+                title: `Upstream watch: keyword in commit ${shortSha}`,
                 body: body,
-                labels: ['upstream-watch', 'needs-review']
+                labels: ['upstream-watch', 'needs-review'],
               });
             }
+
+      - name: Update last monitored upstream HEAD
+        if: ${{ !(github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run == 'true') }}
+        shell: bash
+        run: |
+          python flexlibs/.github/scripts/upstream_api_monitor.py write-state \
+            --state-file flexlibs/.github/upstream-compatibility/last-api-monitor-sha.txt \
+            --sha "${{ steps.analyze.outputs.commit_sha }}"
+
+      - name: Commit monitor state
+        if: ${{ !(github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run == 'true') }}
+        shell: bash
+        working-directory: flexlibs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/upstream-compatibility/last-api-monitor-sha.txt
+          git diff --staged --quiet || git commit -m "chore(upstream): record last api-monitor liblcm HEAD"
+
+      - name: Push monitor state
+        if: ${{ !(github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run == 'true') }}
+        uses: ad-m/github-push-action@master
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          branch: ${{ github.ref }}
+          directory: flexlibs
