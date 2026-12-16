@@ -3881,13 +3881,19 @@ class FLExProject(object):
 
         return self.WritingSystems.GetBestString(stringObj)
 
-    def GetMultiStringDict(self, multiStringObj):
+    def GetMultiStringDict(self, multiStringObj, include_stored_inactive=False):
         """
         Return a multilingual string field as ``{ws_id: text}``.
 
         Args:
             multiStringObj: IMultiString/IMultiUnicode-like object supporting
                 ``get_String(ws_handle)``, or ``None``.
+            include_stored_inactive: When True, include alternatives in every
+                LDML store writing system, not only those active in the
+                project (issue #997). Requires capability
+                ``sync-stored-writing-systems`` on ``flexicon.CAPABILITIES``.
+                ``GetAll()`` / default False behaviour is unchanged so sync
+                apply paths still target active writing systems only.
 
         Returns:
             dict: Writing-system Id to normalized text, excluding empty values.
@@ -3895,8 +3901,13 @@ class FLExProject(object):
         if multiStringObj is None:
             return {}
 
+        if include_stored_inactive:
+            ws_source = self.WritingSystems.GetAllInStore()
+        else:
+            ws_source = self.WritingSystems.GetAll()
+
         text_by_ws = {}
-        for ws_def in self.WritingSystems.GetAll():
+        for ws_def in ws_source:
             text = normalize_text(ITsString(multiStringObj.get_String(ws_def.Handle)).Text)
             if text:
                 text_by_ws[ws_def.Id] = text

@@ -75,14 +75,19 @@ def _no_transaction(label):
     yield
 
 
-def _make_ops(all_ws, cur_vern_wss="", cur_analysis_wss=""):
+def _make_ops(store_ws, cur_vern_wss="", cur_analysis_wss="", active_ws=None):
     """
     Build a WritingSystemOperations bound to a Mock project whose STORE
-    (`all_ws`) and ACTIVE sets (`cur_vern_wss` / `cur_analysis_wss`) are
+    (`store_ws`) and ACTIVE sets (`cur_vern_wss` / `cur_analysis_wss`) are
     deliberately separate collections -- see module docstring.
 
+    Live LCM (issue #997): ``AllWritingSystems`` is the active union;
+    ``WritingSystemManager.WritingSystems`` is the LDML store. By default
+    ``active_ws`` is the subset of ``store_ws`` whose tags appear in the
+    active Cur*Wss strings.
+
     Returns (ops, mock_project, state) where `state` is a dict the test can
-    inspect: {"all_ws": [...], "created_tags": [...], "added_vern": [...],
+    inspect: {"store_ws": [...], "created_tags": [...], "added_vern": [...],
     "added_analysis": [...]}. `mock_project.lp.CurVernWss` /
     `CurAnalysisWss` are plain mutable-by-the-test strings (tests that
     exercise idempotency update them by hand after an Add* call, exactly as
@@ -91,12 +96,16 @@ def _make_ops(all_ws, cur_vern_wss="", cur_analysis_wss=""):
     """
     mock_project = Mock()
     mock_project.writeEnabled = True
-    mock_project.project.ServiceLocator.WritingSystems.AllWritingSystems = all_ws
+    active_tags = set(cur_vern_wss.split()) | set(cur_analysis_wss.split())
+    if active_ws is None:
+        active_ws = [ws for ws in store_ws if ws.Id in active_tags]
+    mock_project.project.ServiceLocator.WritingSystems.AllWritingSystems = active_ws
+    mock_project.project.ServiceLocator.WritingSystemManager.WritingSystems = store_ws
     mock_project.lp.CurVernWss = cur_vern_wss
     mock_project.lp.CurAnalysisWss = cur_analysis_wss
 
     state = {
-        "all_ws": all_ws,
+        "store_ws": store_ws,
         "created_tags": [],
         "added_vern": [],
         "added_analysis": [],
@@ -105,7 +114,7 @@ def _make_ops(all_ws, cur_vern_wss="", cur_analysis_wss=""):
     def _ws_manager_create(tag):
         ws = _FakeWS(tag, handle=1000 + len(state["created_tags"]))
         state["created_tags"].append(tag)
-        all_ws.append(ws)
+        store_ws.append(ws)
         return ws
 
     mock_project.project.ServiceLocator.WritingSystemManager.Create.side_effect = (
