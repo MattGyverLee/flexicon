@@ -29,7 +29,12 @@ def _make_ops(project, wordform):
     ops = object.__new__(WfiAnalysisOperations)
     ops.project = project
     # Bypass wordform casting (needs a real LCM object); not under test.
-    ops._Resolve = lambda wf, *_a, **_k: wordform
+    def _resolve(obj, expected, *args, **kwargs):
+        if expected == "WfiWordform":
+            return wordform
+        return project.Object(obj)
+
+    ops._Resolve = _resolve
     return ops
 
 
@@ -52,7 +57,7 @@ def test_issue782_exists_false_for_wordform_without_analyses():
 
 
 def test_issue782_exists_only_guards_resolution_failure():
-    # A non-FP_ParameterError from Object() must not be swallowed as False.
+    # A non-FP_ParameterError from analysis resolution must not be swallowed as False.
     def boom(hvo):
         raise RuntimeError("unexpected")
 

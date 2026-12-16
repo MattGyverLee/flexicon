@@ -628,8 +628,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -693,8 +692,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -766,8 +764,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -833,8 +830,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -893,8 +889,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -953,8 +948,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -1247,8 +1241,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field
@@ -1308,8 +1301,7 @@ class CustomFieldOperations(BaseOperations):
         self._ValidateParam(obj, "obj")
 
         # Resolve object and get class name
-        hvo = self._GetHvo(obj)
-        obj = self.project.Object(hvo)
+        obj = self._Resolve(obj, "CmObject")
         class_name = obj.ClassName
 
         # Find the field

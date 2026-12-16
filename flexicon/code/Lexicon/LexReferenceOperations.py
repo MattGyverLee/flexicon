@@ -1478,7 +1478,7 @@ class LexReferenceOperations(BaseOperations):
                 resolved = []
                 for guid_str in targets_rs_val:
                     try:
-                        obj = self.project.Object(_System.Guid(guid_str))
+                        obj = self._Resolve(guid_str, "CmObject")
                         resolved.append(obj)
                     except Exception as exc:
                         _log.warning(

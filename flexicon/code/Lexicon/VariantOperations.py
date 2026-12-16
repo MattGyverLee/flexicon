@@ -1394,7 +1394,7 @@ class VariantOperations(BaseOperations):
         resolved = []
         for guid_str in incoming:
             try:
-                resolved.append(self.project.Object(system_guid.Guid(guid_str)))
+                resolved.append(self._Resolve(guid_str, "CmObject"))
             except Exception as exc:
                 log.warning(
                     "[WARN] ApplySyncableProperties: %s GUID %s not found in "

@@ -565,7 +565,7 @@ class EtymologyOperations(BaseOperations):
                     item.LanguageRS.Clear()
                     for guid_str in language_rs_guids:
                         try:
-                            obj = self.project.Object(_System.Guid(guid_str))
+                            obj = self._Resolve(guid_str, "CmObject")
                             item.LanguageRS.Add(obj)
                         except Exception as exc:
                             _log.warning(

@@ -257,10 +257,7 @@ class SegmentOperations(BaseOperations):
         """
         self._ValidateParam(analysis_or_hvo, "analysis_or_hvo")
 
-        if isinstance(analysis_or_hvo, int):
-            token = self.project.Object(analysis_or_hvo)
-        else:
-            token = require_lcm_object(analysis_or_hvo, "IAnalysis")
+        token = self._Resolve(analysis_or_hvo, "Analysis")
 
         # Only IWfiGloss carries a chosen word gloss. Dispatch on ClassName --
         # pythonnet isinstance() against IWfiGloss is False for the base

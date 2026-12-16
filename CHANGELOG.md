@@ -25,6 +25,12 @@ Targets 4.14.0.
 
 ### Changed
 
+- **Public object-or-HVO parameters resolve through `_Resolve` (#922).**
+  Operations methods that accepted bare HVOs via inline `project.Object`
+  now use `self._Resolve` so GUIDs, wrappers, and wrong-type arguments are
+  handled consistently (`FP_ParameterError` on mismatch). Internal
+  `BaseOperations` feat-struc operands and `__FeatStrucLabel` display
+  lookups still use bare `project.Object` (keys from LCM data, not callers).
 - **Example translation create rows recover from unusable GUIDs (#1008).**
   When ``ApplySyncableProperties`` would create a new ``ICmTranslation``,
   a malformed ``Guid``, a duplicate ``Guid`` within the payload, or a

@@ -557,8 +557,8 @@ class PhonologicalRuleOperations(BaseOperations):
             # Resolution hoisted out of both branches so an unresolvable HVO
             # raises before the transaction opens (reference-setter decision,
             # batch 8), collapsing the two assignments into one bracket.
-            if stratum is not None and isinstance(stratum, int):
-                stratum = self.project.Object(stratum)
+            if stratum is not None:
+                stratum = self._Resolve(stratum, "MoStratum")
 
             with self._TransactionCM("Set rule stratum"):
                 rule.StratumRA = stratum
