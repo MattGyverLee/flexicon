@@ -121,9 +121,12 @@ Targets 4.14.0.
   collection and recreate everything under new GUIDs. A GUID that another
   object in the target already uses raises `FP_ParameterError`; to copy an
   example within one project, remove the `Guid` keys first. Rows without
-  `Guid` still work and get a new one. `CompareTo` now reports examples whose
-  translations differ only by GUID, so examples copied by an earlier version
-  show as modified until they are synced again.
+  `Guid` still work and get a new one. Examples copied by an earlier version
+  can show translation drift (GUID-only) until they are synced again.
+- **`ExampleOperations.CompareTo` marks GUID-only translation drift (#995).**
+  When ``TranslationsOC`` differs only by per-row GUIDs (same text and type at
+  each index), ``CompareTo`` still reports the difference but adds
+  ``__guid_only_keys__`` so sync callers can filter cosmetic drift.
 - **Example translations are no longer dropped for lack of a type (#986).**
   `ExampleOperations.ApplySyncableProperties` keeps an untyped translation as
   untyped, and finds types nested under another type. A type the target
