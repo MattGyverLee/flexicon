@@ -1620,32 +1620,41 @@ an owner's children in owning-sequence order, and adds everything a child
 depends on before the next sibling, so siblings come out in source order
 even when an earlier one waits on a part of speech being imported.
 
-**#973: GUIDs.** The importer passes the source GUID to `Create(...,
+**#973 / #978: GUIDs.** The importer passes the source GUID to `Create(...,
 guid=)` for the Operations classes whose `Create` takes one:
-`LexEntry`, `Senses`, `Examples`, `POS`, `SemanticDomains`. These go
-through `BaseOperations._CreateOwnedWithGuid`, which calls the LCM
-`Create(Guid, owner)` overload, which creates AND attaches (listed on the
-factory interfaces in liblcm_baseline.json). pythonnet cannot bind it on
+`LexEntry`, `Senses`, `Examples`, `POS`, `SemanticDomains`, `Allomorphs`,
+`Pronunciations`, and `Etymology`. These go through
+`BaseOperations._CreateOwnedWithGuid`, which calls the LCM
+`Create(Guid, owner)` overload when pythonnet can bind it, which creates
+AND attaches (listed on several factory interfaces in
+liblcm_baseline.json). pythonnet cannot bind it on
 `PartOfSpeechFactory` (an explicit interface implementation; live
-2026-12-14), so the helper then tries the concrete factory's public
-`Create(Guid)` and attaches the object itself. If LCM refuses the GUID, a new one is used and a
-WARNING is logged by both the helper and the importer.
-- Not kept: allomorphs, pronunciations, etymologies. Their factory
-  interfaces (`IMoStemAllomorphFactory` / `IMoAffixAllomorphFactory` /
-  `ILexPronunciationFactory` / `ILexEtymologyFactory`) list only `Create()`
-  in `tests/contract/snapshots/liblcm_baseline.json`, but live reflection
-  shows their concrete classes do have `Create(Guid)`; wiring that up is
-  #978. With the default
-  `skip_existing=True` the resolver stops at an entry already in the
-  target, so a re-run never reaches them; with `skip_existing=False` they
-  are created again (#978).
+2026-12-14), and often cannot on the allomorph / pronunciation / etymology
+factories either; the helper then tries the concrete factory's public
+`Create(Guid)` and attaches the object itself. If LCM refuses the GUID, a
+new one is used and a WARNING is logged by both the helper and the
+importer.
+- Factory interfaces for allomorphs, pronunciations and etymologies list
+  only `Create()` in `tests/contract/snapshots/liblcm_baseline.json`; live
+  reflection shows concrete classes with `Create(Guid)` — #978 wired
+  `AllomorphOperations.Create`, `PronunciationOperations.Create`, and
+  `EtymologyOperations.Create` to pass `guid=` through the same helper.
+- With the default `skip_existing=True` the resolver stops at an entry
+  already in the target, so a re-run never revisits owned children. With
+  `skip_existing=False` it still walks the graph: children already in the
+  target under their source GUID are skipped (#978); referenced objects
+  still missing after a partial first import (MSA, POS, morph type, …) may
+  be created on a later pass — that increments `num_created` without
+  duplicating alternate forms / pronunciations / etymologies under the
+  entry.
 - The resolver's "is it in the target?" cache is cleared at the start of
   each `import_with_dependencies` / `import_related` call; a stale "no"
   from an earlier run would re-create the tree.
 - `POS.Create(..., catalogSourceId="GOLD:...")` ignores `guid`: the
   catalog GUID wins.
 
-Verified live: `specs/972-973-importer-order-guids/evidence/live-972-973.md`.
+Verified live: `specs/972-973-importer-order-guids/evidence/live-972-973.md`;
+#978: `specs/978-guidless-children/evidence/live-978.md`.
 
 ---
 

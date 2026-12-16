@@ -37,4 +37,8 @@ Each object was re-queried with `Object(guid)` after create; owner attachment co
 
 Note: the re-run reported `num_created=1` (MSA/POS side graph), not an extra alternate form.
 
-**PASS**
+**Lex-lead ruling (2026-12-16):** out of scope for #978; backfill under
+`skip_existing=False` after a partial first import — see
+`specs/978-guidless-children/reviews/cycle1-lex-lead-final.md`.
+
+**PASS** (#978 acceptance criteria)

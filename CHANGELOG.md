@@ -142,10 +142,13 @@ Targets 4.14.0.
   examples, parts of speech and semantic domains the importer creates now
   keep their source GUID, so a later import run finds them and creates
   nothing twice. For this, `LexEntry.Create`, `Senses.Create`,
-  `Examples.Create`, `POS.Create` and `SemanticDomains.Create` take an
-  optional `guid=` (default None: a new GUID, as before). Allomorphs,
-  pronunciations and etymologies still get new GUIDs (#978); a re-run does not reach them while
-  their entry is already in the target (#978 covers `skip_existing=False`).
+  `Examples.Create`, `POS.Create`, `SemanticDomains.Create`,
+  `Allomorphs.Create`, `Pronunciations.Create`, and `Etymology.Create`
+  take an optional `guid=` (default None: a new GUID, as before). With
+  `skip_existing=False`, owned children already in the target are skipped;
+  a later pass may still create referenced objects that were missing after
+  a partial first import (for example an MSA or POS), without duplicating
+  alternate forms, pronunciations or etymologies (#978).
 - **Assigning an LCM property on a wrapper writes through (#968).**
   `LCMObjectWrapper` had no `__setattr__`, so `wrapped.Adjacency = 2` (on
   any wrapper: `AdhocProhibition`, `Allomorph`, `PhonologicalRule`, ...)
