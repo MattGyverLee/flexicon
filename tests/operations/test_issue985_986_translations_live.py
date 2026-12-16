@@ -8,6 +8,9 @@
 #     $env:FLEXLIBS_REQUIRE_LIVE = "1"
 #     python -m pytest tests/operations/test_issue985_986_translations_live.py -m requires_live_project -q -s
 #
+#   #996 adds test_translation_guid_and_untyped_text_persists_after_save_and_reopen
+#   (target_sandbox_path: same Target .fwbackup sandbox, test-owned lifecycle).
+#
 #   Platform: Python.NET
 #             FieldWorks Version 9+
 #
@@ -106,3 +109,72 @@ def test_translation_guid_and_untyped_text(target_sandbox):
             project.Object(G2)
     finally:
         project.LexEntry.Delete(entry)
+
+
+@pytest.mark.live_phase("LexExampleSentenceOperations", "modify")
+def test_translation_guid_and_untyped_text_persists_after_save_and_reopen(
+    target_sandbox_path,
+):
+    """#996: GUID, type, and untyped text survive CloseProject and reopen."""
+    from SIL.LCModel import ILexExampleSentence
+
+    from flexicon.code.FLExProject import FLExProject
+
+    path = str(target_sandbox_path)
+    project = FLExProject()
+    project.OpenProject(path, writeEnabled=True, undoable=False)
+    example_guid = None
+    entry_guid = None
+    try:
+        ops = project.Examples
+        ws_id = next(
+            w.Id
+            for w in project.WritingSystems.GetAll()
+            if w.Handle == project.project.DefaultAnalWs
+        )
+        type_guid = str(list(project.lp.TranslationTagsOA.PossibilitiesOS)[0].Guid)
+
+        def row(guid, text, type_=type_guid):
+            return {"Guid": guid, "Translation": {ws_id: text}, "TypeRA": type_}
+
+        entry = project.LexEntry.Create("TEST_996_entry")
+        entry_guid = str(entry.Guid)
+        ex = ops.Create(entry.SensesOS[0], "TEST_996_ex")
+        example_guid = str(ex.Guid)
+
+        ops.ApplySyncableProperties(
+            ex,
+            {"TranslationsOC": [row(G1, "typed"), row(G2, "untyped", None)]},
+        )
+        before_close = _read(project, ex)
+        assert {g: v[1:] for g, v in before_close.items()} == {
+            G1: ("typed", type_guid),
+            G2: ("untyped", None),
+        }
+        print("\n#996 pre-close:", before_close)
+    finally:
+        project.CloseProject()
+
+    reopened = FLExProject()
+    reopened.OpenProject(path, writeEnabled=False)
+    try:
+        entry = reopened.Object(entry_guid)
+        assert entry is not None
+        ex = ILexExampleSentence(reopened.Object(example_guid))
+        after_reopen = _read(reopened, ex)
+        print("#996 after reopen:", after_reopen)
+        assert {g: v[1:] for g, v in after_reopen.items()} == {
+            G1: ("typed", type_guid),
+            G2: ("untyped", None),
+        }
+        assert reopened.Object(G1).Owner.Hvo == ex.Hvo
+    finally:
+        reopened.CloseProject()
+
+    # Cleanup in a third session so the tempdir teardown stays tidy.
+    cleanup = FLExProject()
+    cleanup.OpenProject(path, writeEnabled=True, undoable=False)
+    try:
+        cleanup.LexEntry.Delete(cleanup.Object(entry_guid))
+    finally:
+        cleanup.CloseProject()
