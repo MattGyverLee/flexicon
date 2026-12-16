@@ -562,6 +562,8 @@ class ExampleOperations(BaseOperations):
         try:
             lookup(guid)
         except FP_ParameterError:
+            # Any other exception is not treated as "free" -- a lookup
+            # failure we do not model defaults to blocking the GUID (#985).
             return False
         return True
 
@@ -721,6 +723,24 @@ class ExampleOperations(BaseOperations):
                         TsStringUtils.MakeString(text, tgt_handle)
                     )
 
+    @staticmethod
+    def __TranslationRowsEqualModuloGuid(rows1, rows2):
+        """True when two ``TranslationsOC`` payloads match except per-row ``Guid``."""
+        if rows1 == rows2:
+            return True
+        if not isinstance(rows1, list) or not isinstance(rows2, list):
+            return False
+        if len(rows1) != len(rows2):
+            return False
+        for left, right in zip(rows1, rows2):
+            if not isinstance(left, dict) or not isinstance(right, dict):
+                return False
+            if {k: v for k, v in left.items() if k != "Guid"} != {
+                k: v for k, v in right.items() if k != "Guid"
+            }:
+                return False
+        return True
+
     @OperationsMethod
     def CompareTo(self, item1, item2, ops1=None, ops2=None):
         """
@@ -733,7 +753,12 @@ class ExampleOperations(BaseOperations):
             ops2: Optional ExampleOperations instance for item2.
 
         Returns:
-            tuple: (is_different, differences_dict)
+            tuple: ``(is_different, differences_dict)`` where each property
+            name maps to ``(value_from_item1, value_from_item2)``. When
+            ``TranslationsOC`` differs only by per-row GUIDs (same text and
+            type at each index, e.g. after an older clear-and-rebuild sync),
+            the dict also contains ``__guid_only_keys__``: a tuple naming
+            those properties so sync callers can filter cosmetic drift (#995).
         """
         ops1 = ops1 or self
         ops2 = ops2 or self
@@ -742,14 +767,25 @@ class ExampleOperations(BaseOperations):
         props2 = ops2.GetSyncableProperties(item2)
 
         differences = {}
+        guid_only_keys = []
         all_keys = set(props1.keys()) | set(props2.keys())
         for key in all_keys:
             val1 = props1.get(key)
             val2 = props2.get(key)
             if val1 != val2:
                 differences[key] = (val1, val2)
+                if (
+                    key == "TranslationsOC"
+                    and self.__TranslationRowsEqualModuloGuid(val1, val2)
+                ):
+                    guid_only_keys.append(key)
 
-        is_different = len(differences) > 0
+        if guid_only_keys:
+            differences["__guid_only_keys__"] = tuple(guid_only_keys)
+
+        is_different = any(
+            k != "__guid_only_keys__" for k in differences
+        )
         return is_different, differences
 
     @OperationsMethod

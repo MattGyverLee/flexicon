@@ -596,7 +596,10 @@ class DiffEngine:
                 if is_different:
                     is_modified = True
                     # Convert differences format from (val1, val2) to "val1 → val2" for display
-                    for prop, (val1, val2) in differences.items():
+                    for prop, diff_pair in differences.items():
+                        if prop.startswith("__"):
+                            continue
+                        val1, val2 = diff_pair
                         # Format MultiString dicts and other values appropriately
                         if isinstance(val1, dict) and isinstance(val2, dict):
                             # MultiString comparison - show which writing systems differ
