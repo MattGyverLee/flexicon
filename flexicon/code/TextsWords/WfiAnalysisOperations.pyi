@@ -4,7 +4,7 @@
 #   Type stubs for WfiAnalysisOperations
 #
 
-from typing import Any, List, Optional, Iterator
+from typing import Any, List, Optional
 from ..BaseOperations import BaseOperations
 
 class WfiAnalysisOperations(BaseOperations[Any]):

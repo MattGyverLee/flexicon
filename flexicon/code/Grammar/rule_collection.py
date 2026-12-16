@@ -65,7 +65,6 @@ Example::
 import warnings
 
 from ..Shared.smart_collection import SmartCollection
-from .phonological_rule import PhonologicalRule
 
 
 class RuleCollection(SmartCollection):

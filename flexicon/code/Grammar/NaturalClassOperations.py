@@ -16,19 +16,12 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IPhNaturalClass,
-    IPhNCSegments,  # kept for liblcm contract scan
     IPhNCSegmentsFactory,
-    IPhNCFeatures,  # kept for liblcm contract scan
     IPhNCFeaturesFactory,
-    IPhPhoneme,
-    IFsFeatStruc,
-    IFsFeatStrucFactory,
-    IFsClosedValue,  # kept for liblcm contract scan
-    IFsClosedValueFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
+from SIL.LCModel import IFsClosedValue, IFsFeatStruc  # noqa: F401 -- offline test monkeypatch seam
 
 # Import flexlibs exceptions
 from ..FLExProject import (

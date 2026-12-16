@@ -32,12 +32,9 @@ from ..BaseOperations import BaseOperations, OperationsMethod
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IMoInflClass,  # kept for liblcm contract scan
     IMoInflClassFactory,
-    ICmPossibility,  # kept for liblcm contract scan
     ICmPossibilityFactory,
     ICmPossibilityListFactory,
-    IFsFeatStruc,
     IFsFeatStrucFactory,
     IFsFeatDefn,  # Fixed: was IFsFeatureDefn
     IFsComplexFeature,
@@ -46,11 +43,11 @@ from SIL.LCModel import (
     IFsClosedFeatureFactory,
     IFsSymFeatVal,
     IFsSymFeatValFactory,
-    IFsClosedValue,
-    IFsClosedValueFactory,
     IFsFeatStrucType,
     IFsFeatStrucTypeFactory,
-)
+    IMoInflClass,
+    ICmPossibility,
+)  # noqa: F401 -- offline test monkeypatch seam
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 

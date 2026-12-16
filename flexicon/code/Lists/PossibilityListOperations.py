@@ -15,13 +15,9 @@
 from SIL.LCModel import (
     ICmPossibility,
     ICmPossibilityFactory,
-    ICmPossibilityList,  # kept for liblcm contract scan
     ICmPossibilityListFactory,
-    ICmPossibilityRepository,
 )
-from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
-import System
 
 # Import flexlibs exceptions
 from ..FLExProject import (

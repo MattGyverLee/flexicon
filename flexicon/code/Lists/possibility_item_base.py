@@ -17,7 +17,7 @@ from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions
-from ..FLExProject import FP_ParameterError, FP_NullParameterError
+from ..FLExProject import FP_ParameterError
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key, best_analysis_text
 from ..Shared.ws_text import read_text, name_matches

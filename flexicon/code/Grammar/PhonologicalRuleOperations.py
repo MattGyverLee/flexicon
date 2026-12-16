@@ -19,17 +19,11 @@ from ..Shared.string_utils import normalize_match_key
 from SIL.LCModel import (
     IPhRegularRuleFactory,  # Fixed: was IPhPhonRuleFactory
     IPhSegRuleRHSFactory,
-    IPhSegmentRuleFactory,
-    IPhSimpleContextNC,
     IPhSimpleContextNCFactory,
     IPhSimpleContextSegFactory,
     IPhSimpleContextBdryFactory,
-    IPhSequenceContext,  # kept for liblcm contract scan
     IPhSequenceContextFactory,
     IPhFeatureConstraintFactory,
-    IPhFeatureConstraint,
-    IPhIterationContextFactory,
-    ICmObjectRepository,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils

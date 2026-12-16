@@ -14,12 +14,10 @@
 #
 
 # Initialise low-level FLEx data access
-from . import FLExInit
 from . import FLExLCM
 
 from subprocess import Popen, DETACHED_PROCESS
 from .FLExGlobals import FWExecutable
-from . import FLExGlobals
 
 from .exceptions import (
     FP_ProjectError,
@@ -54,35 +52,14 @@ clr.AddReference("System")
 import System
 
 from SIL.LCModel import (
-    ICmObjectRepository,
     ILexEntryRepository,
-    ILexEntry,
-    LexEntryTags,
-    ILexSense,
-    LexSenseTags,
-    IWfiWordformRepository,
     WfiWordformTags,
     WfiGlossTags,
-    IWfiAnalysisRepository,
-    IWfiAnalysis,
     WfiAnalysisTags,
-    WfiMorphBundleTags,
-    LexExampleSentenceTags,
-    MoFormTags,
-    ILexRefTypeRepository,
     ICmPossibilityRepository,
-    ICmPossibility,  # kept for liblcm contract scan
-    ICmPossibilityList,  # kept for liblcm contract scan
-    ICmSemanticDomain,
+    ICmPossibility,  # noqa: F401 -- offline test monkeypatch seam (#448)
     TextTags,
-    ITextRepository,
-    IStTxtPara,  # kept for liblcm contract scan
-    ISegmentRepository,
-    IReversalIndex,
-    IReversalIndexEntry,
     ReversalIndexEntryTags,
-    IMoMorphType,
-    SpecialWritingSystemCodes,
     LcmInvalidClassException,
     LcmInvalidFieldException,
     LcmFileLockedException,
@@ -99,10 +76,9 @@ from SIL.LCModel.Infrastructure import (
     IFwMetaDataCacheManaged,
 )
 
-from SIL.LCModel.Core.KernelInterfaces import ITsString, ITsStrBldr
+from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 from SIL.LCModel.Utils import WorkerThreadException, ReflectionHelper
-from SIL.LCModel.Application.ApplicationServices import XmlTranslatedLists
 from SIL.FieldWorks.Common.FwUtils import (
     StartupException,
     FwAppArgs,

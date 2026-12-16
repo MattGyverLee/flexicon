@@ -19,9 +19,7 @@ from ..Shared.string_utils import normalize_match_key
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrDraft,  # kept for liblcm contract scan
     IScrDraftFactory,
-    IScripture,
 )
 
 # Import flexlibs exceptions

@@ -16,12 +16,8 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Import FLEx LCM types
-from SIL.LCModel import (
-    ILangProject,
-)
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
-from SIL.WritingSystems import WritingSystemDefinition  # Fixed: was IWritingSystemDefinition
 
 # Import flexlibs exceptions
 from ..FLExProject import (

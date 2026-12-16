@@ -68,7 +68,7 @@ Example::
 """
 
 from ..Shared.wrapper_base import LCMObjectWrapper
-from ..lcm_casting import cast_to_concrete, get_pos_from_msa, get_from_pos_from_msa
+from ..lcm_casting import get_pos_from_msa, get_from_pos_from_msa
 
 
 class MorphosyntaxAnalysis(LCMObjectWrapper):

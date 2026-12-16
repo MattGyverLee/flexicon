@@ -24,14 +24,11 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from SIL.LCModel import (
     ILexSense,
     ILexSenseFactory,
-    ILexEntry,  # kept for liblcm contract scan
     ILexExampleSentenceFactory,
-    ICmSemanticDomain,
-    ICmPicture,
     ICmPictureFactory,
-    IReversalIndexEntry,
     LexEntryTags,
-)
+    ILexEntry,
+)  # noqa: F401 -- ILexEntry: offline test monkeypatch seam
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 from SIL.LCModel.Utils import ReflectionHelper

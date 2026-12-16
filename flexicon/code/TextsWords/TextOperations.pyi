@@ -4,7 +4,7 @@
 #   Type stubs for TextOperations
 #
 
-from typing import Any, List, Optional, Iterator
+from typing import Any, List, Optional
 from ..BaseOperations import BaseOperations, EnumerableWrapper
 
 class TextOperations(BaseOperations[Any]):

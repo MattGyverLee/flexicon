@@ -63,7 +63,6 @@ Example::
 """
 
 from ..Shared.wrapper_base import LCMObjectWrapper
-from ..lcm_casting import cast_to_concrete
 
 
 class Allomorph(LCMObjectWrapper):

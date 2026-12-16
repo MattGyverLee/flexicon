@@ -4,7 +4,7 @@
 #   Type stubs for WritingSystemOperations
 #
 
-from typing import Any, Optional, Iterator
+from typing import Any, Optional
 from ..BaseOperations import BaseOperations, EnumerableWrapper
 
 class WritingSystemOperations(BaseOperations[Any]):

@@ -17,14 +17,9 @@ from ..Shared.string_utils import normalize_text, normalize_match_key
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ILexReference,  # kept for liblcm contract scan
     ILexReferenceFactory,
-    ILexRefType,  # kept for liblcm contract scan
     ILexRefTypeFactory,
     ILexRefTypeRepository,
-    ILexEntry,
-    ILexSense,
-    LexRefTypeTags,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils

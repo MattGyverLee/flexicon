@@ -20,16 +20,11 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ILexEntry,  # kept for liblcm contract scan
     ILexEntryFactory,
     ILexEntryRepository,
-    ILexSense,
     ILexSenseFactory,
-    IMoMorphType,
     IMoStemAllomorphFactory,
     IMoAffixAllomorphFactory,
-    IMoForm,
-    ILexEntryRef,
     ILexEntryRefFactory,
     LexEntryRefTags,
     ILexPronunciationFactory,
@@ -46,7 +41,7 @@ from ..FLExProject import (
 )
 
 # Import string utilities
-from ..Shared.string_utils import normalize_text, normalize_match_key, best_analysis_text, best_vernacular_text
+from ..Shared.string_utils import normalize_text, normalize_match_key, best_analysis_text
 
 # Import shared morph-type resolution utilities (single source of truth
 # for name lookup, display-marker normalization, and stem/affix

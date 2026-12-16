@@ -20,7 +20,6 @@ from ..Shared.catalog_backed import _LCMNativeCatalogImportMixin
 from SIL.LCModel import (
     ICmSemanticDomain,
     ICmSemanticDomainFactory,
-    ICmDomainQ,
     ICmDomainQFactory,
     ILexSenseRepository,
 )

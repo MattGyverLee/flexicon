@@ -48,8 +48,8 @@ from SIL.LCModel import (
     IMoAdhocProhibGrFactory,
     IMoMorphAdhocProhibFactory,
     IMoAlloAdhocProhibFactory,
-    IPartOfSpeech,  # kept for liblcm contract scan
-)
+    IPartOfSpeech,
+)  # noqa: F401 -- IPartOfSpeech: offline test monkeypatch seam
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 

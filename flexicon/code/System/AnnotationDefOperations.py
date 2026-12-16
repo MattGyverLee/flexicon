@@ -13,15 +13,11 @@
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmAnnotationDefn,  # kept for liblcm contract scan
     ICmAnnotationDefnRepository,
     ICmAnnotationDefnFactory,
-    ICmPossibility,
-    ICmPossibilityList,  # kept for liblcm contract scan
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
-from System import Guid, DateTime
 
 # Import flexlibs exceptions
 from ..FLExProject import (

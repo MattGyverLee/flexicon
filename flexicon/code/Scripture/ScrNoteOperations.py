@@ -16,19 +16,11 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrBook,  # kept for liblcm contract scan
-    IScrBookAnnotations,
-    IScrScriptureNote,  # kept for liblcm contract scan
     IScrScriptureNoteFactory,
-    IScrTxtPara,  # kept for liblcm contract scan
 )
-from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions
-from ..FLExProject import (
-    FP_ParameterError,
-)
 
 
 class ScrNoteOperations(BaseOperations):

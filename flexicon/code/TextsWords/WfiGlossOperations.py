@@ -16,9 +16,7 @@ import clr
 clr.AddReference("System")
 
 from SIL.LCModel import (
-    IWfiGloss,  # kept for liblcm contract scan
     IWfiGlossFactory,
-    IWfiAnalysis,  # kept for liblcm contract scan
 )
 
 from SIL.LCModel.Core.KernelInterfaces import ITsString

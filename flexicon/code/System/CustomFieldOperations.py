@@ -15,12 +15,6 @@ import System
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmObjectRepository,
-    ICmPossibilityRepository,
-    ILexEntry,
-    ILexSense,
-    ILexExampleSentence,
-    IMoForm,
     LexEntryTags,
     LexSenseTags,
     LexExampleSentenceTags,
@@ -36,8 +30,6 @@ from SIL.LCModel.Infrastructure import (
     IFwMetaDataCacheManaged,
 )
 
-from SIL.LCModel.Core.KernelInterfaces import ITsString
-from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions
 from ..FLExProject import (

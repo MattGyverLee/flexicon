@@ -4,7 +4,7 @@
 #   Type stubs for MorphRuleOperations
 #
 
-from typing import Any, Optional, Iterator, Union
+from typing import Any, Optional, Union
 from ..BaseOperations import BaseOperations, EnumerableWrapper
 from .compound_rule_collection import CompoundRuleCollection
 from .affix_template_collection import AffixTemplateCollection

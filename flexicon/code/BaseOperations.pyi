@@ -5,7 +5,7 @@
 #   Base class for all Operations classes
 #
 
-from typing import Any, Optional, Iterator, List, Union, Generic, TypeVar, overload
+from typing import Any, Optional, Iterator, List, Generic, TypeVar, overload
 
 T = TypeVar("T")
 

@@ -4,7 +4,7 @@
 #   Type stubs for PublicationOperations
 #
 
-from typing import Any, List, Optional, Iterator
+from typing import Any, List, Optional
 from ..BaseOperations import BaseOperations
 
 class PublicationOperations(BaseOperations[Any]):

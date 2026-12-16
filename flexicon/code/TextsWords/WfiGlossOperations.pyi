@@ -4,7 +4,7 @@
 #   Type stubs for WfiGlossOperations
 #
 
-from typing import Any, Dict, Optional, Iterator
+from typing import Any, Dict, Optional
 from ..BaseOperations import BaseOperations, EnumerableWrapper
 
 class WfiGlossOperations(BaseOperations[Any]):

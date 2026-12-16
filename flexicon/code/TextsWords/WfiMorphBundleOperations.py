@@ -15,13 +15,7 @@ import logging
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IWfiMorphBundle,
     IWfiMorphBundleFactory,
-    IWfiAnalysis,  # kept for liblcm contract scan
-    ILexSense,
-    IMoForm,  # kept for liblcm contract scan
-    IMoMorphSynAnalysis,
-    IMoInflClass,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils

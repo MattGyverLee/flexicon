@@ -13,15 +13,9 @@
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    ICmPerson,  # kept for liblcm contract scan
     ICmPersonFactory,
     ICmPersonRepository,
-    ICmPossibility,  # kept for liblcm contract scan
-    ICmPossibilityRepository,
-    ICmLocation,  # kept for liblcm contract scan
-    ILangProject,
 )
-from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions

@@ -14,22 +14,15 @@
 import clr
 
 clr.AddReference("System")
-import System
 
 from SIL.LCModel import (
-    IWfiAnalysis,  # kept for liblcm contract scan
     IWfiAnalysisFactory,
-    IWfiAnalysisRepository,
-    IWfiWordform,  # kept for liblcm contract scan
     IWfiGlossFactory,
     IWfiMorphBundleFactory,
     IPartOfSpeech,
-    ICmAgentEvaluation,
-    ICmAgent,  # kept for liblcm contract scan
     Opinions,
 )
 
-from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
 from ..FLExProject import (

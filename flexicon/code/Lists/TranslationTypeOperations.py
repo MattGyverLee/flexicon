@@ -15,7 +15,6 @@
 from SIL.LCModel import (
     ITextRepository,
 )
-from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 import System
 

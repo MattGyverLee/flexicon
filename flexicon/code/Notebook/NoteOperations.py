@@ -15,14 +15,8 @@ import logging
 
 # Import FLEx LCM types
 from SIL.LCModel import (
-    IScrScriptureNote,  # kept for liblcm contract scan
-    IScrScriptureNoteFactory,
-    ICmAgent,  # kept for liblcm contract scan
-    ICmBaseAnnotation,  # kept for liblcm contract scan
     ICmBaseAnnotationFactory,
     ICmBaseAnnotationRepository,
-    ICmAnnotationDefn,
-    ICmPossibility,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils

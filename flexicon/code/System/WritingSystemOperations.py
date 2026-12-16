@@ -14,11 +14,7 @@
 import logging
 
 # Import FLEx LCM types
-from SIL.LCModel import SpecialWritingSystemCodes
 from SIL.LCModel.DomainServices import WritingSystemServices
-from SIL.LCModel.Core.KernelInterfaces import ITsString
-from SIL.LCModel.Core.Text import TsStringUtils
-from SIL.WritingSystems import WritingSystemDefinition  # Fixed: was IWritingSystemDefinition
 
 # Import flexlibs exceptions
 from ..FLExProject import (

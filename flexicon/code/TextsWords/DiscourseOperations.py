@@ -14,22 +14,9 @@ clr.AddReference("System")
 import System
 
 from SIL.LCModel import (
-    IDsConstChart,  # Fixed: was IConstChart; kept for liblcm contract scan
     IDsConstChartFactory,  # Fixed: was IConstChartFactory
-    IDsChart,  # kept for liblcm contract scan
-    IDsDiscourseData,  # Fixed: was IDiscourseData
     IDsDiscourseDataFactory,
-    IConstChartRow,  # kept for liblcm contract scan
     IConstChartRowFactory,
-    IConstChartWordGroup,
-    IConstChartWordGroupFactory,
-    IConstChartMovedTextMarker,
-    IConstChartMovedTextMarkerFactory,
-    IConstChartClauseMarker,
-    IConstChartClauseMarkerFactory,
-    IConstChartTag,
-    IText,  # kept for liblcm contract scan
-    ICmPossibility,
 )
 
 from SIL.LCModel.Core.KernelInterfaces import ITsString

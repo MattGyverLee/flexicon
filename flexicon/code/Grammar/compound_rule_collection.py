@@ -64,7 +64,6 @@ Example::
 """
 
 from ..Shared.smart_collection import SmartCollection
-from .compound_rule import CompoundRule
 
 
 class CompoundRuleCollection(SmartCollection):

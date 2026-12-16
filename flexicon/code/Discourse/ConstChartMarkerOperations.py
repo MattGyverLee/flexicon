@@ -16,11 +16,8 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..Shared.string_utils import normalize_match_key
 
 from SIL.LCModel import (
-    ICmPossibility,  # kept for liblcm contract scan
     ICmPossibilityFactory,
-    ICmPossibilityList,  # kept for liblcm contract scan
     ICmPossibilityListFactory,
-    IDsDiscourseData,  # kept for liblcm contract scan
     IDsDiscourseDataFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString

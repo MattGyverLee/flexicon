@@ -10,7 +10,7 @@
 #   Copyright 2025
 #
 
-from typing import Any, Optional, Iterator, Union, List
+from typing import Any, Optional, Union
 from .Grammar.POSOperations import POSOperations
 from .Grammar.PhonemeOperations import PhonemeOperations
 from .Grammar.NaturalClassOperations import NaturalClassOperations
