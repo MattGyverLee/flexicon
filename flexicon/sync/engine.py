@@ -169,6 +169,7 @@ class SyncEngine:
         match_strategy: Union[str, MatchStrategy, None] = None,
         filter_fn: Optional[Callable] = None,
         progress_callback: Optional[Callable[[str], None]] = None,
+        translation_guid_replacements: Optional[Dict[str, str]] = None,
     ) -> DiffResult:
         """
         Compare objects between source and target projects (readonly).
@@ -181,6 +182,8 @@ class SyncEngine:
             match_strategy: Strategy for matching objects (default: GUID-based)
             filter_fn: Optional filter function to include only specific objects
             progress_callback: Optional callback for progress updates
+            translation_guid_replacements: Optional translation-row Guid remap
+                table from a prior sync (#1012); see ``DiffEngine.compare``.
 
         Returns:
             DiffResult containing all changes detected
@@ -217,6 +220,7 @@ class SyncEngine:
             match_strategy=match_strategy,
             filter_fn=filter_fn,
             progress_callback=progress_callback,
+            translation_guid_replacements=translation_guid_replacements,
         )
 
         logger.info(
@@ -392,12 +396,24 @@ class SyncEngine:
                             )
 
                             if changed:
+                                update_details = dict(change.details or {})
+                                last_remap = getattr(
+                                    target_ops,
+                                    "GetLastTranslationGuidReplacements",
+                                    None,
+                                )
+                                if last_remap is not None:
+                                    replacements = last_remap()
+                                    if replacements:
+                                        update_details[
+                                            "translation_guid_replacements"
+                                        ] = replacements
                                 result.add_change(
                                     SyncChange(
                                         operation="update",
                                         object_type=object_type,
                                         object_guid=change.target_guid,
-                                        details=change.details,
+                                        details=update_details,
                                     )
                                 )
                             else:
@@ -422,6 +438,8 @@ class SyncEngine:
 
             if progress_callback:
                 progress_callback("Sync complete")
+
+            result.translation_guid_replacements = merger.GetTranslationGuidReplacements()
 
             logger.info(
                 f"Sync completed: {result.num_created} created, "
@@ -556,6 +574,8 @@ class SyncResult:
 
         self.changes: List[SyncChange] = []
         self.errors: List[SyncError] = []
+        # Example translation Guid remaps from ApplySyncableProperties (#1012).
+        self.translation_guid_replacements: Dict[str, str] = {}
 
     @property
     def total(self) -> int:

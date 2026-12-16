@@ -1,0 +1,73 @@
+#
+#   test_issue1012_translation_guid_replacement_live.py
+#
+#   Live #1012: translation GUID clash reports payload->assigned remap and
+#   LCM readback matches the mapping.
+#
+#   Platform: Python.NET
+#             FieldWorks Version 9+
+#
+#   Copyright 2026
+#
+
+import pytest
+
+pytestmark = pytest.mark.requires_live_project
+
+G_OWNER = "a0986012-0000-4000-8000-000000000001"
+G_CLASH = "a0986012-0000-4000-8000-000000000002"
+G_OTHER = "a0986012-0000-4000-8000-000000000003"
+
+
+def _row(guid, text, type_guid, ws_id):
+    return {"Guid": guid, "Translation": {ws_id: text}, "TypeRA": type_guid}
+
+
+def _translation_guids(project, example):
+    from SIL.LCModel import ICmTranslation
+
+    return [str(ICmTranslation(trans).Guid) for trans in example.TranslationsOC]
+
+
+@pytest.mark.live_phase("LexExampleSentenceOperations", "modify")
+def test_replacement_mapping_matches_lcm_readback(target_sandbox):
+    project = target_sandbox
+    entry = None
+    try:
+        ops = project.Examples
+        ws_id = next(
+            w.Id
+            for w in project.WritingSystems.GetAll()
+            if w.Handle == project.project.DefaultAnalWs
+        )
+        type_guid = str(list(project.lp.TranslationTagsOA.PossibilitiesOS)[0].Guid)
+
+        entry = project.LexEntry.Create("TEST_1012_entry")
+        ex_owner = ops.Create(entry.SensesOS[0], "TEST_1012_owner")
+        ex_target = ops.Create(entry.SensesOS[0], "TEST_1012_target")
+
+        ops.ApplySyncableProperties(
+            ex_owner, {"TranslationsOC": [_row(G_OWNER, "owned", type_guid, ws_id)]}
+        )
+
+        ops.ApplySyncableProperties(
+            ex_target,
+            {
+                "TranslationsOC": [
+                    _row(G_OWNER, "stolen attempt", type_guid, ws_id),
+                    _row(G_OTHER, "fresh", type_guid, ws_id),
+                ]
+            },
+        )
+
+        remap = ops.GetLastTranslationGuidReplacements()
+        assert G_OWNER.lower() in remap
+        assigned = remap[G_OWNER.lower()]
+        target_guids = _translation_guids(project, ex_target)
+        assert assigned in target_guids
+        assert G_OWNER not in target_guids
+        assert G_OTHER in target_guids
+        assert len(remap) == 1
+    finally:
+        if entry is not None:
+            project.LexEntry.Delete(entry)

@@ -13,6 +13,16 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Added
+
+- **Translation GUID remaps after ``ApplySyncableProperties`` (#1012).**
+  When a create-row translation ``Guid`` is regenerated (#1008),
+  ``ExampleOperations.GetLastTranslationGuidReplacements()`` reports each
+  payload ``Guid`` to the identity LCM assigned. ``flexicon.sync`` merge and
+  import paths accumulate remaps on ``MergeOperations`` and
+  ``SyncResult.translation_guid_replacements``; ``DiffEngine.compare`` can
+  treat ``TranslationsOC`` drift explained by a prior remap as unchanged.
+
 ### Changed
 
 - **Example translation create rows recover from unusable GUIDs (#1008).**
