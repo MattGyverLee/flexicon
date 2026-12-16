@@ -15,6 +15,7 @@ import pytest
 pytestmark = pytest.mark.requires_live_project
 
 REQUESTED = "a0985990-0000-4000-8000-000000000001"
+REQUESTED_ENTRY = "a0985990-0000-4000-8000-000000000002"
 
 
 @pytest.mark.live_phase("InflectionFeatureOperations", "modify")
@@ -49,3 +50,35 @@ def test_create_with_guid_avoids_duplicate_when_guid_taken(target_sandbox):
         assert sandbox.Object(REQUESTED).Hvo == first.Hvo
     finally:
         sandbox.LexEntry.Delete(entry)
+
+
+@pytest.mark.live_phase("LexEntryOperations", "modify")
+def test_create_owned_with_guid_avoids_duplicate_lexentry(target_sandbox):
+    """_CreateOwnedWithGuid path used by LexEntry.Create (#990)."""
+    sandbox = target_sandbox
+    first = None
+    second = None
+    try:
+        first = sandbox.LexEntry.Create(
+            "TEST_990_owned_first",
+            create_blank_sense=False,
+            guid=REQUESTED_ENTRY,
+        )
+        assert str(first.Guid).lower() == REQUESTED_ENTRY.lower()
+
+        second = sandbox.LexEntry.Create(
+            "TEST_990_owned_clash",
+            create_blank_sense=False,
+            guid=REQUESTED_ENTRY,
+        )
+        actual = str(second.Guid).lower()
+        print(
+            "\n#990 owned clash: requested=%s first=%s second=%s"
+            % (REQUESTED_ENTRY, str(first.Guid), actual)
+        )
+        assert actual != REQUESTED_ENTRY.lower()
+        assert sandbox.Object(REQUESTED_ENTRY).Hvo == first.Hvo
+    finally:
+        for entry in (second, first):
+            if entry is not None:
+                sandbox.LexEntry.Delete(entry)
