@@ -508,10 +508,14 @@ class ExampleOperations(BaseOperations):
                 - ``strict_translation_types`` is True and its type cannot be
                   resolved in this project's translation types (#994);
                 - its ``TypeRA`` GUID is absent, no name/abbrev matches, and
-                  ``strict_translation_types`` is True;
-                - its ``Guid`` is malformed, repeated, or already used by an
-                  object outside this example (#985). To copy an example
-                  within one project, remove the ``Guid`` keys first.
+                  ``strict_translation_types`` is True.
+
+            Translation ``Guid`` values are matched in place when this example
+            already owns the translation (#985). For rows that would create a
+            new translation, a malformed ``Guid``, a duplicate ``Guid`` within
+            the payload, or a ``Guid`` already used elsewhere in the project
+            is logged and a fresh identity is assigned (#1008), consistent with
+            ``_CreateWithGuid`` / sync callers that cannot handle an escape.
 
         Note:
             Reference (a single ITsString) is applied by the base class, in
@@ -642,6 +646,50 @@ class ExampleOperations(BaseOperations):
             return False
         return True
 
+    def __PlanTranslationRowGuid(self, row, existing_by_guid, seen):
+        """
+        Map a TranslationsOC row to ``(existing, guid)`` without writing.
+
+        ``existing`` is the ICmTranslation on ``item`` to update, or None to
+        create. ``guid`` is the System.Guid to pass to the factory on create,
+        or None for a new one. Rows that update an owned translation keep the
+        payload GUID; create rows get a fresh identity when the GUID cannot be
+        used (#1008).
+        """
+        if row.get("Guid") is None:
+            return None, None
+
+        raw = row["Guid"]
+        try:
+            guid = self._ParseGuidArg(raw)
+        except FP_ParameterError:
+            logger.warning(
+                "[WARN] ApplySyncableProperties: translation row has malformed "
+                "Guid %r; creating with a new identity.", raw
+            )
+            return None, None
+
+        key = str(guid).lower()
+        existing = existing_by_guid.get(key)
+        if key in seen:
+            logger.warning(
+                "[WARN] ApplySyncableProperties: TranslationsOC lists "
+                "translation GUID %s more than once; creating duplicate row "
+                "with a new identity.", key
+            )
+            return None, None
+        seen.add(key)
+
+        if existing is None and self.__GuidInUse(guid):
+            logger.warning(
+                "[WARN] ApplySyncableProperties: translation GUID %s already "
+                "belongs to another object in this project; creating with a "
+                "new identity.", key
+            )
+            return None, None
+
+        return existing, guid
+
     def __PlanTranslations(self, item, translations_data, ws_map, strict_translation_types=False):
         """
         Check a TranslationsOC payload against ``item`` without writing.
@@ -653,7 +701,9 @@ class ExampleOperations(BaseOperations):
                 type to store (None for untyped), and ``[(ws handle, text)]``.
 
         Raises:
-            FP_ParameterError: See ApplySyncableProperties.
+            FP_ParameterError: See ApplySyncableProperties (translation types
+            and projects without any translation type). Unusable create-row
+            GUIDs are handled in ``__PlanTranslationRowGuid`` with a warning.
         """
         target_ws_by_id = {
             ws.Id: ws.Handle for ws in self.project.WritingSystems.GetAll()
@@ -677,27 +727,9 @@ class ExampleOperations(BaseOperations):
                 )
                 continue
 
-            # A payload without "Guid" (written before #985) gets a new one;
-            # an empty GUID is an error, as elsewhere (#336).
-            guid = None
-            existing = None
-            if row.get("Guid") is not None:
-                guid = self._ParseGuidArg(row["Guid"])
-                key = str(guid).lower()
-                if key in seen:
-                    raise FP_ParameterError(
-                        f"TranslationsOC lists translation GUID {key} twice"
-                    )
-                seen.add(key)
-                existing = existing_by_guid.get(key)
-                if existing is None and self.__GuidInUse(guid):
-                    # Never fall back to a new GUID: the caller would not know
-                    # the identity was lost (#985).
-                    raise FP_ParameterError(
-                        f"Translation GUID {key} already belongs to another "
-                        "object in this project. Remove the Guid key to copy "
-                        "the translation under a new GUID."
-                    )
+            existing, guid = self.__PlanTranslationRowGuid(
+                row, existing_by_guid, seen
+            )
 
             type_obj = self.__MatchTranslationType(
                 row,

@@ -234,23 +234,35 @@ class TestTranslationGuid:
         assert ops.factory.calls == [()], "no GUID argument without a source GUID"
         assert [r[1] for r in _rows(target)] == ["new"]
 
-    def test_guid_in_use_elsewhere_raises_and_changes_nothing(self):
+    def test_guid_in_use_elsewhere_regenerates_for_create_rows(self):
         ops = _ops(used=[G3])
         target = _example(_trans(G1, "old"))
-        before = _rows(target)
-        with _param_error() as excinfo:
-            _apply(ops, target, _row(G1, "new"), _row(G2), _row(G3))
-        assert G3 in str(excinfo.value)
-        assert _rows(target) == before
-        assert ops.factory.calls == []
+        _apply(ops, target, _row(G1, "new"), _row(G2), _row(G3, "clash"))
+        rows = _rows(target)
+        guids = {r[0] for r in rows}
+        assert rows[0] == (G1, "new", TYPE_GUID)
+        assert (G2, "text", TYPE_GUID) in rows
+        assert G3 not in guids, "clashing create row must not reuse the taken GUID"
+        assert len(guids) == 3
+        assert len(ops.factory.calls) == 2
+        assert len(ops.factory.calls[0]) == 1
+        assert str(ops.factory.calls[0][0]).lower() == G2
+        assert ops.factory.calls[1] == ()
 
-    @pytest.mark.parametrize("guids", [[""], ["not-a-guid"], [G2, G2.upper()]])
-    def test_bad_guid_raises_and_changes_nothing(self, guids):
+    @pytest.mark.parametrize(
+        "guids,expected_count",
+        [
+            ([""], 1),
+            (["not-a-guid"], 1),
+            ([G2, G2.upper()], 2),
+        ],
+    )
+    def test_bad_or_duplicate_guid_regenerates_on_create(self, guids, expected_count):
+        ops = _ops()
         target = _example(_trans(G1, "old"))
-        before = _rows(target)
-        with _param_error():
-            _apply(_ops(), target, *[_row(g) for g in guids])
-        assert _rows(target) == before
+        _apply(ops, target, *[_row(g) for g in guids])
+        assert len(target.TranslationsOC) == expected_count
+        assert all(r[1] == "text" for r in _rows(target))
 
 
 class TestTranslationWithoutUsableType:

@@ -15,6 +15,14 @@ Targets 4.14.0.
 
 ### Changed
 
+- **Example translation create rows recover from unusable GUIDs (#1008).**
+  When ``ApplySyncableProperties`` would create a new ``ICmTranslation``,
+  a malformed ``Guid``, a duplicate ``Guid`` within the payload, or a
+  ``Guid`` already used elsewhere in the project is logged and a fresh
+  identity is assigned. Updates still match translations this example
+  already owns by GUID (#985). Sync callers such as ``merge_ops`` no longer
+  see an escaping ``FP_ParameterError`` on cross-example or same-project
+  copies.
 - **`VariantOperations.Delete` raises when the reference is not in
   `EntryRefsOS`.** Passing an `ILexEntryRef` that is not a member of its
   owning entry's `EntryRefsOS` used to return silently and delete nothing;
