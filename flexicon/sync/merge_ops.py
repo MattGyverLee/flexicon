@@ -361,8 +361,19 @@ class MergeOperations:
             raise RuntimeError("Target project not opened with writeEnabled=True. " "Cannot perform merge operations.")
 
         self._translation_guid_replacements: Dict[str, str] = {}
+        self._last_update_translation_guid_replacements: Dict[str, str] = {}
 
         logger.info(f"MergeOperations initialized for {self._get_project_name()}")
+
+    def GetLastUpdateTranslationGuidReplacements(self) -> Dict[str, str]:
+        """
+        Translation ``Guid`` remappings from the most recent
+        ``ApplySyncableProperties`` invoked through this merger (#1019).
+
+        Empty when the last ``update_object`` / ``_apply_syncable`` did not
+        regenerate any translation identities.
+        """
+        return dict(self._last_update_translation_guid_replacements)
 
     def GetTranslationGuidReplacements(self) -> Dict[str, str]:
         """
@@ -430,11 +441,18 @@ class MergeOperations:
     def _record_translation_guid_replacements(self, target_ops: Any) -> Dict[str, str]:
         getter = getattr(target_ops, "GetLastTranslationGuidReplacements", None)
         if getter is None:
+            self._last_update_translation_guid_replacements = {}
             return {}
         last = getter()
         if not isinstance(last, dict) or not last:
+            self._last_update_translation_guid_replacements = {}
             return {}
+        self._last_update_translation_guid_replacements = dict(last)
         self._translation_guid_replacements.update(last)
+        # Consume per-instance ops state so a later read cannot return a
+        # prior object's map (#1019).
+        if hasattr(target_ops, "_last_translation_guid_replacements"):
+            target_ops._last_translation_guid_replacements = {}
         return last
 
     def _get_project_name(self) -> str:
@@ -635,6 +653,7 @@ class MergeOperations:
         """
         try:
             changed = False
+            self._last_update_translation_guid_replacements = {}
             # Before CompareTo: a raw project.Object(guid) can be typed as a
             # base interface whose syncable fields all read as missing.
             source_obj = cast_to_concrete(source_obj)

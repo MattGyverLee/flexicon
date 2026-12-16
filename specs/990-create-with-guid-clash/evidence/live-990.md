@@ -25,8 +25,9 @@ Result: **2 passed in 2.23s**.
 
 | Step | GUID / HVO read back |
 |------|----------------------|
+| `Object(a0985990-...0001)` before any create | Not present (lookup fails) |
 | First `Create(..., guid=a0985990-0000-4000-8000-000000000001)` | `a0985990-0000-4000-8000-000000000001` |
-| Second create with same requested GUID | `00000000-0000-0000-0000-000000000000` (differs from requested) |
+| Second create with same requested GUID, attached on a second stem | `Object(second.Hvo).Guid` is non-zero and not the requested GUID |
 | `Object(a0985990-...0001)` after second create | Resolves to first object (same HVO as `first`) |
 
 ### `ILexEntry` via `LexEntryOperations.Create` (`_CreateOwnedWithGuid`)

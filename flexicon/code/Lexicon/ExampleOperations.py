@@ -530,37 +530,41 @@ class ExampleOperations(BaseOperations):
         self._EnsureWriteEnabled()
         self._last_translation_guid_replacements = {}
 
-        _special_fields = ("TranslationsOC",)
-        remaining_props = {}
-        special_props = {}
-        for k, v in props.items():
-            if k in _special_fields:
-                special_props[k] = v
-            else:
-                remaining_props[k] = v
+        try:
+            _special_fields = ("TranslationsOC",)
+            remaining_props = {}
+            special_props = {}
+            for k, v in props.items():
+                if k in _special_fields:
+                    special_props[k] = v
+                else:
+                    remaining_props[k] = v
 
-        translations_data = special_props.get("TranslationsOC")
-        plan = None
-        if isinstance(translations_data, list):
-            # Everything that can be rejected is rejected here, before the
-            # first write, so a bad row never costs existing translations.
-            plan = self.__PlanTranslations(
-                item,
-                translations_data,
-                ws_map,
-                strict_translation_types=strict_translation_types,
-            )
-        elif "TranslationsOC" in special_props:
-            logger.warning(
-                "[WARN] ApplySyncableProperties: TranslationsOC expected list, "
-                "got %s -- skipping", type(translations_data).__name__
-            )
+            translations_data = special_props.get("TranslationsOC")
+            plan = None
+            if isinstance(translations_data, list):
+                # Everything that can be rejected is rejected here, before the
+                # first write, so a bad row never costs existing translations.
+                plan = self.__PlanTranslations(
+                    item,
+                    translations_data,
+                    ws_map,
+                    strict_translation_types=strict_translation_types,
+                )
+            elif "TranslationsOC" in special_props:
+                logger.warning(
+                    "[WARN] ApplySyncableProperties: TranslationsOC expected list, "
+                    "got %s -- skipping", type(translations_data).__name__
+                )
 
-        with self._TransactionCM("Apply example sync properties"):
-            # Apply plain / multistring fields via base class.
-            super().ApplySyncableProperties(item, remaining_props, ws_map=ws_map, fill_gaps=fill_gaps)
-            if plan is not None:
-                self.__WriteTranslations(item, plan)
+            with self._TransactionCM("Apply example sync properties"):
+                # Apply plain / multistring fields via base class.
+                super().ApplySyncableProperties(item, remaining_props, ws_map=ws_map, fill_gaps=fill_gaps)
+                if plan is not None:
+                    self.__WriteTranslations(item, plan)
+        except Exception:
+            self._last_translation_guid_replacements = {}
+            raise
 
     @OperationsMethod
     def GetLastTranslationGuidReplacements(self):

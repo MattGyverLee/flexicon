@@ -397,17 +397,13 @@ class SyncEngine:
 
                             if changed:
                                 update_details = dict(change.details or {})
-                                last_remap = getattr(
-                                    target_ops,
-                                    "GetLastTranslationGuidReplacements",
-                                    None,
+                                replacements = (
+                                    merger.GetLastUpdateTranslationGuidReplacements()
                                 )
-                                if last_remap is not None:
-                                    replacements = last_remap()
-                                    if replacements:
-                                        update_details[
-                                            "translation_guid_replacements"
-                                        ] = replacements
+                                if replacements:
+                                    update_details[
+                                        "translation_guid_replacements"
+                                    ] = replacements
                                 result.add_change(
                                     SyncChange(
                                         operation="update",
