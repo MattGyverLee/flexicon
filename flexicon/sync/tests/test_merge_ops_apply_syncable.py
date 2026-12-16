@@ -9,10 +9,9 @@ bool such as IsAbstract, references such as SenseTypeRA -- was silently not
 synced. It now hands the source properties to the target ops'
 ApplySyncableProperties, with an optional writing-system map.
 
-#952: an allomorph's MorphTypeRA arrives as the morph type's GUID string.
-copy_properties passed that string to SetMorphType, which raised TypeError,
-so a morph type was never copied. It is now resolved to the TARGET
-project's object with that GUID.
+#952 / #955: an allomorph's MorphTypeRA arrives as the morph type's GUID
+string. ApplySyncableProperties resolves it to the TARGET project's object
+with that GUID (#971: merge_ops no longer resolves references itself).
 
 Hand-written fakes, not ``Mock``: ``Mock`` answers ``hasattr`` for every
 name and accepts any call signature, which is what hid both bugs.
@@ -27,7 +26,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from flexicon.code.BaseOperations import _apply_reference_props, _reference_props
 from flexicon.code.exceptions import FP_ParameterError
+from flexicon.code.lcm_casting import cast_to_concrete
 from flexicon.sync import merge_ops
 from flexicon.sync.engine import SyncEngine
 from flexicon.sync.merge_ops import MergeOperations
@@ -71,9 +72,9 @@ class _TargetOps:
     """Target ops recording ApplySyncableProperties calls.
 
     GetSyncableProperties reads the target object's attributes back, the
-    way the real classes do (references as GUID strings). Apply sets plain
-    values with setattr and, like the base loop, cannot assign a GUID
-    string to a reference.
+    way the real classes do (references as GUID strings). Apply mirrors
+    BaseOperations.ApplySyncableProperties for plain fields and *RA GUID
+    resolution (#955).
     """
 
     def __init__(self, project, keys, apply_error=None):
@@ -100,10 +101,17 @@ class _TargetOps:
         self.apply_calls.append({"props": dict(props), "ws_map": ws_map, "fill_gaps": fill_gaps, "in_tx": bool(self.transactions)})
         if self.apply_error:
             raise self.apply_error
-        for key, value in props.items():
-            if key.endswith("RA"):
-                continue  # base loop: a str cannot be assigned to an object property
+        refs = _reference_props(item, props)
+        loop_props = {k: v for k, v in props.items() if k not in refs} if refs else props
+        for key, value in loop_props.items():
             setattr(item, key, value)
+        if refs:
+            _apply_reference_props(
+                item,
+                refs,
+                lambda guid: cast_to_concrete(self.project.Object(guid)),
+                fill_gaps=fill_gaps,
+            )
 
     def SetMorphType(self, item, morph_type):
         raise AssertionError("SetMorphType must not be called with a GUID string (#952)")
@@ -263,7 +271,7 @@ class TestReferenceResolution(unittest.TestCase):
         stem = _ref(STEM_GUID)
         allomorph = SimpleNamespace(Guid="allo", ClassName="MoStemAllomorph", MorphTypeRA=stem)
 
-        with self.assertLogs("flexicon.sync.merge_ops", level="WARNING") as logs:
+        with self.assertLogs("flexicon.code.BaseOperations", level="WARNING") as logs:
             changed, _, _ = self._copy({"MorphTypeRA": SUFFIX_GUID}, allomorph, objects=(stem,))
 
         self.assertFalse(changed)
@@ -291,7 +299,7 @@ class TestReferenceResolution(unittest.TestCase):
         wrong = _ref(SUFFIX_GUID, class_name="CmPossibility")
         allomorph = _Strict()
 
-        with self.assertLogs("flexicon.sync.merge_ops", level="WARNING"):
+        with self.assertLogs("flexicon.code.BaseOperations", level="WARNING"):
             changed, _, _ = self._copy({"MorphTypeRA": SUFFIX_GUID}, allomorph, objects=(wrong,))
 
         self.assertFalse(changed)
@@ -323,7 +331,7 @@ class TestReferenceResolution(unittest.TestCase):
         fake_utils = SimpleNamespace(is_stem_morph_type=lambda mt: mt.Guid == STEM_GUID)
 
         with patch.dict(sys.modules, {"flexicon.code.Shared.morph_type_utils": fake_utils}), \
-                self.assertLogs("flexicon.sync.merge_ops", level="WARNING") as logs:
+                self.assertLogs("flexicon.code.BaseOperations", level="WARNING") as logs:
             changed, _, _ = self._copy({"MorphTypeRA": SUFFIX_GUID}, allomorph, objects=(stem, suffix))
 
         self.assertFalse(changed)
@@ -336,7 +344,7 @@ class TestReferenceResolution(unittest.TestCase):
         msa = _ref("msa-guid", class_name="MoStemMsa", owner=other_entry)
         sense = SimpleNamespace(Guid="s", ClassName="LexSense", Owner=entry, MorphoSyntaxAnalysisRA=None)
 
-        with self.assertLogs("flexicon.sync.merge_ops", level="WARNING"):
+        with self.assertLogs("flexicon.code.BaseOperations", level="WARNING"):
             changed, _, _ = self._copy(
                 {"MorphoSyntaxAnalysisRA": "msa-guid"}, sense, objects=(msa,), keys=("MorphoSyntaxAnalysisRA",)
             )
