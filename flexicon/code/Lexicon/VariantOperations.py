@@ -704,6 +704,32 @@ class VariantOperations(BaseOperations):
                     citation_dict[ws_def.Id] = text
         props["CitationForm"] = citation_dict
 
+        # Comment / Bibliography on the owning entry (issue #1029 / #826). Same
+        # IMultiString shape as LexEntryOperations.GetSyncableProperties.
+        comment_dict = {}
+        if owner is not None and hasattr(owner, "Comment"):
+            for ws_def in self.project.WritingSystems.GetAll():
+                text = normalize_text(
+                    ITsString(
+                        owner.Comment.get_String(ws_def.Handle)
+                    ).Text
+                )
+                if text:
+                    comment_dict[ws_def.Id] = text
+        props["Comment"] = comment_dict
+
+        bibliography_dict = {}
+        if owner is not None and hasattr(owner, "Bibliography"):
+            for ws_def in self.project.WritingSystems.GetAll():
+                text = normalize_text(
+                    ITsString(
+                        owner.Bibliography.get_String(ws_def.Handle)
+                    ).Text
+                )
+                if text:
+                    bibliography_dict[ws_def.Id] = text
+        props["Bibliography"] = bibliography_dict
+
         return props
 
     @OperationsMethod
@@ -712,8 +738,8 @@ class VariantOperations(BaseOperations):
         Apply syncable properties onto an ILexEntryRef.
 
         Handles reference-sequence fields (issue #884), owning-entry **LexemeForm**
-        (issue #886) and **CitationForm** (issue #888), and delegates other
-        scalar fields to BaseOperations.
+        (issue #886), **CitationForm** (issue #888), **Comment** / **Bibliography**
+        (issue #1029), and delegates other scalar fields to BaseOperations.
         """
         import logging as _logging
         import System as _System
@@ -729,6 +755,8 @@ class VariantOperations(BaseOperations):
         variant = self._Resolve(item, "LexEntryRef")
         lexeme_form = props.get("LexemeForm")
         citation_form = props.get("CitationForm")
+        comment = props.get("Comment")
+        bibliography = props.get("Bibliography")
         rs_props = {
             k: props[k] for k in self.__ENTRY_REF_SYNC_RS_KEYS if k in props
         }
@@ -736,7 +764,12 @@ class VariantOperations(BaseOperations):
             k: v
             for k, v in props.items()
             if k not in self.__ENTRY_REF_SYNC_RS_KEYS
-            and k not in ("LexemeForm", "CitationForm")
+            and k not in (
+                "LexemeForm",
+                "CitationForm",
+                "Comment",
+                "Bibliography",
+            )
         }
 
         with self._TransactionCM("Apply variant reference properties"):
@@ -753,6 +786,10 @@ class VariantOperations(BaseOperations):
                 owner_entry_props["LexemeForm"] = lexeme_form
             if citation_form is not None:
                 owner_entry_props["CitationForm"] = citation_form
+            if comment is not None:
+                owner_entry_props["Comment"] = comment
+            if bibliography is not None:
+                owner_entry_props["Bibliography"] = bibliography
             if owner_entry_props:
                 owner = self._GetTypedOwner(variant)
                 if owner is not None:
