@@ -248,7 +248,7 @@ class AllomorphOperations(BaseOperations):
         return AllomorphCollection(allomorphs)
 
     @OperationsMethod
-    def Create(self, entry_or_hvo, form, morphType=None, wsHandle=None):
+    def Create(self, entry_or_hvo, form, morphType=None, wsHandle=None, guid=None):
         """
         Create a new allomorph for a lexical entry.
 
@@ -261,6 +261,9 @@ class AllomorphOperations(BaseOperations):
                 morph type (matching FLEx GUI behaviour).  Display markers are
                 stripped automatically so UI-copied names resolve correctly.
             wsHandle: Optional writing system handle. Defaults to vernacular WS.
+            guid (optional): GUID for the new allomorph (``System.Guid`` or
+                string), e.g. to keep a source allomorph's identity when
+                importing it (#973, #978). None (default) mints a new one.
 
         Returns:
             IMoForm: The newly created allomorph object.
@@ -331,15 +334,17 @@ class AllomorphOperations(BaseOperations):
         else:
             factory = self.project.project.ServiceLocator.GetService(IMoAffixAllomorphFactory)
 
-        with self._TransactionCM(f"Create allomorph '{form}'"):
-            allomorph = factory.Create()
+        kind = "IMoStemAllomorph" if self.__IsStemType(morphType) else "IMoAffixAllomorph"
 
-            # Add to entry (must be done before setting properties)
-            # If no lexeme form, set as lexeme, else add as alternate
-            if not entry.LexemeFormOA:
-                entry.LexemeFormOA = allomorph
-            else:
-                entry.AlternateFormsOS.Add(allomorph)
+        with self._TransactionCM(f"Create allomorph '{form}'"):
+            def attach(allomorph):
+                # Must be done before setting properties.
+                if not entry.LexemeFormOA:
+                    entry.LexemeFormOA = allomorph
+                else:
+                    entry.AlternateFormsOS.Add(allomorph)
+
+            allomorph = self._CreateOwnedWithGuid(factory, guid, entry, attach, kind)
 
             # Set form
             mkstr = TsStringUtils.MakeString(form, wsHandle)

@@ -210,7 +210,7 @@ class TestCreateGuidParameter:
         assert pos0.Owner.Hvo == p.lp.PartsOfSpeechOA.Hvo and sd0.Owner.Hvo == p.lp.SemanticDomainListOA.Hvo
 
         # guid given: kept, owned, attached once
-        g = {k: fresh() for k in ("e", "s", "sub", "x", "pos", "subpos", "sd", "subsd")}
+        g = {k: fresh() for k in ("e", "s", "sub", "x", "pos", "subpos", "sd", "subsd", "allo", "pron", "etym")}
         e1 = p.LexEntry.Create("TEST_973_guid", create_blank_sense=False, guid=g["e"])
         assert str(p.Object(g["e"]).Guid) == g["e"]
         s1 = p.Senses.Create(e1, "TEST guid", guid=g["s"])
@@ -227,6 +227,12 @@ class TestCreateGuidParameter:
         check(sd1, g["sd"], p.lp.SemanticDomainListOA.Hvo, p.lp.SemanticDomainListOA.PossibilitiesOS)
         subsd = p.SemanticDomains.Create("TEST_973_SD_sub", "999.9732.1", parent=sd1, guid=g["subsd"])
         check(subsd, g["subsd"], sd1.Hvo, sd1.SubPossibilitiesOS)
+        allo1 = p.Allomorphs.Create(e1, "TEST_973_alt", guid=g["allo"])
+        check(allo1, g["allo"], e1.Hvo, e1.AlternateFormsOS)
+        pron1 = p.Pronunciations.Create(e1, "tɛst973", guid=g["pron"])
+        check(pron1, g["pron"], e1.Hvo, e1.PronunciationsOS)
+        etym1 = p.Etymology.Create(e1, source="Latin", form="test973", guid=g["etym"])
+        check(etym1, g["etym"], e1.Hvo, e1.EtymologyOS)
         print(f"[INFO] post-state: created with kept GUIDs {g}")
         _no_guid_loss(caplog)
 

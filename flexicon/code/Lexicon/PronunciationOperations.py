@@ -152,7 +152,7 @@ class PronunciationOperations(BaseOperations):
                     yield pronunciation
 
     @OperationsMethod
-    def Create(self, entry_or_hvo, form, wsHandle=None):
+    def Create(self, entry_or_hvo, form, wsHandle=None, guid=None):
         """
         Create a new pronunciation for a lexical entry.
 
@@ -161,6 +161,9 @@ class PronunciationOperations(BaseOperations):
             form (str): The pronunciation form (typically IPA notation).
             wsHandle: Optional writing system handle. Use "en-fonipa" for IPA,
                      or defaults to vernacular WS.
+            guid (optional): GUID for the new pronunciation (``System.Guid`` or
+                string), e.g. to keep a source pronunciation's identity when
+                importing it (#973, #978). None (default) mints a new one.
 
         Returns:
             ILexPronunciation: The newly created pronunciation object.
@@ -203,14 +206,13 @@ class PronunciationOperations(BaseOperations):
         # Create the new pronunciation using the factory
         factory = self.project.project.ServiceLocator.GetService(ILexPronunciationFactory)
 
-        with self._TransactionCM("Create pronunciation"):
-            pronunciation = factory.Create()
+        if not hasattr(entry, "PronunciationsOS"):
+            raise FP_ParameterError("Entry does not support pronunciations")
 
-            # Add to entry's pronunciations collection (must be done before setting properties)
-            if hasattr(entry, "PronunciationsOS"):
-                entry.PronunciationsOS.Add(pronunciation)
-            else:
-                raise FP_ParameterError("Entry does not support pronunciations")
+        with self._TransactionCM("Create pronunciation"):
+            pronunciation = self._CreateOwnedWithGuid(
+                factory, guid, entry, entry.PronunciationsOS.Add, "ILexPronunciation"
+            )
 
             # Set pronunciation form
             mkstr = TsStringUtils.MakeString(form, wsHandle)

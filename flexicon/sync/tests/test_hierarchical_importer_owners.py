@@ -22,6 +22,7 @@ from flexicon.code.Lexicon.AllomorphOperations import AllomorphOperations
 from flexicon.code.Lexicon.ExampleOperations import ExampleOperations
 from flexicon.code.Lexicon.LexEntryOperations import LexEntryOperations
 from flexicon.code.Lexicon.LexSenseOperations import LexSenseOperations
+from flexicon.code.Lexicon.EtymologyOperations import EtymologyOperations
 from flexicon.code.Lexicon.PronunciationOperations import PronunciationOperations
 from flexicon.code.exceptions import FP_ParameterError
 from flexicon.sync import HierarchicalImporter
@@ -92,6 +93,7 @@ class TargetOps:
         self.Examples = self._ops(ExampleOperations, "Examples")
         self.Allomorphs = self._ops(AllomorphOperations, "Allomorphs")
         self.Pronunciations = self._ops(PronunciationOperations, "Pronunciations")
+        self.Etymology = self._ops(EtymologyOperations, "Etymology")
         self.POS = self._ops(POSOperations, "POS", owned=False)
 
     def _ops(self, cls, accessor, owned=True):
@@ -123,10 +125,19 @@ def _source_ops_project(objects):
         ("Examples", ExampleOperations),
         ("Allomorphs", AllomorphOperations),
         ("Pronunciations", PronunciationOperations),
+        ("Etymology", EtymologyOperations),
         ("POS", POSOperations),
     ):
         ops = spec_ops(cls)
-        for getter in ("GetLexemeForm", "GetGloss", "GetExample", "GetForm", "GetName", "GetAbbreviation"):
+        for getter in (
+            "GetLexemeForm",
+            "GetGloss",
+            "GetExample",
+            "GetForm",
+            "GetName",
+            "GetAbbreviation",
+            "GetSource",
+        ):
             if hasattr(ops, getter):
                 getattr(ops, getter).side_effect = lambda o, g=getter: f"{g}:{o.Guid}"
         if hasattr(ops, "GetMorphType"):
@@ -140,7 +151,7 @@ def _target_project(target_ops, objects=None):
     tgt = Mock()
     tgt.writeEnabled = True
     tgt.Object = Mock(side_effect=lambda g: objects.get(g))
-    for accessor in ("LexEntry", "Senses", "Examples", "Allomorphs", "Pronunciations", "POS"):
+    for accessor in ("LexEntry", "Senses", "Examples", "Allomorphs", "Pronunciations", "Etymology", "POS"):
         setattr(tgt, accessor, getattr(target_ops, accessor))
     return tgt
 
