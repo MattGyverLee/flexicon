@@ -781,7 +781,7 @@ class CustomFieldOperations(BaseOperations):
             if field_type in FLExLCM.CellarMultiStringTypes and ws is not None:
                 # Clear only the specified writing system
                 wsHandle = self.project.WSHandle(ws)
-                mua = self.project.project.DomainDataByFlid.get_MultiStringProp(hvo, field_id)
+                mua = self.project.project.DomainDataByFlid.get_MultiStringProp(obj.Hvo, field_id)
                 mua.set_String(wsHandle, None)
             else:
                 # Clear all writing systems (or single-value field)
