@@ -189,6 +189,7 @@ class HierarchicalImporter:
             logger.error(f"Import failed: {e}")
             result.add_error(SyncError(operation="import", object_guid=None, error_message=str(e)))
 
+        result.translation_guid_replacements = self.merger.GetTranslationGuidReplacements()
         return result
 
     def import_related(
@@ -293,6 +294,7 @@ class HierarchicalImporter:
             logger.error(f"Import failed: {e}")
             result.add_error(SyncError(operation="import", object_guid=None, error_message=str(e)))
 
+        result.translation_guid_replacements = self.merger.GetTranslationGuidReplacements()
         return result
 
     def _plan_import(

@@ -105,6 +105,7 @@ class ExampleOperations(BaseOperations):
             project: The FLExProject instance to operate on.
         """
         super().__init__(project)
+        self._last_translation_guid_replacements = {}
 
     def _GetSequence(self, parent):
         """
@@ -516,6 +517,8 @@ class ExampleOperations(BaseOperations):
             the payload, or a ``Guid`` already used elsewhere in the project
             is logged and a fresh identity is assigned (#1008), consistent with
             ``_CreateWithGuid`` / sync callers that cannot handle an escape.
+            Each requested-to-assigned mapping is available from
+            :meth:`GetLastTranslationGuidReplacements` after the call (#1012).
 
         Note:
             Reference (a single ITsString) is applied by the base class, in
@@ -525,6 +528,7 @@ class ExampleOperations(BaseOperations):
             honours fill_gaps.
         """
         self._EnsureWriteEnabled()
+        self._last_translation_guid_replacements = {}
 
         _special_fields = ("TranslationsOC",)
         remaining_props = {}
@@ -557,6 +561,40 @@ class ExampleOperations(BaseOperations):
             super().ApplySyncableProperties(item, remaining_props, ws_map=ws_map, fill_gaps=fill_gaps)
             if plan is not None:
                 self.__WriteTranslations(item, plan)
+
+    @OperationsMethod
+    def GetLastTranslationGuidReplacements(self):
+        """
+        Translation ``Guid`` remappings from the most recent
+        :meth:`ApplySyncableProperties` call on this operations instance.
+
+        When a create-row ``Guid`` was unusable and a fresh identity was
+        assigned (#1008), each entry maps the ``Guid`` string from the
+        payload (lower-case when it was a valid GUID) to the ``Guid`` LCM
+        stored on the new ``ICmTranslation``. The dict is empty when nothing
+        was replaced.
+
+        Returns:
+            dict: ``{source_guid_str: assigned_guid_str}``
+
+        Example:
+            >>> exampleOps.ApplySyncableProperties(example, props)
+            >>> remap = exampleOps.GetLastTranslationGuidReplacements()
+            >>> if remap:
+            ...     source_g, assigned_g = next(iter(remap.items()))
+        """
+        return dict(self._last_translation_guid_replacements)
+
+    def _TranslationReplacementKey(self, guid_value):
+        """Key for ``_last_translation_guid_replacements`` (payload side)."""
+        if guid_value is None:
+            return None
+        text = str(guid_value)
+        try:
+            self._ParseGuidArg(text)
+        except FP_ParameterError:
+            return text
+        return text.lower()
 
     def __WalkTranslationTypes(self):
         """Each translation type in TranslationTagsOA, including subtypes."""
@@ -648,16 +686,18 @@ class ExampleOperations(BaseOperations):
 
     def __PlanTranslationRowGuid(self, row, existing_by_guid, seen):
         """
-        Map a TranslationsOC row to ``(existing, guid)`` without writing.
+        Map a TranslationsOC row to ``(existing, guid, replacement_source)``
+        without writing.
 
         ``existing`` is the ICmTranslation on ``item`` to update, or None to
         create. ``guid`` is the System.Guid to pass to the factory on create,
-        or None for a new one. Rows that update an owned translation keep the
-        payload GUID; create rows get a fresh identity when the GUID cannot be
-        used (#1008).
+        or None for a new one. ``replacement_source`` is the payload ``Guid``
+        string to record when a fresh identity replaces an unusable one (#1012).
+        Rows that update an owned translation keep the payload GUID; create rows
+        get a fresh identity when the GUID cannot be used (#1008).
         """
         if row.get("Guid") is None:
-            return None, None
+            return None, None, None
 
         raw = row["Guid"]
         try:
@@ -667,7 +707,7 @@ class ExampleOperations(BaseOperations):
                 "[WARN] ApplySyncableProperties: translation row has malformed "
                 "Guid %r; creating with a new identity.", raw
             )
-            return None, None
+            return None, None, self._TranslationReplacementKey(raw)
 
         key = str(guid).lower()
         existing = existing_by_guid.get(key)
@@ -677,7 +717,8 @@ class ExampleOperations(BaseOperations):
                 "translation GUID %s more than once; creating duplicate row "
                 "with a new identity.", key
             )
-            return None, None
+            return None, None, key
+
         seen.add(key)
 
         if existing is None and self.__GuidInUse(guid):
@@ -686,19 +727,20 @@ class ExampleOperations(BaseOperations):
                 "belongs to another object in this project; creating with a "
                 "new identity.", key
             )
-            return None, None
+            return None, None, key
 
-        return existing, guid
+        return existing, guid, None
 
     def __PlanTranslations(self, item, translations_data, ws_map, strict_translation_types=False):
         """
         Check a TranslationsOC payload against ``item`` without writing.
 
         Returns:
-            list: One ``(existing, guid, type_obj, alts)`` per row: the
-                ICmTranslation to update or None to create one, the
+            list: One ``(existing, guid, type_obj, alts, replacement_source)``
+                per row: the ICmTranslation to update or None to create one, the
                 ``System.Guid`` to create it with (None for a new one), the
-                type to store (None for untyped), and ``[(ws handle, text)]``.
+                type to store (None for untyped), ``[(ws handle, text)]``, and
+                the payload ``Guid`` key when a fresh identity is assigned.
 
         Raises:
             FP_ParameterError: See ApplySyncableProperties (translation types
@@ -727,7 +769,7 @@ class ExampleOperations(BaseOperations):
                 )
                 continue
 
-            existing, guid = self.__PlanTranslationRowGuid(
+            existing, guid, replacement_source = self.__PlanTranslationRowGuid(
                 row, existing_by_guid, seen
             )
 
@@ -777,7 +819,7 @@ class ExampleOperations(BaseOperations):
                     continue
                 alts.append((tgt_handle, text))
 
-            plan.append((existing, guid, type_obj, alts))
+            plan.append((existing, guid, type_obj, alts, replacement_source))
         return plan
 
     def _CreateTranslationOnExample(self, example, stored_type_ra=None, guid=None):
@@ -825,10 +867,14 @@ class ExampleOperations(BaseOperations):
                 self._Members(item, "TranslationsOC").remove(trans)
 
             all_handles = [ws.Handle for ws in self.project.WritingSystems.GetAll()]
-            for existing, guid, type_obj, alts in plan:
+            for existing, guid, type_obj, alts, replacement_source in plan:
                 trans = existing
                 if trans is None:
                     trans = self._CreateTranslationOnExample(item, type_obj, guid)
+                    if replacement_source is not None:
+                        self._last_translation_guid_replacements[replacement_source] = str(
+                            trans.Guid
+                        )
                 else:
                     trans.TypeRA = type_obj
                 if existing is not None:

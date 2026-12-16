@@ -11,6 +11,7 @@ Date: 2025-11-26
 import contextlib
 import inspect
 import logging
+import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from enum import Enum
 
@@ -359,7 +360,82 @@ class MergeOperations:
         if hasattr(target_project, "writeEnabled") and not target_project.writeEnabled:
             raise RuntimeError("Target project not opened with writeEnabled=True. " "Cannot perform merge operations.")
 
+        self._translation_guid_replacements: Dict[str, str] = {}
+
         logger.info(f"MergeOperations initialized for {self._get_project_name()}")
+
+    def GetTranslationGuidReplacements(self) -> Dict[str, str]:
+        """
+        Cumulative translation-row ``Guid`` remappings from
+        ``ExampleOperations.ApplySyncableProperties`` during property copies
+        on this merger instance (#1012).
+
+        Keys are payload ``Guid`` strings (lower-case when valid); values are
+        the ``Guid`` strings LCM assigned. Empty when no create-row identities
+        were regenerated.
+        """
+        return dict(self._translation_guid_replacements)
+
+    @staticmethod
+    def _translation_replacement_lookup_key(guid_value: Any) -> Optional[str]:
+        if guid_value is None:
+            return None
+        text = str(guid_value)
+        try:
+            uuid.UUID(text)
+        except (ValueError, AttributeError, TypeError):
+            return text
+        return text.lower()
+
+    @staticmethod
+    def remap_translation_guid_rows(
+        rows: Optional[List[Any]], replacements: Dict[str, str]
+    ) -> Optional[List[Any]]:
+        """Rewrite ``TranslationsOC`` row ``Guid`` values using a remap dict."""
+        if not rows or not replacements:
+            return rows
+        out = []
+        for row in rows:
+            if not isinstance(row, dict):
+                out.append(row)
+                continue
+            guid = row.get("Guid")
+            if guid is None:
+                out.append(row)
+                continue
+            key = MergeOperations._translation_replacement_lookup_key(guid)
+            new_guid = replacements.get(key) if key is not None else None
+            if new_guid is None:
+                out.append(row)
+            else:
+                out.append({**row, "Guid": new_guid})
+        return out
+
+    @staticmethod
+    def remap_syncable_translation_guids(
+        props: Dict[str, Any], replacements: Dict[str, str]
+    ) -> Dict[str, Any]:
+        """Shallow-copy ``props`` with ``TranslationsOC`` GUIDs remapped."""
+        if not replacements or not isinstance(props, dict):
+            return props
+        if "TranslationsOC" not in props:
+            return props
+        return {
+            **props,
+            "TranslationsOC": MergeOperations.remap_translation_guid_rows(
+                props.get("TranslationsOC"), replacements
+            ),
+        }
+
+    def _record_translation_guid_replacements(self, target_ops: Any) -> Dict[str, str]:
+        getter = getattr(target_ops, "GetLastTranslationGuidReplacements", None)
+        if getter is None:
+            return {}
+        last = getter()
+        if not isinstance(last, dict) or not last:
+            return {}
+        self._translation_guid_replacements.update(last)
+        return last
 
     def _get_project_name(self) -> str:
         """Get project name for logging."""
@@ -833,6 +909,8 @@ class MergeOperations:
             # no override for untouched (the base loop cannot assign a str
             # to an object property), so resolve what is still different.
             references_changed = self._copy_references(references, target_obj, target_ops)
+
+        self._record_translation_guid_replacements(target_ops)
 
         logger.debug(f"copy_properties: applied {sorted(props)}")
         if before is None:

@@ -374,6 +374,7 @@ class DiffEngine:
         filter_fn: Optional[Callable] = None,
         progress_callback: Optional[Callable[[str], None]] = None,
         ws_map: Optional[Dict[str, str]] = None,
+        translation_guid_replacements: Optional[Dict[str, str]] = None,
     ) -> DiffResult:
         """
         Compare objects between source and target.
@@ -388,6 +389,11 @@ class DiffEngine:
             progress_callback: Optional progress callback
             ws_map: Optional {source ws_id: target ws_id} for cross-project
                 multistring comparison in the CompareTo() fallback path
+            translation_guid_replacements: Optional map from a prior sync's
+                ``GetLastTranslationGuidReplacements`` / merger state (#1012).
+                When a ``TranslationsOC`` difference is only per-row ``Guid``
+                drift explained by this map, the objects are treated as
+                unchanged.
 
         Returns:
             DiffResult with all changes
@@ -449,6 +455,7 @@ class DiffEngine:
                     source_project,
                     target_project,
                     ws_map=ws_map,
+                    translation_guid_replacements=translation_guid_replacements,
                 )
 
                 if is_modified:
@@ -557,6 +564,26 @@ class DiffEngine:
         return f"Object {str(obj.Guid)[:8]}..."
 
     @staticmethod
+    @staticmethod
+    def _translation_rows_equal_ignoring_guid(
+        rows1: Optional[List[Any]], rows2: Optional[List[Any]]
+    ) -> bool:
+        if rows1 == rows2:
+            return True
+        if not isinstance(rows1, list) or not isinstance(rows2, list):
+            return False
+        if len(rows1) != len(rows2):
+            return False
+        for left, right in zip(rows1, rows2):
+            if not isinstance(left, dict) or not isinstance(right, dict):
+                return False
+            if {k: v for k, v in left.items() if k != "Guid"} != {
+                k: v for k, v in right.items() if k != "Guid"
+            }:
+                return False
+        return True
+
+    @staticmethod
     def _read_field_alternatives(ops: Any, obj: Any, getter_name: str) -> Optional[Dict[str, str]]:
         project = getattr(ops, "project", None)
         if project is None or isinstance(project, unittest.mock.Mock):
@@ -572,6 +599,7 @@ class DiffEngine:
         source_project: Any,
         target_project: Any,
         ws_map: Optional[Dict[str, str]] = None,
+        translation_guid_replacements: Optional[Dict[str, str]] = None,
     ) -> tuple[bool, Dict[str, Any]]:
         """
         Compare two objects to detect modifications.
@@ -592,6 +620,18 @@ class DiffEngine:
                 is_different, differences = source_ops.CompareTo(
                     source_obj, target_obj, ops1=source_ops, ops2=target_ops
                 )
+
+                if is_different and translation_guid_replacements:
+                    guid_only = getattr(differences, "guid_only_keys", ())
+                    if guid_only == ("TranslationsOC",) and "TranslationsOC" in differences:
+                        src_rows, tgt_rows = differences["TranslationsOC"]
+                        remapped = MergeOperations.remap_translation_guid_rows(
+                            src_rows, translation_guid_replacements
+                        )
+                        if self._translation_rows_equal_ignoring_guid(
+                            remapped, tgt_rows
+                        ):
+                            return False, {}
 
                 if is_different:
                     is_modified = True
