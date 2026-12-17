@@ -95,6 +95,13 @@ Targets 4.14.0.
 
 ### Changed
 
+- **Translation Guid remap reads are thread-local (#1050).**
+  ``ExampleOperations.GetLastTranslationGuidReplacements`` and
+  ``TakeLastTranslationGuidReplacements`` document that remap state lives
+  per thread: reading from a thread that did not run the apply returns
+  ``{}``. The #1012 Added note already described thread-local storage for
+  concurrency; this spells out the caller contract.
+
 - **Public object-or-HVO parameters resolve through `_Resolve` (#922).**
   Operations methods that accepted bare HVOs via inline `project.Object`
   now use `self._Resolve` so GUIDs, wrappers, and wrong-type arguments are

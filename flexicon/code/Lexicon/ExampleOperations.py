@@ -596,6 +596,18 @@ class ExampleOperations(BaseOperations):
         stored on the new ``ICmTranslation``. The dict is empty when nothing
         was replaced.
 
+        Remap state is **thread-local** on this operations instance (#1047):
+        call this method from the **same thread** that ran
+        :meth:`ApplySyncableProperties`. Reading from another thread returns
+        ``{}`` because that thread has no apply bucket. Concurrent applies on
+        shared ``ExampleOperations`` each keep a separate map on their own
+        thread.
+
+        After a ``flexicon.sync`` merge path records remaps it may call
+        :meth:`TakeLastTranslationGuidReplacements`, which clears the bucket;
+        a subsequent ``GetLast…`` is then ``{}`` even when remaps occurred
+        (#1019). Sync authors should read merger / ``SyncResult`` state.
+
         Returns:
             dict: ``{source_guid_str: assigned_guid_str}``
 
@@ -623,6 +635,10 @@ class ExampleOperations(BaseOperations):
         """
         Return and clear translation ``Guid`` remaps from the most recent
         :meth:`ApplySyncableProperties` call (#1019).
+
+        Like :meth:`GetLastTranslationGuidReplacements`, the stored map is
+        **thread-local**: only the thread that ran the apply has state to
+        take; other threads receive ``{}``.
 
         ``flexicon.sync`` merge paths use this so per-instance ops state
         cannot leak to a later update or a direct
