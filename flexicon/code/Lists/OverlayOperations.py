@@ -298,7 +298,7 @@ class OverlayOperations(PossibilityItemOperations):
         return 0
 
     @OperationsMethod
-    def GetSyncableProperties(self, overlay_or_hvo):
+    def GetSyncableProperties(self, overlay_or_hvo, include_stored_inactive=False):
         """Syncable snapshot for project-scoped ``ICmOverlay`` (#303)."""
         self._ValidateParam(overlay_or_hvo, "overlay_or_hvo")
 

@@ -1345,7 +1345,7 @@ class LexReferenceOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of a lexical reference for comparison.
 
@@ -1365,7 +1365,7 @@ class LexReferenceOperations(BaseOperations):
         # Name - optional name of the relationship
         name_dict = {}
         if hasattr(item, "Name"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 from SIL.LCModel.Core.KernelInterfaces import ITsString
 
                 text = normalize_text(ITsString(item.Name.get_String(ws_def.Handle)).Text)
@@ -1377,7 +1377,7 @@ class LexReferenceOperations(BaseOperations):
         # Comment - additional notes
         comment_dict = {}
         if hasattr(item, "Comment"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 from SIL.LCModel.Core.KernelInterfaces import ITsString
 
                 text = normalize_text(ITsString(item.Comment.get_String(ws_def.Handle)).Text)

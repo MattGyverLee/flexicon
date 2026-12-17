@@ -1,4 +1,4 @@
 # Last upstream liblcm HEAD processed by upstream-api-monitor.yml
 # Updated automatically by that workflow. Format: full commit SHA on one line.
 
-unknown
+a970bcb918769492f4c22816b92ea0130dd5ace8
