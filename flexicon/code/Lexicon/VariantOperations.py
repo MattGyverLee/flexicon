@@ -718,6 +718,20 @@ class VariantOperations(BaseOperations):
                     summary_dict[ws_def.Id] = text
         props["SummaryDefinition"] = summary_dict
 
+        # Restrictions on the owning entry (issue #1035 / #826). Same IMultiString
+        # shape as LexEntryOperations.GetSyncableProperties.
+        restrictions_dict = {}
+        if owner is not None and hasattr(owner, "Restrictions"):
+            for ws_def in self.project.WritingSystems.GetAll():
+                text = normalize_text(
+                    ITsString(
+                        owner.Restrictions.get_String(ws_def.Handle)
+                    ).Text
+                )
+                if text:
+                    restrictions_dict[ws_def.Id] = text
+        props["Restrictions"] = restrictions_dict
+
         return props
 
     @OperationsMethod
@@ -727,7 +741,8 @@ class VariantOperations(BaseOperations):
 
         Handles reference-sequence fields (issue #884), owning-entry **LexemeForm**
         (issue #886), **CitationForm** (issue #888), **SummaryDefinition** (issue
-        #1033), and delegates other scalar fields to BaseOperations.
+        #1033), **Restrictions** (issue #1035), and delegates other scalar
+        fields to BaseOperations.
         """
         import logging as _logging
         import System as _System
@@ -744,6 +759,7 @@ class VariantOperations(BaseOperations):
         lexeme_form = props.get("LexemeForm")
         citation_form = props.get("CitationForm")
         summary_definition = props.get("SummaryDefinition")
+        restrictions = props.get("Restrictions")
         rs_props = {
             k: props[k] for k in self.__ENTRY_REF_SYNC_RS_KEYS if k in props
         }
@@ -752,7 +768,12 @@ class VariantOperations(BaseOperations):
             for k, v in props.items()
             if k not in self.__ENTRY_REF_SYNC_RS_KEYS
             and k
-            not in ("LexemeForm", "CitationForm", "SummaryDefinition")
+            not in (
+                "LexemeForm",
+                "CitationForm",
+                "SummaryDefinition",
+                "Restrictions",
+            )
         }
 
         with self._TransactionCM("Apply variant reference properties"):
@@ -771,6 +792,8 @@ class VariantOperations(BaseOperations):
                 owner_entry_props["CitationForm"] = citation_form
             if summary_definition is not None:
                 owner_entry_props["SummaryDefinition"] = summary_definition
+            if restrictions is not None:
+                owner_entry_props["Restrictions"] = restrictions
             if owner_entry_props:
                 owner = self._GetTypedOwner(variant)
                 if owner is not None:
