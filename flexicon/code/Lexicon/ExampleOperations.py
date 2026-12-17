@@ -599,6 +599,17 @@ class ExampleOperations(BaseOperations):
         Returns:
             dict: ``{source_guid_str: assigned_guid_str}``
 
+        Threading:
+            Remap state is **thread-local** (#1047). Only the thread that ran
+            the most recent ``ApplySyncableProperties`` on this instance (or a
+            thread that runs a later apply here) sees that apply's entries.
+            Calling this method from any other thread returns ``{}`` even when
+            another thread's apply assigned fresh translation identities.
+            Merge and sync paths should use
+            :meth:`TakeLastTranslationGuidReplacements` on the apply thread or
+            read accumulated remaps from ``flexicon.sync`` merger / engine
+            state (#1012, #1019).
+
         Example:
             >>> exampleOps.ApplySyncableProperties(example, props)
             >>> remap = exampleOps.GetLastTranslationGuidReplacements()
