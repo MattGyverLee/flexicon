@@ -33,6 +33,13 @@ Targets 4.14.0.
   sync payloads can preserve closed-spec identity alongside #1026 apply
   support.
 
+- **Translation Guid remaps on sync creates (#1071).** ``SyncEngine.sync``
+  now attaches ``translation_guid_replacements`` to create
+  ``SyncChange.details`` when ``create_object`` regenerated translation
+  row identities, matching the update path (#1019). ``MergeOperations``
+  resets the per-create remap bucket before ``copy_properties`` so one
+  create cannot inherit another object's remaps.
+
 - **Writing-system store vs active union (issue #997).** `ExistsInStore`,
   `_GetWSByTag`, and related lookups now read the LDML store through
   `WritingSystemManager.WritingSystems`. Live LCM's

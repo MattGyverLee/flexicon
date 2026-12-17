@@ -392,9 +392,20 @@ class SyncEngine:
                                 # systems (#939); logged by create_object.
                                 result.skip()
                             else:
+                                create_details = {}
+                                replacements = (
+                                    merger.GetLastUpdateTranslationGuidReplacements()
+                                )
+                                if replacements:
+                                    create_details[
+                                        "translation_guid_replacements"
+                                    ] = replacements
                                 result.add_change(
                                     SyncChange(
-                                        operation="create", object_type=object_type, object_guid=change.source_guid
+                                        operation="create",
+                                        object_type=object_type,
+                                        object_guid=change.source_guid,
+                                        details=create_details if create_details else None,
                                     )
                                 )
                         else:

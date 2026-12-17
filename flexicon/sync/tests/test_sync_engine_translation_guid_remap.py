@@ -134,6 +134,41 @@ class TestSyncEngineTranslationGuidRemap(unittest.TestCase):
             merger.GetLastUpdateTranslationGuidReplacements.return_value,
         )
 
+    def test_sync_create_details_include_per_object_replacements(self):
+        source, target = Mock(writeEnabled=True), Mock(writeEnabled=True)
+        engine = SyncEngine(source, target)
+        diff = SimpleNamespace(
+            num_new=1,
+            num_modified=0,
+            num_deleted=0,
+            num_conflicts=0,
+            new_changes=[SimpleNamespace(source_guid="new-s")],
+            modified_changes=[],
+        )
+        merger = Mock()
+        merger.create_object.return_value = Mock()
+        merger.GetLastUpdateTranslationGuidReplacements.return_value = {
+            "aaaaaaaa-1111-1111-1111-111111111111": "bbbbbbbb-2222-2222-2222-222222222222",
+        }
+        merger.GetTranslationGuidReplacements.return_value = (
+            merger.GetLastUpdateTranslationGuidReplacements.return_value
+        )
+
+        source.Object = Mock(return_value=Mock())
+
+        with patch.object(engine.diff_engine, "compare", return_value=diff), patch.object(
+            engine, "_get_operations", return_value=Mock()
+        ), patch("flexicon.sync.merge_ops.MergeOperations", return_value=merger), patch.object(
+            engine, "_resolve_resolver", return_value=Mock(resolve=lambda s, t, sp, tp: s)
+        ):
+            result = engine.sync("Example")
+
+        create = [c for c in result.changes if c.operation == "create"][0]
+        self.assertEqual(
+            create.details["translation_guid_replacements"],
+            merger.GetLastUpdateTranslationGuidReplacements.return_value,
+        )
+
 
 class _FakeExampleApplyOps:
     def __init__(self, replacements):
