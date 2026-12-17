@@ -737,6 +737,23 @@ class VariantOperations(BaseOperations):
         if owner is not None and hasattr(owner, "HomographNumber"):
             props["HomographNumber"] = owner.HomographNumber
 
+        # DoNotPublishInRC / DoNotShowMainEntryInRC on the owning entry (issue
+        # #1039 / #826). Owning-entry publication RC sync (issue #1039).
+        # Frozensets of publication GUIDs, same shape as
+        # LexEntryOperations.GetSyncableProperties.
+        if owner is not None and hasattr(owner, "DoNotPublishInRC"):
+            props["DoNotPublishInRC"] = frozenset(
+                str(pub.Guid) for pub in owner.DoNotPublishInRC
+            )
+        else:
+            props["DoNotPublishInRC"] = frozenset()
+        if owner is not None and hasattr(owner, "DoNotShowMainEntryInRC"):
+            props["DoNotShowMainEntryInRC"] = frozenset(
+                str(pub.Guid) for pub in owner.DoNotShowMainEntryInRC
+            )
+        else:
+            props["DoNotShowMainEntryInRC"] = frozenset()
+
         return props
 
     @OperationsMethod
@@ -747,7 +764,8 @@ class VariantOperations(BaseOperations):
         Handles reference-sequence fields (issue #884), owning-entry **LexemeForm**
         (issue #886), **CitationForm** (issue #888), **SummaryDefinition** (issue
         #1033), **Restrictions** (issue #1035), **HomographNumber** (issue
-        #1037), and delegates other scalar fields to BaseOperations.
+        #1037), **DoNotPublishInRC** / **DoNotShowMainEntryInRC** (issue #1039),
+        and delegates other scalar fields to BaseOperations.
         """
         import logging as _logging
         import System as _System
@@ -769,6 +787,8 @@ class VariantOperations(BaseOperations):
             props["HomographNumber"] if "HomographNumber" in props else None
         )
         homograph_in_props = "HomographNumber" in props
+        donot_publish_in_props = "DoNotPublishInRC" in props
+        donot_show_in_props = "DoNotShowMainEntryInRC" in props
         rs_props = {
             k: props[k] for k in self.__ENTRY_REF_SYNC_RS_KEYS if k in props
         }
@@ -783,6 +803,8 @@ class VariantOperations(BaseOperations):
                 "SummaryDefinition",
                 "Restrictions",
                 "HomographNumber",
+                "DoNotPublishInRC",
+                "DoNotShowMainEntryInRC",
             )
         }
 
@@ -806,6 +828,12 @@ class VariantOperations(BaseOperations):
                 owner_entry_props["Restrictions"] = restrictions
             if homograph_in_props:
                 owner_entry_props["HomographNumber"] = homograph_number
+            if donot_publish_in_props:
+                owner_entry_props["DoNotPublishInRC"] = props["DoNotPublishInRC"]
+            if donot_show_in_props:
+                owner_entry_props["DoNotShowMainEntryInRC"] = props[
+                    "DoNotShowMainEntryInRC"
+                ]
             if owner_entry_props:
                 owner = self._GetTypedOwner(variant)
                 if owner is not None:
