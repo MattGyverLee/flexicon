@@ -30,6 +30,13 @@ Targets 4.14.0.
 
 ### Added
 
+- **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
+  enumerates ``LangProject.StylesOC``, finds styles by name, exposes
+  ``GetSyncableProperties`` / ``ApplySyncableProperties`` for scalar fields
+  and style-reference GUIDs, and ``CopyFromStyle`` for GUID-preserving
+  in-process copies (including ``Rules`` via ``clone_properties``) when
+  ``IStStyleFactory`` is available on the LCM build.
+
 - **Translation GUID remaps after ``ApplySyncableProperties`` (#1012).**
   When a create-row translation ``Guid`` is regenerated (#1008),
   ``ExampleOperations.GetLastTranslationGuidReplacements()`` reports each
