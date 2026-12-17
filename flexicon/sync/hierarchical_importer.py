@@ -27,7 +27,7 @@ from .merge_ops import (
     SyncError,
     create_strategy_for,
 )
-from .engine import SyncResult
+from .engine import SyncEngine, SyncResult
 from ..code.exceptions import FP_ParameterError
 from ..code.lcm_casting import cast_to_concrete
 
@@ -77,14 +77,20 @@ class HierarchicalImporter:
         Args:
             source_project: Source FlexProject
             target_project: Target FlexProject (must be writeEnabled)
-            sync_engine: Optional :class:`~flexicon.sync.engine.SyncEngine`
-                whose cumulative ``translation_guid_replacements`` map is
-                updated after each import (#1046), so a later ``compare()``
-                on that engine sees importer remaps.
+            sync_engine: :class:`~flexicon.sync.engine.SyncEngine` whose
+                cumulative ``translation_guid_replacements`` map is updated
+                after each import (#1046 / #1051). When omitted, a dedicated
+                engine for this source/target pair is created; use
+                ``importer.sync_engine`` for a later ``compare()`` on the
+                same projects. Pass an existing engine to share remap state
+                across import and sync steps.
         """
         self.source_project = source_project
         self.target_project = target_project
-        self.sync_engine = sync_engine
+        self._sync_engine_owned = sync_engine is None
+        self.sync_engine = (
+            SyncEngine(source_project, target_project) if self._sync_engine_owned else sync_engine
+        )
 
         # Check write access
         if hasattr(target_project, "writeEnabled") and not target_project.writeEnabled:
@@ -100,7 +106,7 @@ class HierarchicalImporter:
         run_replacements = self.merger.GetTranslationGuidReplacements()
         if not isinstance(run_replacements, dict):
             run_replacements = {}
-        if run_replacements and self.sync_engine is not None:
+        if run_replacements:
             self.sync_engine.translation_guid_replacements.update(run_replacements)
         result.translation_guid_replacements = dict(run_replacements)
         return result.translation_guid_replacements

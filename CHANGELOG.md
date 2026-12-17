@@ -15,6 +15,12 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **Hierarchical import writing-system map (issue #929).**
+  ``HierarchicalImporter.import_with_dependencies`` and ``import_related``
+  accept optional ``ws_map`` and pass it through to ``MergeOperations``
+  ``create_object`` / ``copy_properties``, matching ``SyncEngine.sync`` and
+  ``SelectiveImport``.
+
 - **Hierarchical import writing-system map (issues #929, #1062).**
   ``HierarchicalImporter.import_with_dependencies`` and ``import_related``
   accept optional ``ws_map`` and pass it through to ``MergeOperations``
@@ -36,20 +42,44 @@ Targets 4.14.0.
 
 ### Added
 
+- **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
+  enumerates ``LangProject.StylesOC``, finds styles by name, exposes
+  ``GetSyncableProperties`` / ``ApplySyncableProperties`` for scalar fields
+  and style-reference GUIDs, and ``CopyFromStyle`` for GUID-preserving
+  in-process copies (including ``Rules`` via ``clone_properties``) when
+  ``IStStyleFactory`` is available on the LCM build.
+
 - **Translation GUID remaps after ``ApplySyncableProperties`` (#1012).**
   When a create-row translation ``Guid`` is regenerated (#1008),
   ``ExampleOperations.GetLastTranslationGuidReplacements()`` reports each
   payload ``Guid`` to the identity LCM assigned. Remap state is thread-local
-  on ``ExampleOperations`` so concurrent syncs do not race (#1047).
+  on ``ExampleOperations`` so concurrent syncs do not race (#1047); reading
+  from a thread other than the one that performed the apply returns ``{}``
+  (#1050 documents this contract).
   ``ExampleOperations.TakeLastTranslationGuidReplacements()`` clears per-call
   ops state for merge consumers (#1019). ``flexicon.sync`` merge and import
   paths accumulate remaps on ``MergeOperations`` and
   ``SyncResult.translation_guid_replacements``; ``SyncEngine`` feeds prior
   remaps into ``compare()`` on the next diff/sync so ``DiffEngine`` can treat
   explained ``TranslationsOC`` guid-only drift as unchanged.
-  ``HierarchicalImporter`` accepts an optional ``sync_engine`` and merges each
-  import run into that engine's cumulative map (#1046). ``MergeOperations``
+  ``HierarchicalImporter`` creates a dedicated ``sync_engine`` when none is
+  passed and merges each import run into that engine's cumulative map (#1046,
+  #1051). Pass an existing ``SyncEngine`` to share remap state across import
+  and sync. ``MergeOperations``
   discards any stale ops remap at the start of ``update_object`` (#1047).
+
+  ``HierarchicalImporter`` accepts an optional ``sync_engine`` and merges each
+  import run into that engine's cumulative map (#1046). ``SelectiveImport``
+  does the same for ``import_new_objects`` and ``import_by_filter`` (#1060).
+  ``MergeOperations`` discards any stale ops remap at the start of
+  ``update_object`` (#1047).
+
+  payload ``Guid`` to the identity LCM assigned. ``flexicon.sync`` merge and
+  import paths accumulate remaps on ``MergeOperations`` and
+  ``SyncResult.translation_guid_replacements``; ``DiffEngine.compare`` can
+  treat ``TranslationsOC`` drift explained by a prior remap as unchanged.
+  ``SyncEngine.sync`` accepts the same map and forwards it to ``compare`` for
+  round-trip sync.
 
 ### Changed
 

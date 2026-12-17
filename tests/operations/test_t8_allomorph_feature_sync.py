@@ -895,8 +895,8 @@ class TestT8LiveRoundTrip:
 
             src_bare = sandbox.Object(src_allo.Hvo)
             props = sandbox.Allomorphs.GetSyncableProperties(src_bare)
-            expected_specs = {str(feat.Guid): str(value.Guid)}
-            assert props["MsEnvFeatures"]["specs"] == expected_specs
+            expected_specs = props["MsEnvFeatures"]["specs"]
+            assert expected_specs[str(feat.Guid)]["ValueGuid"] == str(value.Guid)
             assert props["MsEnvFeaturesGuid"]
 
             sandbox.Allomorphs.ApplySyncableProperties(tgt_allo, props)
