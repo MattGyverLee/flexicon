@@ -27,6 +27,12 @@ Targets 4.14.0.
   ``create_object`` / ``copy_properties``, matching ``SyncEngine.sync`` and
   ``SelectiveImport``. Hierarchical import demos document the parameter.
 
+- **C4a feature-spec export (issue #1068).** `NaturalClassOperations` and
+  `PhonemeOperations` `GetSyncableProperties` now include ``SpecGuid`` (the
+  ``IFsClosedValue`` row GUID) on each ``Features`` list entry so flat-list
+  sync payloads can preserve closed-spec identity alongside #1026 apply
+  support.
+
 - **Writing-system store vs active union (issue #997).** `ExistsInStore`,
   `_GetWSByTag`, and related lookups now read the LDML store through
   `WritingSystemManager.WritingSystems`. Live LCM's
