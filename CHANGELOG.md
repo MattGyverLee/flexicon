@@ -15,12 +15,6 @@ Targets 4.14.0.
 
 ### Fixed
 
-- **Hierarchical import writing-system map (issue #929).**
-  ``HierarchicalImporter.import_with_dependencies`` and ``import_related``
-  accept optional ``ws_map`` and pass it through to ``MergeOperations``
-  ``create_object`` / ``copy_properties``, matching ``SyncEngine.sync`` and
-  ``SelectiveImport``.
-
 - **Hierarchical import writing-system map (issues #929, #1062).**
   ``HierarchicalImporter.import_with_dependencies`` and ``import_related``
   accept optional ``ws_map`` and pass it through to ``MergeOperations``
