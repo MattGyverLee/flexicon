@@ -586,6 +586,20 @@ class ExampleOperations(BaseOperations):
         """
         return dict(self._last_translation_guid_replacements)
 
+    @OperationsMethod
+    def TakeLastTranslationGuidReplacements(self):
+        """
+        Return and clear translation ``Guid`` remaps from the most recent
+        :meth:`ApplySyncableProperties` call (#1019).
+
+        ``flexicon.sync`` merge paths use this so per-instance ops state
+        cannot leak to a later update or a direct
+        :meth:`GetLastTranslationGuidReplacements` read on another object.
+        """
+        out = dict(self._last_translation_guid_replacements)
+        self._last_translation_guid_replacements = {}
+        return out
+
     def _TranslationReplacementKey(self, guid_value):
         """Key for ``_last_translation_guid_replacements`` (payload side)."""
         if guid_value is None:

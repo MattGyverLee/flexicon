@@ -18,10 +18,13 @@ Targets 4.14.0.
 - **Translation GUID remaps after ``ApplySyncableProperties`` (#1012).**
   When a create-row translation ``Guid`` is regenerated (#1008),
   ``ExampleOperations.GetLastTranslationGuidReplacements()`` reports each
-  payload ``Guid`` to the identity LCM assigned. ``flexicon.sync`` merge and
-  import paths accumulate remaps on ``MergeOperations`` and
-  ``SyncResult.translation_guid_replacements``; ``DiffEngine.compare`` can
-  treat ``TranslationsOC`` drift explained by a prior remap as unchanged.
+  payload ``Guid`` to the identity LCM assigned.
+  ``ExampleOperations.TakeLastTranslationGuidReplacements()`` clears per-call
+  ops state for merge consumers (#1019). ``flexicon.sync`` merge and import
+  paths accumulate remaps on ``MergeOperations`` and
+  ``SyncResult.translation_guid_replacements``; ``SyncEngine`` feeds prior
+  remaps into ``compare()`` on the next diff/sync so ``DiffEngine`` can treat
+  explained ``TranslationsOC`` guid-only drift as unchanged.
 
 ### Changed
 
