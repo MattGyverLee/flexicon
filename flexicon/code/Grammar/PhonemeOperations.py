@@ -1400,8 +1400,9 @@ class PhonemeOperations(BaseOperations):
               ``{ws_id: text}`` multistring dicts (non-empty alts only).
             - ``FeaturesGuid``: ``str`` GUID of the owned IFsFeatStruc
               (retained for backward compatibility).
-            - ``Features``: a list of ``{"FeatureGuid": str, "ValueGuid":
-              str}`` specs — one per IFsClosedValue in the phoneme's
+            - ``Features``: a list of ``{"FeatureGuid": str, "ValueGuid": str,
+              "SpecGuid": str}`` specs (``SpecGuid`` is the closed-value row
+              GUID, issue #1068) — one per IFsClosedValue in the phoneme's
               ``FeaturesOA.FeatureSpecsOC`` — so a synced phoneme carries
               its phonological-feature values. The feature/value GUIDs let
               ApplySyncableProperties rewire the specs against the target
@@ -1463,6 +1464,7 @@ class PhonemeOperations(BaseOperations):
                     specs.append({
                         "FeatureGuid": str(feat_ra.Guid),
                         "ValueGuid": str(val_ra.Guid),
+                        "SpecGuid": str(cv.Guid),
                     })
             if specs:
                 props["Features"] = specs
