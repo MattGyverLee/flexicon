@@ -1081,8 +1081,8 @@ class TestMSASyncLiveRoundTrip:
         src_bare = sandbox.Object(src_stem.Hvo)
         props = sandbox.MSA.GetSyncableProperties(src_bare)
         assert props["MsFeaturesGuid"]
-        expected_specs = {str(feat.Guid): str(value.Guid)}
-        assert props["MsFeatures"]["specs"] == expected_specs
+        expected_specs = props["MsFeatures"]["specs"]
+        assert expected_specs[str(feat.Guid)]["ValueGuid"] == str(value.Guid)
 
         tgt_stem = sandbox.MSA.CreateStem(new_sense(), pos_obj)
         sandbox.MSA.ApplySyncableProperties(tgt_stem, props)
@@ -1108,8 +1108,8 @@ class TestMSASyncLiveRoundTrip:
 
         src_bare = sandbox.Object(src_infl.Hvo)
         props = sandbox.MSA.GetSyncableProperties(src_bare)
-        expected_specs = {str(feat.Guid): str(value.Guid)}
-        assert props["InflFeats"]["specs"] == expected_specs
+        expected_specs = props["InflFeats"]["specs"]
+        assert expected_specs[str(feat.Guid)]["ValueGuid"] == str(value.Guid)
 
         tgt_infl = sandbox.MSA.CreateInflAff(new_sense(), pos_obj)
         sandbox.MSA.ApplySyncableProperties(tgt_infl, props)
@@ -1144,12 +1144,12 @@ class TestMSASyncLiveRoundTrip:
 
         src_bare = sandbox.Object(src_deriv.Hvo)
         props = sandbox.MSA.GetSyncableProperties(src_bare)
-        assert props["FromMsFeatures"]["specs"] == {
-            str(from_feat.Guid): str(from_value.Guid)
-        }
-        assert props["ToMsFeatures"]["specs"] == {
-            str(to_feat.Guid): str(to_value.Guid)
-        }
+        from_expected = props["FromMsFeatures"]["specs"]
+        to_expected = props["ToMsFeatures"]["specs"]
+        assert from_expected[str(from_feat.Guid)]["ValueGuid"] == str(
+            from_value.Guid
+        )
+        assert to_expected[str(to_feat.Guid)]["ValueGuid"] == str(to_value.Guid)
 
         tgt_deriv = sandbox.MSA.CreateDerivAff(
             new_sense(), from_pos=pos_obj, to_pos=pos_obj
@@ -1158,12 +1158,8 @@ class TestMSASyncLiveRoundTrip:
 
         tgt_bare = sandbox.Object(tgt_deriv.Hvo)
         reread_props = sandbox.MSA.GetSyncableProperties(tgt_bare)
-        assert reread_props["FromMsFeatures"]["specs"] == {
-            str(from_feat.Guid): str(from_value.Guid)
-        }
-        assert reread_props["ToMsFeatures"]["specs"] == {
-            str(to_feat.Guid): str(to_value.Guid)
-        }
+        assert reread_props["FromMsFeatures"]["specs"] == from_expected
+        assert reread_props["ToMsFeatures"]["specs"] == to_expected
 
     @pytest.mark.live_phase("MSAOperations", "modify")
     def test_unclassified_affix_msa_capture_and_apply_do_not_raise(
@@ -1242,6 +1238,6 @@ class TestMSASyncLiveRoundTrip:
         props_via_hvo = sandbox.MSA.GetSyncableProperties(hvo)
         props_via_guid = sandbox.MSA.GetSyncableProperties(guid_str)
 
-        expected_specs = {str(feat.Guid): str(value.Guid)}
-        assert props_via_hvo["MsFeatures"]["specs"] == expected_specs
+        expected_specs = props_via_hvo["MsFeatures"]["specs"]
+        assert expected_specs[str(feat.Guid)]["ValueGuid"] == str(value.Guid)
         assert props_via_guid["MsFeatures"]["specs"] == expected_specs

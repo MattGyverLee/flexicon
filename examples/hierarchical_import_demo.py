@@ -8,7 +8,7 @@ Date: 2025-11-27
 """
 
 from datetime import datetime
-from flexicon.sync import HierarchicalImporter, DependencyConfig, CircularDependencyError, ValidationError
+from flexicon.sync import HierarchicalImporter, DependencyConfig, CircularDependencyError, ValidationError, SyncEngine
 
 
 def demo_import_entry_with_senses():
@@ -29,7 +29,9 @@ def demo_import_entry_with_senses():
 
     target = FLExProject("path/to/main_project.fwdata", writeEnabled=True)
 
-    # Initialize hierarchical importer
+    # HierarchicalImporter owns a SyncEngine for this pair by default (#1051);
+    # use importer.sync_engine.compare(...) after import, or pass
+    # sync_engine=SyncEngine(source, target) to share remap state with sync.
     importer = HierarchicalImporter(source, target)
 
     # Configure dependency resolution

@@ -704,6 +704,103 @@ class VariantOperations(BaseOperations):
                     citation_dict[ws_def.Id] = text
         props["CitationForm"] = citation_dict
 
+        # Comment / Bibliography on the owning entry (issue #1029 / #826). Same
+        # IMultiString shape as LexEntryOperations.GetSyncableProperties.
+        comment_dict = {}
+        if owner is not None and hasattr(owner, "Comment"):
+            for ws_def in self.project.WritingSystems.GetAll():
+                text = normalize_text(
+                    ITsString(
+                        owner.Comment.get_String(ws_def.Handle)
+                    ).Text
+                )
+                if text:
+                    comment_dict[ws_def.Id] = text
+        props["Comment"] = comment_dict
+
+        bibliography_dict = {}
+        if owner is not None and hasattr(owner, "Bibliography"):
+            for ws_def in self.project.WritingSystems.GetAll():
+                text = normalize_text(
+                    ITsString(
+                        owner.Bibliography.get_String(ws_def.Handle)
+                    ).Text
+                )
+                if text:
+                    bibliography_dict[ws_def.Id] = text
+        props["Bibliography"] = bibliography_dict
+
+        # LiteralMeaning on the owning entry (issue #1031 / #826). Same
+        # IMultiString shape as LexEntryOperations.GetSyncableProperties.
+        literal_dict = {}
+        if owner is not None and hasattr(owner, "LiteralMeaning"):
+            for ws_def in self.project.WritingSystems.GetAll():
+                text = normalize_text(
+                    ITsString(
+                        owner.LiteralMeaning.get_String(ws_def.Handle)
+                    ).Text
+                )
+                if text:
+                    literal_dict[ws_def.Id] = text
+        props["LiteralMeaning"] = literal_dict
+
+        # SummaryDefinition on the owning entry (issue #1033 / #826). Same
+        # IMultiString shape as LexEntryOperations.GetSyncableProperties.
+        summary_dict = {}
+        if owner is not None and hasattr(owner, "SummaryDefinition"):
+            for ws_def in self.project.WritingSystems.GetAll():
+                text = normalize_text(
+                    ITsString(
+                        owner.SummaryDefinition.get_String(ws_def.Handle)
+                    ).Text
+                )
+                if text:
+                    summary_dict[ws_def.Id] = text
+        props["SummaryDefinition"] = summary_dict
+
+        # Restrictions on the owning entry (issue #1035 / #826). Same IMultiString
+        # shape as LexEntryOperations.GetSyncableProperties.
+        restrictions_dict = {}
+        if owner is not None and hasattr(owner, "Restrictions"):
+            for ws_def in self.project.WritingSystems.GetAll():
+                text = normalize_text(
+                    ITsString(
+                        owner.Restrictions.get_String(ws_def.Handle)
+                    ).Text
+                )
+                if text:
+                    restrictions_dict[ws_def.Id] = text
+        props["Restrictions"] = restrictions_dict
+
+        # HomographNumber on the owning entry (issue #1037 / #826). Scalar int
+        # matching LexEntryOperations.GetSyncableProperties.
+        if owner is not None and hasattr(owner, "HomographNumber"):
+            props["HomographNumber"] = owner.HomographNumber
+
+        # DoNotPublishInRC / DoNotShowMainEntryInRC on the owning entry (issue
+        # #1039 / #826). Owning-entry publication RC sync (issue #1039).
+        # Frozensets of publication GUIDs, same shape as
+        # LexEntryOperations.GetSyncableProperties.
+        if owner is not None and hasattr(owner, "DoNotPublishInRC"):
+            props["DoNotPublishInRC"] = frozenset(
+                str(pub.Guid) for pub in owner.DoNotPublishInRC
+            )
+        else:
+            props["DoNotPublishInRC"] = frozenset()
+        if owner is not None and hasattr(owner, "DoNotShowMainEntryInRC"):
+            props["DoNotShowMainEntryInRC"] = frozenset(
+                str(pub.Guid) for pub in owner.DoNotShowMainEntryInRC
+            )
+        else:
+            props["DoNotShowMainEntryInRC"] = frozenset()
+
+        # ImportResidue on the owning entry (issue #1041 / #826). ITsString as
+        # {ws_id: text}, same shape as LexEntryOperations.GetSyncableProperties.
+        if owner is not None and hasattr(owner, "ImportResidue"):
+            props["ImportResidue"] = self._ReadTsStringByWs(owner.ImportResidue)
+        else:
+            props["ImportResidue"] = {}
+
         return props
 
     @OperationsMethod
@@ -712,8 +809,17 @@ class VariantOperations(BaseOperations):
         Apply syncable properties onto an ILexEntryRef.
 
         Handles reference-sequence fields (issue #884), owning-entry **LexemeForm**
-        (issue #886) and **CitationForm** (issue #888), and delegates other
+        (issue #886), **CitationForm** (issue #888), **Bibliography** (issue
+        #1029), **LiteralMeaning** (issue #1031), **SummaryDefinition** (issue
+        #1033), **Restrictions** (issue #1035), **HomographNumber** (issue
+        #1037), **DoNotShowMainEntryInRC** (issue #1039), and delegates other
         scalar fields to BaseOperations.
+
+        (issue #886), **CitationForm** (issue #888), **SummaryDefinition** (issue
+        #1033), **Restrictions** (issue #1035), **HomographNumber** (issue
+        #1037), **DoNotPublishInRC** / **DoNotShowMainEntryInRC** (issue #1039),
+        **ImportResidue** (issue #1041), and delegates other scalar fields to
+        BaseOperations.
         """
         import logging as _logging
         import System as _System
@@ -729,6 +835,25 @@ class VariantOperations(BaseOperations):
         variant = self._Resolve(item, "LexEntryRef")
         lexeme_form = props.get("LexemeForm")
         citation_form = props.get("CitationForm")
+        comment = props.get("Comment")
+        bibliography = props.get("Bibliography")
+
+        literal_meaning = props.get("LiteralMeaning")
+
+        summary_definition = props.get("SummaryDefinition")
+
+        summary_definition = props.get("SummaryDefinition")
+        restrictions = props.get("Restrictions")
+
+        summary_definition = props.get("SummaryDefinition")
+        restrictions = props.get("Restrictions")
+        homograph_number = (
+            props["HomographNumber"] if "HomographNumber" in props else None
+        )
+        homograph_in_props = "HomographNumber" in props
+        donot_publish_in_props = "DoNotPublishInRC" in props
+        donot_show_in_props = "DoNotShowMainEntryInRC" in props
+        import_residue_in_props = "ImportResidue" in props
         rs_props = {
             k: props[k] for k in self.__ENTRY_REF_SYNC_RS_KEYS if k in props
         }
@@ -736,7 +861,28 @@ class VariantOperations(BaseOperations):
             k: v
             for k, v in props.items()
             if k not in self.__ENTRY_REF_SYNC_RS_KEYS
-            and k not in ("LexemeForm", "CitationForm")
+            and k not in (
+                "LexemeForm",
+                "CitationForm",
+                "Comment",
+                "Bibliography",
+                "LiteralMeaning",
+            )
+
+            and k
+            not in ("LexemeForm", "CitationForm", "SummaryDefinition")
+
+            and k
+            not in (
+                "LexemeForm",
+                "CitationForm",
+                "SummaryDefinition",
+                "Restrictions",
+                "HomographNumber",
+                "DoNotPublishInRC",
+                "DoNotShowMainEntryInRC",
+                "ImportResidue",
+            )
         }
 
         with self._TransactionCM("Apply variant reference properties"):
@@ -753,6 +899,31 @@ class VariantOperations(BaseOperations):
                 owner_entry_props["LexemeForm"] = lexeme_form
             if citation_form is not None:
                 owner_entry_props["CitationForm"] = citation_form
+            if comment is not None:
+                owner_entry_props["Comment"] = comment
+            if bibliography is not None:
+                owner_entry_props["Bibliography"] = bibliography
+
+            if literal_meaning is not None:
+                owner_entry_props["LiteralMeaning"] = literal_meaning
+
+            if summary_definition is not None:
+                owner_entry_props["SummaryDefinition"] = summary_definition
+
+            if summary_definition is not None:
+                owner_entry_props["SummaryDefinition"] = summary_definition
+            if restrictions is not None:
+                owner_entry_props["Restrictions"] = restrictions
+            if homograph_in_props:
+                owner_entry_props["HomographNumber"] = homograph_number
+            if donot_publish_in_props:
+                owner_entry_props["DoNotPublishInRC"] = props["DoNotPublishInRC"]
+            if donot_show_in_props:
+                owner_entry_props["DoNotShowMainEntryInRC"] = props[
+                    "DoNotShowMainEntryInRC"
+                ]
+            if import_residue_in_props:
+                owner_entry_props["ImportResidue"] = props["ImportResidue"]
             if owner_entry_props:
                 owner = self._GetTypedOwner(variant)
                 if owner is not None:
