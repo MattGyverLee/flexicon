@@ -732,6 +732,11 @@ class VariantOperations(BaseOperations):
                     restrictions_dict[ws_def.Id] = text
         props["Restrictions"] = restrictions_dict
 
+        # HomographNumber on the owning entry (issue #1037 / #826). Scalar int
+        # matching LexEntryOperations.GetSyncableProperties.
+        if owner is not None and hasattr(owner, "HomographNumber"):
+            props["HomographNumber"] = owner.HomographNumber
+
         return props
 
     @OperationsMethod
@@ -741,8 +746,8 @@ class VariantOperations(BaseOperations):
 
         Handles reference-sequence fields (issue #884), owning-entry **LexemeForm**
         (issue #886), **CitationForm** (issue #888), **SummaryDefinition** (issue
-        #1033), **Restrictions** (issue #1035), and delegates other scalar
-        fields to BaseOperations.
+        #1033), **Restrictions** (issue #1035), **HomographNumber** (issue
+        #1037), and delegates other scalar fields to BaseOperations.
         """
         import logging as _logging
         import System as _System
@@ -760,6 +765,10 @@ class VariantOperations(BaseOperations):
         citation_form = props.get("CitationForm")
         summary_definition = props.get("SummaryDefinition")
         restrictions = props.get("Restrictions")
+        homograph_number = (
+            props["HomographNumber"] if "HomographNumber" in props else None
+        )
+        homograph_in_props = "HomographNumber" in props
         rs_props = {
             k: props[k] for k in self.__ENTRY_REF_SYNC_RS_KEYS if k in props
         }
@@ -773,6 +782,7 @@ class VariantOperations(BaseOperations):
                 "CitationForm",
                 "SummaryDefinition",
                 "Restrictions",
+                "HomographNumber",
             )
         }
 
@@ -794,6 +804,8 @@ class VariantOperations(BaseOperations):
                 owner_entry_props["SummaryDefinition"] = summary_definition
             if restrictions is not None:
                 owner_entry_props["Restrictions"] = restrictions
+            if homograph_in_props:
+                owner_entry_props["HomographNumber"] = homograph_number
             if owner_entry_props:
                 owner = self._GetTypedOwner(variant)
                 if owner is not None:
