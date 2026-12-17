@@ -33,7 +33,7 @@ from SIL.LCModel import (
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
-from ..Shared.compare_to import CompareToDifferences
+from ..Shared.compare_to import CompareToDifferences, translation_rows_equal_modulo_guid
 
 # Import flexlibs exceptions
 from ..FLExProject import (
@@ -942,24 +942,6 @@ class ExampleOperations(BaseOperations):
                         TsStringUtils.MakeString(text, tgt_handle)
                     )
 
-    @staticmethod
-    def __TranslationRowsEqualModuloGuid(rows1, rows2):
-        """True when two ``TranslationsOC`` payloads match except per-row ``Guid``."""
-        if rows1 == rows2:
-            return True
-        if not isinstance(rows1, list) or not isinstance(rows2, list):
-            return False
-        if len(rows1) != len(rows2):
-            return False
-        for left, right in zip(rows1, rows2):
-            if not isinstance(left, dict) or not isinstance(right, dict):
-                return False
-            if {k: v for k, v in left.items() if k != "Guid"} != {
-                k: v for k, v in right.items() if k != "Guid"
-            }:
-                return False
-        return True
-
     @OperationsMethod
     def CompareTo(self, item1, item2, ops1=None, ops2=None):
         """
@@ -997,7 +979,7 @@ class ExampleOperations(BaseOperations):
                 differences[key] = (val1, val2)
                 if (
                     key == "TranslationsOC"
-                    and self.__TranslationRowsEqualModuloGuid(val1, val2)
+                    and translation_rows_equal_modulo_guid(val1, val2)
                 ):
                     guid_only_keys.append(key)
 
