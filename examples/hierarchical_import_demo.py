@@ -32,6 +32,9 @@ def demo_import_entry_with_senses():
     # Initialize hierarchical importer
     importer = HierarchicalImporter(source, target)
 
+    # Optional: map source writing-system Ids to the target (#929).
+    # ws_map = {"en-GB": "en", "seh-GB": "seh"}
+
     # Configure dependency resolution
     config = DependencyConfig(
         include_owned=True,  # Import all owned objects

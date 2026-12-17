@@ -70,6 +70,10 @@ def demo_import_entry_with_hierarchy():
         print("\n2. Creating hierarchical importer...")
         importer = HierarchicalImporter(source, target)
 
+        # Cross-project imports with different writing-system Ids (#929):
+        # ws_map = {"en-GB": "en"}
+        ws_map = None
+
         # Configure to import full hierarchy
         config = DependencyConfig(
             include_owned=True,  # Import all owned objects
@@ -92,6 +96,7 @@ def demo_import_entry_with_hierarchy():
             validate_references=True,
             progress_callback=show_progress,
             dry_run=True,
+            ws_map=ws_map,
         )
 
         print("\n4. Dry run results:")
