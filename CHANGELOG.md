@@ -22,6 +22,8 @@ Targets 4.14.0.
   import paths accumulate remaps on ``MergeOperations`` and
   ``SyncResult.translation_guid_replacements``; ``DiffEngine.compare`` can
   treat ``TranslationsOC`` drift explained by a prior remap as unchanged.
+  ``SyncEngine.sync`` accepts the same map and forwards it to ``compare`` for
+  round-trip sync.
 
 ### Changed
 
