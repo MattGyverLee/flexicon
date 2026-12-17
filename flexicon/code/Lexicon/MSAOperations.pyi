@@ -85,7 +85,9 @@ class MSAOperations(BaseOperations[Any]):
 
     # Sync integration (issue #251): feature-struct capture/apply for the
     # four C1 MSA rows (MsFeaturesOA / InflFeatsOA / From+ToMsFeaturesOA).
-    def GetSyncableProperties(self, item: Any) -> dict: ...
+    def GetSyncableProperties(
+        self, item: Any, include_stored_inactive: bool = False
+    ) -> dict: ...
     def ApplySyncableProperties(
         self, item: Any, props: dict, ws_map: Any = None, fill_gaps: bool = False
     ) -> None: ...

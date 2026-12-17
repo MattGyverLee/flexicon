@@ -7,6 +7,7 @@
 #
 
 import pathlib
+import re
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 PHON_OPS = (
@@ -25,7 +26,10 @@ LIVE_GATE = (
 
 
 def _get_sync_block(text: str) -> str:
-    start = text.index("def GetSyncableProperties(self, item):")
+    start = re.search(
+        r"def GetSyncableProperties\(self, item(?:, include_stored_inactive=False)?\):",
+        text,
+    ).start()
     next_def = text.find("\n    @OperationsMethod", start + 1)
     return text[start:next_def] if next_def != -1 else text[start:]
 

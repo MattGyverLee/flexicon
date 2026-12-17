@@ -13,11 +13,38 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Fixed
+
+- **Writing-system store vs active union (issue #997).** `ExistsInStore`,
+  `_GetWSByTag`, and related lookups now read the LDML store through
+  `WritingSystemManager.WritingSystems`. Live LCM's
+  `AllWritingSystems` is only the active vernacular/analysis union, so
+  stored-but-inactive tags (for example inactive ``fr.ldml``) were
+  invisible to `ExistsInStore` and broke Ensure/Create discrimination.
+  `GetAll()` is unchanged. New `GetAllInStore()` lists every stored tag.
+  `GetSyncableProperties(..., include_stored_inactive=True)` and
+  ``FLExProject.GetMultiStringDict(..., include_stored_inactive=True)``
+  opt-in exports text in inactive store writing systems for sync;
+  capability ``sync-stored-writing-systems`` is advertised on
+  ``flexicon.CAPABILITIES``.
+
 ### Added
 
 - **Translation GUID remaps after ``ApplySyncableProperties`` (#1012).**
   When a create-row translation ``Guid`` is regenerated (#1008),
   ``ExampleOperations.GetLastTranslationGuidReplacements()`` reports each
+  payload ``Guid`` to the identity LCM assigned. Remap state is thread-local
+  on ``ExampleOperations`` so concurrent syncs do not race (#1047).
+  ``ExampleOperations.TakeLastTranslationGuidReplacements()`` clears per-call
+  ops state for merge consumers (#1019). ``flexicon.sync`` merge and import
+  paths accumulate remaps on ``MergeOperations`` and
+  ``SyncResult.translation_guid_replacements``; ``SyncEngine`` feeds prior
+  remaps into ``compare()`` on the next diff/sync so ``DiffEngine`` can treat
+  explained ``TranslationsOC`` guid-only drift as unchanged.
+  ``HierarchicalImporter`` accepts an optional ``sync_engine`` and merges each
+  import run into that engine's cumulative map (#1046). ``MergeOperations``
+  discards any stale ops remap at the start of ``update_object`` (#1047).
+
   payload ``Guid`` to the identity LCM assigned. ``flexicon.sync`` merge and
   import paths accumulate remaps on ``MergeOperations`` and
   ``SyncResult.translation_guid_replacements``; ``DiffEngine.compare`` can

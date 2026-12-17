@@ -705,7 +705,7 @@ class AllomorphOperations(BaseOperations):
     # out-of-table fallback.
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of an allomorph for comparison.
 
@@ -755,7 +755,7 @@ class AllomorphOperations(BaseOperations):
         # Form - the allomorph form in various writing systems
         form_dict = {}
         if hasattr(allomorph, "Form"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(ITsString(allomorph.Form.get_String(ws_def.Handle)).Text)
                 if text:
                     form_dict[ws_def.Id] = text
