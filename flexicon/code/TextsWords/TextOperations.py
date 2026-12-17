@@ -306,7 +306,7 @@ class TextOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of a text.
 
@@ -341,13 +341,13 @@ class TextOperations(BaseOperations):
         # Name (IText.Name) is the user-facing title; present on IText
         # interface (R8, issue #325).
         if hasattr(item, "Name") and item.Name:
-            props["Name"] = self.project.GetMultiStringDict(item.Name)
+            props["Name"] = self.project.GetMultiStringDict(item.Name, include_stored_inactive=include_stored_inactive)
 
         if hasattr(item, "Description") and item.Description:
-            props["Description"] = self.project.GetMultiStringDict(item.Description)
+            props["Description"] = self.project.GetMultiStringDict(item.Description, include_stored_inactive=include_stored_inactive)
 
         if hasattr(item, "Source") and item.Source:
-            props["Source"] = self.project.GetMultiStringDict(item.Source)
+            props["Source"] = self.project.GetMultiStringDict(item.Source, include_stored_inactive=include_stored_inactive)
 
         # DateTime properties
         if hasattr(item, "DateCreated") and item.DateCreated:

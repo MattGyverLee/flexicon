@@ -1344,6 +1344,19 @@ written by the next store save/close.
 
 Live evidence: `specs/625-ws-create-save-store/evidence/live-625.md`.
 
+**#997 -- store-wide lookup vs active union (resolved).** On live LCM,
+``ServiceLocator.WritingSystems.AllWritingSystems`` is only the active
+vernacular/analysis union, not the LDML store
+(``WritingSystemManager.WritingSystems``). ``ExistsInStore``,
+``_GetWSByTag``, and ``_GetWSByHandle`` now read the manager store;
+``GetAll()`` and sync apply write targets are unchanged. New
+``GetAllInStore()`` enumerates every stored tag. Sync export can opt in with
+``GetSyncableProperties(..., include_stored_inactive=True)`` or
+``FLExProject.GetMultiStringDict(..., include_stored_inactive=True)``;
+capability ``sync-stored-writing-systems`` is on ``flexicon.CAPABILITIES``.
+
+Live evidence: `specs/997-ws-store/evidence/live-997.md`.
+
 ---
 
 ## Category 16: Wrong-type resolver arguments (issue #618)

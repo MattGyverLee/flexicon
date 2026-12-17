@@ -63,3 +63,13 @@ def test_malformed_guid_maps_raw_key():
     remap = ops.GetLastTranslationGuidReplacements()
     assert bad in remap
     assert remap[bad] in {r[0] for r in t985._rows(target)}
+
+
+def test_take_last_clears_ops_state():
+    ops = t985._ops(used=[G3])
+    target = t985._example()
+    t985._apply(ops, target, t985._row(G3, "clash"))
+    taken = ops.TakeLastTranslationGuidReplacements()
+    assert G3 in taken
+    assert ops.GetLastTranslationGuidReplacements() == {}
+    assert ops.TakeLastTranslationGuidReplacements() == {}

@@ -29,17 +29,31 @@ def _translation_guids(project, example):
     return [str(ICmTranslation(trans).Guid) for trans in example.TranslationsOC]
 
 
+def _translation_texts(project, example, ws_handle):
+    from SIL.LCModel import ICmTranslation
+
+    texts = []
+    for trans in example.TranslationsOC:
+        icm = ICmTranslation(trans)
+        ts = icm.Translation.get_String(ws_handle)
+        texts.append(ts.Text if ts is not None else "")
+    return texts
+
+
 @pytest.mark.live_phase("LexExampleSentenceOperations", "modify")
 def test_replacement_mapping_matches_lcm_readback(target_sandbox):
     project = target_sandbox
     entry = None
     try:
+        from SIL.LCModel import ICmTranslation
+
         ops = project.Examples
         ws_id = next(
             w.Id
             for w in project.WritingSystems.GetAll()
             if w.Handle == project.project.DefaultAnalWs
         )
+        ws_handle = project.project.DefaultAnalWs
         type_guid = str(list(project.lp.TranslationTagsOA.PossibilitiesOS)[0].Guid)
 
         entry = project.LexEntry.Create("TEST_1012_entry")
@@ -49,6 +63,11 @@ def test_replacement_mapping_matches_lcm_readback(target_sandbox):
         ops.ApplySyncableProperties(
             ex_owner, {"TranslationsOC": [_row(G_OWNER, "owned", type_guid, ws_id)]}
         )
+
+        assert _translation_guids(project, ex_target) == []
+        assert G_OWNER in _translation_guids(project, ex_owner)
+        owner_hvo_before = ex_owner.Hvo
+        assert project.Object(G_OWNER).Owner.Hvo == owner_hvo_before
 
         ops.ApplySyncableProperties(
             ex_target,
@@ -68,6 +87,14 @@ def test_replacement_mapping_matches_lcm_readback(target_sandbox):
         assert G_OWNER not in target_guids
         assert G_OTHER in target_guids
         assert len(remap) == 1
+
+        target_texts = _translation_texts(project, ex_target, ws_handle)
+        assert "stolen attempt" in target_texts
+        assert "fresh" in target_texts
+
+        assigned_obj = project.Object(assigned)
+        assert ICmTranslation(assigned_obj).Owner.Hvo == ex_target.Hvo
+        assert project.Object(G_OWNER).Owner.Hvo == owner_hvo_before
     finally:
         if entry is not None:
             project.LexEntry.Delete(entry)

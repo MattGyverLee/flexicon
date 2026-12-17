@@ -521,7 +521,7 @@ class LexSenseOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of a lexical sense for comparison.
 
@@ -538,7 +538,7 @@ class LexSenseOperations(BaseOperations):
         # Gloss - short definition
         gloss_dict = {}
         if hasattr(item, "Gloss"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(ITsString(item.Gloss.get_String(ws_def.Handle)).Text)
                 if text:
                     gloss_dict[ws_def.Id] = text
@@ -547,7 +547,7 @@ class LexSenseOperations(BaseOperations):
         # Definition - longer definition
         definition_dict = {}
         if hasattr(item, "Definition"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(ITsString(item.Definition.get_String(ws_def.Handle)).Text)
                 if text:
                     definition_dict[ws_def.Id] = text
@@ -556,7 +556,7 @@ class LexSenseOperations(BaseOperations):
         # DiscourseNote - discourse function notes
         discourse_dict = {}
         if hasattr(item, "DiscourseNote"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(ITsString(item.DiscourseNote.get_String(ws_def.Handle)).Text)
                 if text:
                     discourse_dict[ws_def.Id] = text
@@ -565,7 +565,7 @@ class LexSenseOperations(BaseOperations):
         # EncyclopedicInfo - encyclopedic information
         encyclo_dict = {}
         if hasattr(item, "EncyclopedicInfo"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(ITsString(item.EncyclopedicInfo.get_String(ws_def.Handle)).Text)
                 if text:
                     encyclo_dict[ws_def.Id] = text
@@ -574,7 +574,7 @@ class LexSenseOperations(BaseOperations):
         # GeneralNote - general notes
         general_dict = {}
         if hasattr(item, "GeneralNote"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(ITsString(item.GeneralNote.get_String(ws_def.Handle)).Text)
                 if text:
                     general_dict[ws_def.Id] = text
@@ -583,7 +583,7 @@ class LexSenseOperations(BaseOperations):
         # GrammarNote - grammatical notes
         grammar_dict = {}
         if hasattr(item, "GrammarNote"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(ITsString(item.GrammarNote.get_String(ws_def.Handle)).Text)
                 if text:
                     grammar_dict[ws_def.Id] = text
@@ -592,7 +592,7 @@ class LexSenseOperations(BaseOperations):
         # PhonologyNote - phonology notes
         phonology_dict = {}
         if hasattr(item, "PhonologyNote"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(ITsString(item.PhonologyNote.get_String(ws_def.Handle)).Text)
                 if text:
                     phonology_dict[ws_def.Id] = text
@@ -601,7 +601,7 @@ class LexSenseOperations(BaseOperations):
         # SemanticsNote - semantics notes
         semantics_dict = {}
         if hasattr(item, "SemanticsNote"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(ITsString(item.SemanticsNote.get_String(ws_def.Handle)).Text)
                 if text:
                     semantics_dict[ws_def.Id] = text
@@ -610,7 +610,7 @@ class LexSenseOperations(BaseOperations):
         # SocioLinguisticsNote - sociolinguistics notes
         socio_dict = {}
         if hasattr(item, "SocioLinguisticsNote"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(ITsString(item.SocioLinguisticsNote.get_String(ws_def.Handle)).Text)
                 if text:
                     socio_dict[ws_def.Id] = text
@@ -631,7 +631,7 @@ class LexSenseOperations(BaseOperations):
         # Restrictions - usage restrictions (IMultiString)
         restrictions_dict = {}
         if hasattr(item, "Restrictions"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(ITsString(item.Restrictions.get_String(ws_def.Handle)).Text)
                 if text:
                     restrictions_dict[ws_def.Id] = text
@@ -640,7 +640,7 @@ class LexSenseOperations(BaseOperations):
         # Bibliography - bibliographic reference (IMultiString)
         bibliography_dict = {}
         if hasattr(item, "Bibliography"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(ITsString(item.Bibliography.get_String(ws_def.Handle)).Text)
                 if text:
                     bibliography_dict[ws_def.Id] = text
@@ -653,7 +653,7 @@ class LexSenseOperations(BaseOperations):
             _d = {}
             if hasattr(item, _name):
                 _ms = getattr(item, _name)
-                for ws_def in self.project.WritingSystems.GetAll():
+                for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                     text = normalize_text(ITsString(_ms.get_String(ws_def.Handle)).Text)
                     if text:
                         _d[ws_def.Id] = text

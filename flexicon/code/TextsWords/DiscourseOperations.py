@@ -1111,7 +1111,7 @@ class DiscourseOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of a discourse chart.
 
@@ -1136,7 +1136,7 @@ class DiscourseOperations(BaseOperations):
 
         # MultiString properties
         if hasattr(item, "Name") and item.Name:
-            props["Name"] = self.project.GetMultiStringDict(item.Name)
+            props["Name"] = self.project.GetMultiStringDict(item.Name, include_stored_inactive=include_stored_inactive)
 
         return props
 
