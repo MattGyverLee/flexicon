@@ -794,6 +794,13 @@ class VariantOperations(BaseOperations):
         else:
             props["DoNotShowMainEntryInRC"] = frozenset()
 
+        # ImportResidue on the owning entry (issue #1041 / #826). ITsString as
+        # {ws_id: text}, same shape as LexEntryOperations.GetSyncableProperties.
+        if owner is not None and hasattr(owner, "ImportResidue"):
+            props["ImportResidue"] = self._ReadTsStringByWs(owner.ImportResidue)
+        else:
+            props["ImportResidue"] = {}
+
         return props
 
     @OperationsMethod
@@ -807,6 +814,12 @@ class VariantOperations(BaseOperations):
         #1033), **Restrictions** (issue #1035), **HomographNumber** (issue
         #1037), **DoNotShowMainEntryInRC** (issue #1039), and delegates other
         scalar fields to BaseOperations.
+
+        (issue #886), **CitationForm** (issue #888), **SummaryDefinition** (issue
+        #1033), **Restrictions** (issue #1035), **HomographNumber** (issue
+        #1037), **DoNotPublishInRC** / **DoNotShowMainEntryInRC** (issue #1039),
+        **ImportResidue** (issue #1041), and delegates other scalar fields to
+        BaseOperations.
         """
         import logging as _logging
         import System as _System
@@ -840,6 +853,7 @@ class VariantOperations(BaseOperations):
         homograph_in_props = "HomographNumber" in props
         donot_publish_in_props = "DoNotPublishInRC" in props
         donot_show_in_props = "DoNotShowMainEntryInRC" in props
+        import_residue_in_props = "ImportResidue" in props
         rs_props = {
             k: props[k] for k in self.__ENTRY_REF_SYNC_RS_KEYS if k in props
         }
@@ -867,6 +881,7 @@ class VariantOperations(BaseOperations):
                 "HomographNumber",
                 "DoNotPublishInRC",
                 "DoNotShowMainEntryInRC",
+                "ImportResidue",
             )
         }
 
@@ -907,6 +922,8 @@ class VariantOperations(BaseOperations):
                 owner_entry_props["DoNotShowMainEntryInRC"] = props[
                     "DoNotShowMainEntryInRC"
                 ]
+            if import_residue_in_props:
+                owner_entry_props["ImportResidue"] = props["ImportResidue"]
             if owner_entry_props:
                 owner = self._GetTypedOwner(variant)
                 if owner is not None:
