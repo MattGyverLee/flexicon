@@ -15,6 +15,13 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **Lexeme-form import translation Guid bucket (#1080).**
+  ``HierarchicalImporter`` now calls
+  ``MergeOperations.begin_per_object_translation_guid_capture`` before the
+  lexeme-form ``copy_properties`` shortcut, matching ``create_object`` and
+  ``update_object`` (#1071) so per-object remap metadata cannot inherit a
+  prior import's translation-row ``Guid`` remaps.
+
 - **Hierarchical import writing-system map (issues #929, #1062).**
   ``HierarchicalImporter.import_with_dependencies`` and ``import_related``
   accept optional ``ws_map`` and pass it through to ``MergeOperations``
