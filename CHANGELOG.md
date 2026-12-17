@@ -39,6 +39,12 @@ Targets 4.14.0.
   opt-in exports text in inactive store writing systems for sync;
   capability ``sync-stored-writing-systems`` is advertised on
   ``flexicon.CAPABILITIES``.
+- **SyncEngine ``ws_map`` on compare and field matching (#1064 / #1066).**
+  ``SyncEngine.compare`` and ``sync`` forward ``ws_map`` to
+  ``DiffEngine.compare``. When the match strategy is a
+  ``FieldMatchStrategy`` without its own map, the compare-level ``ws_map``
+  is applied so field-based matching aligns writing-system Ids across
+  projects (not only the property-diff fallback path).
 
 ### Added
 
