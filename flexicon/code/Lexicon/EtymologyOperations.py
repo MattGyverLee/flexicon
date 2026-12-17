@@ -400,7 +400,7 @@ class EtymologyOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of an etymology for comparison.
 
@@ -421,7 +421,7 @@ class EtymologyOperations(BaseOperations):
         # Form - the etymological form
         form_dict = {}
         if hasattr(item, "Form"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 from SIL.LCModel.Core.KernelInterfaces import ITsString
 
                 text = normalize_text(ITsString(item.Form.get_String(ws_def.Handle)).Text)
@@ -433,7 +433,7 @@ class EtymologyOperations(BaseOperations):
         # Gloss - meaning of the etymological form
         gloss_dict = {}
         if hasattr(item, "Gloss"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 from SIL.LCModel.Core.KernelInterfaces import ITsString
 
                 text = normalize_text(ITsString(item.Gloss.get_String(ws_def.Handle)).Text)
@@ -450,7 +450,7 @@ class EtymologyOperations(BaseOperations):
         # (IMultiString). ApplySyncableProperties mirrors this mapping.
         source_dict = {}
         if hasattr(item, "LanguageNotes"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 from SIL.LCModel.Core.KernelInterfaces import ITsString
 
                 text = normalize_text(ITsString(item.LanguageNotes.get_String(ws_def.Handle)).Text)
@@ -462,7 +462,7 @@ class EtymologyOperations(BaseOperations):
         # Comment - additional notes
         comment_dict = {}
         if hasattr(item, "Comment"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 from SIL.LCModel.Core.KernelInterfaces import ITsString
 
                 text = normalize_text(ITsString(item.Comment.get_String(ws_def.Handle)).Text)
@@ -474,7 +474,7 @@ class EtymologyOperations(BaseOperations):
         # Bibliography - bibliographic reference
         bibliography_dict = {}
         if hasattr(item, "Bibliography"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 from SIL.LCModel.Core.KernelInterfaces import ITsString
 
                 text = normalize_text(ITsString(item.Bibliography.get_String(ws_def.Handle)).Text)
@@ -491,7 +491,7 @@ class EtymologyOperations(BaseOperations):
             _d = {}
             if hasattr(item, _name):
                 _ms = getattr(item, _name)
-                for ws_def in self.project.WritingSystems.GetAll():
+                for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                     text = normalize_text(_ITsString(_ms.get_String(ws_def.Handle)).Text)
                     if text:
                         _d[ws_def.Id] = text

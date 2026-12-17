@@ -13,6 +13,21 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Fixed
+
+- **Writing-system store vs active union (issue #997).** `ExistsInStore`,
+  `_GetWSByTag`, and related lookups now read the LDML store through
+  `WritingSystemManager.WritingSystems`. Live LCM's
+  `AllWritingSystems` is only the active vernacular/analysis union, so
+  stored-but-inactive tags (for example inactive ``fr.ldml``) were
+  invisible to `ExistsInStore` and broke Ensure/Create discrimination.
+  `GetAll()` is unchanged. New `GetAllInStore()` lists every stored tag.
+  `GetSyncableProperties(..., include_stored_inactive=True)` and
+  ``FLExProject.GetMultiStringDict(..., include_stored_inactive=True)``
+  opt-in exports text in inactive store writing systems for sync;
+  capability ``sync-stored-writing-systems`` is advertised on
+  ``flexicon.CAPABILITIES``.
+
 ### Added
 
 - **Translation GUID remaps after ``ApplySyncableProperties`` (#1012).**

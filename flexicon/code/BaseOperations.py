@@ -1512,7 +1512,7 @@ class BaseOperations:
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get dictionary of syncable properties for cross-project synchronization.
 
@@ -1529,6 +1529,10 @@ class BaseOperations:
 
         Args:
             item: The FLEx object to extract properties from.
+            include_stored_inactive: When True, multilingual fields include
+                alternatives in every LDML store writing system, not only
+                active project writing systems (issue #997). Default False
+                keeps sync apply targets active-only.
 
         Returns:
             dict: Property names mapped to their values. Keys should be property
@@ -1691,7 +1695,7 @@ class BaseOperations:
         from SIL.LCModel.Core.Text import TsStringUtils
 
         target_ws_by_id = {
-            ws.Id: ws.Handle for ws in self.project.WritingSystems.GetAll()
+            ws.Id: ws.Handle for ws in self._WritingSystemsForSyncExport()
         }
 
         # B2/D5 bracket. This one was missed by the original 295-site sweep
@@ -4246,6 +4250,18 @@ class BaseOperations:
         if text is None:
             return ""
         return self._NormalizeMultiString(text)
+
+    def _WritingSystemsForSyncExport(self, include_stored_inactive=False):
+        """
+        Writing systems to enumerate when reading syncable multilingual text.
+
+        Default is the active project union (``GetAll()``). Opt in to the full
+        LDML store (``GetAllInStore()``) when exporting stored-but-inactive
+        alternatives (issue #997).
+        """
+        if include_stored_inactive:
+            return self.project.WritingSystems.GetAllInStore()
+        return self.project.WritingSystems.GetAll()
 
     def _ReadTsStringByWs(self, tss):
         """

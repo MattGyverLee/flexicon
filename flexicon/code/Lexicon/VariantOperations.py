@@ -627,7 +627,7 @@ class VariantOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of a variant reference for comparison.
 
@@ -680,7 +680,7 @@ class VariantOperations(BaseOperations):
         owner = self._GetTypedOwner(variant)
         form_dict = {}
         if owner is not None and owner.LexemeFormOA:
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(
                     ITsString(
                         owner.LexemeFormOA.Form.get_String(ws_def.Handle)
@@ -694,7 +694,7 @@ class VariantOperations(BaseOperations):
         # shape as LexEntryOperations.GetSyncableProperties.
         citation_dict = {}
         if owner is not None and hasattr(owner, "CitationForm"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(
                     ITsString(
                         owner.CitationForm.get_String(ws_def.Handle)

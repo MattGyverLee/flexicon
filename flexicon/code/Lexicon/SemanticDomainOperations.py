@@ -1295,7 +1295,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of a semantic domain for comparison.
 
@@ -1311,7 +1311,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         # Name - domain name
         name_dict = {}
         if hasattr(item, "Name"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = ITsString(item.Name.get_String(ws_def.Handle)).Text
                 if text:
                     name_dict[ws_def.Id] = text
@@ -1320,7 +1320,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         # Description - domain description
         description_dict = {}
         if hasattr(item, "Description"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = ITsString(item.Description.get_String(ws_def.Handle)).Text
                 if text:
                     description_dict[ws_def.Id] = text
@@ -1329,7 +1329,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         # Abbreviation - domain number
         abbreviation_dict = {}
         if hasattr(item, "Abbreviation"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = ITsString(item.Abbreviation.get_String(ws_def.Handle)).Text
                 if text:
                     abbreviation_dict[ws_def.Id] = text
@@ -1340,7 +1340,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         # per writing system (mirrors GetQuestions).
         questions_dict = {}
         if hasattr(item, "QuestionsOS"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 texts = []
                 for domain_q in item.QuestionsOS:
                     q_text = ITsString(domain_q.Question.get_String(ws_def.Handle)).Text
