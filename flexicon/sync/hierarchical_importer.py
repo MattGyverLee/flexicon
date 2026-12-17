@@ -119,6 +119,7 @@ class HierarchicalImporter:
         validate_references: bool = True,
         progress_callback: Optional[Callable[[str], None]] = None,
         dry_run: bool = False,
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> SyncResult:
         """
         Import objects with full dependency trees.
@@ -140,6 +141,8 @@ class HierarchicalImporter:
             dry_run: If True, preview without actually importing. Objects a
                 real run would create are counted in
                 ``result.num_would_create``.
+            ws_map: Optional {source ws_id: target ws_id}; writing systems
+                not in the map are matched by Id (#929).
 
         Returns:
             SyncResult with import details. Data errors (an object the
@@ -197,6 +200,7 @@ class HierarchicalImporter:
                 result=result,
                 progress_callback=progress_callback,
                 dry_run=dry_run,
+                ws_map=ws_map,
             )
 
             if progress_callback:
@@ -225,6 +229,7 @@ class HierarchicalImporter:
         progress_callback: Optional[Callable[[str], None]] = None,
         dry_run: bool = False,
         config: Optional[DependencyConfig] = None,
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> SyncResult:
         """
         Import object and all objects that refer to it.
@@ -251,6 +256,8 @@ class HierarchicalImporter:
                 Its ``allow_cycles`` and ``validate_all`` apply to the whole
                 import, as in ``import_with_dependencies``. The main object
                 is always resolved without its owned objects.
+            ws_map: Optional {source ws_id: target ws_id}; see
+                ``import_with_dependencies``.
 
         Returns:
             SyncResult with import details
@@ -304,6 +311,7 @@ class HierarchicalImporter:
                 result=result,
                 progress_callback=progress_callback,
                 dry_run=dry_run,
+                ws_map=ws_map,
             )
 
             if progress_callback:
@@ -369,6 +377,7 @@ class HierarchicalImporter:
         result: SyncResult,
         progress_callback: Optional[Callable[[str], None]],
         dry_run: bool,
+        ws_map: Optional[Dict[str, str]] = None,
     ) -> int:
         """
         Import objects in dependency order.
@@ -462,7 +471,9 @@ class HierarchicalImporter:
                 if self._is_lexeme_form(node.obj, source_owner):
                     lexeme_form = getattr(parent_obj, "LexemeFormOA", None)
                     if lexeme_form is not None:
-                        self.merger.copy_properties(node.obj, lexeme_form, source_ops, target_ops)
+                        self.merger.copy_properties(
+                            node.obj, lexeme_form, source_ops, target_ops, ws_map=ws_map
+                        )
                         target_by_guid[guid] = lexeme_form
                         result.add_change(SyncChange(operation="create", object_type=obj_type, object_guid=guid))
                         imported_count += 1
@@ -481,6 +492,7 @@ class HierarchicalImporter:
                     source_ops=source_ops,
                     parent_obj=parent_obj,
                     needed_by_others=self._needed_by_others(graph, guid, needed_cache),
+                    ws_map=ws_map,
                     **create_kwargs,
                 )
 
