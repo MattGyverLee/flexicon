@@ -21,6 +21,12 @@ Targets 4.14.0.
   ``create_object`` / ``copy_properties``, matching ``SyncEngine.sync`` and
   ``SelectiveImport``.
 
+- **Hierarchical import writing-system map (issues #929, #1062).**
+  ``HierarchicalImporter.import_with_dependencies`` and ``import_related``
+  accept optional ``ws_map`` and pass it through to ``MergeOperations``
+  ``create_object`` / ``copy_properties``, matching ``SyncEngine.sync`` and
+  ``SelectiveImport``. Hierarchical import demos document the parameter.
+
 - **Writing-system store vs active union (issue #997).** `ExistsInStore`,
   `_GetWSByTag`, and related lookups now read the LDML store through
   `WritingSystemManager.WritingSystems`. Live LCM's
