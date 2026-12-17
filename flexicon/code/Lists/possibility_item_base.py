@@ -447,7 +447,7 @@ class PossibilityItemOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item_or_hvo):
+    def GetSyncableProperties(self, item_or_hvo, include_stored_inactive=False):
         """Get syncable properties for cross-project synchronization.
 
         Returns basic syncable properties common to all possibility items.
@@ -471,7 +471,7 @@ class PossibilityItemOperations(BaseOperations):
 
         # Collect all writing system alternatives for Name
         name_alts = {}
-        for ws in self.project.WritingSystems.GetAll():
+        for ws in self._WritingSystemsForSyncExport(include_stored_inactive):
             wsHandle = ws.Handle
             name_str = item.Name.get_String(wsHandle)
             if name_str:
@@ -482,7 +482,7 @@ class PossibilityItemOperations(BaseOperations):
 
         # Collect all writing system alternatives for Description
         desc_alts = {}
-        for ws in self.project.WritingSystems.GetAll():
+        for ws in self._WritingSystemsForSyncExport(include_stored_inactive):
             wsHandle = ws.Handle
             desc_str = item.Description.get_String(wsHandle)
             if desc_str:

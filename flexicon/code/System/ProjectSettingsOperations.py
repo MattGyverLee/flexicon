@@ -1142,7 +1142,7 @@ class ProjectSettingsOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get syncable properties - NOT IMPLEMENTED for project settings.
 

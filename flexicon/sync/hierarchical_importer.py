@@ -10,7 +10,10 @@ Date: 2025-11-27
 import inspect
 import logging
 from dataclasses import replace
-from typing import Any, List, Optional, Callable
+from typing import Any, Dict, List, Optional, Callable, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .engine import SyncEngine
 
 from .dependency_graph import DependencyGraph, DependencyType, CircularDependencyError
 from .dependency_resolver import DependencyResolver, DependencyConfig, is_import_data_error
@@ -67,16 +70,21 @@ class HierarchicalImporter:
     (POS, semantic domains).
     """
 
-    def __init__(self, source_project: Any, target_project: Any):
+    def __init__(self, source_project: Any, target_project: Any, sync_engine: Optional["SyncEngine"] = None):
         """
         Initialize hierarchical importer.
 
         Args:
             source_project: Source FlexProject
             target_project: Target FlexProject (must be writeEnabled)
+            sync_engine: Optional :class:`~flexicon.sync.engine.SyncEngine`
+                whose cumulative ``translation_guid_replacements`` map is
+                updated after each import (#1046), so a later ``compare()``
+                on that engine sees importer remaps.
         """
         self.source_project = source_project
         self.target_project = target_project
+        self.sync_engine = sync_engine
 
         # Check write access
         if hasattr(target_project, "writeEnabled") and not target_project.writeEnabled:
@@ -86,6 +94,16 @@ class HierarchicalImporter:
         self.resolver = DependencyResolver(source_project, target_project)
         self.validator = LinguisticValidator(target_project)
         self.merger = MergeOperations(target_project)
+
+    def _finalize_translation_guid_replacements(self, result: SyncResult) -> Dict[str, str]:
+        """Surface merger remaps on ``result`` and on ``sync_engine`` when set (#1046)."""
+        run_replacements = self.merger.GetTranslationGuidReplacements()
+        if not isinstance(run_replacements, dict):
+            run_replacements = {}
+        if run_replacements and self.sync_engine is not None:
+            self.sync_engine.translation_guid_replacements.update(run_replacements)
+        result.translation_guid_replacements = dict(run_replacements)
+        return result.translation_guid_replacements
 
     def import_with_dependencies(
         self,
@@ -189,7 +207,7 @@ class HierarchicalImporter:
             logger.error(f"Import failed: {e}")
             result.add_error(SyncError(operation="import", object_guid=None, error_message=str(e)))
 
-        result.translation_guid_replacements = self.merger.GetTranslationGuidReplacements()
+        self._finalize_translation_guid_replacements(result)
         return result
 
     def import_related(
@@ -294,7 +312,7 @@ class HierarchicalImporter:
             logger.error(f"Import failed: {e}")
             result.add_error(SyncError(operation="import", object_guid=None, error_message=str(e)))
 
-        result.translation_guid_replacements = self.merger.GetTranslationGuidReplacements()
+        self._finalize_translation_guid_replacements(result)
         return result
 
     def _plan_import(

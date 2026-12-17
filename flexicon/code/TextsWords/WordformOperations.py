@@ -949,7 +949,7 @@ class WordformOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of a wordform.
 
@@ -975,7 +975,7 @@ class WordformOperations(BaseOperations):
 
         # MultiString property - Form
         if hasattr(item, "Form") and item.Form:
-            props["Form"] = self.project.GetMultiStringDict(item.Form)
+            props["Form"] = self.project.GetMultiStringDict(item.Form, include_stored_inactive=include_stored_inactive)
 
         # Integer property - SpellingStatus
         if hasattr(item, "SpellingStatus"):

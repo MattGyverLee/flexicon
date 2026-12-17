@@ -99,6 +99,10 @@ class SyncEngine:
             "source_wins": SourceWinsResolver(),
         }
 
+        # Translation-row Guid remaps from prior sync/import runs on this engine
+        # (#1012); fed into compare() when the caller does not override.
+        self.translation_guid_replacements: Dict[str, str] = {}
+
         logger.info(
             f"SyncEngine initialized in {self.mode.value} mode "
             f"(source: {self._get_project_name(source_project)}, "
@@ -206,6 +210,9 @@ class SyncEngine:
 
         if progress_callback:
             progress_callback(f"Comparing {object_type} objects...")
+
+        if translation_guid_replacements is None:
+            translation_guid_replacements = self.translation_guid_replacements
 
         # Get operations class for this object type
         source_ops = self._get_operations(self.source_project, object_type)
@@ -435,7 +442,12 @@ class SyncEngine:
             if progress_callback:
                 progress_callback("Sync complete")
 
-            result.translation_guid_replacements = merger.GetTranslationGuidReplacements()
+            run_replacements = merger.GetTranslationGuidReplacements()
+            if not isinstance(run_replacements, dict):
+                run_replacements = {}
+            if run_replacements:
+                self.translation_guid_replacements.update(run_replacements)
+            result.translation_guid_replacements = dict(run_replacements)
 
             logger.info(
                 f"Sync completed: {result.num_created} created, "

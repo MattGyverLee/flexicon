@@ -112,7 +112,9 @@ class TestApplyFeatureStrucLegacyListLive:
         )
 
         c4 = sandbox.MSA._GetFeatureStruc(reread_struct)
-        assert c4["specs"] == {str(feat.Guid): str(value.Guid)}
+        closed = c4["specs"][str(feat.Guid)]
+        assert closed["ValueGuid"] == str(value.Guid)
+        assert closed["SpecGuid"]
 
     @pytest.mark.live_phase("BaseOperations", "modify")
     def test_apply_legacy_list_twice_is_idempotent(self, msa_owner):
@@ -223,7 +225,9 @@ class TestApplyFeatureStrucC4DictLive:
         )
         reread_struct = getattr(reread_owner, reread_prop)
         c4 = sandbox.MSA._GetFeatureStruc(reread_struct)
-        assert c4["specs"] == {str(feat.Guid): str(value.Guid)}
+        closed = c4["specs"][str(feat.Guid)]
+        assert closed["ValueGuid"] == str(value.Guid)
+        assert closed["SpecGuid"]
 
     @pytest.mark.live_phase("BaseOperations", "modify")
     def test_apply_nested_c4_dict_creates_complex_value_and_recurses(
@@ -272,7 +276,10 @@ class TestApplyFeatureStrucC4DictLive:
         assert nested["TypeGuid"] == str(inner_type.Guid), (
             "Per-level TypeGuid must be applied on the nested struct."
         )
-        assert nested["specs"] == {str(closed_feat.Guid): str(feat_value.Guid)}
+        inner = nested["specs"][str(closed_feat.Guid)]
+        assert inner["ValueGuid"] == str(feat_value.Guid)
+        assert inner["SpecGuid"]
+        assert nested.get("SpecGuid")
 
     @pytest.mark.live_phase("BaseOperations", "modify")
     def test_apply_c4_dict_raises_on_unresolved_type_guid(self, msa_owner):
