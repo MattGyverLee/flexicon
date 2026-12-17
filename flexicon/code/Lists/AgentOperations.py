@@ -297,7 +297,7 @@ class AgentOperations(PossibilityItemOperations):
     # --- Sync integration (ICmAgent is not ICmPossibility) ---
 
     @OperationsMethod
-    def GetSyncableProperties(self, item_or_hvo):
+    def GetSyncableProperties(self, item_or_hvo, include_stored_inactive=False):
         """Return syncable properties for an analyzing agent.
 
         ICmAgent exposes ``Name`` and ``Human`` but not ``Description``.
@@ -312,7 +312,7 @@ class AgentOperations(PossibilityItemOperations):
         props = {"Guid": str(agent.Guid)}
 
         name_alts = {}
-        for ws in self.project.WritingSystems.GetAll():
+        for ws in self._WritingSystemsForSyncExport(include_stored_inactive):
             wsHandle = ws.Handle
             name_str = agent.Name.get_String(wsHandle)
             if name_str:

@@ -18,6 +18,7 @@
 #
 
 from pathlib import Path
+import re
 
 import pytest
 
@@ -71,7 +72,12 @@ def test_issue303_inherited_surface_overridden():
     ):
         assert f"def {method}(self" in source, f"missing OverlayOperations.{method}"
 
-    gsp_block = source.split("def GetSyncableProperties(self, overlay_or_hvo):", 1)[1]
+    m = re.search(
+        r"def GetSyncableProperties\(self, overlay_or_hvo(?:, include_stored_inactive=False)?\):",
+        source,
+    )
+    assert m, "GetSyncableProperties signature not found"
+    gsp_block = source[m.end() :]
     gsp_block = gsp_block.split("\n    def ", 1)[0]
     assert "Description" not in gsp_block
 

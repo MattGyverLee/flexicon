@@ -434,7 +434,7 @@ class MediaOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of a media file.
 
@@ -464,7 +464,7 @@ class MediaOperations(BaseOperations):
 
         # MultiString property - Description
         if hasattr(item, "Description") and item.Description:
-            props["Description"] = self.project.GetMultiStringDict(item.Description)
+            props["Description"] = self.project.GetMultiStringDict(item.Description, include_stored_inactive=include_stored_inactive)
 
         return props
 

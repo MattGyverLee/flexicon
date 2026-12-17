@@ -47,6 +47,7 @@ EXPECTED_TOKENS = {
     "transaction-rollback",
     "parser",
     "peer-schema-guard",
+    "sync-stored-writing-systems",
 }
 
 
