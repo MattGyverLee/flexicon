@@ -23,6 +23,11 @@ class _FakeExampleApplyOps:
     def GetLastTranslationGuidReplacements(self):
         return dict(self._last_translation_guid_replacements)
 
+    def TakeLastTranslationGuidReplacements(self):
+        out = dict(self._last_translation_guid_replacements)
+        self._last_translation_guid_replacements = {}
+        return out
+
 
 class TestMergeOpsTranslationGuidRemap(unittest.TestCase):
     def test_apply_syncable_accumulates_replacements(self):
@@ -52,6 +57,24 @@ class TestMergeOpsTranslationGuidRemap(unittest.TestCase):
                 "aaaaaaaa-1111-1111-1111-111111111111": "bbbbbbbb-2222-2222-2222-222222222222",
             },
         )
+        self.assertEqual(target_ops.GetLastTranslationGuidReplacements(), {})
+
+    def test_update_object_discards_stale_ops_remap_after_direct_apply(self):
+        project = Mock(writeEnabled=True)
+        merger = MergeOperations(project)
+        stale_map = {
+            "aaaaaaaa-1111-1111-1111-111111111111": "bbbbbbbb-2222-2222-2222-222222222222",
+        }
+        target_ops = _FakeExampleApplyOps(stale_map)
+        source_ops = SimpleNamespace(
+            CompareTo=lambda *a, **k: (False, {}),
+        )
+        merger._last_update_translation_guid_replacements = {"stale": "stale"}
+
+        changed = merger.update_object(Mock(), Mock(), source_ops, target_ops)
+
+        self.assertFalse(changed)
+        self.assertEqual(merger.GetLastUpdateTranslationGuidReplacements(), {})
         self.assertEqual(target_ops.GetLastTranslationGuidReplacements(), {})
 
     def test_update_object_clears_last_update_when_unchanged(self):

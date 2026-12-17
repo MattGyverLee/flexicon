@@ -2071,7 +2071,7 @@ class MSAOperations(BaseOperations):
     # is not dead code.
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get dictionary of syncable properties for cross-project
         synchronization of an MSA's feature structure(s).

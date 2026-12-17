@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 from .match_strategies import MatchStrategy
 from .merge_ops import MergeOperations, _same_value
+from ..code.Lexicon.ExampleOperations import ExampleOperations
 
 logger = logging.getLogger(__name__)
 
@@ -564,25 +565,6 @@ class DiffEngine:
         return f"Object {str(obj.Guid)[:8]}..."
 
     @staticmethod
-    def _translation_rows_equal_ignoring_guid(
-        rows1: Optional[List[Any]], rows2: Optional[List[Any]]
-    ) -> bool:
-        if rows1 == rows2:
-            return True
-        if not isinstance(rows1, list) or not isinstance(rows2, list):
-            return False
-        if len(rows1) != len(rows2):
-            return False
-        for left, right in zip(rows1, rows2):
-            if not isinstance(left, dict) or not isinstance(right, dict):
-                return False
-            if {k: v for k, v in left.items() if k != "Guid"} != {
-                k: v for k, v in right.items() if k != "Guid"
-            }:
-                return False
-        return True
-
-    @staticmethod
     def _read_field_alternatives(ops: Any, obj: Any, getter_name: str) -> Optional[Dict[str, str]]:
         project = getattr(ops, "project", None)
         if project is None or isinstance(project, unittest.mock.Mock):
@@ -627,7 +609,7 @@ class DiffEngine:
                         remapped = MergeOperations.remap_translation_guid_rows(
                             src_rows, translation_guid_replacements
                         )
-                        if self._translation_rows_equal_ignoring_guid(
+                        if ExampleOperations._ExampleOperations__TranslationRowsEqualModuloGuid(
                             remapped, tgt_rows
                         ):
                             return False, {}

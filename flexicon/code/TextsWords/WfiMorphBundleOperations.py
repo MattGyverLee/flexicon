@@ -364,7 +364,7 @@ class WfiMorphBundleOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of a morpheme bundle.
 
@@ -398,7 +398,7 @@ class WfiMorphBundleOperations(BaseOperations):
 
         # MultiString properties
         if hasattr(item, "Form") and item.Form:
-            props["Form"] = self.project.GetMultiStringDict(item.Form)
+            props["Form"] = self.project.GetMultiStringDict(item.Form, include_stored_inactive=include_stored_inactive)
 
         # Reference Atomic properties (return GUIDs)
         if hasattr(item, "SenseRA") and item.SenseRA:

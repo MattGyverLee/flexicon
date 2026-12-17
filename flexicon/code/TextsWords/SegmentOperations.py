@@ -1542,7 +1542,7 @@ class SegmentOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of a segment.
 
@@ -1578,10 +1578,10 @@ class SegmentOperations(BaseOperations):
 
         # FreeTranslation and LiteralTranslation are genuine IMultiString fields.
         if hasattr(item, "FreeTranslation") and item.FreeTranslation:
-            props["FreeTranslation"] = self.project.GetMultiStringDict(item.FreeTranslation)
+            props["FreeTranslation"] = self.project.GetMultiStringDict(item.FreeTranslation, include_stored_inactive=include_stored_inactive)
 
         if hasattr(item, "LiteralTranslation") and item.LiteralTranslation:
-            props["LiteralTranslation"] = self.project.GetMultiStringDict(item.LiteralTranslation)
+            props["LiteralTranslation"] = self.project.GetMultiStringDict(item.LiteralTranslation, include_stored_inactive=include_stored_inactive)
 
         if hasattr(item, "IsLabel"):
             props["IsLabel"] = bool(item.IsLabel)

@@ -933,7 +933,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
     # specs could not be rewired against it (issue #222).
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get dictionary of syncable properties for cross-project sync.
 
@@ -973,7 +973,7 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
                 "GetSyncableProperties requires an IFsClosedFeature; complex "
                 "features do not have a ValuesOC collection."
             )
-        all_ws = {ws.Id: ws.Handle for ws in self.project.WritingSystems.GetAll()}
+        all_ws = {ws.Id: ws.Handle for ws in self._WritingSystemsForSyncExport(include_stored_inactive)}
 
         props = {}
         for prop_name in ("Name", "Abbreviation", "Description"):
