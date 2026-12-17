@@ -34,7 +34,9 @@ Targets 4.14.0.
   When a create-row translation ``Guid`` is regenerated (#1008),
   ``ExampleOperations.GetLastTranslationGuidReplacements()`` reports each
   payload ``Guid`` to the identity LCM assigned. Remap state is thread-local
-  on ``ExampleOperations`` so concurrent syncs do not race (#1047).
+  on ``ExampleOperations`` so concurrent syncs do not race (#1047); reading
+  from a thread other than the one that performed the apply returns ``{}``
+  (#1050 documents this contract).
   ``ExampleOperations.TakeLastTranslationGuidReplacements()`` clears per-call
   ops state for merge consumers (#1019). ``flexicon.sync`` merge and import
   paths accumulate remaps on ``MergeOperations`` and
