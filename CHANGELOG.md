@@ -45,6 +45,13 @@ Targets 4.14.0.
   import run into that engine's cumulative map (#1046). ``MergeOperations``
   discards any stale ops remap at the start of ``update_object`` (#1047).
 
+  payload ``Guid`` to the identity LCM assigned. ``flexicon.sync`` merge and
+  import paths accumulate remaps on ``MergeOperations`` and
+  ``SyncResult.translation_guid_replacements``; ``DiffEngine.compare`` can
+  treat ``TranslationsOC`` drift explained by a prior remap as unchanged.
+  ``SyncEngine.sync`` accepts the same map and forwards it to ``compare`` for
+  round-trip sync.
+
 ### Changed
 
 - **Public object-or-HVO parameters resolve through `_Resolve` (#922).**
