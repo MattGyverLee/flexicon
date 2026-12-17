@@ -319,7 +319,7 @@ class ParagraphOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of a paragraph.
 
@@ -357,7 +357,7 @@ class ParagraphOperations(BaseOperations):
                 )
                 if ws:
                     # Find the WritingSystemDefinition with this handle to get its ID
-                    ws_def = next((w for w in self.project.WritingSystems.GetAll() if w.Handle == ws), None)
+                    ws_def = next((w for w in self._WritingSystemsForSyncExport(include_stored_inactive) if w.Handle == ws), None)
                     if ws_def:
                         ws_dict[ws_def.Id] = text
             props["Contents"] = ws_dict

@@ -497,7 +497,7 @@ class LexEntryOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of a lexical entry for comparison.
 
@@ -514,7 +514,7 @@ class LexEntryOperations(BaseOperations):
         # instead of the nonexistent GetAllWritingSystems() / GetWritingSystemTag()
         # methods. Matches the patch applied to the Grammar Operations classes
         # (see STATUS.md "flexicon fork" section).
-        _ws_defs = list(self.project.WritingSystems.GetAll())
+        _ws_defs = list(self._WritingSystemsForSyncExport(include_stored_inactive))
 
         # MultiString properties
         # LexemeForm - primary lexeme form

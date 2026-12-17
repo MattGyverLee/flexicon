@@ -273,7 +273,7 @@ class StratumOperations(BaseOperations):
     # ----- sync integration -----
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Return a dict of syncable properties for cross-project transfer.
 
@@ -285,7 +285,7 @@ class StratumOperations(BaseOperations):
         """
         stratum = self._Resolve(item, "MoStratum")
 
-        all_ws = {ws.Id: ws.Handle for ws in self.project.WritingSystems.GetAll()}
+        all_ws = {ws.Id: ws.Handle for ws in self._WritingSystemsForSyncExport(include_stored_inactive)}
 
         props = {}
         for prop_name in ["Name", "Abbreviation", "Description"]:

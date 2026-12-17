@@ -93,6 +93,7 @@ CAPABILITIES = frozenset({
     "transaction-rollback",
     "parser",
     "peer-schema-guard",
+    "sync-stored-writing-systems",
 })
 
 # Define exported classes, etc. at the top level of the package

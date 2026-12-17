@@ -393,7 +393,7 @@ class ExampleOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get all syncable properties of an example sentence for comparison.
 
@@ -414,7 +414,7 @@ class ExampleOperations(BaseOperations):
         # Example - the example sentence in various writing systems
         example_dict = {}
         if hasattr(item, "Example"):
-            for ws_def in self.project.WritingSystems.GetAll():
+            for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                 text = normalize_text(
                     ITsString(item.Example.get_String(ws_def.Handle)).Text
                 )
@@ -444,7 +444,7 @@ class ExampleOperations(BaseOperations):
             for trans in item.TranslationsOC:
                 trans_text_dict = {}
                 if hasattr(trans, "Translation"):
-                    for ws_def in self.project.WritingSystems.GetAll():
+                    for ws_def in self._WritingSystemsForSyncExport(include_stored_inactive):
                         text = normalize_text(
                             ITsString(trans.Translation.get_String(ws_def.Handle)).Text
                         )

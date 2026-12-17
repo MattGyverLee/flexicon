@@ -71,6 +71,10 @@ def _make_store_present_inactive_ws(project, tag, name, is_vernacular):
 
 
 def _all_store_ids(project):
+    mgr = project.project.ServiceLocator.WritingSystemManager
+    store = getattr(mgr, "WritingSystems", None)
+    if store is not None:
+        return [w.Id for w in store]
     return [
         w.Id
         for w in project.project.ServiceLocator.WritingSystems.AllWritingSystems

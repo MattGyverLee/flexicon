@@ -1386,7 +1386,7 @@ class PhonemeOperations(BaseOperations):
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get dictionary of syncable properties for cross-project synchronization.
 
@@ -1428,7 +1428,7 @@ class PhonemeOperations(BaseOperations):
 
         # Enumerate writing systems via WritingSystemOperations.GetAll()
         # (ILgWritingSystemFactory has no .WritingSystems property).
-        all_ws = {ws.Id: ws.Handle for ws in self.project.WritingSystems.GetAll()}
+        all_ws = {ws.Id: ws.Handle for ws in self._WritingSystemsForSyncExport(include_stored_inactive)}
 
         props = {}
 

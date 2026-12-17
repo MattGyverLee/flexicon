@@ -118,6 +118,27 @@ class WritingSystemOperations(BaseOperations):
 
     @wrap_enumerable
     @OperationsMethod
+    def GetAllInStore(self):
+        """
+        Get every writing system in the project's LDML store.
+
+        Unlike ``GetAll()``, this includes stored-but-inactive tags (for
+        example ``fr.ldml`` on disk when ``fr`` is not in the current
+        vernacular or analysis lists). The store is
+        ``WritingSystemManager.WritingSystems``, not
+        ``ServiceLocator.WritingSystems.AllWritingSystems`` (issue #997).
+
+        Returns:
+            EnumerableWrapper[IWritingSystemDefinition]: Each definition in
+            the LDML store.
+
+        See Also:
+            GetAll, ExistsInStore, Ensure
+        """
+        yield from self._IterateStoreWritingSystems()
+
+    @wrap_enumerable
+    @OperationsMethod
     def GetVernacular(self):
         """
         Get all vernacular writing systems.
@@ -1260,6 +1281,28 @@ class WritingSystemOperations(BaseOperations):
         """
         return language_tag.replace("_", "-").lower()
 
+    def _IterateStoreWritingSystems(self):
+        """
+        Yield each writing system in the LDML store (issue #997).
+
+        Live LCM keeps ``AllWritingSystems`` to the project's active union;
+        inactive LDML files are visible only through
+        ``WritingSystemManager.WritingSystems``. When the manager has no
+        real collection (offline mocks), fall back to ``AllWritingSystems``.
+        """
+        ws_manager = self.project.project.ServiceLocator.WritingSystemManager
+        store_ws = getattr(ws_manager, "WritingSystems", None)
+        if store_ws is not None:
+            try:
+                for ws in store_ws:
+                    yield ws
+            except TypeError:
+                pass
+            else:
+                return
+        for ws in self.project.project.ServiceLocator.WritingSystems.AllWritingSystems:
+            yield ws
+
     def _GetWSByTag(self, language_tag):
         """
         Get writing system object by language tag.
@@ -1272,7 +1315,7 @@ class WritingSystemOperations(BaseOperations):
         """
         normalized_tag = self._NormalizeLangTag(language_tag)
 
-        for ws in self.project.project.ServiceLocator.WritingSystems.AllWritingSystems:
+        for ws in self._IterateStoreWritingSystems():
             if self._NormalizeLangTag(ws.Id) == normalized_tag:
                 return ws
         return None
@@ -1287,7 +1330,7 @@ class WritingSystemOperations(BaseOperations):
         Returns:
             IWritingSystemDefinition or None: Writing system or None if not found
         """
-        for ws in self.project.project.ServiceLocator.WritingSystems.AllWritingSystems:
+        for ws in self._IterateStoreWritingSystems():
             if ws.Handle == handle:
                 return ws
         return None
