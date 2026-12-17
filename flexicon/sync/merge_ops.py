@@ -566,6 +566,11 @@ class MergeOperations:
             # Copy additional properties. If that fails, remove the new
             # object rather than leave it half-copied in the target (#941).
             try:
+                # Mirror update_object (#1071): each create gets a fresh
+                # per-object remap bucket so create SyncChange details cannot
+                # inherit the previous object's translation Guid remaps.
+                self._last_update_translation_guid_replacements = {}
+                self._discard_ops_translation_guid_replacements(target_ops)
                 self.copy_properties(source_obj, created_obj, source_ops, target_ops, ws_map=ws_map)
             except Exception:
                 self._discard(target_ops, created_obj)
