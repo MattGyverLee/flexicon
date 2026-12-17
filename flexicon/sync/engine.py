@@ -208,7 +208,8 @@ class SyncEngine:
             progress_callback: Optional callback for progress updates
             ws_map: Optional {source ws_id: target ws_id} for cross-project
                 multistring comparison; also applied to ``FieldMatchStrategy``
-                when the strategy instance has no map (#1066).
+                when the strategy instance has no map (#1066); see
+                ``DiffEngine.compare``.
             translation_guid_replacements: Optional translation-row Guid remap
                 table from a prior sync (#1012); see ``DiffEngine.compare``.
 
@@ -275,6 +276,7 @@ class SyncEngine:
         progress_callback: Optional[Callable[[str], None]] = None,
         dry_run: bool = False,
         ws_map: Optional[Dict[str, str]] = None,
+        translation_guid_replacements: Optional[Dict[str, str]] = None,
     ) -> "SyncResult":
         """
         Synchronize objects from source to target project (write mode).
@@ -293,6 +295,10 @@ class SyncEngine:
             ws_map: Optional {source ws_id: target ws_id} for projects that
                 use different Ids for the same writing system. Writing
                 systems not in the map are matched by Id.
+            translation_guid_replacements: Optional map from a prior sync's
+                ``SyncResult.translation_guid_replacements`` so the compare
+                step ignores ``TranslationsOC`` Guid-only drift from remapped
+                create rows (#1012).
 
         Returns:
             SyncResult with statistics and details
@@ -349,6 +355,7 @@ class SyncEngine:
                 match_strategy=match_strategy,
                 filter_fn=filter_fn,
                 progress_callback=None,  # Don't duplicate progress
+                translation_guid_replacements=translation_guid_replacements,
                 ws_map=ws_map,
             )
 

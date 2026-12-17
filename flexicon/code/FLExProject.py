@@ -2874,6 +2874,26 @@ class FLExProject(object):
         return self._writingsystem_ops
 
     @property
+    def StStyles(self):
+        """
+        Access to paragraph style (``IStStyle``) operations on ``StylesOC``.
+
+        Returns:
+            StStyleOperations: enumerate, find, sync, and copy user styles.
+
+        Example:
+            >>> style = project.StStyles.FindByName("MyUserStyle")
+            >>> props = project.StStyles.GetSyncableProperties(style)
+            >>> new_style = project.StStyles.CopyFromStyle(
+            ...     style, name="MyUserStyle Copy", guid=None)
+        """
+        if "_ststyle_ops" not in self.__dict__:
+            from .System.StStyleOperations import StStyleOperations
+
+            self._ststyle_ops = StStyleOperations(self)
+        return self._ststyle_ops
+
+    @property
     def WfiGlosses(self):
         """
         Access to wordform gloss operations (Work Stream 3).

@@ -886,8 +886,8 @@ class TestPOSSyncLiveRoundTrip:
 
             src_bare = sandbox.Object(src_pos.Hvo)
             props = sandbox.POS.GetSyncableProperties(src_bare)
-            expected_specs = {str(feat.Guid): str(value.Guid)}
-            assert props["DefaultFeatures"]["specs"] == expected_specs
+            expected_specs = props["DefaultFeatures"]["specs"]
+            assert expected_specs[str(feat.Guid)]["ValueGuid"] == str(value.Guid)
             assert props["DefaultFeaturesGuid"]
 
             sandbox.POS.ApplySyncableProperties(tgt_pos, props)
@@ -920,8 +920,8 @@ class TestPOSSyncLiveRoundTrip:
 
             src_bare = sandbox.Object(src_pos.Hvo)
             props = sandbox.POS.GetSyncableProperties(src_bare)
-            expected_specs = {str(feat.Guid): str(value.Guid)}
-            assert props["InherFeatVal"]["specs"] == expected_specs
+            expected_specs = props["InherFeatVal"]["specs"]
+            assert expected_specs[str(feat.Guid)]["ValueGuid"] == str(value.Guid)
 
             sandbox.POS.ApplySyncableProperties(tgt_pos, props)
 

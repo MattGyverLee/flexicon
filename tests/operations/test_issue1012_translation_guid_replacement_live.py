@@ -15,7 +15,6 @@ import pytest
 pytestmark = pytest.mark.requires_live_project
 
 G_OWNER = "a0986012-0000-4000-8000-000000000001"
-G_CLASH = "a0986012-0000-4000-8000-000000000002"
 G_OTHER = "a0986012-0000-4000-8000-000000000003"
 
 
