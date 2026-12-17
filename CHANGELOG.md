@@ -62,6 +62,12 @@ Targets 4.14.0.
   and sync. ``MergeOperations``
   discards any stale ops remap at the start of ``update_object`` (#1047).
 
+  ``HierarchicalImporter`` accepts an optional ``sync_engine`` and merges each
+  import run into that engine's cumulative map (#1046). ``SelectiveImport``
+  does the same for ``import_new_objects`` and ``import_by_filter`` (#1060).
+  ``MergeOperations`` discards any stale ops remap at the start of
+  ``update_object`` (#1047).
+
   payload ``Guid`` to the identity LCM assigned. ``flexicon.sync`` merge and
   import paths accumulate remaps on ``MergeOperations`` and
   ``SyncResult.translation_guid_replacements``; ``DiffEngine.compare`` can
