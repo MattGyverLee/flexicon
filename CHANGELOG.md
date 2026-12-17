@@ -42,8 +42,10 @@ Targets 4.14.0.
   remaps into ``compare()`` on the next diff/sync so ``DiffEngine`` can treat
   explained ``TranslationsOC`` guid-only drift as unchanged.
   ``HierarchicalImporter`` accepts an optional ``sync_engine`` and merges each
-  import run into that engine's cumulative map (#1046). ``MergeOperations``
-  discards any stale ops remap at the start of ``update_object`` (#1047).
+  import run into that engine's cumulative map (#1046). ``SelectiveImport``
+  does the same for ``import_new_objects`` and ``import_by_filter`` (#1060).
+  ``MergeOperations`` discards any stale ops remap at the start of
+  ``update_object`` (#1047).
 
 ### Changed
 
