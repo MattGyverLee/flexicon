@@ -1090,12 +1090,24 @@ class PersonOperations(BaseOperations):
         props = {}
 
         # MultiString properties (best analysis alternative, issue #624).
+        # Opt-in store-wide export for inactive LDML alternatives (#997).
         # Gender is Int32 (issue #352); Email, phone and Comment have no
         # backing field and are not synced.
-        props["Name"] = read_text(person.Name)
+        if include_stored_inactive:
+            props["Name"] = self.project.GetMultiStringDict(
+                person.Name, include_stored_inactive=True
+            )
+            props["Abbreviation"] = self.project.GetMultiStringDict(
+                person.Abbreviation, include_stored_inactive=True
+            )
+            props["Description"] = self.project.GetMultiStringDict(
+                person.Description, include_stored_inactive=True
+            )
+        else:
+            props["Name"] = read_text(person.Name)
+            props["Abbreviation"] = read_text(person.Abbreviation)  # Address
+            props["Description"] = read_text(person.Description)  # Education
         props["Gender"] = person.Gender if person.Gender is not None else 0
-        props["Abbreviation"] = read_text(person.Abbreviation)  # Address
-        props["Description"] = read_text(person.Description)  # Education
         if person.PlaceOfBirthRA is not None:
             props["PlaceOfBirthRA"] = str(person.PlaceOfBirthRA.Guid)
         else:

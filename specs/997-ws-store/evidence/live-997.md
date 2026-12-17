@@ -6,7 +6,7 @@
 python -m pytest -m "not requires_live_project" -q
 ```
 
-**Offline result:** 3685 passed (`[PASS]`)
+**Offline result:** 3685 passed `[PASS]`
 
 **Live command:**
 
@@ -29,8 +29,10 @@ python -m pytest tests/operations/test_issue997_ws_store_live.py tests/operation
 [INFO] post_GetMultiStringDict_include_stored_inactive={'en': 'TEST_997_english_name', 'fr': 'TEST_997_nom_francais'}
 [INFO] post_Confidence_GSP_default_Name={'999000001': 'TEST_997_conf_en', '999000002': ''}
 [INFO] post_Confidence_GSP_include_stored_inactive_Name={'999000001': 'TEST_997_conf_en', '999000002': '', '999000003': 'TEST_997_conf_fr'}
-[INFO] post_Person_GSP_include_stored_inactive_keys=['Abbreviation', 'DateOfBirth', 'Description', 'Gender', 'Name', 'PlaceOfBirthRA', 'PlacesOfResidence', 'Positions']
-[INFO] post_MSA_GSP_include_stored_inactive={}
+[INFO] post_Person_GSP_default_Name=TEST_997_person_en
+[INFO] post_Person_GSP_include_stored_inactive_Name={'en': 'TEST_997_person_en', 'fr': 'TEST_997_person_fr'}
+[INFO] post_Sense_on_MSA_GSP_default_Gloss={'en': 'TEST_997_sense_gloss_en'}
+[INFO] post_Sense_on_MSA_GSP_include_stored_inactive_Gloss={'en': 'TEST_997_sense_gloss_en', 'fr': 'TEST_997_sense_gloss_fr'}
 ```
 
 **Live result:** 6 passed (997 + #250 regression) `[PASS]`

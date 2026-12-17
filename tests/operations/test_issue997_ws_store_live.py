@@ -27,6 +27,10 @@ FR_NAME_TEXT = f"{TEST_PREFIX}nom_francais"
 EN_NAME_TEXT = f"{TEST_PREFIX}english_name"
 CONF_FR_TEXT = f"{TEST_PREFIX}conf_fr"
 CONF_EN_TEXT = f"{TEST_PREFIX}conf_en"
+PERSON_FR_TEXT = f"{TEST_PREFIX}person_fr"
+PERSON_EN_TEXT = f"{TEST_PREFIX}person_en"
+SENSE_GLOSS_FR_TEXT = f"{TEST_PREFIX}sense_gloss_fr"
+SENSE_GLOSS_EN_TEXT = f"{TEST_PREFIX}sense_gloss_en"
 
 
 def _log(msg):
@@ -136,22 +140,62 @@ class TestIssue997WsStoreLive:
         assert str(fr_handle) not in (conf_default.get("Name") or {})
         assert conf_full["Name"][str(fr_handle)] == CONF_FR_TEXT
 
-        person = project.Person.Create(f"{TEST_PREFIX}Person", en_ws.Handle)
+        person = project.Person.Create(PERSON_EN_TEXT, en_ws.Handle)
+        person.Name.set_String(
+            en_ws.Handle,
+            TsStringUtils.MakeString(PERSON_EN_TEXT, en_ws.Handle),
+        )
+        person.Name.set_String(
+            fr_handle,
+            TsStringUtils.MakeString(PERSON_FR_TEXT, fr_handle),
+        )
         person_reread = cast_to_concrete(
             project.project.ServiceLocator.GetObject(person.Hvo)
         )
-        person_props = project.Person.GetSyncableProperties(
+        person_default = project.Person.GetSyncableProperties(person_reread)
+        person_full = project.Person.GetSyncableProperties(
             person_reread, include_stored_inactive=True
         )
-        _log(f"post_Person_GSP_include_stored_inactive_keys={sorted(person_props)}")
+        _log(f"post_Person_GSP_default_Name={person_default.get('Name')}")
+        _log(
+            f"post_Person_GSP_include_stored_inactive_Name="
+            f"{person_full.get('Name')}"
+        )
+        assert isinstance(person_default["Name"], str)
+        assert person_default["Name"] == PERSON_EN_TEXT
+        assert person_full["Name"].get(FR_TAG) == PERSON_FR_TEXT
+        assert person_full["Name"].get("en") == PERSON_EN_TEXT
 
         entry = project.LexEntry.Create(
             f"{TEST_PREFIX}lemma", morph_type_name="Stem", create_blank_sense=True
         )
-        sense = entry.SensesOS[0]
+        sense = cast_to_concrete(entry.SensesOS[0])
         pos = list(project.POS.GetAll())[0]
         msa = project.MSA.CreateStem(sense, pos)
-        msa_props = project.MSA.GetSyncableProperties(
-            msa, include_stored_inactive=True
+        assert msa is not None and sense.MorphoSyntaxAnalysisRA is not None, (
+            "Precondition: stem MSA must be attached to the sense."
         )
-        _log(f"post_MSA_GSP_include_stored_inactive={msa_props}")
+        sense.Gloss.set_String(
+            en_ws.Handle,
+            TsStringUtils.MakeString(SENSE_GLOSS_EN_TEXT, en_ws.Handle),
+        )
+        sense.Gloss.set_String(
+            fr_handle,
+            TsStringUtils.MakeString(SENSE_GLOSS_FR_TEXT, fr_handle),
+        )
+        sense_reread = cast_to_concrete(
+            project.project.ServiceLocator.GetObject(sense.Hvo)
+        )
+        sense_default = project.Senses.GetSyncableProperties(sense_reread)
+        sense_full = project.Senses.GetSyncableProperties(
+            sense_reread, include_stored_inactive=True
+        )
+        _log(f"post_Sense_on_MSA_GSP_default_Gloss={sense_default.get('Gloss')}")
+        _log(
+            f"post_Sense_on_MSA_GSP_include_stored_inactive_Gloss="
+            f"{sense_full.get('Gloss')}"
+        )
+        assert FR_TAG not in sense_default.get("Gloss", {})
+        assert sense_default["Gloss"].get("en") == SENSE_GLOSS_EN_TEXT
+        assert sense_full["Gloss"].get(FR_TAG) == SENSE_GLOSS_FR_TEXT
+        assert sense_full["Gloss"].get("en") == SENSE_GLOSS_EN_TEXT
