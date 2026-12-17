@@ -12,6 +12,7 @@
 #
 
 import logging
+import threading
 import warnings
 
 logger = logging.getLogger(__name__)
@@ -102,7 +103,9 @@ class ExampleOperations(BaseOperations):
             project: The FLExProject instance to operate on.
         """
         super().__init__(project)
-        self._last_translation_guid_replacements = {}
+        # Per-thread remap state (#1047): one shared project.Examples must not
+        # race across concurrent syncs or leak across unrelated applies.
+        self._translation_guid_replacement_tls = threading.local()
 
     def _GetSequence(self, parent):
         """
@@ -525,7 +528,7 @@ class ExampleOperations(BaseOperations):
             honours fill_gaps.
         """
         self._EnsureWriteEnabled()
-        self._last_translation_guid_replacements = {}
+        self._ResetTranslationGuidReplacements()
 
         try:
             _special_fields = ("TranslationsOC",)
@@ -560,8 +563,26 @@ class ExampleOperations(BaseOperations):
                 if plan is not None:
                     self.__WriteTranslations(item, plan)
         except Exception:
-            self._last_translation_guid_replacements = {}
+            self._ResetTranslationGuidReplacements()
             raise
+
+    def _EnsureTranslationGuidTls(self):
+        if not hasattr(self, "_translation_guid_replacement_tls"):
+            self._translation_guid_replacement_tls = threading.local()
+
+    def _TranslationGuidReplacementBucket(self):
+        """Thread-local dict for the current apply's translation Guid remaps."""
+        self._EnsureTranslationGuidTls()
+        bucket = getattr(self._translation_guid_replacement_tls, "replacements", None)
+        if bucket is None:
+            bucket = {}
+            self._translation_guid_replacement_tls.replacements = bucket
+        return bucket
+
+    def _ResetTranslationGuidReplacements(self):
+        """Clear translation Guid remap state for the current thread."""
+        self._EnsureTranslationGuidTls()
+        self._translation_guid_replacement_tls.replacements = {}
 
     @OperationsMethod
     def GetLastTranslationGuidReplacements(self):
@@ -584,7 +605,7 @@ class ExampleOperations(BaseOperations):
             >>> if remap:
             ...     source_g, assigned_g = next(iter(remap.items()))
         """
-        return dict(self._last_translation_guid_replacements)
+        return dict(self._TranslationGuidReplacementBucket())
 
     @OperationsMethod
     def TakeLastTranslationGuidReplacements(self):
@@ -596,12 +617,12 @@ class ExampleOperations(BaseOperations):
         cannot leak to a later update or a direct
         :meth:`GetLastTranslationGuidReplacements` read on another object.
         """
-        out = dict(self._last_translation_guid_replacements)
-        self._last_translation_guid_replacements = {}
+        out = dict(self._TranslationGuidReplacementBucket())
+        self._ResetTranslationGuidReplacements()
         return out
 
     def _TranslationReplacementKey(self, guid_value):
-        """Key for ``_last_translation_guid_replacements`` (payload side)."""
+        """Key for per-apply translation Guid remap entries (payload side)."""
         if guid_value is None:
             return None
         text = str(guid_value)
@@ -887,7 +908,7 @@ class ExampleOperations(BaseOperations):
                 if trans is None:
                     trans = self._CreateTranslationOnExample(item, type_obj, guid)
                     if replacement_source is not None:
-                        self._last_translation_guid_replacements[replacement_source] = str(
+                        self._TranslationGuidReplacementBucket()[replacement_source] = str(
                             trans.Guid
                         )
                 else:
