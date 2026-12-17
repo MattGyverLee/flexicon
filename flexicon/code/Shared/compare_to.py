@@ -11,6 +11,24 @@
 #
 
 
+def translation_rows_equal_modulo_guid(rows1, rows2):
+    """True when two ``TranslationsOC`` payloads match except per-row ``Guid``."""
+    if rows1 == rows2:
+        return True
+    if not isinstance(rows1, list) or not isinstance(rows2, list):
+        return False
+    if len(rows1) != len(rows2):
+        return False
+    for left, right in zip(rows1, rows2):
+        if not isinstance(left, dict) or not isinstance(right, dict):
+            return False
+        if {k: v for k, v in left.items() if k != "Guid"} != {
+            k: v for k, v in right.items() if k != "Guid"
+        }:
+            return False
+    return True
+
+
 class CompareToDifferences(dict):
     """
     Property-level differences from ``CompareTo()``: ``{name: (v1, v2)}``.

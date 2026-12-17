@@ -12,7 +12,7 @@ from typing import Optional, Union, Any, Callable, Dict, List
 from enum import Enum
 
 from .diff import DiffEngine, DiffResult
-from .match_strategies import MatchStrategy, GuidMatchStrategy
+from .match_strategies import MatchStrategy, GuidMatchStrategy, FieldMatchStrategy
 from .conflict_resolvers import ConflictResolver, SourceWinsResolver
 from .merge_ops import SyncChange, SyncError
 
@@ -156,6 +156,25 @@ class SyncEngine:
             return self._match_strategies[match_strategy]
         return match_strategy
 
+    @staticmethod
+    def _strategy_with_ws_map(
+        match_strategy: MatchStrategy, ws_map: Optional[Dict[str, str]]
+    ) -> MatchStrategy:
+        """Apply compare-level ws_map to field matching when the strategy has none (#1066)."""
+        if not ws_map:
+            return match_strategy
+        if not isinstance(match_strategy, FieldMatchStrategy):
+            return match_strategy
+        if match_strategy.ws_map:
+            return match_strategy
+        return FieldMatchStrategy(
+            key_fields=list(match_strategy.key_fields),
+            get_field_fn=match_strategy.get_field_fn,
+            case_sensitive=match_strategy.case_sensitive,
+            writing_system=match_strategy.writing_system,
+            ws_map=dict(ws_map),
+        )
+
     def _resolve_resolver(self, conflict_resolver: Union[str, ConflictResolver]) -> ConflictResolver:
         """Resolve conflict resolver from name or instance."""
         if isinstance(conflict_resolver, str):
@@ -173,6 +192,7 @@ class SyncEngine:
         match_strategy: Union[str, MatchStrategy, None] = None,
         filter_fn: Optional[Callable] = None,
         progress_callback: Optional[Callable[[str], None]] = None,
+        ws_map: Optional[Dict[str, str]] = None,
         translation_guid_replacements: Optional[Dict[str, str]] = None,
     ) -> DiffResult:
         """
@@ -186,6 +206,10 @@ class SyncEngine:
             match_strategy: Strategy for matching objects (default: GUID-based)
             filter_fn: Optional filter function to include only specific objects
             progress_callback: Optional callback for progress updates
+            ws_map: Optional {source ws_id: target ws_id} for cross-project
+                multistring comparison; also applied to ``FieldMatchStrategy``
+                when the strategy instance has no map (#1066); see
+                ``DiffEngine.compare``.
             translation_guid_replacements: Optional translation-row Guid remap
                 table from a prior sync (#1012); see ``DiffEngine.compare``.
 
@@ -208,6 +232,8 @@ class SyncEngine:
         else:
             match_strategy = self._resolve_strategy(match_strategy)
 
+        match_strategy = self._strategy_with_ws_map(match_strategy, ws_map)
+
         if progress_callback:
             progress_callback(f"Comparing {object_type} objects...")
 
@@ -227,6 +253,7 @@ class SyncEngine:
             match_strategy=match_strategy,
             filter_fn=filter_fn,
             progress_callback=progress_callback,
+            ws_map=ws_map,
             translation_guid_replacements=translation_guid_replacements,
         )
 
@@ -249,6 +276,7 @@ class SyncEngine:
         progress_callback: Optional[Callable[[str], None]] = None,
         dry_run: bool = False,
         ws_map: Optional[Dict[str, str]] = None,
+        translation_guid_replacements: Optional[Dict[str, str]] = None,
     ) -> "SyncResult":
         """
         Synchronize objects from source to target project (write mode).
@@ -267,6 +295,10 @@ class SyncEngine:
             ws_map: Optional {source ws_id: target ws_id} for projects that
                 use different Ids for the same writing system. Writing
                 systems not in the map are matched by Id.
+            translation_guid_replacements: Optional map from a prior sync's
+                ``SyncResult.translation_guid_replacements`` so the compare
+                step ignores ``TranslationsOC`` Guid-only drift from remapped
+                create rows (#1012).
 
         Returns:
             SyncResult with statistics and details
@@ -323,6 +355,8 @@ class SyncEngine:
                 match_strategy=match_strategy,
                 filter_fn=filter_fn,
                 progress_callback=None,  # Don't duplicate progress
+                translation_guid_replacements=translation_guid_replacements,
+                ws_map=ws_map,
             )
 
             # Get operations classes

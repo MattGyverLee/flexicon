@@ -2283,9 +2283,12 @@ class BaseOperations:
                     "Guid": "<guid>",              # NESTED levels only --
                                                     # omitted at top level
                     "specs": {
-                        "<featDefnGuid>": "<valueGuid>",      # IFsClosedValue
-                        "<complexFeatGuid>": {...recursive...} # IFsComplexValue
-                                                                # .ValueOA
+                        "<featDefnGuid>": {"ValueGuid": "...",
+                                           "SpecGuid": "..."},  # IFsClosedValue
+                        "<complexFeatGuid>": {"SpecGuid": "...",  # row GUID
+                                              "TypeGuid": ...,
+                                              "Guid": ...,      # ValueOA
+                                              "specs": {...}}   # IFsComplexValue
                     },
                 }
 
@@ -2371,7 +2374,10 @@ class BaseOperations:
                 val_ra = closed_value.ValueRA
                 if feat_ra is None or val_ra is None:
                     continue
-                result["specs"][str(feat_ra.Guid)] = str(val_ra.Guid)
+                result["specs"][str(feat_ra.Guid)] = {
+                    "ValueGuid": str(val_ra.Guid),
+                    "SpecGuid": str(closed_value.Guid),
+                }
             elif spec_class_name == "FsComplexValue":
                 complex_value = IFsComplexValue(spec)
                 feat_ra = complex_value.FeatureRA
@@ -2385,9 +2391,12 @@ class BaseOperations:
                 # as the base IFsAbstractStructure (probe item 5).
                 # _GetFeatureStruc performs that cast at the top of its
                 # own recursive call, so we hand the raw ValueOA through.
-                result["specs"][str(feat_ra.Guid)] = self._GetFeatureStruc(
+                nested = self._GetFeatureStruc(
                     nested_value_oa, _top_level=False
                 )
+                # IFsComplexValue row identity (#998); Guid on nested is ValueOA.
+                nested["SpecGuid"] = str(complex_value.Guid)
+                result["specs"][str(feat_ra.Guid)] = nested
             # else: an unrecognized spec ClassName -- out of scope
             # (FeatureDisjunctionsOC members live on a different
             # property entirely and are never reached via this loop
@@ -2516,7 +2525,7 @@ class BaseOperations:
                     {...nested C4 dict...}}}``; and
                 (b) the LEGACY FLAT LIST shipped by
                     ``NaturalClassOperations``/``PhonemeOperations``:
-                    ``[{"FeatureGuid": ..., "ValueGuid": ...}, ...]``.
+                    ``[{"FeatureGuid": ..., "ValueGuid": ..., "SpecGuid": optional}, ...]``.
                 The shape is detected by ``isinstance(spec_dict, dict)``
                 -- a list (or ``None``, treated as ``[]``) is handled as
                 legacy; a dict is handled as C4. Legacy is NOT rewritten
@@ -2718,8 +2727,17 @@ class BaseOperations:
             # Every guard above stays outside the transaction: a spec that
             # fails to resolve raises/continues before any transaction
             # opens, so no empty named undo entry is ever created.
+            # Optional row identity for C4a exporters (#1026).
+            spec_guid = spec.get("SpecGuid")
             with self._TransactionCM("Add feature value"):
-                closed_value = cv_factory.Create()
+                if spec_guid:
+                    closed_value = self._CreateWithGuid(
+                        cv_factory,
+                        guid=spec_guid,
+                        kind="closed feature spec",
+                    )
+                else:
+                    closed_value = cv_factory.Create()
                 struct.FeatureSpecsOC.Add(closed_value)
                 cv = self._CastFsClosedValue(closed_value)
                 cv.FeatureRA = feat_obj
@@ -2728,6 +2746,25 @@ class BaseOperations:
             existing_pairs.add((feat_guid.lower(), val_guid.lower()))
 
         return struct
+
+    @staticmethod
+    def _C4SpecValueIsNestedStruct(value):
+        """True when ``value`` is the nested C4 dict for an ``IFsComplexValue``."""
+        return isinstance(value, dict) and "specs" in value
+
+    @staticmethod
+    def _ParseC4ClosedSpecValue(value):
+        """
+        Parse a closed-feature spec operand from the C4 ``specs`` map.
+
+        Accepts a legacy bare value-GUID string or the #998 envelope
+        ``{"ValueGuid": ..., "SpecGuid": ...}``.
+        """
+        if isinstance(value, str):
+            return value, None
+        if isinstance(value, dict) and "ValueGuid" in value:
+            return value.get("ValueGuid"), value.get("SpecGuid")
+        return None, None
 
     def _ApplyFeatureStrucSpecMap(self, struct, spec, on_unresolved, label,
                                    cv_factory):
@@ -2812,7 +2849,7 @@ class BaseOperations:
                     )
                 continue
 
-            if isinstance(value, dict):
+            if self._C4SpecValueIsNestedStruct(value):
                 # Complex (nested) feature spec -> IFsComplexValue.ValueOA.
                 existing_cx = existing_complex.get(feat_guid.lower())
                 if existing_cx is not None:
@@ -2825,8 +2862,12 @@ class BaseOperations:
                         IFsFeatStrucFactory
                     )
                     nested_guid = value.get("Guid")
+                    complex_spec_guid = value.get("SpecGuid")
                     with self._TransactionCM("Add feature value"):
-                        complex_value = cx_factory.Create()
+                        complex_value = self._CreateWithGuid(
+                            cx_factory, guid=complex_spec_guid,
+                            kind="complex feature spec",
+                        )
                         struct.FeatureSpecsOC.Add(complex_value)
                         cx = self._CastFsComplexValue(complex_value)
                         cx.FeatureRA = feat_obj
@@ -2843,8 +2884,15 @@ class BaseOperations:
                 )
                 continue
 
-            # Scalar (closed) feature spec.
-            val_guid = value
+            # Scalar (closed) feature spec (#998 wire: str or envelope dict).
+            val_guid, closed_spec_guid = self._ParseC4ClosedSpecValue(value)
+            if not val_guid:
+                if on_unresolved == "raise":
+                    raise FP_ParameterError(
+                        f"ApplySyncableProperties: {label} has a closed "
+                        f"feature spec with no ValueGuid: {value!r}"
+                    )
+                continue
             if feat_guid.lower() in existing_closed:
                 continue  # already present
             val_obj = self._ResolveFsByGuid(val_guid, kind="value")
@@ -2862,7 +2910,10 @@ class BaseOperations:
                 continue
 
             with self._TransactionCM("Add feature value"):
-                closed_value = cv_factory.Create()
+                closed_value = self._CreateWithGuid(
+                    cv_factory, guid=closed_spec_guid,
+                    kind="closed feature spec",
+                )
                 struct.FeatureSpecsOC.Add(closed_value)
                 cv = self._CastFsClosedValue(closed_value)
                 cv.FeatureRA = feat_obj

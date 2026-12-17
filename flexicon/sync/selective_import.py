@@ -13,7 +13,7 @@ from typing import Any, Callable, Dict, List, Optional
 from datetime import datetime
 from .validation import LinguisticValidator, ValidationError, ValidationResult
 from .merge_ops import MergeOperations, SyncChange, SyncError
-from .engine import SyncResult
+from .engine import SyncEngine, SyncResult
 
 logger = logging.getLogger(__name__)
 
@@ -40,19 +40,31 @@ class SelectiveImport:
     This is SAFER than bidirectional sync for linguistic data.
     """
 
-    def __init__(self, source_project: Any, target_project: Any):
+    def __init__(
+        self, source_project: Any, target_project: Any, sync_engine: Optional[SyncEngine] = None
+    ):
         """
         Initialize selective importer.
 
         Args:
             source_project: Source FLEx project (test/backup)
             target_project: Target FLEx project (stable/main)
+            sync_engine: :class:`~flexicon.sync.engine.SyncEngine` whose
+                cumulative ``translation_guid_replacements`` map is updated
+                after each import (#1060 / #1046). When omitted, a dedicated
+                engine for this source/target pair is created; use
+                ``importer.sync_engine`` for a later ``compare()`` on the
+                same projects.
 
         Raises:
             RuntimeError: If target not write-enabled
         """
         self.source_project = source_project
         self.target_project = target_project
+        self._sync_engine_owned = sync_engine is None
+        self.sync_engine = (
+            SyncEngine(source_project, target_project) if self._sync_engine_owned else sync_engine
+        )
 
         # Validate write access
         if hasattr(target_project, "writeEnabled") and not target_project.writeEnabled:
@@ -64,6 +76,16 @@ class SelectiveImport:
         logger.info(
             f"SelectiveImport initialized: {self._get_project_name(source_project)} → {self._get_project_name(target_project)}"
         )
+
+    def _finalize_translation_guid_replacements(self, result: SyncResult) -> Dict[str, str]:
+        """Surface merger remaps on ``result`` and on ``sync_engine`` (#1060)."""
+        run_replacements = self.merger.GetTranslationGuidReplacements()
+        if not isinstance(run_replacements, dict):
+            run_replacements = {}
+        if run_replacements:
+            self.sync_engine.translation_guid_replacements.update(run_replacements)
+        result.translation_guid_replacements = dict(run_replacements)
+        return result.translation_guid_replacements
 
     def import_new_objects(
         self,
@@ -223,6 +245,7 @@ class SelectiveImport:
             logger.error(f"Import failed: {e}")
             result.add_error(SyncError(operation="import", object_guid=None, error_message=str(e)))
 
+        self._finalize_translation_guid_replacements(result)
         return result
 
     def import_by_filter(
@@ -330,6 +353,7 @@ class SelectiveImport:
             logger.error(f"Import failed: {e}")
             result.add_error(SyncError(operation="import", object_guid=None, error_message=str(e)))
 
+        self._finalize_translation_guid_replacements(result)
         return result
 
     def _get_operations(self, project: Any, object_type: str) -> Any:
