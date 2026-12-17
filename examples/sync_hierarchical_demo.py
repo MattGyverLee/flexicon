@@ -13,7 +13,7 @@ Date: 2025-11-27
 """
 
 from flexicon import FLExProject, FLExInitialize, FLExCleanup
-from flexicon.sync import HierarchicalImporter, DependencyConfig, CircularDependencyError, ValidationError
+from flexicon.sync import HierarchicalImporter, DependencyConfig, CircularDependencyError, ValidationError, SyncEngine
 from datetime import datetime
 
 
@@ -66,9 +66,14 @@ def demo_import_entry_with_hierarchy():
         entry_guid = source.LexEntry.GetGuid(entry)
         print(f"   Entry GUID: {entry_guid}")
 
-        # Create hierarchical importer
+        # Create hierarchical importer (owns a SyncEngine by default, #1051)
         print("\n2. Creating hierarchical importer...")
-        importer = HierarchicalImporter(source, target)
+        sync_engine = SyncEngine(source, target)
+        importer = HierarchicalImporter(source, target, sync_engine=sync_engine)
+
+        # Cross-project imports with different writing-system Ids (#929):
+        # ws_map = {"en-GB": "en"}
+        ws_map = None
 
         # Configure to import full hierarchy
         config = DependencyConfig(
@@ -92,6 +97,7 @@ def demo_import_entry_with_hierarchy():
             validate_references=True,
             progress_callback=show_progress,
             dry_run=True,
+            ws_map=ws_map,
         )
 
         print("\n4. Dry run results:")

@@ -52,7 +52,12 @@ def c4_to_feat_struc_spec(c4):
     result = {}
     for feat_guid, value in c4.get("specs", {}).items():
         if isinstance(value, dict):
-            result[feat_guid] = c4_to_feat_struc_spec(value)
+            if "specs" in value:
+                result[feat_guid] = c4_to_feat_struc_spec(value)
+            elif "ValueGuid" in value:
+                result[feat_guid] = value["ValueGuid"]
+            else:
+                result[feat_guid] = c4_to_feat_struc_spec(value)
         else:
             result[feat_guid] = value
     return result
