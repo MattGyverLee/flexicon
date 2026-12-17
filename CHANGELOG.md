@@ -15,6 +15,12 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **Translation Guid remaps on import create changes (#1078).**
+  ``SelectiveImport`` and ``HierarchicalImporter`` now attach per-object
+  ``translation_guid_replacements`` to create ``SyncChange.details`` when
+  ``create_object`` or lexeme-form ``copy_properties`` regenerated translation
+  row identities, matching ``SyncEngine.sync`` (#1071).
+
 - **Hierarchical import writing-system map (issues #929, #1062).**
   ``HierarchicalImporter.import_with_dependencies`` and ``import_related``
   accept optional ``ws_map`` and pass it through to ``MergeOperations``
