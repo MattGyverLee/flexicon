@@ -1512,7 +1512,7 @@ class BaseOperations:
     # ========== SYNC INTEGRATION METHODS ==========
 
     @OperationsMethod
-    def GetSyncableProperties(self, item):
+    def GetSyncableProperties(self, item, include_stored_inactive=False):
         """
         Get dictionary of syncable properties for cross-project synchronization.
 
@@ -1695,7 +1695,7 @@ class BaseOperations:
         from SIL.LCModel.Core.Text import TsStringUtils
 
         target_ws_by_id = {
-            ws.Id: ws.Handle for ws in self.project.WritingSystems.GetAll()
+            ws.Id: ws.Handle for ws in self._WritingSystemsForSyncExport()
         }
 
         # B2/D5 bracket. This one was missed by the original 295-site sweep

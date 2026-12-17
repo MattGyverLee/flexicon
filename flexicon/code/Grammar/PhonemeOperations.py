@@ -1553,7 +1553,7 @@ class PhonemeOperations(BaseOperations):
 
         phoneme = self._Resolve(item, "PhPhoneme")
         target_ws_by_id = {
-            ws.Id: ws.Handle for ws in self.project.WritingSystems.GetAll()
+            ws.Id: ws.Handle for ws in self._WritingSystemsForSyncExport()
         }
         # Lazily-built normalized WS-id side-index, memoized across every
         # alt resolved within this one apply call (spec 250 C-D4-4: build

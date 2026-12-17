@@ -1,29 +1,36 @@
 # Issue #997 -- live evidence
 
-**Command:**
+**Offline command:**
+
+```powershell
+python -m pytest -m "not requires_live_project" -q
+```
+
+**Offline result:** 3685 passed (`[PASS]`)
+
+**Live command:**
 
 ```powershell
 $env:FLEXLIBS_REQUIRE_LIVE = "1"
-python -m pytest tests/operations/test_issue997_ws_store_live.py -m requires_live_project -q
+python -m pytest tests/operations/test_issue997_ws_store_live.py tests/operations/test_issue250_defects123_ws_activation_live.py -m requires_live_project -q
 ```
 
-**run_mode:** `live` (from `tests/live_status.json`, `2026-12-17T06:24:42Z`)
+**run_mode:** `live` (from `tests/live_status.json`)
 
-**Pre-state (after `_make_store_present_inactive_fr`, re-read from LCM):**
+**Machine-logged pre/post values (test_issue997_ws_store_live.py):**
 
-- `project.WritingSystems.ExistsInStore("fr")` -> `True`
-- `project.WritingSystems.Exists("fr")` -> `False`
-- `"fr"` not in `{ws.Id for ws in project.WritingSystems.GetAll()}` -> `{"en", "etu"}` on Target sandbox
+```
+[INFO] pre_GetAll_ids=['en', 'etu']
+[INFO] pre_ExistsInStore_fr=True pre_Exists_fr=False
+[INFO] post_GetAll_ids=['en', 'etu']
+[INFO] post_SD_GetSyncableProperties_default_Name={'en': 'TEST_997_english_name'}
+[INFO] post_SD_GetSyncableProperties_include_stored_inactive_Name={'en': 'TEST_997_english_name', 'fr': 'TEST_997_nom_francais'}
+[INFO] post_GetMultiStringDict_default={'en': 'TEST_997_english_name'}
+[INFO] post_GetMultiStringDict_include_stored_inactive={'en': 'TEST_997_english_name', 'fr': 'TEST_997_nom_francais'}
+[INFO] post_Confidence_GSP_default_Name={'999000001': 'TEST_997_conf_en', '999000002': ''}
+[INFO] post_Confidence_GSP_include_stored_inactive_Name={'999000001': 'TEST_997_conf_en', '999000002': '', '999000003': 'TEST_997_conf_fr'}
+[INFO] post_Person_GSP_include_stored_inactive_keys=['Abbreviation', 'DateOfBirth', 'Description', 'Gender', 'Name', 'PlaceOfBirthRA', 'PlacesOfResidence', 'Positions']
+[INFO] post_MSA_GSP_include_stored_inactive={}
+```
 
-**Writes:**
-
-- Semantic domain `TEST_997_Domain` / `997.1` with `Name` in `en`: `TEST_997_english_name`
-- Same `Name` in inactive `fr` handle: `TEST_997_nom_francais`
-
-**Post-state (re-query via `cast_to_concrete(GetObject(sd.Hvo))`):**
-
-- `ExistsInStore("fr")` -> `True`
-- `GetSyncableProperties(reread)["Name"]` -> `{"en": "TEST_997_english_name"}` (no `fr` key)
-- `GetSyncableProperties(reread, include_stored_inactive=True)["Name"]` -> includes `{"fr": "TEST_997_nom_francais", "en": "TEST_997_english_name"}`
-
-**[PASS]** Live verification completed on `target_sandbox`.
+**Live result:** 6 passed (997 + #250 regression) `[PASS]`

@@ -8,6 +8,7 @@
 #   Invocation:
 #     $env:FLEXLIBS_REQUIRE_LIVE = "1"
 #     python -m pytest tests/operations/test_issue997_ws_store_live.py \
+#         tests/operations/test_issue250_defects123_ws_activation_live.py \
 #         -m requires_live_project -q
 #
 #   Platform: Python.NET / FieldWorks 9+
@@ -24,6 +25,12 @@ TEST_PREFIX = "TEST_997_"
 FR_TAG = "fr"
 FR_NAME_TEXT = f"{TEST_PREFIX}nom_francais"
 EN_NAME_TEXT = f"{TEST_PREFIX}english_name"
+CONF_FR_TEXT = f"{TEST_PREFIX}conf_fr"
+CONF_EN_TEXT = f"{TEST_PREFIX}conf_en"
+
+
+def _log(msg):
+    print(f"[INFO] {msg}")
 
 
 def _make_store_present_inactive_fr(project):
@@ -52,7 +59,17 @@ class TestIssue997WsStoreLive:
         from SIL.LCModel.Core.Text import TsStringUtils
 
         project = target_sandbox
+        pre_active = {ws.Id for ws in project.WritingSystems.GetAll()}
+        _log(f"pre_GetAll_ids={sorted(pre_active)}")
+        assert pre_active == {"en", "etu"}, (
+            f"Precondition: Target sandbox active union must be {{en, etu}}, got {pre_active}"
+        )
+
         fr_handle = _make_store_present_inactive_fr(project)
+        _log(
+            f"pre_ExistsInStore_{FR_TAG}={project.WritingSystems.ExistsInStore(FR_TAG)} "
+            f"pre_Exists_{FR_TAG}={project.WritingSystems.Exists(FR_TAG)}"
+        )
 
         en_ws = next(ws for ws in project.WritingSystems.GetAll() if ws.Id == "en")
         sd = project.SemanticDomains.Create(
@@ -69,20 +86,72 @@ class TestIssue997WsStoreLive:
         )
 
         reread = cast_to_concrete(project.project.ServiceLocator.GetObject(sd.Hvo))
+        post_active = {ws.Id for ws in project.WritingSystems.GetAll()}
+        _log(f"post_GetAll_ids={sorted(post_active)}")
         assert project.WritingSystems.ExistsInStore(FR_TAG) is True
-        active_ids = {ws.Id for ws in project.WritingSystems.GetAll()}
-        assert FR_TAG not in active_ids
+        assert FR_TAG not in post_active
 
         default_props = project.SemanticDomains.GetSyncableProperties(reread)
-        assert FR_TAG not in default_props.get("Name", {}), (
-            "Default GetSyncableProperties must stay active-only."
-        )
+        _log(f"post_SD_GetSyncableProperties_default_Name={default_props.get('Name')}")
+        assert FR_TAG not in default_props.get("Name", {})
         assert default_props["Name"].get("en") == EN_NAME_TEXT
 
         full_props = project.SemanticDomains.GetSyncableProperties(
             reread, include_stored_inactive=True
         )
-        assert full_props["Name"].get(FR_TAG) == FR_NAME_TEXT, (
-            "Opt-in export must surface text in stored-but-inactive fr."
+        _log(
+            f"post_SD_GetSyncableProperties_include_stored_inactive_Name="
+            f"{full_props.get('Name')}"
         )
+        assert full_props["Name"].get(FR_TAG) == FR_NAME_TEXT
         assert full_props["Name"].get("en") == EN_NAME_TEXT
+
+        multi_default = project.GetMultiStringDict(reread.Name)
+        multi_full = project.GetMultiStringDict(
+            reread.Name, include_stored_inactive=True
+        )
+        _log(f"post_GetMultiStringDict_default={multi_default}")
+        _log(f"post_GetMultiStringDict_include_stored_inactive={multi_full}")
+        assert FR_TAG not in multi_default
+        assert multi_full.get(FR_TAG) == FR_NAME_TEXT
+
+        conf = project.Confidence.Create(f"{TEST_PREFIX}Confidence", en_ws.Handle)
+        conf.Name.set_String(
+            en_ws.Handle,
+            TsStringUtils.MakeString(CONF_EN_TEXT, en_ws.Handle),
+        )
+        conf.Name.set_String(
+            fr_handle,
+            TsStringUtils.MakeString(CONF_FR_TEXT, fr_handle),
+        )
+        conf_reread = cast_to_concrete(
+            project.project.ServiceLocator.GetObject(conf.Hvo)
+        )
+        conf_default = project.Confidence.GetSyncableProperties(conf_reread)
+        conf_full = project.Confidence.GetSyncableProperties(
+            conf_reread, include_stored_inactive=True
+        )
+        _log(f"post_Confidence_GSP_default_Name={conf_default.get('Name')}")
+        _log(f"post_Confidence_GSP_include_stored_inactive_Name={conf_full.get('Name')}")
+        assert str(fr_handle) not in (conf_default.get("Name") or {})
+        assert conf_full["Name"][str(fr_handle)] == CONF_FR_TEXT
+
+        person = project.Person.Create(f"{TEST_PREFIX}Person", en_ws.Handle)
+        person_reread = cast_to_concrete(
+            project.project.ServiceLocator.GetObject(person.Hvo)
+        )
+        person_props = project.Person.GetSyncableProperties(
+            person_reread, include_stored_inactive=True
+        )
+        _log(f"post_Person_GSP_include_stored_inactive_keys={sorted(person_props)}")
+
+        entry = project.LexEntry.Create(
+            f"{TEST_PREFIX}lemma", morph_type_name="Stem", create_blank_sense=True
+        )
+        sense = entry.SensesOS[0]
+        pos = list(project.POS.GetAll())[0]
+        msa = project.MSA.CreateStem(sense, pos)
+        msa_props = project.MSA.GetSyncableProperties(
+            msa, include_stored_inactive=True
+        )
+        _log(f"post_MSA_GSP_include_stored_inactive={msa_props}")
