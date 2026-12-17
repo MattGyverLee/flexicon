@@ -401,20 +401,20 @@ class MergeOperations:
         }
 
     def _record_translation_guid_replacements(self, target_ops: Any) -> Dict[str, str]:
-        getter = getattr(target_ops, "GetLastTranslationGuidReplacements", None)
-        if getter is None:
-            self._last_update_translation_guid_replacements = {}
-            return {}
-        last = getter()
+        take = getattr(target_ops, "TakeLastTranslationGuidReplacements", None)
+        if take is not None:
+            last = take()
+        else:
+            getter = getattr(target_ops, "GetLastTranslationGuidReplacements", None)
+            if getter is None:
+                self._last_update_translation_guid_replacements = {}
+                return {}
+            last = getter()
         if not isinstance(last, dict) or not last:
             self._last_update_translation_guid_replacements = {}
             return {}
         self._last_update_translation_guid_replacements = dict(last)
         self._translation_guid_replacements.update(last)
-        # Consume per-instance ops state so a later read cannot return a
-        # prior object's map (#1019).
-        if hasattr(target_ops, "_last_translation_guid_replacements"):
-            target_ops._last_translation_guid_replacements = {}
         return last
 
     def _get_project_name(self) -> str:

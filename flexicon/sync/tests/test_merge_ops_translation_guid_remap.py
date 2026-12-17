@@ -23,6 +23,11 @@ class _FakeExampleApplyOps:
     def GetLastTranslationGuidReplacements(self):
         return dict(self._last_translation_guid_replacements)
 
+    def TakeLastTranslationGuidReplacements(self):
+        out = dict(self._last_translation_guid_replacements)
+        self._last_translation_guid_replacements = {}
+        return out
+
 
 class TestMergeOpsTranslationGuidRemap(unittest.TestCase):
     def test_apply_syncable_accumulates_replacements(self):
