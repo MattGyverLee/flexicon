@@ -1090,7 +1090,9 @@ class NaturalClassOperations(BaseOperations):
               IPhNCSegments members, from ``SegmentsRC``).
             - ``FeaturesGuid``: ``str`` GUID of the owned IFsFeatStruc,
               feature-based (IPhNCFeatures) classes only.
-            - ``Features``: a list of ``{"FeatureGuid": str, "ValueGuid":
+            - ``Features``: a list of ``{"FeatureGuid": str, "ValueGuid": str,
+              "SpecGuid": str}`` (``SpecGuid`` is the ``IFsClosedValue`` row
+              GUID, issue #1068) — formerly only ``{"FeatureGuid": str, "ValueGuid":
               str}`` specs -- one per IFsClosedValue in the class's
               ``FeaturesOA.FeatureSpecsOC`` -- so a synced feature-based
               natural class carries the actual feature-value constraints
@@ -1195,6 +1197,7 @@ class NaturalClassOperations(BaseOperations):
                         specs.append({
                             "FeatureGuid": str(feat_ra.Guid),
                             "ValueGuid": str(val_ra.Guid),
+                            "SpecGuid": str(cv.Guid),
                         })
                 if specs:
                     props["Features"] = specs

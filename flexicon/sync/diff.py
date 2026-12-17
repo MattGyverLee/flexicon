@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 from .match_strategies import MatchStrategy
 from .merge_ops import MergeOperations, _same_value
-from ..code.Lexicon.ExampleOperations import ExampleOperations
+from ..code.Shared.compare_to import translation_rows_equal_modulo_guid
 
 logger = logging.getLogger(__name__)
 
@@ -609,9 +609,7 @@ class DiffEngine:
                         remapped = MergeOperations.remap_translation_guid_rows(
                             src_rows, translation_guid_replacements
                         )
-                        if ExampleOperations._ExampleOperations__TranslationRowsEqualModuloGuid(
-                            remapped, tgt_rows
-                        ):
+                        if translation_rows_equal_modulo_guid(remapped, tgt_rows):
                             return False, {}
 
                 if is_different:

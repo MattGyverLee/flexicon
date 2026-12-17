@@ -33,7 +33,7 @@ from SIL.LCModel import (
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
-from ..Shared.compare_to import CompareToDifferences
+from ..Shared.compare_to import CompareToDifferences, translation_rows_equal_modulo_guid
 
 # Import flexlibs exceptions
 from ..FLExProject import (
@@ -596,8 +596,31 @@ class ExampleOperations(BaseOperations):
         stored on the new ``ICmTranslation``. The dict is empty when nothing
         was replaced.
 
+        Remap state is **thread-local** on this operations instance (#1047):
+        call this method from the **same thread** that ran
+        :meth:`ApplySyncableProperties`. Reading from another thread returns
+        ``{}`` because that thread has no apply bucket. Concurrent applies on
+        shared ``ExampleOperations`` each keep a separate map on their own
+        thread.
+
+        After a ``flexicon.sync`` merge path records remaps it may call
+        :meth:`TakeLastTranslationGuidReplacements`, which clears the bucket;
+        a subsequent ``GetLast…`` is then ``{}`` even when remaps occurred
+        (#1019). Sync authors should read merger / ``SyncResult`` state.
+
         Returns:
             dict: ``{source_guid_str: assigned_guid_str}``
+
+        Threading:
+            Remap state is **thread-local** (#1047). Only the thread that ran
+            the most recent ``ApplySyncableProperties`` on this instance (or a
+            thread that runs a later apply here) sees that apply's entries.
+            Calling this method from any other thread returns ``{}`` even when
+            another thread's apply assigned fresh translation identities.
+            Merge and sync paths should use
+            :meth:`TakeLastTranslationGuidReplacements` on the apply thread or
+            read accumulated remaps from ``flexicon.sync`` merger / engine
+            state (#1012, #1019).
 
         Example:
             >>> exampleOps.ApplySyncableProperties(example, props)
@@ -612,6 +635,10 @@ class ExampleOperations(BaseOperations):
         """
         Return and clear translation ``Guid`` remaps from the most recent
         :meth:`ApplySyncableProperties` call (#1019).
+
+        Like :meth:`GetLastTranslationGuidReplacements`, the stored map is
+        **thread-local**: only the thread that ran the apply has state to
+        take; other threads receive ``{}``.
 
         ``flexicon.sync`` merge paths use this so per-instance ops state
         cannot leak to a later update or a direct
@@ -931,24 +958,6 @@ class ExampleOperations(BaseOperations):
                         TsStringUtils.MakeString(text, tgt_handle)
                     )
 
-    @staticmethod
-    def __TranslationRowsEqualModuloGuid(rows1, rows2):
-        """True when two ``TranslationsOC`` payloads match except per-row ``Guid``."""
-        if rows1 == rows2:
-            return True
-        if not isinstance(rows1, list) or not isinstance(rows2, list):
-            return False
-        if len(rows1) != len(rows2):
-            return False
-        for left, right in zip(rows1, rows2):
-            if not isinstance(left, dict) or not isinstance(right, dict):
-                return False
-            if {k: v for k, v in left.items() if k != "Guid"} != {
-                k: v for k, v in right.items() if k != "Guid"
-            }:
-                return False
-        return True
-
     @OperationsMethod
     def CompareTo(self, item1, item2, ops1=None, ops2=None):
         """
@@ -986,7 +995,7 @@ class ExampleOperations(BaseOperations):
                 differences[key] = (val1, val2)
                 if (
                     key == "TranslationsOC"
-                    and self.__TranslationRowsEqualModuloGuid(val1, val2)
+                    and translation_rows_equal_modulo_guid(val1, val2)
                 ):
                     guid_only_keys.append(key)
 

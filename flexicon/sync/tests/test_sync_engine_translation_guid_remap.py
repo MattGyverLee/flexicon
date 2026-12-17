@@ -229,6 +229,46 @@ class TestHierarchicalImporterTranslationGuidRemap(unittest.TestCase):
         self.assertEqual(engine.translation_guid_replacements, expected)
         self.assertIsInstance(importer.merger, MergeOperations)
 
+    def test_import_without_explicit_sync_engine_updates_owned_engine(self):
+        """#1051: omitting sync_engine still feeds a dedicated SyncEngine."""
+        source, target = Mock(), Mock(writeEnabled=True)
+        importer = HierarchicalImporter(source, target)
+        self.assertIsNotNone(importer.sync_engine)
+        self.assertTrue(importer._sync_engine_owned)
+
+        target_ops = _FakeExampleApplyOps(
+            {"aaaaaaaa-1111-1111-1111-111111111111": "bbbbbbbb-2222-2222-2222-222222222222"}
+        )
+
+        def _import_objects(*_args, **_kwargs):
+            importer.merger._apply_syncable(
+                {
+                    "TranslationsOC": [
+                        {"Guid": "a", "Translation": {"en": "x"}, "TypeRA": None}
+                    ]
+                },
+                Mock(),
+                target_ops,
+                None,
+            )
+            return 1
+
+        importer.resolver = Mock()
+        importer.resolver.clear_cache = Mock()
+        importer.resolver.resolve_dependencies = Mock(return_value=Mock(nodes={}, edges=[]))
+        importer._lookup = Mock(return_value=Mock(Guid="abc"))
+        importer._merge_graphs = Mock()
+        importer._plan_import = Mock(return_value=[])
+        importer._import_objects = Mock(side_effect=_import_objects)
+
+        result = importer.import_with_dependencies("LexEntry", ["abc"])
+
+        expected = {
+            "aaaaaaaa-1111-1111-1111-111111111111": "bbbbbbbb-2222-2222-2222-222222222222",
+        }
+        self.assertEqual(result.translation_guid_replacements, expected)
+        self.assertEqual(importer.sync_engine.translation_guid_replacements, expected)
+
 
 if __name__ == "__main__":
     unittest.main()
