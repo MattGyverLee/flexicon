@@ -173,6 +173,7 @@ class SyncEngine:
         match_strategy: Union[str, MatchStrategy, None] = None,
         filter_fn: Optional[Callable] = None,
         progress_callback: Optional[Callable[[str], None]] = None,
+        ws_map: Optional[Dict[str, str]] = None,
         translation_guid_replacements: Optional[Dict[str, str]] = None,
     ) -> DiffResult:
         """
@@ -186,6 +187,8 @@ class SyncEngine:
             match_strategy: Strategy for matching objects (default: GUID-based)
             filter_fn: Optional filter function to include only specific objects
             progress_callback: Optional callback for progress updates
+            ws_map: Optional {source ws_id: target ws_id} for cross-project
+                multistring comparison; see ``DiffEngine.compare``.
             translation_guid_replacements: Optional translation-row Guid remap
                 table from a prior sync (#1012); see ``DiffEngine.compare``.
 
@@ -227,6 +230,7 @@ class SyncEngine:
             match_strategy=match_strategy,
             filter_fn=filter_fn,
             progress_callback=progress_callback,
+            ws_map=ws_map,
             translation_guid_replacements=translation_guid_replacements,
         )
 
@@ -329,6 +333,8 @@ class SyncEngine:
                 filter_fn=filter_fn,
                 progress_callback=None,  # Don't duplicate progress
                 translation_guid_replacements=translation_guid_replacements,
+
+                ws_map=ws_map,
             )
 
             # Get operations classes
