@@ -809,17 +809,12 @@ class VariantOperations(BaseOperations):
         Apply syncable properties onto an ILexEntryRef.
 
         Handles reference-sequence fields (issue #884), owning-entry **LexemeForm**
-        (issue #886), **CitationForm** (issue #888), **Bibliography** (issue
-        #1029), **LiteralMeaning** (issue #1031), **SummaryDefinition** (issue
-        #1033), **Restrictions** (issue #1035), **HomographNumber** (issue
-        #1037), **DoNotShowMainEntryInRC** (issue #1039), and delegates other
+        (issue #886), **CitationForm** (issue #888), **Comment** / **Bibliography**
+        (issue #1029), **LiteralMeaning** (issue #1031), **SummaryDefinition**
+        (issue #1033), **Restrictions** (issue #1035), **HomographNumber**
+        (issue #1037), **DoNotPublishInRC** / **DoNotShowMainEntryInRC**
+        (issue #1039), **ImportResidue** (issue #1041), and delegates other
         scalar fields to BaseOperations.
-
-        (issue #886), **CitationForm** (issue #888), **SummaryDefinition** (issue
-        #1033), **Restrictions** (issue #1035), **HomographNumber** (issue
-        #1037), **DoNotPublishInRC** / **DoNotShowMainEntryInRC** (issue #1039),
-        **ImportResidue** (issue #1041), and delegates other scalar fields to
-        BaseOperations.
         """
         import logging as _logging
         import System as _System
@@ -837,14 +832,7 @@ class VariantOperations(BaseOperations):
         citation_form = props.get("CitationForm")
         comment = props.get("Comment")
         bibliography = props.get("Bibliography")
-
         literal_meaning = props.get("LiteralMeaning")
-
-        summary_definition = props.get("SummaryDefinition")
-
-        summary_definition = props.get("SummaryDefinition")
-        restrictions = props.get("Restrictions")
-
         summary_definition = props.get("SummaryDefinition")
         restrictions = props.get("Restrictions")
         homograph_number = (
@@ -861,21 +849,13 @@ class VariantOperations(BaseOperations):
             k: v
             for k, v in props.items()
             if k not in self.__ENTRY_REF_SYNC_RS_KEYS
-            and k not in (
+            and k
+            not in (
                 "LexemeForm",
                 "CitationForm",
                 "Comment",
                 "Bibliography",
                 "LiteralMeaning",
-            )
-
-            and k
-            not in ("LexemeForm", "CitationForm", "SummaryDefinition")
-
-            and k
-            not in (
-                "LexemeForm",
-                "CitationForm",
                 "SummaryDefinition",
                 "Restrictions",
                 "HomographNumber",
@@ -903,13 +883,8 @@ class VariantOperations(BaseOperations):
                 owner_entry_props["Comment"] = comment
             if bibliography is not None:
                 owner_entry_props["Bibliography"] = bibliography
-
             if literal_meaning is not None:
                 owner_entry_props["LiteralMeaning"] = literal_meaning
-
-            if summary_definition is not None:
-                owner_entry_props["SummaryDefinition"] = summary_definition
-
             if summary_definition is not None:
                 owner_entry_props["SummaryDefinition"] = summary_definition
             if restrictions is not None:
