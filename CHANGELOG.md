@@ -18,13 +18,17 @@ Targets 4.14.0.
 - **Translation GUID remaps after ``ApplySyncableProperties`` (#1012).**
   When a create-row translation ``Guid`` is regenerated (#1008),
   ``ExampleOperations.GetLastTranslationGuidReplacements()`` reports each
-  payload ``Guid`` to the identity LCM assigned.
+  payload ``Guid`` to the identity LCM assigned. Remap state is thread-local
+  on ``ExampleOperations`` so concurrent syncs do not race (#1047).
   ``ExampleOperations.TakeLastTranslationGuidReplacements()`` clears per-call
   ops state for merge consumers (#1019). ``flexicon.sync`` merge and import
   paths accumulate remaps on ``MergeOperations`` and
   ``SyncResult.translation_guid_replacements``; ``SyncEngine`` feeds prior
   remaps into ``compare()`` on the next diff/sync so ``DiffEngine`` can treat
   explained ``TranslationsOC`` guid-only drift as unchanged.
+  ``HierarchicalImporter`` accepts an optional ``sync_engine`` and merges each
+  import run into that engine's cumulative map (#1046). ``MergeOperations``
+  discards any stale ops remap at the start of ``update_object`` (#1047).
 
 ### Changed
 

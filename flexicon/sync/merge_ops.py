@@ -400,6 +400,19 @@ class MergeOperations:
             ),
         }
 
+    @staticmethod
+    def _discard_ops_translation_guid_replacements(target_ops: Any) -> None:
+        """Drop any per-apply remap left on shared ops by a direct ApplySyncableProperties (#1047)."""
+        take = getattr(target_ops, "TakeLastTranslationGuidReplacements", None)
+        if take is not None:
+            take()
+            return
+        getter = getattr(target_ops, "GetLastTranslationGuidReplacements", None)
+        if getter is not None and getter():
+            clear = getattr(target_ops, "_ResetTranslationGuidReplacements", None)
+            if clear is not None:
+                clear()
+
     def _record_translation_guid_replacements(self, target_ops: Any) -> Dict[str, str]:
         take = getattr(target_ops, "TakeLastTranslationGuidReplacements", None)
         if take is not None:
@@ -616,6 +629,7 @@ class MergeOperations:
         try:
             changed = False
             self._last_update_translation_guid_replacements = {}
+            self._discard_ops_translation_guid_replacements(target_ops)
             # Before CompareTo: a raw project.Object(guid) can be typed as a
             # base interface whose syncable fields all read as missing.
             source_obj = cast_to_concrete(source_obj)

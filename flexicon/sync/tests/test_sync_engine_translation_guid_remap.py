@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 
 from flexicon.sync.engine import SyncEngine
 from flexicon.sync import HierarchicalImporter
+from flexicon.sync.merge_ops import MergeOperations
 
 
 class TestSyncEngineTranslationGuidRemap(unittest.TestCase):
@@ -134,28 +135,64 @@ class TestSyncEngineTranslationGuidRemap(unittest.TestCase):
         )
 
 
+class _FakeExampleApplyOps:
+    def __init__(self, replacements):
+        self._last_translation_guid_replacements = dict(replacements)
+        self.applied = []
+
+    def GetSyncableProperties(self, obj):
+        return {}
+
+    def ApplySyncableProperties(self, item, props, ws_map=None, fill_gaps=False):
+        self.applied.append((item, props, ws_map, fill_gaps))
+
+    def GetLastTranslationGuidReplacements(self):
+        return dict(self._last_translation_guid_replacements)
+
+    def TakeLastTranslationGuidReplacements(self):
+        out = dict(self._last_translation_guid_replacements)
+        self._last_translation_guid_replacements = {}
+        return out
+
+
 class TestHierarchicalImporterTranslationGuidRemap(unittest.TestCase):
-    def test_import_with_dependencies_surfaces_merger_replacements(self):
+    def test_import_with_dependencies_updates_sync_engine_via_real_merger(self):
         source, target = Mock(), Mock(writeEnabled=True)
-        importer = HierarchicalImporter(source, target)
-        importer.merger = Mock()
-        importer.merger.GetTranslationGuidReplacements.return_value = {
-            "aaaaaaaa-1111-1111-1111-111111111111": "bbbbbbbb-2222-2222-2222-222222222222",
-        }
+        engine = SyncEngine(source, target)
+        importer = HierarchicalImporter(source, target, sync_engine=engine)
+        target_ops = _FakeExampleApplyOps(
+            {"aaaaaaaa-1111-1111-1111-111111111111": "bbbbbbbb-2222-2222-2222-222222222222"}
+        )
+
+        def _import_objects(*_args, **_kwargs):
+            importer.merger._apply_syncable(
+                {
+                    "TranslationsOC": [
+                        {"Guid": "a", "Translation": {"en": "x"}, "TypeRA": None}
+                    ]
+                },
+                Mock(),
+                target_ops,
+                None,
+            )
+            return 1
+
         importer.resolver = Mock()
         importer.resolver.clear_cache = Mock()
         importer.resolver.resolve_dependencies = Mock(return_value=Mock(nodes={}, edges=[]))
         importer._lookup = Mock(return_value=Mock(Guid="abc"))
         importer._merge_graphs = Mock()
         importer._plan_import = Mock(return_value=[])
-        importer._import_objects = Mock(return_value=0)
+        importer._import_objects = Mock(side_effect=_import_objects)
 
         result = importer.import_with_dependencies("LexEntry", ["abc"])
 
-        self.assertEqual(
-            result.translation_guid_replacements,
-            importer.merger.GetTranslationGuidReplacements.return_value,
-        )
+        expected = {
+            "aaaaaaaa-1111-1111-1111-111111111111": "bbbbbbbb-2222-2222-2222-222222222222",
+        }
+        self.assertEqual(result.translation_guid_replacements, expected)
+        self.assertEqual(engine.translation_guid_replacements, expected)
+        self.assertIsInstance(importer.merger, MergeOperations)
 
 
 if __name__ == "__main__":
