@@ -1749,6 +1749,16 @@ Behaviour now:
   `SyncEngine.sync`, `SelectiveImport.import_*` and the `MergeOperations`
   create / update / copy methods, and also steers the #939 create-time
   text. `HierarchicalImporter` does not pass one yet.
+- `translation_guid_replacements`: when `ApplySyncableProperties`
+  assigns fresh translation-row Guids (#1008), merge and import create
+  paths attach the payload-to-assigned map on create `SyncChange.details`
+  (#1071, #1078). `SyncEngine.compare` / `sync` accept a cumulative map
+  so `DiffEngine` can treat guid-only `TranslationsOC` drift explained by
+  prior remaps as unchanged (#1012, #1082).
+- Importer `sync_engine`: `HierarchicalImporter` constructs a dedicated
+  `SyncEngine` when the caller passes none, or merges each import run into a
+  shared engine (#1046, #1051). `SelectiveImport` accepts optional
+  `sync_engine` on `import_new_objects` and `import_by_filter` (#1060).
 
 Gaps found here, since fixed in `ApplySyncableProperties` itself (see
 the #955 / #956 / #957 section above): the base method skipped `*RA` GUID
