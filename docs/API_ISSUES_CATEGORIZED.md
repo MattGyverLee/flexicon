@@ -1743,6 +1743,11 @@ Behaviour now:
   structure".
 - `update_object` casts both objects before `CompareTo`, so raw
   `project.Object(guid)` objects compare on their real fields.
+- **Lexeme-form import (#1080).** `HierarchicalImporter` calls
+  `MergeOperations.begin_per_object_translation_guid_capture` immediately before
+  the lexeme-form `copy_properties` shortcut so per-object translation Guid
+  remap metadata cannot inherit remaps from a prior object in the same import
+  run (same prelude as `create_object` / `update_object`, **#1071**).
 - Errors from `ApplySyncableProperties` propagate; `create_object` deletes
   the object it created before raising.
 - `ws_map` ({source ws_id: target ws_id}) is accepted per call by
