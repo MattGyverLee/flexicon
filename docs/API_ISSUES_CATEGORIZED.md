@@ -1800,8 +1800,11 @@ Behaviour now:
 Verified live (sena3_sandbox -> target_sandbox):
 `specs/939-merge-ops-default-ws/evidence/live-939.md`.
 
-Related, not fixed here: `diff.py` and `match_strategies.py` still compare
-default-writing-system text across projects (#949).
+**Read/compare path (#949).** `diff.py` and `match_strategies.py` used to
+compare default-writing-system text across projects; that gap is fixed on
+`main` (**#949**, PR #976). CompareTo and field-match paths honour ``ws_map``
+(**#1064** / **#1066**, **#1074** / **#1076**); see `[Unreleased]` in
+`CHANGELOG.md`.
 
 ---
 
