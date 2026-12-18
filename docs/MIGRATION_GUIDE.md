@@ -1188,3 +1188,61 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: `MergeOperations.update_object` CompareTo gates (4.14.0)
+
+### What Changed
+
+Before 4.14.0, `MergeOperations.update_object` ran `copy_properties`
+whenever `CompareTo()` reported any drift. On cross-project sync that
+produced spurious writes and false "updated" counts when the only
+differences were:
+
+| Drift shape | Fixed in | Gate on `update_object` |
+|-------------|----------|-------------------------|
+| Multistring / example translation text differs only by writing-system Id | **#1076** | Re-filter CompareTo through `ws_map` before copying |
+| Example `TranslationsOC` differs only by per-row `Guid` explained by a prior remap | **#1084** | Honour `translation_guid_replacements` on the CompareTo payload |
+| CompareTo lists only keys in `guid_only_keys` (translation-row Guid identity) | **#1082** | Skip copy when no substantive properties remain |
+
+`SyncEngine.sync` forwards `ws_map` and `translation_guid_replacements` to
+both `compare()` and each `update_object` call, so apply matches diff when
+you use one engine for the pair (#1012).
+
+### Migration: use the same maps on sync that you use on compare
+
+```python
+# BEFORE (4.13.x): sync always copied when CompareTo saw ws Id mismatch
+engine.sync("LexEntry")  # wrote analysis text into wrong WS slot
+
+# AFTER (4.14.0): pass ws_map on sync (and compare) for the same pair
+ws_map = build_ws_map(source, target)
+engine.compare("LexEntry", ws_map=ws_map)
+engine.sync("LexEntry", ws_map=ws_map)
+
+# Round-trip: forward cumulative translation Guid remaps on both steps
+remaps = engine.translation_guid_replacements
+engine.compare(
+    "LexSense",
+    ws_map=ws_map,
+    translation_guid_replacements=remaps,
+)
+engine.sync(
+    "LexSense",
+    ws_map=ws_map,
+    translation_guid_replacements=remaps,
+)
+```
+
+Direct `MergeOperations.update_object(...)` callers must pass the same
+keyword arguments when they rely on CompareTo short-circuiting.
+
+### Who Is Affected
+
+Scripts that call `MergeOperations.update_object` directly, or that
+observed unnecessary `copy_properties` runs / inflated update counts when
+syncing between projects with different writing-system Ids or regenerated
+example translation Guids. No API removal: omitting the keywords keeps the
+legacy "copy on any CompareTo drift" path except where `CompareTo` itself
+now reports `guid_only_keys` (#1082).
+
