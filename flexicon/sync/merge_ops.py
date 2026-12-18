@@ -338,6 +338,13 @@ class MergeOperations:
         """
         return dict(self._last_update_translation_guid_replacements)
 
+    def details_for_last_translation_guid_replacements(self) -> Optional[Dict[str, Any]]:
+        """``SyncChange.details`` fragment for the last create/update remap (#1078)."""
+        replacements = self.GetLastUpdateTranslationGuidReplacements()
+        if replacements:
+            return {"translation_guid_replacements": replacements}
+        return None
+
     def GetTranslationGuidReplacements(self) -> Dict[str, str]:
         """
         Cumulative translation-row ``Guid`` remappings from
