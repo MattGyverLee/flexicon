@@ -471,6 +471,7 @@ class HierarchicalImporter:
                 if self._is_lexeme_form(node.obj, source_owner):
                     lexeme_form = getattr(parent_obj, "LexemeFormOA", None)
                     if lexeme_form is not None:
+                        self.merger.begin_per_object_translation_guid_capture(target_ops)
                         self.merger.copy_properties(
                             node.obj, lexeme_form, source_ops, target_ops, ws_map=ws_map
                         )
