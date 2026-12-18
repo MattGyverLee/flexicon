@@ -15,6 +15,12 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **CompareTo ``guid_only_keys`` honoured on sync gates (#1082).**
+  ``DiffEngine`` and ``MergeOperations.update_object`` now treat CompareTo
+  payloads whose only drift is listed in ``guid_only_keys`` as unchanged,
+  avoiding false MODIFIED reports and spurious ``copy_properties`` when only
+  translation-row Guids differ (#1007, #1012).
+
 - **Hierarchical import writing-system map (issues #929, #1062).**
   ``HierarchicalImporter.import_with_dependencies`` and ``import_related``
   accept optional ``ws_map`` and pass it through to ``MergeOperations``

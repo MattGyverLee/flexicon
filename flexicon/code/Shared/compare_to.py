@@ -11,6 +11,14 @@
 #
 
 
+def compareto_has_substantive_differences(differences) -> bool:
+    """True when CompareTo reports a property outside ``guid_only_keys`` (#1082)."""
+    if not differences:
+        return False
+    guid_only = getattr(differences, "guid_only_keys", ())
+    return any(prop not in guid_only for prop in differences)
+
+
 def translation_rows_equal_modulo_guid(rows1, rows2):
     """True when two ``TranslationsOC`` payloads match except per-row ``Guid``."""
     if rows1 == rows2:
