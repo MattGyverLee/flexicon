@@ -15,6 +15,13 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **Variant ``HomographNumber`` on sync merge (#1086).**
+  ``MergeOperations.copy_properties`` no longer applies the global
+  ``NOT_COPIED`` skip to ``HomographNumber`` when the target ops class is
+  ``VariantOperations``, so cross-project Variant sync can apply owning-entry
+  homograph drift through the merge path (#1037) while LexEntry copies still
+  skip source homograph scalars (#941).
+
 - **CompareTo diff honours ``ws_map`` (#1074).** When
   ``DiffEngine`` uses ``Operations.CompareTo()`` (the usual sync-enabled
   path), multistring properties and example ``TranslationsOC`` row text now
