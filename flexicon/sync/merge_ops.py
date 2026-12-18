@@ -20,8 +20,12 @@ from enum import Enum
 # case/separator-tolerant match, raising FP_ParameterError on ambiguity.
 from ..code.BaseOperations import _resolve_ws_handle
 from ..code.exceptions import FP_ParameterError, FP_RuntimeError
+from ..code.Shared.compare_to import (
+    apply_ws_map_to_compareto_differences,
+    compareto_has_substantive_differences,
+    translation_rows_equal_modulo_guid,
+)
 from ..code.lcm_casting import cast_to_concrete
-from ..code.Shared.compare_to import translation_rows_equal_modulo_guid
 
 logger = logging.getLogger(__name__)
 
@@ -338,6 +342,18 @@ class MergeOperations:
         """
         return dict(self._last_update_translation_guid_replacements)
 
+    def details_for_last_translation_guid_replacements(self) -> Optional[Dict[str, Any]]:
+        """``SyncChange.details`` fragment for the last create/update remap (#1078)."""
+        replacements = self.GetLastUpdateTranslationGuidReplacements()
+        if replacements:
+            return {"translation_guid_replacements": replacements}
+        return None
+
+    def begin_per_object_translation_guid_capture(self, target_ops: Any) -> None:
+        """Fresh per-object remap bucket before a standalone copy_properties (#1080)."""
+        self._last_update_translation_guid_replacements = {}
+        self._discard_ops_translation_guid_replacements(target_ops)
+
     def GetTranslationGuidReplacements(self) -> Dict[str, str]:
         """
         Cumulative translation-row ``Guid`` remappings from
@@ -570,8 +586,7 @@ class MergeOperations:
                 # Mirror update_object (#1071): each create gets a fresh
                 # per-object remap bucket so create SyncChange details cannot
                 # inherit the previous object's translation Guid remaps.
-                self._last_update_translation_guid_replacements = {}
-                self._discard_ops_translation_guid_replacements(target_ops)
+                self.begin_per_object_translation_guid_capture(target_ops)
                 self.copy_properties(source_obj, created_obj, source_ops, target_ops, ws_map=ws_map)
             except Exception:
                 self._discard(target_ops, created_obj)
@@ -638,8 +653,7 @@ class MergeOperations:
         """
         try:
             changed = False
-            self._last_update_translation_guid_replacements = {}
-            self._discard_ops_translation_guid_replacements(target_ops)
+            self.begin_per_object_translation_guid_capture(target_ops)
             # Before CompareTo: a raw project.Object(guid) can be typed as a
             # base interface whose syncable fields all read as missing.
             source_obj = cast_to_concrete(source_obj)
@@ -663,6 +677,9 @@ class MergeOperations:
                         is_different, differences = source_ops.CompareTo(
                             source_obj, target_obj, ops1=source_ops, ops2=target_ops
                         )
+                        if is_different and ws_map:
+                            apply_ws_map_to_compareto_differences(differences, ws_map)
+                            is_different = bool(differences)
                         if is_different and translation_guid_replacements:
                             guid_only = getattr(differences, "guid_only_keys", ())
                             if guid_only == ("TranslationsOC",) and "TranslationsOC" in differences:
@@ -676,6 +693,14 @@ class MergeOperations:
                                         "translation_guid_replacements; skipping copy_properties"
                                     )
                                     is_different = False
+                        if is_different and not compareto_has_substantive_differences(
+                            differences
+                        ):
+                            logger.debug(
+                                "CompareTo: only guid-only differences; "
+                                "skipping copy_properties"
+                            )
+                            is_different = False
                         if is_different:
                             logger.debug(f"CompareTo detected {len(differences)} differences")
                     except Exception as e:

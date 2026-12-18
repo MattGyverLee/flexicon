@@ -15,7 +15,10 @@ from dataclasses import dataclass, field
 
 from .match_strategies import MatchStrategy
 from .merge_ops import MergeOperations, _same_value
-from ..code.Shared.compare_to import translation_rows_equal_modulo_guid
+from ..code.Shared.compare_to import (
+    compareto_has_substantive_differences,
+    translation_rows_equal_modulo_guid,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +32,56 @@ _FIELD_GETTERS = (
     ("Name", "GetName"),
 )
 _DESCRIPTION_GETTERS = ("GetForm", "GetHeadword", "GetName")
+
+
+def _translations_oc_equal_under_ws_map(rows1, rows2, ws_map):
+    """True when translation rows match modulo per-row ``Translation`` ws keys (#1074)."""
+    if rows1 == rows2:
+        return True
+    if not isinstance(rows1, list) or not isinstance(rows2, list):
+        return False
+    if len(rows1) != len(rows2):
+        return False
+    for left, right in zip(rows1, rows2):
+        if not isinstance(left, dict) or not isinstance(right, dict):
+            return False
+        if {k: v for k, v in left.items() if k != "Translation"} != {
+            k: v for k, v in right.items() if k != "Translation"
+        }:
+            return False
+        if not _same_value(
+            left.get("Translation") or {},
+            right.get("Translation") or {},
+            ws_map,
+        ):
+            return False
+    return True
+
+
+def _compareto_difference_suppressed_by_ws_map(prop, val1, val2, ws_map):
+    """Whether a CompareTo property pair is equal under ``ws_map`` (#1074)."""
+    if not ws_map:
+        return False
+    if prop == "TranslationsOC":
+        return _translations_oc_equal_under_ws_map(val1, val2, ws_map)
+    if isinstance(val1, dict) and isinstance(val2, dict):
+        return _same_value(val1, val2, ws_map)
+    return False
+
+
+def _apply_ws_map_to_compareto_differences(differences, ws_map):
+    """Drop CompareTo entries that only differ by unmapped writing-system Ids."""
+    if not ws_map or not differences:
+        return
+    guid_only = getattr(differences, "guid_only_keys", ())
+    drop = [
+        prop
+        for prop, (val1, val2) in differences.items()
+        if prop not in guid_only
+        and _compareto_difference_suppressed_by_ws_map(prop, val1, val2, ws_map)
+    ]
+    for prop in drop:
+        del differences[prop]
 
 
 class ChangeType(Enum):
@@ -602,6 +655,12 @@ class DiffEngine:
                     source_obj, target_obj, ops1=source_ops, ops2=target_ops
                 )
 
+                # CompareTo keys multistrings by each project's ws Id; honour
+                # ws_map the same way the getter fallback path does (#1074).
+                if is_different and ws_map:
+                    _apply_ws_map_to_compareto_differences(differences, ws_map)
+                    is_different = bool(differences)
+
                 if is_different and translation_guid_replacements:
                     guid_only = getattr(differences, "guid_only_keys", ())
                     if guid_only == ("TranslationsOC",) and "TranslationsOC" in differences:
@@ -611,6 +670,9 @@ class DiffEngine:
                         )
                         if translation_rows_equal_modulo_guid(remapped, tgt_rows):
                             return False, {}
+
+                if is_different and not compareto_has_substantive_differences(differences):
+                    return False, {}
 
                 if is_different:
                     is_modified = True

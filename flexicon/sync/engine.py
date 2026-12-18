@@ -395,20 +395,12 @@ class SyncEngine:
                                 # systems (#939); logged by create_object.
                                 result.skip()
                             else:
-                                create_details = {}
-                                replacements = (
-                                    merger.GetLastUpdateTranslationGuidReplacements()
-                                )
-                                if replacements:
-                                    create_details[
-                                        "translation_guid_replacements"
-                                    ] = replacements
                                 result.add_change(
                                     SyncChange(
                                         operation="create",
                                         object_type=object_type,
                                         object_guid=change.source_guid,
-                                        details=create_details if create_details else None,
+                                        details=merger.details_for_last_translation_guid_replacements(),
                                     )
                                 )
                         else:
@@ -453,13 +445,9 @@ class SyncEngine:
 
                             if changed:
                                 update_details = dict(change.details or {})
-                                replacements = (
-                                    merger.GetLastUpdateTranslationGuidReplacements()
-                                )
-                                if replacements:
-                                    update_details[
-                                        "translation_guid_replacements"
-                                    ] = replacements
+                                remap_details = merger.details_for_last_translation_guid_replacements()
+                                if remap_details:
+                                    update_details.update(remap_details)
                                 result.add_change(
                                     SyncChange(
                                         operation="update",

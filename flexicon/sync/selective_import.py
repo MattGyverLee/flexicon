@@ -215,7 +215,14 @@ class SelectiveImport:
                         )
 
                         if created_obj:
-                            result.add_change(SyncChange(operation="create", object_type=object_type, object_guid=guid))
+                            result.add_change(
+                                SyncChange(
+                                    operation="create",
+                                    object_type=object_type,
+                                    object_guid=guid,
+                                    details=self.merger.details_for_last_translation_guid_replacements(),
+                                )
+                            )
                             imported += 1
 
                             if progress_callback and imported % 10 == 0:
@@ -334,7 +341,14 @@ class SelectiveImport:
                         )
 
                         if created_obj:
-                            result.add_change(SyncChange(operation="create", object_type=object_type, object_guid=guid))
+                            result.add_change(
+                                SyncChange(
+                                    operation="create",
+                                    object_type=object_type,
+                                    object_guid=guid,
+                                    details=self.merger.details_for_last_translation_guid_replacements(),
+                                )
+                            )
                         else:
                             # None: skipped, no text fits the target's
                             # writing systems (#939); logged by create_object.
