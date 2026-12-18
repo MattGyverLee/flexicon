@@ -15,6 +15,18 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **Variant reference owner-entry sync (#826; #884–#1041).**
+  ``VariantOperations.GetSyncableProperties`` and
+  ``ApplySyncableProperties`` on **ILexEntryRef** now include owning-entry
+  fields in variant sync payloads: ref reference-sequence keys (#884),
+  **LexemeForm** / **CitationForm** (#886, #888), multistring owner
+  notes (**Comment**, **Bibliography**, **LiteralMeaning**,
+  **SummaryDefinition**, **Restrictions**; #1029–#1035),
+  **HomographNumber** (#1037), publication exclusion collections
+  **DoNotPublishInRC** / **DoNotShowMainEntryInRC** (#1039), and
+  **ImportResidue** (#1041), delegating writes to ``LexEntryOperations``
+  on the typed owner entry.
+
 - **CompareTo diff honours ``ws_map`` (#1074).** When
   ``DiffEngine`` uses ``Operations.CompareTo()`` (the usual sync-enabled
   path), multistring properties and example ``TranslationsOC`` row text now
