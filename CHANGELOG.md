@@ -41,11 +41,25 @@ Targets 4.14.0.
   avoiding false MODIFIED reports and spurious ``copy_properties`` when only
   translation-row Guids differ (#1007, #1012).
 
+- **Shared translation-row compare (#1048).**
+  ``translation_rows_equal_modulo_guid`` in
+  ``flexicon.code.Shared.compare_to`` centralizes example
+  ``TranslationsOC`` equality modulo per-row ``Guid`` for
+  ``ExampleOperations.CompareTo`` and ``DiffEngine``, so the sync layer no
+  longer reaches into an ``ExampleOperations`` private compare helper
+  (#1057).
+
 - **Hierarchical import writing-system map (issues #929, #1062).**
   ``HierarchicalImporter.import_with_dependencies`` and ``import_related``
   accept optional ``ws_map`` and pass it through to ``MergeOperations``
   ``create_object`` / ``copy_properties``, matching ``SyncEngine.sync`` and
   ``SelectiveImport``. Hierarchical import demos document the parameter.
+
+- **C4 feature-spec apply preserves ``SpecGuid`` (#998).**
+  ``_ApplyFeatureStrucSpecMap`` honors ``SpecGuid`` on closed/complex C4
+  feature-spec rows when applying sync payloads (via ``_CreateWithGuid``),
+  with legacy bare value-GUID strings still accepted (#1025). Complements
+  #1026 apply support and #1068 export.
 
 - **C4a feature-spec export (issue #1068).** `NaturalClassOperations` and
   `PhonemeOperations` `GetSyncableProperties` now include ``SpecGuid`` (the
