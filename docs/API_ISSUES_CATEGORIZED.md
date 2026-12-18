@@ -1735,9 +1735,19 @@ Behaviour now:
   object of the wrong type is skipped with a WARNING. An MSA is assigned
   only if its owning entry is the target object's entry. Morph types have
   the same GUIDs in every project, so they always resolve.
-- Not copied: `HomographNumber`; `None` and `""` values (an empty source
-  value never clears the target's); a morph type whose stem/affix kind
-  does not match the allomorph's LCM class (WARNING). A feature-structure
+- Not copied: `HomographNumber` (via `NOT_COPIED` in
+  `_apply_syncable`); `None` and `""` values (an empty source value never
+  clears the target's); a morph type whose stem/affix kind does not match
+  the allomorph's LCM class (WARNING). **HomographNumber semantics:**
+  LexEntry homographs are numbered by the target project, so merge apply
+  deliberately does not copy the source number. `VariantOperations`
+  includes the **owning LexEntry** `HomographNumber` in sync payloads and
+  applies it on direct `ApplySyncableProperties` (#1037 / #826), but the
+  merge path still skips the key globally, so Variant homograph drift can
+  compare as modified yet apply as a no-op (#1086). For LexEntry,
+  `CompareTo` still surfaces `HomographNumber` drift while apply skips it,
+  so homograph-only pairs can report perpetual **MODIFIED** on diff/sync
+  (#1096; rollup #1098). A feature-structure
   key (`MsEnvFeatures` etc.) and its `...Guid` partner are always passed
   together: the overrides read a lone `...Guid` as "attach an empty
   structure".
