@@ -1748,7 +1748,9 @@ Behaviour now:
 - `ws_map` ({source ws_id: target ws_id}) is accepted per call by
   `SyncEngine.sync`, `SelectiveImport.import_*` and the `MergeOperations`
   create / update / copy methods, and also steers the #939 create-time
-  text. `HierarchicalImporter` does not pass one yet.
+  text. ``HierarchicalImporter.import_with_dependencies`` and
+  ``import_related`` accept optional ``ws_map`` and forward it through
+  ``_import_objects`` to merge paths (**#929** / **#1062**, PR #1063).
 
 Gaps found here, since fixed in `ApplySyncableProperties` itself (see
 the #955 / #956 / #957 section above): the base method skipped `*RA` GUID
