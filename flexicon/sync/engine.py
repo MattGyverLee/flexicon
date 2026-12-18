@@ -342,6 +342,9 @@ class SyncEngine:
         # Initialize merge operations
         merger = MergeOperations(self.target_project)
 
+        if translation_guid_replacements is None:
+            translation_guid_replacements = self.translation_guid_replacements
+
         try:
             if progress_callback:
                 progress_callback(f"Starting sync of {object_type}...")
@@ -437,6 +440,7 @@ class SyncEngine:
                                 source_ops=source_ops,
                                 target_ops=target_ops,
                                 ws_map=ws_map,
+                                translation_guid_replacements=translation_guid_replacements,
                             )
 
                             if changed:

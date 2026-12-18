@@ -23,6 +23,7 @@ from ..code.exceptions import FP_ParameterError, FP_RuntimeError
 from ..code.Shared.compare_to import (
     apply_ws_map_to_compareto_differences,
     compareto_has_substantive_differences,
+    translation_rows_equal_modulo_guid,
 )
 from ..code.lcm_casting import cast_to_concrete
 
@@ -610,6 +611,7 @@ class MergeOperations:
         fields: Optional[List[str]] = None,
         *,
         ws_map: Optional[Dict[str, str]] = None,
+        translation_guid_replacements: Optional[Dict[str, str]] = None,
     ) -> bool:
         """
         Update an existing object in target project.
@@ -629,6 +631,9 @@ class MergeOperations:
             target_ops: Target operations instance
             fields: Optional list of specific fields to update
             ws_map: Optional {source ws_id: target ws_id}; see copy_properties.
+            translation_guid_replacements: Optional prior-run translation-row
+                Guid map; when CompareTo reports only ``TranslationsOC`` drift
+                explained by this map, skip ``copy_properties`` (#1012).
 
         Returns:
             True if any changes were made
@@ -675,6 +680,19 @@ class MergeOperations:
                         if is_different and ws_map:
                             apply_ws_map_to_compareto_differences(differences, ws_map)
                             is_different = bool(differences)
+                        if is_different and translation_guid_replacements:
+                            guid_only = getattr(differences, "guid_only_keys", ())
+                            if guid_only == ("TranslationsOC",) and "TranslationsOC" in differences:
+                                src_rows, tgt_rows = differences["TranslationsOC"]
+                                remapped = self.remap_translation_guid_rows(
+                                    src_rows, translation_guid_replacements
+                                )
+                                if translation_rows_equal_modulo_guid(remapped, tgt_rows):
+                                    logger.debug(
+                                        "CompareTo: TranslationsOC drift explained by "
+                                        "translation_guid_replacements; skipping copy_properties"
+                                    )
+                                    is_different = False
                         if is_different and not compareto_has_substantive_differences(
                             differences
                         ):
