@@ -22,6 +22,13 @@ Targets 4.14.0.
   (#949), so cross-project sync no longer reports false modifications after
   #1064 plumbing alone.
 
+- **CompareTo merge update honours ``ws_map`` (#1076).**
+  ``MergeOperations.update_object`` now reconciles CompareTo multistring and
+  ``TranslationsOC`` differences through ``ws_map`` before calling
+  ``copy_properties``, matching ``DiffEngine`` (#1074) so cross-project sync
+  apply no longer runs spurious property copies when only writing-system Ids
+  differ.
+
 - **Translation Guid remaps on import create changes (#1078).**
   ``SelectiveImport`` and ``HierarchicalImporter`` now attach per-object
   ``translation_guid_replacements`` to create ``SyncChange.details`` when
