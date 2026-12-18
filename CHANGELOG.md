@@ -15,12 +15,12 @@ Targets 4.14.0.
 
 ### Fixed
 
-- **Variant ``HomographNumber`` on sync merge (#1086).**
-  ``MergeOperations.copy_properties`` no longer applies the global
-  ``NOT_COPIED`` skip to ``HomographNumber`` when the target ops class is
-  ``VariantOperations``, so cross-project Variant sync can apply owning-entry
-  homograph drift through the merge path (#1037) while LexEntry copies still
-  skip source homograph scalars (#941).
+- **Homograph ``NOT_COPIED`` sync alignment (#1098; #1086 / #1096).**
+  Variant merge apply passes owning-entry ``HomographNumber`` through
+  ``copy_properties`` (#1086 / #1037) while LexEntry copies still skip source
+  homograph scalars (#941). ``DiffEngine`` and ``update_object`` no longer treat
+  LexEntry-only ``HomographNumber`` CompareTo drift as actionable MODIFIED;
+  Variant homograph drift remains actionable for apply (#1096).
 
 - **CompareTo diff honours ``ws_map`` (#1074).** When
   ``DiffEngine`` uses ``Operations.CompareTo()`` (the usual sync-enabled
