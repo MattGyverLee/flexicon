@@ -20,7 +20,10 @@ from enum import Enum
 # case/separator-tolerant match, raising FP_ParameterError on ambiguity.
 from ..code.BaseOperations import _resolve_ws_handle
 from ..code.exceptions import FP_ParameterError, FP_RuntimeError
-from ..code.Shared.compare_to import apply_ws_map_to_compareto_differences
+from ..code.Shared.compare_to import (
+    apply_ws_map_to_compareto_differences,
+    compareto_has_substantive_differences,
+)
 from ..code.lcm_casting import cast_to_concrete
 
 logger = logging.getLogger(__name__)
@@ -672,6 +675,14 @@ class MergeOperations:
                         if is_different and ws_map:
                             apply_ws_map_to_compareto_differences(differences, ws_map)
                             is_different = bool(differences)
+                        if is_different and not compareto_has_substantive_differences(
+                            differences
+                        ):
+                            logger.debug(
+                                "CompareTo: only guid-only differences; "
+                                "skipping copy_properties"
+                            )
+                            is_different = False
                         if is_different:
                             logger.debug(f"CompareTo detected {len(differences)} differences")
                     except Exception as e:
