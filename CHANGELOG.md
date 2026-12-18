@@ -419,8 +419,9 @@ Targets 4.14.0.
     `SyncEngine.sync`, `SelectiveImport.import_new_objects` /
     `import_by_filter`, and `MergeOperations.create_object` /
     `update_object` / `copy_properties` / `has_placeable_text`. It applies
-    to create-time text as well as copied fields. `HierarchicalImporter`
-    does not take one yet.
+    to create-time text as well as copied fields.
+    `HierarchicalImporter.import_with_dependencies` /
+    `import_related` accept the same keyword (#929, #1062).
 
 - **`AllomorphOperations.Delete` on a lexeme form with alternates promotes
   the first alternate (#945).** It removed the first alternate from
