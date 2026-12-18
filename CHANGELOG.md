@@ -102,23 +102,14 @@ Targets 4.14.0.
   remaps into ``compare()`` on the next diff/sync so ``DiffEngine`` can treat
   explained ``TranslationsOC`` guid-only drift as unchanged.
   ``HierarchicalImporter`` creates a dedicated ``sync_engine`` when none is
-  passed and merges each import run into that engine's cumulative map (#1046,
-  #1051). Pass an existing ``SyncEngine`` to share remap state across import
-  and sync. ``MergeOperations``
+  passed (#1051) or accepts an optional engine and merges each import run into
+  that engine's cumulative map (#1046). ``SelectiveImport`` does the same for
+  ``import_new_objects`` and ``import_by_filter`` (#1060). Pass an existing
+  ``SyncEngine`` to share remap state across import and sync. ``MergeOperations``
   discards any stale ops remap at the start of ``update_object`` (#1047).
-
-  ``HierarchicalImporter`` accepts an optional ``sync_engine`` and merges each
-  import run into that engine's cumulative map (#1046). ``SelectiveImport``
-  does the same for ``import_new_objects`` and ``import_by_filter`` (#1060).
-  ``MergeOperations`` discards any stale ops remap at the start of
-  ``update_object`` (#1047).
-
-  payload ``Guid`` to the identity LCM assigned. ``flexicon.sync`` merge and
-  import paths accumulate remaps on ``MergeOperations`` and
-  ``SyncResult.translation_guid_replacements``; ``DiffEngine.compare`` can
-  treat ``TranslationsOC`` drift explained by a prior remap as unchanged.
-  ``SyncEngine.sync`` accepts the same map and forwards it to ``compare`` for
-  round-trip sync.
+  ``SyncEngine.sync`` accepts a translation-guid remap map and forwards it to
+  ``compare`` so later diffs treat explained ``TranslationsOC`` drift as
+  unchanged.
 
 ### Changed
 
