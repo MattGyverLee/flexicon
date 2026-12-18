@@ -20,6 +20,7 @@ from enum import Enum
 # case/separator-tolerant match, raising FP_ParameterError on ambiguity.
 from ..code.BaseOperations import _resolve_ws_handle
 from ..code.exceptions import FP_ParameterError, FP_RuntimeError
+from ..code.Shared.compare_to import apply_ws_map_to_compareto_differences
 from ..code.lcm_casting import cast_to_concrete
 
 logger = logging.getLogger(__name__)
@@ -336,6 +337,13 @@ class MergeOperations:
         regenerate any translation identities.
         """
         return dict(self._last_update_translation_guid_replacements)
+
+    def details_for_last_translation_guid_replacements(self) -> Optional[Dict[str, Any]]:
+        """``SyncChange.details`` fragment for the last create/update remap (#1078)."""
+        replacements = self.GetLastUpdateTranslationGuidReplacements()
+        if replacements:
+            return {"translation_guid_replacements": replacements}
+        return None
 
     def begin_per_object_translation_guid_capture(self, target_ops: Any) -> None:
         """Fresh per-object remap bucket before a standalone copy_properties (#1080)."""
@@ -661,6 +669,9 @@ class MergeOperations:
                         is_different, differences = source_ops.CompareTo(
                             source_obj, target_obj, ops1=source_ops, ops2=target_ops
                         )
+                        if is_different and ws_map:
+                            apply_ws_map_to_compareto_differences(differences, ws_map)
+                            is_different = bool(differences)
                         if is_different:
                             logger.debug(f"CompareTo detected {len(differences)} differences")
                     except Exception as e:

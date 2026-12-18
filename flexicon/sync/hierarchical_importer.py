@@ -476,7 +476,14 @@ class HierarchicalImporter:
                             node.obj, lexeme_form, source_ops, target_ops, ws_map=ws_map
                         )
                         target_by_guid[guid] = lexeme_form
-                        result.add_change(SyncChange(operation="create", object_type=obj_type, object_guid=guid))
+                        result.add_change(
+                            SyncChange(
+                                operation="create",
+                                object_type=obj_type,
+                                object_guid=guid,
+                                details=self.merger.details_for_last_translation_guid_replacements(),
+                            )
+                        )
                         imported_count += 1
                         continue
 
@@ -504,7 +511,14 @@ class HierarchicalImporter:
                             "a later import run will not find it and will create it again"
                         )
                     target_by_guid[guid] = created_obj
-                    result.add_change(SyncChange(operation="create", object_type=obj_type, object_guid=guid))
+                    result.add_change(
+                        SyncChange(
+                            operation="create",
+                            object_type=obj_type,
+                            object_guid=guid,
+                            details=self.merger.details_for_last_translation_guid_replacements(),
+                        )
+                    )
                     imported_count += 1
                     if obj_type in ("LexSense", "Senses"):
                         created_senses.append((guid, node.obj, created_obj))
