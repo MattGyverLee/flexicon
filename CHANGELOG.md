@@ -15,6 +15,26 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **CompareTo diff honours ``ws_map`` (#1074).** When
+  ``DiffEngine`` uses ``Operations.CompareTo()`` (the usual sync-enabled
+  path), multistring properties and example ``TranslationsOC`` row text now
+  compare through the same ``ws_map`` rules as the getter fallback path
+  (#949), so cross-project sync no longer reports false modifications after
+  #1064 plumbing alone.
+
+- **Translation Guid remaps on import create changes (#1078).**
+  ``SelectiveImport`` and ``HierarchicalImporter`` now attach per-object
+  ``translation_guid_replacements`` to create ``SyncChange.details`` when
+  ``create_object`` or lexeme-form ``copy_properties`` regenerated translation
+  row identities, matching ``SyncEngine.sync`` (#1071).
+
+- **Lexeme-form import translation Guid bucket (#1080).**
+  ``HierarchicalImporter`` now calls
+  ``MergeOperations.begin_per_object_translation_guid_capture`` before the
+  lexeme-form ``copy_properties`` shortcut, matching ``create_object`` and
+  ``update_object`` (#1071) so per-object remap metadata cannot inherit a
+  prior import's translation-row ``Guid`` remaps.
+
 - **CompareTo ``guid_only_keys`` honoured on sync gates (#1082).**
   ``DiffEngine`` and ``MergeOperations.update_object`` now treat CompareTo
   payloads whose only drift is listed in ``guid_only_keys`` as unchanged,
