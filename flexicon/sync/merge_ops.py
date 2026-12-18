@@ -22,7 +22,7 @@ from ..code.BaseOperations import _resolve_ws_handle
 from ..code.exceptions import FP_ParameterError, FP_RuntimeError
 from ..code.Shared.compare_to import (
     apply_ws_map_to_compareto_differences,
-    compareto_has_substantive_differences,
+    compareto_has_merge_actionable_differences,
     translation_rows_equal_modulo_guid,
 )
 from ..code.lcm_casting import cast_to_concrete
@@ -693,11 +693,11 @@ class MergeOperations:
                                         "translation_guid_replacements; skipping copy_properties"
                                     )
                                     is_different = False
-                        if is_different and not compareto_has_substantive_differences(
-                            differences
+                        if is_different and not compareto_has_merge_actionable_differences(
+                            differences, target_ops
                         ):
                             logger.debug(
-                                "CompareTo: only guid-only differences; "
+                                "CompareTo: only non-actionable differences; "
                                 "skipping copy_properties"
                             )
                             is_different = False
