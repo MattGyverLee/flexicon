@@ -1743,6 +1743,16 @@ Behaviour now:
   structure".
 - `update_object` casts both objects before `CompareTo`, so raw
   `project.Object(guid)` objects compare on their real fields.
+- **CompareTo gate on update (#1076 / #1084 / #1082).** When
+  `update_object` runs without a `fields` list and the ops class implements
+  `CompareTo`, differences are filtered before `copy_properties`:
+  multistring (and `TranslationsOC` row text) pairs equal under `ws_map` are
+  dropped (**#1076**, same rules as `DiffEngine` after `CompareTo` — **#1074**
+  / **#949**); when only `TranslationsOC` remains and every row matches after
+  applying cumulative `translation_guid_replacements`, the update is skipped
+  (**#1084**, **#1012**); when `CompareTo` marks the diff as guid-only via
+  `guid_only_keys`, `compareto_has_substantive_differences` suppresses
+  `copy_properties` (**#1082**).
 - Errors from `ApplySyncableProperties` propagate; `create_object` deletes
   the object it created before raising.
 - `ws_map` ({source ws_id: target ws_id}) is accepted per call by
