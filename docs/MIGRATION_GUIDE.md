@@ -1188,3 +1188,49 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## New: C4 grammar `SpecGuid` on feature-structure sync (4.14.0)
+
+### What Changed
+
+4.14.0 preserves **closed/complex feature-spec row identity** when grammar
+objects sync through `GetSyncableProperties` / `ApplySyncableProperties`:
+
+| Piece | Where | Behaviour |
+|-------|--------|-----------|
+| Export **#1068** | `NaturalClassOperations`, `PhonemeOperations` | Legacy flat-list `Features` entries may include ``SpecGuid`` (the ``IFsClosedValue`` / row GUID) alongside ``FeatureGuid`` / ``ValueGuid`` |
+| Apply **#998 / #1026** | `BaseOperations._ApplyFeatureStrucSpecMap` | Recursive C4 dicts and legacy flat lists honour optional ``SpecGuid``; when present, the target row is created or matched with that GUID via ``_CreateWithGuid`` |
+
+Omitting ``SpecGuid`` still works (LCM assigns fresh row identities). Stripping
+it on a custom transfer path drops stable closed-spec identity across projects.
+
+### Migration: keep `SpecGuid` in hand-edited payloads
+
+```python
+# BEFORE (4.13.x): exporter omitted row GUID; apply always minted new closed values
+features = [
+    {"FeatureGuid": feat_guid, "ValueGuid": val_guid},
+]
+
+# AFTER (4.14.0): round-trip the row GUID when your workflow copies sync JSON
+features = [
+    {
+        "FeatureGuid": feat_guid,
+        "ValueGuid": val_guid,
+        "SpecGuid": closed_row_guid,  # from GetSyncableProperties; do not discard
+    },
+]
+target_ops.ApplySyncableProperties(props, fill_gaps=False)
+```
+
+GramTrans-style callers that filter unknown keys must **allowlist ``SpecGuid``**
+on feature rows and nested C4 value dicts. ``flexicon.sync`` merge paths pass
+properties through unchanged.
+
+### Who Is Affected
+
+Scripts that serialize phoneme or natural-class feature structures outside
+``flexicon.sync``, or that post-process ``GetSyncableProperties`` output before
+``ApplySyncableProperties``.
+
