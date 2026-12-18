@@ -15,6 +15,12 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **LexEntry ``HomographNumber`` CompareTo churn (#1096).**
+  ``DiffEngine`` and ``MergeOperations.update_object`` no longer treat
+  LexEntry-only ``HomographNumber`` drift as actionable MODIFIED when
+  merge apply skips the key via ``NOT_COPIED`` (#941). Variant refs keep
+  homograph drift actionable for the owning-entry apply path (#1037).
+
 - **CompareTo diff honours ``ws_map`` (#1074).** When
   ``DiffEngine`` uses ``Operations.CompareTo()`` (the usual sync-enabled
   path), multistring properties and example ``TranslationsOC`` row text now
