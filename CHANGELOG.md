@@ -15,6 +15,13 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **CompareTo diff honours ``ws_map`` (#1074).** When
+  ``DiffEngine`` uses ``Operations.CompareTo()`` (the usual sync-enabled
+  path), multistring properties and example ``TranslationsOC`` row text now
+  compare through the same ``ws_map`` rules as the getter fallback path
+  (#949), so cross-project sync no longer reports false modifications after
+  #1064 plumbing alone.
+
 - **Translation Guid remaps on import create changes (#1078).**
   ``SelectiveImport`` and ``HierarchicalImporter`` now attach per-object
   ``translation_guid_replacements`` to create ``SyncChange.details`` when
