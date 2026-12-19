@@ -1188,3 +1188,65 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: variant ILexEntryRef sync exports owning-entry fields (#884 / #826, 4.14.0)
+
+### What Changed
+
+`VariantOperations.GetSyncableProperties` / `ApplySyncableProperties` now
+round-trip reference-sequence membership and **owning-entry** lexicon fields on
+each `ILexEntryRef`, not only ref-level scalars (`RefType`, `HideMinorEntry`).
+
+| Payload area | Before 4.14.0 | 4.14.0 |
+|--------------|---------------|--------|
+| Reference sequences (#884) | Omitted from variant sync payloads | Ordered GUID lists: `show_complex_forms_in_rs`, `variant_entry_types_rs`, `component_lexemes_rs`, `complex_entry_types_rs`, `primary_lexemes_rs` |
+| Owning-entry surface form (#886 / #888) | Not on the variant dict | `LexemeForm` and `CitationForm` as `{ws_id: text}` multistring dicts (same shape as `LexEntryOperations`) |
+| Owning-entry prose fields (#1029–#1035) | Not exported | `Comment`, `Bibliography`, `LiteralMeaning`, `SummaryDefinition`, `Restrictions` as multistring dicts |
+| Owning-entry homograph (#1037) | Not exported | `HomographNumber` as `int` (including `0`) |
+| Owning-entry publication RCs (#1039) | Not exported | `DoNotPublishInRC` / `DoNotShowMainEntryInRC` as `frozenset` of publication GUID strings |
+| Owning-entry import residue (#1041) | Not exported | `ImportResidue` as `{ws_id: text}` |
+
+On **apply**, `VariantOperations` rebuilds each `*RS` list (warn-and-skip for
+GUIDs missing in the target project), then delegates the owner-entry keys to
+`LexEntryOperations.ApplySyncableProperties` on the typed owner entry with the
+same `ws_map` / `fill_gaps` you pass to the variant call.
+
+**Homograph on LexEntry merge vs variant:** sync merge still treats
+`LexEntry.HomographNumber` as `NOT_COPIED` when copying a bare entry (#941), so
+the target assigns its own homograph numbers. **Variant** payloads are the
+supported path to align the owning entry's homograph through merge (#1037); omit
+`HomographNumber` when you want the target entry's current number kept.
+
+### Migration
+
+```python
+# BEFORE (4.13.x): hand-built variant payload = ref scalars only
+props = {"RefType": 0, "HideMinorEntry": 0}
+
+# AFTER (4.14.0): match GetSyncableProperties — RS lists + owner fields
+props = {
+    "RefType": 0,
+    "variant_entry_types_rs": [str(variant_type_guid)],
+    "component_lexemes_rs": [str(component_guid)],
+    "LexemeForm": {"en": "dog"},
+    "CitationForm": {"en": "dog"},
+    "HomographNumber": 1,
+}
+project.Variants.ApplySyncableProperties(variant_ref, props, ws_map=my_ws_map)
+```
+
+```python
+# Reading a variant for GramTrans-style export
+variant = project.Variants.GetAll(entry)[0]
+payload = project.Variants.GetSyncableProperties(variant)
+# payload now includes owner-entry multistrings — do not strip them when
+# round-tripping unless you intend to leave those entry fields unchanged.
+```
+
+### Who Is Affected
+
+Integrators that build or consume `ILexEntryRef` property dicts outside
+`MergeOperations.copy_properties`, GramTrans-style variant transfer scripts,
+and tests that assert on pre-4.14 variant sync shapes (ref scalars only).
+
