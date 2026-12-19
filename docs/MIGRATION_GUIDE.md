@@ -1188,3 +1188,71 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: create `SyncChange.details` carry translation Guid remaps (issue #1078, 4.14.0)
+
+### What Changed
+
+When a create path regenerates translation-row Guids during merge (#1012,
+#1008), **#1078** attaches the same per-object remap metadata that
+`SyncEngine.sync` already surfaced on create changes (#1071). Each successful
+create `SyncChange` may include:
+
+```python
+details = {
+    "translation_guid_replacements": {
+        "<payload-guid>": "<assigned-guid>",
+        ...
+    }
+}
+```
+
+populated from `MergeOperations.details_for_last_translation_guid_replacements()`.
+
+| Path | Create `SyncChange.details` |
+|------|----------------------------|
+| `SyncEngine.sync` | Present when the create regenerated translation Guids |
+| `SelectiveImport.import_new_objects` / `import_by_filter` | Same |
+| `HierarchicalImporter` create / lexeme-form `copy_properties` | Same |
+
+Cumulative maps (`SyncResult.translation_guid_replacements`,
+`sync_engine.translation_guid_replacements`, #1046, #1051, #1060) are unchanged:
+they still aggregate remaps for the whole run. **#1078** makes per-object audit
+possible without inferring remaps from the cumulative map alone.
+
+### Migration
+
+```python
+from flexicon.sync import SelectiveImport
+
+selector = SelectiveImport(source, target)
+result = selector.import_new_objects("LexEntry", [str(entry_guid)])
+
+for change in result.changes:
+    if change.operation != "create":
+        continue
+    remaps = (change.details or {}).get("translation_guid_replacements")
+    if remaps:
+        log_object_remaps(change.object_guid, remaps)
+
+# Cumulative map (whole import) -- still read for compare hand-off:
+assert result.translation_guid_replacements is not None  # may be {}
+```
+
+```python
+# BEFORE (4.13.x / pre-#1078): create changes had details=None even when
+# translation Guids were regenerated during the create.
+
+# AFTER (4.14.0): inspect change.details on each create row when building
+# audit logs or replaying explained translation Guid drift.
+```
+
+### Who Is Affected
+
+Scripts that iterate `SyncResult.changes` after selective or hierarchical
+import (or `SyncEngine.sync`) and assumed `details` was always empty on
+creates. See sibling migration **#1114** for `ws_map` and shared
+`sync_engine`; **#1166** / **#1046** for cumulative engine remap reach.
+Offline proof: `tests/test_issue1078_import_create_syncchange_guid_offline.py`.
+
