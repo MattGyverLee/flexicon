@@ -1188,3 +1188,72 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: example translation create rows recover unusable Guids (issue #1008, 4.14.0)
+
+### What Changed
+
+`ExampleOperations.ApplySyncableProperties` remaps `TranslationsOC` on an
+example. For each row this example **already owns**, updates still match by
+payload `Guid` (#985). For rows that **create** a new `ICmTranslation`, an
+unusable `Guid` is no longer left to fail deep in the LCM or escape as
+`FP_ParameterError` on cross-example sync copies.
+
+| Situation on a create row | Before (4.13.x) | 4.14.0 |
+|---------------------------|-----------------|--------|
+| Malformed `Guid` string | Undefined failure | Warning logged; fresh LCM identity assigned (#1008) |
+| Duplicate `Guid` within the same payload | Undefined | Warning logged; fresh identity for the duplicate row |
+| `Guid` already used on another object in the project | Often `FP_ParameterError` or LCM refusal | Warning logged; fresh identity on the new row |
+| Update to an owned translation | Matched by `Guid` | Unchanged (#985) |
+
+Each payload `Guid` → assigned `Guid` pair from the apply is available from
+`GetLastTranslationGuidReplacements()` on the same thread (#1012). Sync and
+import paths accumulate these maps as `translation_guid_replacements` so later
+`DiffEngine` / `CompareTo` passes can treat explained Guid-only drift as
+unchanged.
+
+### Migration: stop assuming payload Guids survive create rows
+
+```python
+# BEFORE (4.13.x): cached payload Guid for a row copied from another example
+props = {"TranslationsOC": [{"Guid": foreign_guid, "Translation": {"en": "text"}}]}
+project.Example.ApplySyncableProperties(target_example, props)
+# Might raise or leave target inconsistent when foreign_guid is in use elsewhere.
+
+# AFTER (4.14.0): read remaps after apply when you persist or diff payloads
+project.Example.ApplySyncableProperties(target_example, props)
+remap = project.Example.GetLastTranslationGuidReplacements()
+if remap:
+    # e.g. foreign_guid.lower() -> newly_assigned_guid
+    ...
+```
+
+Sync callers should use merger / `SyncResult` remap state after
+`create_object` or `copy_properties`, not only direct `ExampleOperations`
+reads (#1019, #1071).
+
+### Migration: merge and import pipelines
+
+```python
+# BEFORE: expected MODIFIED when only translation row Guids differed after a remint
+diff = engine.compare(source_ops, target_ops)
+# False positives when create-row Guids were regenerated on import.
+
+# AFTER (4.14.0): pass cumulative translation_guid_replacements on compare/sync
+diff = engine.compare(
+    source_ops, target_ops, translation_guid_replacements=result.translation_guid_replacements
+)
+```
+
+See `CHANGELOG` `[Unreleased]` for thread-local remap reads (#1050) and
+`ws_map` / `sync_engine` wiring when you upgrade sync tooling beyond this
+apply-time contract.
+
+### Who Is Affected
+
+Scripts that copy example payloads between projects or examples and reuse
+translation `Guid` values, that catch `FP_ParameterError` around
+`ApplySyncableProperties` expecting clash failures, or that diff sync payloads
+without feeding prior Guid remap maps (#1012).
+
