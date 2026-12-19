@@ -1188,3 +1188,43 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: `Phonemes.Create()` seeds the first code (4.14.0)
+
+### What Changed
+
+`Phonemes.Create(representation)` now gives the new phoneme **one code** whose
+representation matches `representation`, as the FieldWorks UI does. A phoneme
+with no code is invisible to HermitCrab. `Phonemes.ImportCatalog()` creates
+phonemes through `Create()`, so catalog-imported phonemes carry that initial code
+as well.
+
+| Sequence | Before 4.14.0 | 4.14.0 |
+|----------|---------------|--------|
+| `Create("/p/")` only | Often no codes until `AddCode` | One code `"/p/"` |
+| `Create("/p/")` then `AddCode(phoneme, "/p/")` | Single code (idempotent habit) | **Duplicate** codes |
+
+### Migration
+
+```python
+# BEFORE (4.13.x habit): Create then seed the primary code explicitly
+phoneme = project.Phonemes.Create("/p/")
+project.Phonemes.AddCode(phoneme, "/p/")   # looked harmless
+
+# AFTER (4.14.0): Create already seeds the primary code
+phoneme = project.Phonemes.Create("/p/")
+# project.Phonemes.GetCodes(phoneme) == ["/p/"]
+project.Phonemes.AddCode(phoneme, "[pʰ]")  # allophones only
+```
+
+```python
+# ImportCatalog() paths inherit Create() behaviour — drop redundant AddCode
+# for the same string you passed to Create / catalog primary representation.
+```
+
+### Who Is Affected
+
+Scripts and importers that call `Phonemes.Create()` (or `ImportCatalog()`) and
+still call `AddCode` with the same representation to “ensure” a primary code.
+
