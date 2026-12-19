@@ -1188,3 +1188,62 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: `ExampleOperations.CompareTo` flags translation Guid-only drift (#995, 4.14.0)
+
+### What Changed
+
+When two examples differ only in ``TranslationsOC`` **row GUIDs** (same translation
+text and ``TypeRA`` at each index), ``ExampleOperations.CompareTo`` still reports a
+difference but marks the property on ``CompareToDifferences.guid_only_keys`` (issue
+#995). The tuple is exposed alongside the normal ``differences`` mapping; iterating
+``for key, (old, new) in differences.items()`` is unchanged (#1007).
+
+Before 4.14.0, the same Guid-only drift either looked like a full content change or
+was harder to filter without reimplementing row-by-row comparison.
+
+| Situation | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Same translation text/type, different row GUIDs | Actionable diff only via ad hoc comparison | ``is_diff=True``; ``"TranslationsOC" in differences.guid_only_keys`` |
+| Real text or type change on a row | Reported in ``differences`` | Unchanged — not listed in ``guid_only_keys`` |
+
+This is separate from **create-row Guid recovery** on apply (#1008): updates still match
+translations the example already owns by GUID (#985). When apply **regenerated**
+identities, use ``GetLastTranslationGuidReplacements`` / ``translation_guid_replacements``
+(#1012) on the next sync compare so explained Guid drift is dropped (#1082).
+
+### Migration
+
+```python
+# BEFORE (4.13.x): any CompareTo difference triggers an update
+is_diff, differences = source_ops.CompareTo(source_ex, target_ex)
+if is_diff:
+    target_ops.ApplySyncableProperties(target_ex, source_ops.GetSyncableProperties(source_ex))
+
+# AFTER (4.14.0): skip updates when the only drift is cosmetic translation Guids
+is_diff, differences = source_ops.CompareTo(source_ex, target_ex)
+guid_only = getattr(differences, "guid_only_keys", ())
+if is_diff and not (
+    len(differences) == 1 and "TranslationsOC" in guid_only
+):
+    target_ops.ApplySyncableProperties(
+        target_ex, source_ops.GetSyncableProperties(source_ex)
+    )
+```
+
+```python
+# Sync stack: prefer engine compare + translation_guid_replacements over hand-rolled gates
+diff = engine.compare(
+    "LexEntry",
+    translation_guid_replacements=engine.translation_guid_replacements,
+)
+# DiffEngine / merge update_object honour guid_only_keys when configured (#1082)
+```
+
+### Who Is Affected
+
+Custom sync or diff scripts that call ``ExampleOperations.CompareTo`` directly and
+treat every reported difference as data to copy, especially after examples were
+synced once under 4.13.x (Guid-only drift until re-synced per CHANGELOG).
+
