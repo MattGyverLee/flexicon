@@ -1188,3 +1188,67 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: importers surface translation Guid remaps on the sync engine (issue #1046, 4.14.0)
+
+### What Changed
+
+When an import regenerates translation-row Guids during merge (`#1012`),
+**#1046** copies the merger's per-run remap dict onto:
+
+- `SyncResult.translation_guid_replacements` on the import return value, and
+- `sync_engine.translation_guid_replacements` when an engine is wired (default
+  engines are created when `sync_engine` is omitted, per **#1051**;
+  `SelectiveImport` follows the same finalize path as **#1060**).
+
+Without this hand-off, a follow-up `SyncEngine.compare()` on the same
+source/target pair can report unexplained translation Guid drift because the
+compare step never saw the payload→assigned identities from import.
+
+| Integration | Supported | Unsupported |
+|-------------|-----------|-------------|
+| `HierarchicalImporter(..., sync_engine=engine).import_with_dependencies(...)` | Remaps on `result` **and** `engine` | Calling private `_finalize_translation_guid_replacements` after manual `create_object` (#1052) |
+| `SelectiveImport(..., sync_engine=engine).import_new_objects(...)` | Same | Reading only ops-local remap dicts without `sync_engine` |
+| Later `engine.compare(..., translation_guid_replacements=engine.translation_guid_replacements)` | Drift explained | Dropping the engine map between import and compare |
+
+### Migration
+
+```python
+from flexicon.sync import HierarchicalImporter, SyncEngine
+from flexicon.sync.dependency_resolver import DependencyConfig
+
+engine = SyncEngine(source, target)
+importer = HierarchicalImporter(source, target, sync_engine=engine)
+
+result = importer.import_with_dependencies(
+    "LexEntry",
+    [str(entry_guid)],
+    config=DependencyConfig(resolve_references=False),
+    validate_references=False,
+)
+assert result.translation_guid_replacements
+assert engine.translation_guid_replacements
+
+diff = engine.compare(
+    "LexEntry",
+    translation_guid_replacements=engine.translation_guid_replacements,
+)
+```
+
+```python
+# Manual merge + private finalize is not a public contract (#1052 ratchet).
+# Use the importer entry points above, or SyncEngine.sync, instead.
+```
+
+### Who Is Affected
+
+Scripts that import lexicon objects and run a separate compare/sync pass on the
+same project pair without threading translation Guid remaps through a shared
+`SyncEngine`. See sibling migration **#1114** for `ws_map` and
+`translation_guid_replacements` kwargs; **#1164** / **#1047** for stale ops
+remap discard when mixing direct `ApplySyncableProperties` with manual
+`MergeOperations.update_object`. Live proof:
+`tests/operations/test_issue1046_1047_translation_guid_live.py`;
+offline ratchet: `tests/operations/test_issue1052_translation_guid_hardening_offline.py`.
+
