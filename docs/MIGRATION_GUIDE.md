@@ -1188,3 +1188,61 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: FieldMatchStrategy honours compare `ws_map` (issue #1066, 4.14.0)
+
+### What Changed
+
+**#1064** added optional `ws_map` on `SyncEngine.compare` / `sync` and threaded
+it into `DiffEngine.compare`. Custom **field matching** (`FieldMatchStrategy`)
+compares configured key fields (often multistrings such as allomorph **form**)
+using each project's writing-system handles. **#1066** forwards the
+compare-level `ws_map` into `FieldMatchStrategy` when the strategy instance
+does not already define `ws_map`, so objects match across projects whose
+writing-system Ids differ but text is the same.
+
+| Surface | Before #1066 | After #1066 |
+|---------|--------------|-------------|
+| `engine.compare(..., match_strategy=FieldMatchStrategy(...), ws_map=...)` | `ws_map` on compare did not reach field keys; false **NEW** when only ws Ids differed | Compare-level map applied to field matching |
+| `FieldMatchStrategy(..., ws_map={...})` | N/A | Explicit strategy map unchanged (wins over compare map) |
+| Registered / shared strategy instances | N/A | Not mutated; compare wraps a copy when needed |
+
+CompareTo `ws_map` reconciliation (**#1074**) and merge `update_object`
+CompareTo gates (**#1122**) are separate paths.
+
+### Migration
+
+```python
+from flexicon.sync import SyncEngine
+from flexicon.sync.match_strategies import FieldMatchStrategy
+
+ws_map = {"en-GB": "en"}  # source Id -> target Id for this pair
+strategy = FieldMatchStrategy(key_fields=["form"])
+
+engine = SyncEngine(source, target)
+changes = engine.compare(
+    "Allomorph",
+    match_strategy=strategy,
+    ws_map=ws_map,
+)
+# Allomorphs with the same form text under mapped ws Ids align as UNCHANGED
+# instead of spurious NEW.
+```
+
+```python
+# Optional: bake ws_map into the strategy instead of passing on compare
+strategy = FieldMatchStrategy(key_fields=["form"], ws_map={"en-GB": "en"})
+engine.compare("Allomorph", match_strategy=strategy)  # strategy map used
+```
+
+### Who Is Affected
+
+Scripts that register `FieldMatchStrategy` for types without stable Guids and
+pass `ws_map` on compare after **#1064**, or that still set `ws_map` only on
+the strategy when they meant compare-level forwarding. See sibling migration
+**#1114** for general `ws_map` / `sync_engine` hand-off; **#1074** for
+CompareTo diff filtering. Offline proof:
+`flexicon/sync/tests/test_issue1066_field_match_ws_map_offline.py`,
+`tests/test_issue1066_field_match_ws_map_offline.py`.
+
