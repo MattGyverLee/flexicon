@@ -1188,3 +1188,65 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: merge clears stale translation Guid remaps on ops (issue #1047, 4.14.0)
+
+### What Changed
+
+Translation-row **Guid remap** state lives on the shared
+`ExampleOperations` instance and is **thread-local** (#1047). Each
+`ApplySyncableProperties` that regenerates create-row translation identities
+records mappings until something calls
+`TakeLastTranslationGuidReplacements()` (or the reader APIs documented under
+#1050).
+
+Before calling `copy_properties` or `CompareTo`, **`MergeOperations.update_object`**
+and **`begin_per_object_translation_guid_capture`** discard any leftover remap
+still sitting on `target_ops` from an earlier direct apply on the same thread.
+That prevents one merge/update from attaching another object's translation-row
+identities. Remaps produced **during** the merge copy are taken on the merger
+via `GetLastUpdateTranslationGuidReplacements()` and accumulated on
+`GetTranslationGuidReplacements()` (#1012, #1019).
+
+| Call pattern | Stale ops remap before merge | Remaps from this merge |
+|--------------|------------------------------|------------------------|
+| `Examples.ApplySyncableProperties` then `merger.update_object` | **Dropped** at update start (#1047) | Recorded on merger only if this update regenerates rows |
+| `merger.update_object` only | N/A | Same as above |
+| `TakeLastTranslationGuidReplacements()` between apply and merge | Already consumed; merge starts clean | As above |
+
+### Migration
+
+```python
+# BEFORE (unsafe assumption): apply, then merge on the same ops without reading remaps
+project.Examples.ApplySyncableProperties(example, payload)
+merger.update_object(target_ex, source_ex, source_ops, project.Examples)
+# Stale remaps from the apply were cleared — not forwarded (#1047)
+
+# AFTER: capture remaps you still need before merge, or let SyncEngine own the hand-off
+replacements = project.Examples.TakeLastTranslationGuidReplacements()
+merger.update_object(
+    target_ex,
+    source_ex,
+    source_ops,
+    project.Examples,
+    translation_guid_replacements=replacements or None,
+)
+```
+
+```python
+# Prefer engine/import paths that accumulate on MergeOperations / SyncEngine
+engine = SyncEngine(source, target)
+engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_replacements)
+# See sibling migration **#1114** for ws_map and shared sync_engine kwargs.
+```
+
+### Who Is Affected
+
+Custom scripts that mix **direct** `ApplySyncableProperties` on examples with
+**manual** `MergeOperations.update_object` on the same project/thread, and
+expected ops-local remap dicts to survive into the merge without calling
+`TakeLastTranslationGuidReplacements()` first. Release context: `CHANGELOG`
+`[Unreleased]` **#1012** / **#1047** bullets; live regression
+`tests/operations/test_issue1046_1047_translation_guid_live.py`.
+
