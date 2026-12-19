@@ -1188,3 +1188,74 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Added: `FP_FieldWorksNotFoundError` when FieldWorks is missing (4.14.0)
+
+### What Changed
+
+flexicon 4.14.0 raises **`FP_FieldWorksNotFoundError`** (a subclass of
+`FP_ProjectError`) when FieldWorks cannot be located or the resolved directory
+is not a usable FLEx install. Typical causes:
+
+- No FieldWorks registry entry on the machine
+- `FLEXICON_FW_DIR` points at a missing or unreadable directory
+- The directory exists but does not contain required LCM assemblies
+  (for example `FieldWorks.exe` / expected DLLs)
+
+The exception carries:
+
+- **`.path`** — the directory flexicon tried
+- **`.source`** — how that path was chosen (`FLEXICON_FW_DIR`, registry, …)
+- A message with a short remediation hint (fix the env var, install FieldWorks, …)
+
+Before 4.14.0, the same failures surfaced as less specific `FP_ProjectError`
+text or opaque import errors during assembly load.
+
+| Situation | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Bad / missing FLEx install path | Generic project or load failure | `FP_FieldWorksNotFoundError` with `.path` / `.source` |
+| Valid install, bad project file | `FP_FileNotFoundError` / other `FP_ProjectError` | Unchanged |
+
+### Migration
+
+```python
+# BEFORE (4.13.x): catch only the base project error
+from flexicon import FLExProject
+from flexicon import FP_ProjectError
+
+try:
+    project = FLExProject.Open(project_path)
+except FP_ProjectError as e:
+    raise SystemExit(f"Cannot open FLEx: {e}") from e
+
+# AFTER (4.14.0): distinguish "FW not installed / misconfigured" from project errors
+from flexicon import FLExProject, FP_ProjectError, FP_FieldWorksNotFoundError
+
+try:
+    project = FLExProject.Open(project_path)
+except FP_FieldWorksNotFoundError as e:
+    raise SystemExit(
+        f"FieldWorks install problem at {e.path!r} ({e.source}): {e}"
+    ) from e
+except FP_ProjectError as e:
+    raise SystemExit(f"Cannot open project: {e}") from e
+```
+
+```python
+# HEADLESS / CI: set FLEXICON_FW_DIR only when you mean to override discovery
+import os
+os.environ["FLEXICON_FW_DIR"] = r"C:\Program Files\SIL\FieldWorks 9"
+# A typo here now raises FP_FieldWorksNotFoundError before any project I/O
+```
+
+Existing `except FP_ProjectError` and broad `except Exception` handlers continue
+to catch `FP_FieldWorksNotFoundError` because it is a subclass.
+
+### Who Is Affected
+
+Scripts and FlexTools modules that open projects on machines where FieldWorks may
+be absent (CI agents, shared servers, mis-set `FLEXICON_FW_DIR`), and operators who
+want a single exception type to detect install/configuration problems versus
+per-project open failures.
+
