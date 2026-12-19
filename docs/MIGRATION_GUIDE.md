@@ -1188,3 +1188,54 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: lexeme-form import translation Guid bucket (4.14.0)
+
+### What Changed
+
+`HierarchicalImporter` maps the source lexeme form onto the target entry's
+existing `LexemeFormOA` and copies properties with `MergeOperations.copy_properties`
+instead of calling `create_object` for that morph. Before 4.14.0 the per-object
+translation Guid remap bucket on `MergeOperations` was not reset on that path,
+so `GetLastUpdateTranslationGuidReplacements()` could report remaps from a
+**prior** object in the same import run even when the lexeme-form copy was a
+no-op (**#1080**).
+
+4.14.0 calls `MergeOperations.begin_per_object_translation_guid_capture`
+immediately before the lexeme-form `copy_properties` shortcut — the same
+prelude used by `create_object` and `update_object` (**#1071**). Create
+`SyncChange.details` from import now include translation-row Guid remaps when
+the lexeme-form path regenerates identities (**#1078**).
+
+### Migration: treat lexeme-form import like other merge apply paths
+
+```python
+# BEFORE (4.13.x): reading remaps right after lexeme-form copy could be stale
+importer.import_with_dependencies("LexEntry", guids)
+stale = merger.GetLastUpdateTranslationGuidReplacements()  # prior object's remaps
+
+# AFTER (4.14.0): bucket cleared per object; only remaps from this copy count
+# (HierarchicalImporter calls begin_per_object_translation_guid_capture for you)
+importer.import_with_dependencies("LexEntry", guids)
+remaps = merger.GetLastUpdateTranslationGuidReplacements()
+
+engine.compare(
+    "LexEntry",
+    translation_guid_replacements=importer.sync_engine.translation_guid_replacements,
+)
+```
+
+Custom importers that call `copy_properties` on a lexeme form without going
+through `HierarchicalImporter` must call
+`merge_ops.begin_per_object_translation_guid_capture(target_entry_ops)` before
+that copy if they forward `GetLastUpdateTranslationGuidReplacements()` to
+`SyncEngine.compare` or attach `translation_guid_replacements` to change
+details.
+
+### Who Is Affected
+
+Scripts that import entries with the hierarchical lexeme-form shortcut and
+consume per-object translation Guid remap metadata without resetting the
+`MergeOperations` bucket between objects.
+
