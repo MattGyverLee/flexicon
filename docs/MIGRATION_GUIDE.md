@@ -1188,3 +1188,62 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: collection membership is HVO-based (#893, 4.14.0)
+
+### What Changed
+
+Every find, test, insert, move and remove of an owning or reference collection
+member (`...OS` / `...OC` / `...RS` / `...RC`) now goes through
+`flexicon.code.Shared.collection_membership.Members`, reached from Operations
+classes as `self._Members(owner, "PropertyName")`. The suffix sets the
+collection kind; it is never inferred from the .NET type (pythonnet generic
+checks are unreliable).
+
+pythonnet can return different proxy objects for the same LCM object, so
+Python `x in collection` and `==` against collection members were unsafe.
+Membership is decided by **HVO** in one place.
+
+| Collection kind | Property suffix | Not found on `remove` | Duplicate on `add` |
+|-----------------|-------------------|------------------------|--------------------|
+| Owning sequence / collection | `...OS` / `...OC` | raises `FP_ParameterError` | n/a (sequence rules apply) |
+| Reference collection (set) | `...RC` | no-op | no-op (set semantics) |
+| Reference sequence (list) | `...RS` | no-op | allowed (duplicates legal) |
+
+`VariantOperations.Delete` is the one **caller-visible** behaviour fix: passing
+an `ILexEntryRef` that is not in its owning entry's `EntryRefsOS` used to return
+silently and delete nothing; it now raises `FP_ParameterError` before opening a
+transaction (API rule 5).
+
+### Migration
+
+```python
+# BEFORE: proxy identity on a .NET owning collection
+if bad_ref in entry.EntryRefsOS:
+    entry.EntryRefsOS.Remove(bad_ref)   # can miss when proxies differ
+
+# AFTER: use Operations paths (preferred) or the same HVO rule internally
+project.Variants.Delete(bad_ref)        # raises if not in EntryRefsOS (4.14.0)
+```
+
+```python
+# Extension / fork authors mirroring Operations collection writes:
+members = self._Members(sense, "ExamplesOS")
+member = members.require(example)           # validate outside the bracket
+with self._TransactionCM("Delete example"):
+    members.remove(member)                  # mutate inside the bracket
+```
+
+Custom scripts that hand-roll `for x in coll: if int(x.Hvo) == ...` should
+switch to the public Operations reorder/delete APIs, or import `Members` with an
+explicit kind (`"OS"`, `"OC"`, `"RS"`, `"RC"`) and the same not-found table
+above.
+
+### Who Is Affected
+
+Integrators that manipulate `...OS` / `...OC` / `...RS` / `...RC` collections
+directly, tests that asserted `VariantOperations.Delete` was a silent no-op for
+a detached `ILexEntryRef`, and forks that duplicated per-method HVO loops
+instead of `_Members`.
+
