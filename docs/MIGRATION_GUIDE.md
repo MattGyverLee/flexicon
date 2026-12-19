@@ -1188,3 +1188,61 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: selective import hands off translation Guid remaps (issue #1060, 4.14.0)
+
+### What Changed
+
+**#1060** makes `SelectiveImport` participate in the same translation-row Guid
+remap pipeline as bidirectional sync (#1012, #1046):
+
+| Surface | 4.14.0 behaviour |
+|---------|------------------|
+| ``SelectiveImport.__init__`` | Optional ``sync_engine``; when omitted, constructs a dedicated ``SyncEngine`` for the source/target pair (#1051 parity). |
+| ``import_new_objects`` / ``import_by_filter`` | After each run, copies ``MergeOperations`` per-run remaps onto ``SyncResult.translation_guid_replacements`` and merges them into ``sync_engine.translation_guid_replacements``. |
+| Follow-on ``compare()`` | Pass the same ``sync_engine`` (or read ``importer.sync_engine``) so explained ``TranslationsOC`` Guid drift is not reported as MODIFIED. |
+
+Before **#1060**, selective import could regenerate translation Guids during
+``create_object`` but dropped the merger map, so ``result.translation_guid_replacements``
+stayed empty and the next diff against the same projects still showed unexplained
+translation Guid drift.
+
+Per-create audit metadata on ``SyncChange.details`` is **#1078** (#1168);
+cumulative engine reach for hierarchical import is **#1046** (#1166). **#1060** is
+the selective-import surfacing and default-engine slice.
+
+### Migration
+
+```python
+from flexicon.sync import SelectiveImport, SyncEngine
+
+# BEFORE (4.13.x mental model): import returned changes but no remap hand-off
+selector = SelectiveImport(source, target)
+result = selector.import_new_objects("LexEntry", created_after=backup_time)
+engine = SyncEngine(source, target)
+engine.compare("LexEntry")  # false translation Guid drift after import
+
+# AFTER (4.14.0): reuse the importer's engine (created by default)
+selector = SelectiveImport(source, target)
+result = selector.import_new_objects("LexEntry", created_after=backup_time)
+run_remaps = result.translation_guid_replacements  # dict for this import
+changes = selector.sync_engine.compare("LexEntry")
+```
+
+```python
+# Share one engine across import and sync runs (#1046)
+engine = SyncEngine(source, target)
+selector = SelectiveImport(source, target, sync_engine=engine)
+selector.import_new_objects("LexExampleSentence", created_after=backup_time)
+engine.sync("LexExampleSentence")  # same cumulative translation_guid_replacements
+```
+
+### Who Is Affected
+
+Workflows that import new lexical material into a stable project, then run
+``compare()`` or ``sync()`` on the same pair in the same session without passing
+remap state. See sibling migration **#1114** for ``ws_map`` on import surfaces;
+**#1168** for per-create ``SyncChange.details``; **#1166** for hierarchical
+``sync_engine`` reach. Offline behaviour proof: `tests/operations/test_issue1060_selective_import_guid_offline.py`.
+
