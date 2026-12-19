@@ -1188,3 +1188,61 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: object-or-HVO parameters use `_Resolve` (issue #922, 4.14.0)
+
+### What Changed
+
+Operations methods that take an LCM object or HVO now resolve the argument through
+`BaseOperations._Resolve` instead of inline `project.Object` calls (#922). Callers
+may pass a live LCM object, a flexicon wrapper, an HVO (`int`), or a GUID
+(`str` or `System.Guid`). Subclasses match: a `PartOfSpeech` is accepted wherever a
+`CmPossibility` is expected.
+
+| Behaviour | Before (4.13.x) | After (4.14.0) |
+|-----------|-----------------|----------------|
+| Wrong Python type (e.g. a bare `str` name) | Often failed deep in the method with `AttributeError` | `FP_ParameterError` at the Operations boundary |
+| Wrong LCM class (e.g. `LexSense` where `LexEntry` is required) | Undefined: sometimes used, sometimes failed late | `FP_ParameterError` naming expected vs actual class |
+| GUID / HVO only in hand | Caller called `project.Object` first | May pass GUID or HVO directly where documented |
+| `ParagraphOperations.GetOwningText` / `DiscourseOperations.GetOwningText` on a `StText` not owned by `Text` | Returned the non-text owner (e.g. Scripture `ScrSection`) | Raises `FP_ParameterError` (bug fix; API rule 5) |
+
+`None` still raises `FP_NullParameterError` on parameters that document `None` as invalid.
+
+### Migration: pass GUIDs or HVOs directly
+
+```python
+# BEFORE (4.13.x): materialize before every Operations call
+entry_hvo = 12345
+entry = project.Object(entry_hvo)
+project.LexSense.Create(entry, gloss="stem")
+
+# AFTER (4.14.0): pass HVO or GUID where the method accepts entry_or_hvo
+project.LexSense.Create(entry_hvo, gloss="stem")
+project.LexSense.Create("{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}", gloss="stem")
+```
+
+### Migration: catch `FP_ParameterError` for caller mistakes
+
+```python
+# BEFORE: broad except or AttributeError far from the call site
+try:
+    project.Text.SetGenre(text, bad_object)
+except AttributeError as e:
+    log(e)
+
+# AFTER: catch parameter errors at the boundary (#922)
+from flexicon.code.FLExProject import FP_ParameterError
+
+try:
+    project.Text.SetGenre(text, bad_object)
+except FP_ParameterError as e:
+    log(e)   # e.g. "Expected a CmPossibility; got a LexEntry."
+```
+
+### Who Is Affected
+
+Integrations that passed opaque handles (GUID strings, HVO integers, wrappers) through
+custom helpers before calling Operations, or that caught generic exceptions expecting
+late failures when the wrong object type was supplied.
+
