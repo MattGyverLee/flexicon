@@ -1188,3 +1188,66 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Added: paragraph style operations (`StStyles`, #1045, 4.14.0)
+
+### What Changed
+
+4.14.0 exposes **`FLExProject.StStyles`** (`StStyleOperations`) for user-created
+paragraph styles on `LangProject.StylesOC`. GramTrans and other transfer tools
+can enumerate styles by name, serialize scalar fields for cross-project compare,
+and copy a style (including **`Rules`**) without hand-rolling LCM factory calls
+(#1045).
+
+| Capability | API |
+|------------|-----|
+| Find / list | `StStyles.FindByName(name)`, `GetAll(user_created_only=True)` |
+| Compare / patch scalars | `GetSyncableProperties(style)`, `ApplySyncableProperties(style, props)` |
+| Full copy with formatting rules | `CopyFromStyle(source_style, name=..., guid=...)` |
+
+`GetSyncableProperties` emits scalar fields (`Name`, `Type`, `Context`, …) plus
+`BasedOnGuid` and `NextGuid`. `ApplySyncableProperties` resolves those GUIDs on
+the target project (warn-and-skip when a referenced style is missing). **`Rules`**
+(`ITsTextProps`) are not flattened in the property dict; use **`CopyFromStyle`**
+for a complete in-process duplicate including formatting rules.
+
+`CopyFromStyle` requires **`IStStyleFactory`** on the LCM build; otherwise it
+raises `FP_ParameterError`.
+
+### Migration
+
+```python
+# BEFORE (4.13.x): walk StylesOC and no reviewed create/sync surface
+styles = list(project.lp.StylesOC)
+by_name = {s.Name: s for s in styles}
+src = by_name.get("MyUserStyle")
+
+# AFTER (4.14.0): StStyles for enumerate, sync, and copy (#1045)
+src = project.StStyles.FindByName("MyUserStyle")
+if src is not None:
+  props = project.StStyles.GetSyncableProperties(src)
+  existing = project.StStyles.FindByName(props["Name"])
+  if existing is None:
+    project.StStyles.CopyFromStyle(src, guid=props["Guid"])
+  else:
+    project.StStyles.ApplySyncableProperties(existing, props)
+```
+
+```python
+# Property sync does not replace Rules; use CopyFromStyle for full transfer
+props = project.StStyles.GetSyncableProperties(source_style)
+# props omit flattened Rules — copying Rules requires:
+new_style = project.StStyles.CopyFromStyle(
+  source_style,
+  name="MyUserStyle",
+  guid=str(source_style.Guid),
+)
+```
+
+### Who Is Affected
+
+Tools that transfer user-created paragraph styles between FLEx projects
+(for example GramTrans #311) and previously relied on raw `StylesOC` iteration
+or undocumented LCM factories.
+
