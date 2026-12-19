@@ -1188,3 +1188,67 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: cross-project multistring compare (issues #949 / #976, 4.14.0)
+
+### What Changed
+
+Before **#949**, sync diff fallback and `FieldMatchStrategy` called getters
+such as `GetForm(obj)` with **no writing-system argument**. Each side returned
+text in **that project's default** analysis writing system. When source
+default was `pt` and target default was `en`, the same underlying gloss could
+read as different strings and sync reported **MODIFIED** or failed to match
+objects that were actually aligned.
+
+**#976** (on `main` as the #949 read-side fix) compares multistring fields
+**per writing-system handle** via `MergeOperations._read_source_alternatives`,
+in both:
+
+- `DiffEngine._compare_objects` getter fallback (when `CompareTo()` is unavailable), and
+- `FieldMatchStrategy` key-field matching (`match_strategies.py`).
+
+Optional ``ws_map`` remaps source ws Ids to target Ids so the same logical
+language line compares even when handles differ between projects. **#1064** /
+**#1066** / **#1074** forward ``ws_map`` on engine compare and reconcile
+`CompareTo()` payloads; they do not replace the per-WS read semantics from
+#949.
+
+| Scenario | Before 4.14.0 (#949 unfixed) | After #949 / #976 |
+|----------|------------------------------|-------------------|
+| Same text, different default WS per project | Often **MODIFIED** / non-match | **UNCHANGED** when per-handle text agrees |
+| Same text, same tag, different ws **Id** handles | **MODIFIED** / non-match | Pass ``ws_map`` on compare/sync |
+
+### Migration
+
+```python
+# BEFORE (4.13.x mental model): one "gloss string" per object per project
+engine = SyncEngine(source, target)
+changes = engine.compare("LexSense")  # false drift when defaults differ (pt vs en)
+
+# AFTER (4.14.0): per-WS compare; remap Ids when projects disagree on handles
+ws_map = {
+    str(source.AnalysisWritingSystem.Id): str(target.AnalysisWritingSystem.Id),
+    # ... other paired writing systems ...
+}
+changes = engine.compare("LexSense", ws_map=ws_map)
+engine.sync("LexSense", ws_map=ws_map)
+```
+
+```python
+# Field-based matching (allomorph form keys) uses the same per-WS reads (#949)
+from flexicon.sync.match_strategies import FieldMatchStrategy
+
+strategy = FieldMatchStrategy(key_fields=["form"])
+engine.compare("MoStemAllomorph", match_strategy=strategy, ws_map=ws_map)
+```
+
+### Who Is Affected
+
+Cross-project sync or import between FLEx projects whose default analysis
+writing systems differ, or whose stored ws Ids differ for the same language
+tags. See sibling migration **#1114** for where to pass ``ws_map`` on import
+paths; **#1172** / **#1066** for compare-level ``ws_map`` on custom
+`FieldMatchStrategy`; **#1074** for `CompareTo` diff filtering. Offline proof:
+`flexicon/sync/tests/test_diff_match_writing_systems_949.py`.
+
