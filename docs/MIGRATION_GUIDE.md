@@ -1188,3 +1188,61 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: wrapper assignment writes through to the LCM (#968, 4.14.0)
+
+### What Changed
+
+`LCMObjectWrapper` (and subclasses such as `AdhocProhibition`) route property
+reads through `__getattr__`, but before 4.14.0 they had no `__setattr__`.
+Assigning a public LCM property on the wrapper created a **Python attribute on
+the wrapper** that shadowed the LCM member: later reads on **that wrapper**
+returned the new value while the LCM object was unchanged, so the write looked
+like it succeeded.
+
+From 4.14.0, assignment uses the same resolution order as reads (concrete type
+first, then base interface). LCM errors (read-only property, wrong value type)
+still propagate. A name that neither the wrapper class nor the wrapped LCM object
+has now raises `AttributeError` instead of silently setting wrapper state.
+
+| Situation | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| `wrapper.Adjacency = 2` on an ad hoc prohibition | Shadow on wrapper; LCM unchanged | `Adjacency` updated on the LCM object |
+| Fresh wrapper on same LCM object | May not see the shadowed value | Sees LCM truth |
+| `wrapper.TypoName = 1` (unknown public name) | Silent shadow on wrapper | `AttributeError` |
+| `wrapper._cache = {}` | On wrapper (unchanged) | On wrapper (unchanged) |
+
+Not breaking for correct code: scripts that used `lcm_object` or Operations
+setters already wrote the LCM. The change fixes misleading shadow assignment and
+surfaces typos.
+
+### Migration
+
+```python
+# BEFORE (4.13.x): assignment on the wrapper did not persist to the LCM
+rule = phonRuleOps.GetAll()[0]
+rule.Adjacency = 2
+assert rule.Adjacency == 2          # True on the same wrapper instance
+assert rule.lcm_object.Adjacency != 2  # LCM unchanged — data loss
+
+# AFTER (4.14.0): use the wrapper or the LCM object; both see the same value
+rule.Adjacency = 2
+assert rule.lcm_object.Adjacency == 2
+assert phonRuleOps.GetAll()[0].Adjacency == 2  # new wrapper, same LCM
+```
+
+```python
+# Prefer Operations methods when they exist; wrappers are for reads and
+# occasional direct LCM fields without a setter wrapper yet.
+prohibition.Disabled = True   # writes through (#968)
+# prohibition.disable = True  # 4.14.0: AttributeError (typo), not a silent shadow
+```
+
+### Who Is Affected
+
+Scripts that assigned LCM properties on wrapper instances returned from
+`GetAll()`, smart collections, or `cast_to_concrete()`-style helpers without
+going through `lcm_object` or an Operations setter, and any code that
+accidentally relied on shadow attributes masking LCM state.
+
