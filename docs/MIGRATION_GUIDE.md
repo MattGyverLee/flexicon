@@ -1188,3 +1188,61 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: sync payload shape for references, lexeme form, and single strings (#955 / #956 / #957, 4.14.0)
+
+### What Changed
+
+Direct callers of `GetSyncableProperties` / `ApplySyncableProperties` (outside
+`MergeOperations.copy_properties`) now round-trip three field kinds that used to
+be wrong or silently dropped:
+
+| Area | Before 4.14.0 | 4.14.0 |
+|------|---------------|--------|
+| `*RA` keys whose value is a GUID string (#955) | Skipped silently in the base apply loop | Resolved in the target project and assigned (WARNING + skip on unsafe morph-type flip, missing GUID, wrong-type MSA, and similar guards) |
+| `LexEntry` payload key `LexemeForm` (#956) | Dropped (no matching ILexEntry attribute) | Applied to `LexemeFormOA.Form` with `ws_map` / `fill_gaps`; entry with no lexeme-form allomorph logs WARNING and skips |
+| Single `ITsString` fields on LexSense / LexEntry / Example (#957) | `Get` returned plain `str`; `Apply` forced default analysis WS | `Get` returns `{ws_id: text}`; `Apply` writes in that writing system (plain `str` still accepted as legacy) |
+
+Fields in the #957 shape change: LexSense `Source`, `ScientificName`, and
+`ImportResidue`; LexEntry `ImportResidue`; Example `Reference`. Not converted:
+writing-system-neutral index text such as `LexPronunciation.CVPattern` /
+`PhonMetathesisRule.StrucChange` (still plain `str`).
+
+`None` never clears a reference under #955; under `fill_gaps=True` an existing
+reference is kept when the payload omits or supplies `None`.
+
+### Migration
+
+```python
+# BEFORE (4.13.x): hand-built payload used a bare string for Source
+props = {"Source": "Smith 1990"}  # read shape depended on version; apply used analysis WS only
+
+# AFTER (4.14.0): match GetSyncableProperties — dict per writing system
+props = {"Source": {"en": "Smith 1990"}}
+entry_ops.ApplySyncableProperties(sense, props, ws_map=my_ws_map)
+```
+
+```python
+# BEFORE: MorphTypeRA GUID in payload was ignored by base apply
+props = {"MorphTypeRA": str(morph_type_guid), "Form": {"en": "dog"}}
+allomorph_ops.ApplySyncableProperties(allomorph, props)  # MorphTypeRA unchanged
+
+# AFTER (4.14.0): resolve and assign (or WARNING + skip on refusal)
+allomorph_ops.ApplySyncableProperties(allomorph, props, ws_map=my_ws_map)
+```
+
+```python
+# Lexeme form on entry sync (#956)
+props = {"LexemeForm": {"en": "dog"}}
+entry_ops.ApplySyncableProperties(entry, props, ws_map=my_ws_map)
+# Requires an existing LexemeFormOA on the entry; does not create one from props alone.
+```
+
+### Who Is Affected
+
+Integrators that build or consume sync property dicts by hand, GramTrans-style
+transfer scripts, or tests that assert on pre-4.14 payload shapes (bare `str`
+for single-string fields, or `*RA` / `LexemeForm` keys that appeared in
+`GetSyncableProperties` but did nothing on apply).
+
