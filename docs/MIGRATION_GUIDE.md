@@ -1188,3 +1188,61 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Change: grammar and entry-type sync fields (#826 slice #872-#882, 4.14.0)
+
+### What Changed
+
+The initial **#826** lexicon sync sweep left several grammar and
+**LexEntryType** surfaces absent from `GetSyncableProperties` /
+`ApplySyncableProperties`. 4.14.0 fills that gap (issues **#872**,
+**#874**, **#876**, **#878**, **#880**, **#882**). Payload keys are
+**additive**; no existing sync key was renamed or removed.
+
+| Area | Operations surface | New or completed keys (representative) |
+|------|-------------------|----------------------------------------|
+| Metathesis rules | `PhonologicalRuleOperations` | `"StrucChange"` (plain string on `PhMetathesisRule` only, #872) |
+| Ad hoc co-prohibitions | `MorphRuleOperations` | `"Adjacency"` (`int`, morph/ad hoc paths, #874) |
+| Phonological features | `PhonologicalFeatureOperations` | Gloss bracket metadata (#876): `"GlossAbbreviation"`, `"RightGlossSep"`, `"ShowInGloss"` |
+| Irregular inflection types | `VariantOperations.GetTypeSyncableProperties` | `"GlossPrepend"`, `"GlossAppend"` multistring dicts (#878); `"InflFeats"`, `"InflFeatsGuid"`, `"slots_rc"` (#880) |
+| Plain entry types | `VariantOperations.GetTypeSyncableProperties` | `"Name"`, `"Abbreviation"`, `"Description"`, `"ReverseAbbr"` multistring dicts (#882) |
+
+`flexicon.sync` `DiffEngine` / `MergeOperations` pick up these properties
+automatically when the underlying Operations classes expose them. Custom
+tools that hand-compare `GetSyncableProperties` dicts may see **new**
+differences on the first compare after upgrade even when project data did
+not change on disk.
+
+### Migration
+
+```python
+# BEFORE (4.13.x): variant type sync dicts often omitted names/abbreviations
+type_props = project.Variants.GetTypeSyncableProperties(variant_type)
+# => {} or only partial fields
+
+# AFTER (4.14.0): expect multistring dicts when the FLEx object has text
+type_props = project.Variants.GetTypeSyncableProperties(variant_type)
+# => {"Name": {ws_id: "Minor Entry"}, "Abbreviation": {...}, ...}  (#882)
+```
+
+```python
+# Custom equality / golden-file tests: allow superset or compare per-key
+source = source_ops.GetSyncableProperties(obj)
+target = target_ops.GetSyncableProperties(matched)
+extra = set(target) - set(source)
+# extra may include "StrucChange", "Adjacency", ... after upgrade (#826 slice)
+```
+
+When constructing `ApplySyncableProperties` payloads manually, include the
+new keys only when you intend to copy that data; omitted keys are not
+cleared by apply (unchanged `BaseOperations` merge semantics).
+
+### Who Is Affected
+
+Integrators with stored sync snapshots, bespoke diff views, or tests that
+assert exact payload key sets for grammar rules, ad hoc prohibitions,
+phonological features, or variant / inflection **entry types**. Release note
+summary: `CHANGELOG` `[Unreleased]` bullet **#826 sync field surface**
+(sibling issue **#1104**).
+
