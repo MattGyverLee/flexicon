@@ -1188,3 +1188,57 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: hierarchical import keeps source order and GUIDs (#972, #973, 4.14.0)
+
+### What Changed
+
+`HierarchicalImporter` used to create sibling senses, subsenses and examples in
+**GUID string order** because `DependencyGraph.get_import_order` broke ties by
+sorting GUIDs (#972). Each `Create` appends to its owner's collection, so sense
+numbers in the target could disagree with the source even when the lexical data
+matched.
+
+The importer also minted **new GUIDs** for every object it created (#973). A
+second import pass could not find those rows under the source GUID and created
+duplicates. From 4.14.0, objects the importer creates for entries, senses,
+examples, parts of speech, semantic domains, allomorphs, pronunciations and
+etymologies keep their **source GUID**. Supported ``Create`` methods accept an
+optional ``guid=`` (default ``None``: a fresh GUID, unchanged for ordinary
+callers).
+
+| Situation | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Three senses added in source order | Often renumbered in GUID order | Same sequence as the source graph |
+| Re-run hierarchical import on same GUIDs | Duplicate entries/senses/examples | Existing target objects found and skipped |
+| Script calls ``LexEntry.Create(..., guid=...)`` | Not supported | Optional; same contract as the importer |
+
+### Migration
+
+```python
+# BEFORE (4.13.x): assumed sense 1 in the target matched sense 1 in the source
+# after import — check by gloss, not index, when comparing projects.
+
+# AFTER (4.14.0): sibling order matches the source; still verify by stable keys.
+from flexicon.sync import HierarchicalImporter
+
+importer = HierarchicalImporter(source_project, target_project)
+result = importer.import_objects(entry_guids, "LexEntry")
+# Re-import is idempotent when target objects exist under the same GUIDs:
+result2 = importer.import_objects(entry_guids, "LexEntry")
+assert result2.num_skipped >= result.num_created
+```
+
+```python
+# Mirror the importer when creating owned objects in your own script:
+entry = target.LexEntry.Create("lemma", guid=str(source_entry.Guid))
+sense = target.Senses.Create(entry.SensesOS[0], "gloss", guid=str(source_sense.Guid))
+```
+
+### Who Is Affected
+
+Workflows that run `HierarchicalImporter` more than once against the same target,
+tools that compared imported entries by sense index, and custom import scripts that
+need stable cross-project GUIDs without going through merge sync.
+
