@@ -1188,3 +1188,52 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: `VariantOperations.Delete` rejects orphans (4.14.0)
+
+### What Changed
+
+`VariantOperations.Delete(variant_or_hvo)` now verifies that the
+`ILexEntryRef` is still listed on its owning entry's `EntryRefsOS` before it
+opens a transaction. If the reference is missing from that sequence (stale
+handle, wrong entry, or a ref already removed), the call raises
+`FP_ParameterError` instead of returning with no effect.
+
+| Situation | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Variant ref not in owner `EntryRefsOS` | Silent no-op (nothing deleted) | `FP_ParameterError` before any write |
+| Valid ref in `EntryRefsOS` | Removes the reference | Unchanged |
+
+This is a bug fix (API rule 5): the silent path looked successful while leaving
+orphaned or wrong references linked.
+
+### Migration
+
+```python
+# BEFORE (4.13.x): assumed Delete was idempotent on stale refs
+stale_ref = ...  # handle from cache; entry no longer lists it
+project.Variants.Delete(stale_ref)   # appeared to succeed
+
+# AFTER (4.14.0): treat a refused delete as a caller bug or stale state
+from flexicon.code.FLExProject import FP_ParameterError
+
+try:
+    project.Variants.Delete(stale_ref)
+except FP_ParameterError as e:
+    log(e)   # re-fetch variants from project.Variants.GetAll(entry) if needed
+```
+
+```python
+# OPTIONAL: guard before delete when membership is uncertain
+variants = list(project.Variants.GetAll(entry))
+if variant in variants:  # or compare HVO / Guid
+    project.Variants.Delete(variant)
+```
+
+### Who Is Affected
+
+Scripts that call `Variants.Delete` with handles cached across edits, or that
+interpret a successful return as proof the variant link was removed regardless
+of `EntryRefsOS` membership.
+
