@@ -1188,3 +1188,66 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: translation Guid remap reads are thread-local (#1050, 4.14.0)
+
+### What Changed
+
+When `ApplySyncableProperties` assigns fresh identities to new example
+translation rows (#1008, #1012), `ExampleOperations` records payload
+``Guid`` → assigned ``Guid`` mappings for sync callers. That bucket is
+**per-thread** on the operations instance (#1047, #1050):
+
+| Call | Same thread as the apply | Different thread |
+|------|--------------------------|------------------|
+| `GetLastTranslationGuidReplacements()` | Returns the remap dict (may be empty) | Always `{}` |
+| `TakeLastTranslationGuidReplacements()` | Returns and clears the dict | Always `{}` |
+
+`flexicon.sync` merge paths consume remaps with `TakeLast…` on the merge
+thread, so a direct `GetLast…` immediately after `MergeOperations.update_object`
+is often `{}` even when remaps were forwarded to `SyncResult`,
+`SyncChange.details`, or `SyncEngine.translation_guid_replacements` (#1019).
+Pass `translation_guid_replacements` into the next `compare()` / `sync()` call
+rather than re-reading per-instance ops getters.
+
+### Migration
+
+```python
+# WRONG (4.14.0): worker thread applies, main thread polls GetLast...
+import threading
+
+remap_holder = {}
+
+def apply_on_worker():
+    project.Example.ApplySyncableProperties(example, props)
+    remap_holder["map"] = project.Example.GetLastTranslationGuidReplacements()
+
+threading.Thread(target=apply_on_worker).start()
+threading.Thread(target=apply_on_worker).join()
+assert remap_holder["map"] == {}  # cross-thread read is always empty
+
+# RIGHT: read remaps on the thread that ran ApplySyncableProperties
+def apply_and_record():
+    project.Example.ApplySyncableProperties(example, props)
+    return project.Example.GetLastTranslationGuidReplacements()
+
+remap = apply_and_record()
+```
+
+```python
+# WRONG: expect GetLast... after merge still shows remaps
+merger.update_object(target_ops, source_obj, source_ops, ...)
+print(target_ops.GetLastTranslationGuidReplacements())  # often {}
+
+# RIGHT: read from SyncEngine / SyncResult / compare kwargs (#1012, #1019)
+engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_replacements)
+```
+
+### Who Is Affected
+
+Integrators that call `ApplySyncableProperties` from a pool thread but read
+`GetLastTranslationGuidReplacements` on another thread, or that debug sync by
+polling per-instance ops getters after `flexicon.sync` merge instead of
+`translation_guid_replacements` on the engine or result.
+
