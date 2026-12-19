@@ -1188,3 +1188,61 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: writing-system store vs active union (#997, 4.14.0)
+
+### What Changed
+
+On live LCM, ``ServiceLocator.WritingSystems.AllWritingSystems`` is only the
+**active** vernacular/analysis union. The full LDML catalog lives on
+``WritingSystemManager.WritingSystems``. Before 4.14.0, ``ExistsInStore`` and
+tag/handle resolution could miss stored-but-inactive writing systems (for
+example an inactive ``fr.ldml`` tag), so Ensure/Create and sync export behaved
+as if those tags did not exist.
+
+| API | 4.13.x expectation | 4.14.0 |
+|-----|-------------------|--------|
+| ``ExistsInStore`` / ``_GetWSByTag`` | Often consulted only the active union | Reads the LDML store (mock-safe fallback when the manager exposes no iterable collection) |
+| ``GetAll()`` | Active writing systems | Unchanged (still active-only) |
+| ``GetAllInStore()`` | (not available) | Lists **every** tag in the LDML store |
+| ``GetSyncableProperties(..., include_stored_inactive=...)`` | Always active union only | Default ``False``; ``True`` exports multistring text in stored inactive writing systems for sync |
+| ``FLExProject.GetMultiStringDict(..., include_stored_inactive=...)`` | Active union only | Same opt-in as sync export |
+
+Capability ``sync-stored-writing-systems`` on ``flexicon.CAPABILITIES`` advertises
+the opt-in export path. Sync **apply** still targets active writing systems unless
+you remap with ``ws_map`` (see the 4.14.0 sync migration notes in sibling releases).
+
+### Migration: detect inactive stored tags
+
+```python
+import flexicon
+
+# BEFORE: only active tags — inactive store entries were invisible
+active = project.WritingSystems.GetAll()
+print(project.WritingSystems.ExistsInStore("fr.ldml"))  # often False while tag sat in store
+
+# AFTER: store-wide enumeration and lookup (#997)
+if project.WritingSystems.ExistsInStore("fr.ldml"):
+    for ws in project.WritingSystems.GetAllInStore():
+        if ws.Id == "fr.ldml":
+            ...
+```
+
+### Migration: export inactive store text for sync
+
+```python
+# Default export — active union only (unchanged)
+props = entry_ops.GetSyncableProperties(entry)
+
+# Opt in when a field has alternatives only in stored inactive writing systems
+props = entry_ops.GetSyncableProperties(entry, include_stored_inactive=True)
+texts = project.GetMultiStringDict(sense.Gloss, include_stored_inactive=True)
+```
+
+### Who Is Affected
+
+Scripts that called ``ExistsInStore`` or tag resolution assuming it reflected the
+full LDML store, or that sync between projects with text in **stored inactive**
+writing systems and never saw those alternatives in ``GetSyncableProperties``.
+
