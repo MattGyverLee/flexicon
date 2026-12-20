@@ -1188,3 +1188,58 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Breaking Change: `flexlibs2` import alias removed at v5.0.0 (issue #240)
+
+### What Changed
+
+The distribution **`pyflexicon`** installs the **`flexicon`** package. A
+compatibility package **`flexlibs2`** still re-exports the same modules so
+legacy FlexTools / FlexTrans scripts on disk keep working:
+
+```python
+import flexlibs2
+from flexlibs2 import FLExProject
+from flexlibs2.code.lcm_casting import cast_to_concrete
+```
+
+Each `flexlibs2.*` import resolves to the **same module object** as the
+matching `flexicon.*` path (identity is preserved for `isinstance` checks).
+Importing `flexlibs2` emits a **`DeprecationWarning`** naming removal in
+**v5.0.0**.
+
+Nothing inside the shipped library may import `flexlibs2`; that boundary is
+enforced by `tests/test_flexlibs2_alias_ratchet.py` (issue **#240**).
+
+### Migration
+
+```python
+# BEFORE (legacy scripts, still works until v5.0.0)
+import flexlibs2 as fl
+project = fl.FLExProject.Open(path, writeEnabled=False)
+
+# AFTER (preferred for all new and maintained code)
+import flexicon
+project = flexicon.FLExProject.Open(path, writeEnabled=False)
+```
+
+Replace every `flexlibs2` prefix with `flexicon` in your script tree, including
+deep paths such as `flexlibs2.code.Grammar.*` → `flexicon.code.Grammar.*`.
+
+To fail fast on any remaining alias use while you migrate:
+
+```bash
+python -W error::DeprecationWarning your_script.py
+```
+
+### Who Is Affected
+
+Maintainers of FlexTools modules, FlexTrans pipelines, or ad hoc scripts that
+still spell the old import name. After **v5.0.0** those imports will raise
+`ModuleNotFoundError`; pin an earlier flexicon release only as a short-term
+bridge while you update imports.
+
+Offline documentation lock:
+`tests/test_issue1222_migration_flexlibs2_offline.py`.
+
