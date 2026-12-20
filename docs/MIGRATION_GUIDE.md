@@ -1188,3 +1188,58 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+## Behaviour Change: `HierarchicalImporter` default validation accepts real entries (#962, 4.14.0)
+
+### What Changed
+
+With `validate_references=True` (the default), `HierarchicalImporter` now
+passes the GUIDs of every object it can create in the current dependency graph
+to `LinguisticValidator.validate_before_create(..., importing_guids=...)`.
+References, owners, and owned examples or subsenses among those GUIDs count as
+satisfied instead of being reported as missing in the target.
+
+The validator also checks the **part of speech behind the sense's MSA** —
+`PartOfSpeechRA` on stem / unclassified affix MSAs, or `From` /
+`ToPartOfSpeechRA` on derivational MSAs — not the sense's owned
+`MorphoSyntaxAnalysisRA` object (MSAs are owned by the entry and are created on
+the target during import, so they were never in the target when validation ran).
+
+| Behaviour | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Entry import with default validation | Spurious CRITICAL/WARNING results (MSA "missing", same-run imports counted absent) | Validation matches what the importer can create in one run |
+| POS behind sense grammar | Validated via owned MSA object | Validated via POS reference on the cast MSA |
+| `SelectiveImport` validation | Same bug class when references omitted | `importing_guids` not passed (unchanged contract: ensure references exist or disable validation) |
+
+Morph types (`MoMorphType`) still have no import path and must already exist in
+the target project.
+
+### Migration
+
+```python
+# BEFORE (4.13.x): many scripts disabled validation because the default lied
+importer = HierarchicalImporter(source, target, validate_references=False)
+
+# AFTER (4.14.0): keep the default; only disable when you intentionally skip checks
+importer = HierarchicalImporter(source, target)  # validate_references=True
+```
+
+```python
+# BEFORE: assumed every referenced POS had to exist in the target before import
+# (because validation reported them missing even when the same run would create them)
+
+# AFTER: import POS / domains / subcategories in the same dependency graph;
+# owner chains for referenced sub-POS / sub-domains are pulled in as OWNERSHIP
+# edges (#953). Morph types must still be pre-seeded in the target.
+```
+
+Custom callers that invoke `LinguisticValidator.validate_before_create`
+directly should pass `importing_guids` when validating objects that will be
+created together in one batch (same set the importer derives from its graph).
+
+### Who Is Affected
+
+Scripts using `HierarchicalImporter` with the default
+`validate_references=True`, especially entry/sense imports that previously set
+`validate_references=False` as a workaround, and tooling that reuses
+`LinguisticValidator` outside the importer.
+
