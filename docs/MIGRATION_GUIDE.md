@@ -1188,3 +1188,49 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+## Behaviour change: `AllomorphOperations.Delete` promotes the first alternate (#945, 4.14.0)
+
+### What Changed
+
+Deleting an entry's **lexeme form** while `AlternateFormsOS` still has members
+now succeeds and leaves the entry with a valid lexeme form. The **first**
+alternate becomes the new lexeme form; LCM moves that object into `LexemeFormOA`
+and deletes the old lexeme form.
+
+Before 4.14.0 the implementation removed the first alternate from
+`AlternateFormsOS` **before** assigning it to `LexemeFormOA`. Removing an owned
+object from its owning sequence deletes it in the LCM, so the assignment always
+raised `LcmObjectDeletedException` and the entry was left inconsistent.
+Workarounds that manually promoted an alternate before calling `Delete` are no
+longer required.
+
+Deleting the lexeme form when there are **no** alternates still clears
+`LexemeFormOA` to `None`. Deleting an **alternate** (not the lexeme form) is
+unchanged: the object is removed from `AlternateFormsOS` only.
+
+### Migration
+
+```python
+# BEFORE: failed when alternates existed (manual promotion was a workaround)
+project.Allomorphs.Delete(lexeme_allomorph)  # -> LcmObjectDeletedException
+
+# AFTER: first alternate becomes the lexeme form automatically
+project.Allomorphs.Delete(lexeme_allomorph)
+assert entry.LexemeFormOA.Hvo == first_alternate.Hvo
+```
+
+Re-read the entry from the LCM after delete if you cache allomorph handles;
+promotion reuses the alternate's identity (same HVO), but the old lexeme form
+object is deleted (`IsValidObject` is false).
+
+Offline regression: `tests/operations/test_allomorph_delete_lexeme_form_offline.py`.
+Live proof on `target_sandbox`: `tests/operations/test_allomorph_delete_lexeme_form_live.py`
+(`specs/945-allomorph-delete-lexeme-form/evidence/`).
+
+### Who Is Affected
+
+Scripts that delete lexeme forms on entries with alternates, or that caught
+`LcmObjectDeletedException` and treated it as expected behaviour. UI-oriented
+lexicon editors that mirror FieldWorks lexeme-form promotion should align with
+the automatic promotion semantics above.
+
