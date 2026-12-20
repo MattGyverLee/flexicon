@@ -1188,3 +1188,74 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: sync merge keeps each writing-system alternative (#891, #939, #928, 4.14.0)
+
+### What Changed
+
+`MergeOperations.copy_properties` (and every merge path that copies multistring
+text) used to read the source with a default-writing-system getter and write
+everything into the **target default** writing system. When the projects used
+different defaults (`pt` vs `en`, or a Sena 3 analysis tag vs Target `etu`),
+later alternatives overwrote earlier ones under the wrong language (#891).
+
+From 4.14.0 each source alternative is written to the target writing system with
+the **same Id**: exact tag match first, then a case/separator-tolerant match.
+An alternative whose writing system the target does not have is **skipped** and
+logged at WARNING; it is never folded into the default. If one source Id maps to
+two distinct target writing systems, `FP_ParameterError` is raised (surfaced from
+`create_object` / `update_object` as a data error). Properties that are already
+equal are not rewritten.
+
+Follow-up **#939** / **#928** applied the same rules to paths that still used
+default-WS-only getters:
+
+| Path | Before | 4.14.0 |
+|------|--------|--------|
+| `copy_properties` fallback (ops without `GetSyncableProperties`) | Default WS only | Per-alternative #891 rules |
+| `update_object(fields=[...])` | Default WS only | Per-alternative #891 rules |
+| `create_object` create-time text (`CREATE_STRATEGIES`) | Default WS text into target default | Each WS the target has; optional `ws_map` (#929) |
+| Etymology `Form` / `Gloss` on `Create()` | Passed to `Create()` once | Copied per WS after create |
+
+When **none** of an object's text is in a writing system the target has, it is
+not created (WARNING, `create_object` returns `None`) unless another imported
+object depends on it; then it is created with FLEx's `***` placeholder in the
+default slot (`needed_by_others` from `HierarchicalImporter`).
+
+Cross-project **Id** mismatches without a `ws_map` still make alternatives look
+"missing" even when the languages are the same string; pass `ws_map` on
+`SyncEngine.sync`, `SelectiveImport`, and `HierarchicalImporter` entry points
+(#929, #1064) or reconcile writing systems before diffing.
+
+The wider **which fields** merge applies beyond gloss/form text is documented in
+the **#941 / #952** section when issue **#1194** lands; this section is only
+about **where each alternative is written**.
+
+### Migration
+
+```python
+# AFTER: optional ws_map on merge -- Ids on the target project
+merger.copy_properties(
+    target_sense_ops,
+    target_sense,
+    source_sense,
+    source_sense_ops,
+    ws_map={3: 5, 7: 7},  # source WS id -> target WS id
+)
+```
+
+Re-run a diff after upgrade if you sync between projects with different default
+writing systems or inactive store tags (#997). Inspect logs for WARNING lines
+about skipped alternatives instead of assuming silent success.
+
+Offline regression for per-WS copy: `flexicon/sync/tests/test_merge_ops_writing_systems.py`.
+Live cross-project checks: `tests/operations/test_issue891_merge_ops_ws_live.py`.
+
+### Who Is Affected
+
+Scripts that call `MergeOperations` directly, or that relied on merge/import
+before 4.14.0 when multistring text appeared only under the target default
+writing system. `SyncEngine`, `SelectiveImport`, and `HierarchicalImporter`
+inherit the behaviour through `merge_ops`.
+
