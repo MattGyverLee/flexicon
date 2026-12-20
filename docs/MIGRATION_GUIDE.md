@@ -1188,3 +1188,99 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+## Behaviour Change: `HierarchicalImporter` resolver maps and error policy (#933 / #934 / #927, 4.14.0)
+
+### What Changed
+
+**#933 -- `DependencyResolver` maps.** Ownership and reference maps were
+checked against live LCM interfaces. A sense's `MorphoSyntaxAnalysisRA` is an
+entry-owned MSA, not a POS; with `resolve_references=True` the old map tried to
+import the MSA as a part of speech. The resolver now reads POS through the cast
+MSA (`PartOfSpeechRA`, or `FromPartOfSpeechRA` / `ToPartOfSpeechRA` on a
+derivational MSA) and does not put the MSA in the graph. Bogus or unreadable
+map entries were removed (`VariantEntryTypesRS`, `PhonEnvironmentsRC`,
+`VariantFormEntryBackRefs`). Each object is cast to its concrete interface
+before properties are read, because collection items and atomic references
+often return a base interface that hides derived members. A map entry whose
+suffix the ownership map cannot read (RS / RC where unsupported) raises
+`ValueError` at resolver construction instead of being silently skipped.
+Entry refs, entry-owned MSAs, pictures, extended notes and allomorph phone
+environments are deliberately not followed (no faithful create path).
+
+**#934 -- importer exceptions and dry runs.** `HierarchicalImporter` records
+only data errors per object (`IMPORT_DATA_ERRORS`: `FP_RuntimeError` except
+`FP_ReadOnlyError`, `ValueError`, and .NET exceptions from the LCM). Programming
+errors (`TypeError`, `AttributeError`, …) propagate. Unsupported types raise
+`FP_ParameterError` from `_get_operations` and stay per-object data errors. A
+dry run increments `SyncResult.num_would_create` (and `would_create()`) instead
+of counting would-be creates as `num_skipped`; `summary()` shows the counter
+only when non-zero. With **#954**, `MergeOperations` keeps typed failures so
+importers no longer depend on unwrapping `RuntimeError.__cause__`.
+
+**#927 -- `import_related` and diagnostics.** `import_related` accepts an
+optional `config` and honours `allow_cycles` and `validate_all` (shared
+planning with `import_with_dependencies`). Cycle breaking closes an open cycle
+list so the edge back to the start is considered. Log lines and
+`CircularDependencyError` messages use ASCII (`->`), not emoji.
+
+| Behaviour | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Sense MSA in resolver graph | Imported/cast as POS | POS read through MSA; MSA omitted |
+| Importer `except Exception` | Programming errors logged as import errors | Only `IMPORT_DATA_ERRORS` recorded |
+| Dry run counts | Objects to create counted as skipped | `num_would_create` / `would_create()` |
+| `import_related` cycles / validation | Ignored ad hoc | `config.allow_cycles`, `config.validate_all` |
+
+### Migration
+
+```python
+# BEFORE: dry-run "skipped" included objects that would be created
+result = importer.import_with_dependencies(entry_guid, dry_run=True)
+if result.num_skipped:
+    print("nothing to do")  # misleading — creations were in num_skipped
+
+# AFTER: inspect would-create separately
+result = importer.import_with_dependencies(entry_guid, dry_run=True)
+if result.would_create():
+    print(f"would create {result.num_would_create} object(s)")
+if result.num_errors:
+    print(result.get_errors())
+```
+
+```python
+# BEFORE: catching Exception swallowed importer bugs
+try:
+    importer.import_with_dependencies(entry_guid)
+except Exception as e:
+    log_import_failure(e)
+
+# AFTER: catch data errors; let programming errors surface (or handle explicitly)
+from flexicon.sync.dependency_resolver import is_import_data_error
+
+try:
+    importer.import_with_dependencies(entry_guid)
+except Exception as e:
+    if is_import_data_error(e):
+        log_import_failure(e)
+    raise
+```
+
+```python
+# AFTER (4.14.0): related import honours config flags
+from flexicon.sync import ImportConfig
+
+cfg = ImportConfig(allow_cycles=False, validate_all=True)
+result = importer.import_related(entry_guid, config=cfg)
+```
+
+Sense POS / domain relinking (#953) and default validation with
+`importing_guids` (#962) are documented in their own migration entries.
+Typed `MergeOperations` errors are **#954** (section above).
+
+### Who Is Affected
+
+Scripts driving `HierarchicalImporter` dry runs, log parsers expecting every
+failure in `SyncResult.errors`, and tools calling `import_related` without
+passing `ImportConfig`. Integrators who relied on broad `except Exception`
+around imports to mask `TypeError` / `AttributeError` in custom Operations
+wrappers.
+
