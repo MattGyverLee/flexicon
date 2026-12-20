@@ -1188,3 +1188,58 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: `AdhocProhibition` exposes real LCM members (issue #937, 4.14.0)
+
+### What Changed
+
+**#937** aligns the `AdhocProhibition` wrapper, `ProhibitionCollection`, and
+`docs/USAGE_PROHIBITIONS.md` with the LCM. Ad hoc co-prohibitions are one of
+three concrete types (`MoAdhocProhibGr`, `MoMorphAdhocProhib`, `MoAlloAdhocProhib`);
+the wrapper no longer advertises members that no interface has.
+
+| Surface | Before 4.14.0 (stale guide / wrapper) | 4.14.0 |
+|--------|----------------------------------------|--------|
+| Morpheme / allomorph “name” | Some call paths raised or implied a `Name` field | Wrapper `name` / `description` are `""`; use `adjacency`, `disabled`, `first_item`, `items` |
+| Fictional refs | `FeatureRA`, `MorphemeRA`, `ProhibitedMorphemeRA`, `AllomorphRA`, ... | Removed; read morphemes via `FirstMorphemeRA` + `RestOfMorphsRS` (and allomorph analogues) through `items` |
+| Bulk access | Assumed `GetAllAdhocCoProhibitions()` returned a collection | Wrap the iterable: `ProhibitionCollection(project.MorphRules.GetAllAdhocCoProhibitions())` |
+| `MorphRuleOperations.GetName` / `SetName` on morpheme or allomorph prohibitions | Could fail when the LCM type has no `Name` | **#967:** getters return `""`, setters no-op (grammatical groups unchanged) |
+
+Contract: `tests/test_adhoc_prohibition_contract.py` against
+`tests/contract/snapshots/liblcm_baseline.json`.
+
+### Migration
+
+```python
+# BEFORE (4.13.x): fictional wrapper attributes or raw interface guessing
+prohib = project.MorphRules.GetAllAdhocCoProhibitions()[0]
+# prohib.MorphemeRA  # never existed on the LCM interface
+
+# AFTER (4.14.0): wrap once, read the unified surface (#937)
+from flexicon.code.Grammar.prohibition_collection import ProhibitionCollection
+
+for prohib in ProhibitionCollection(project.MorphRules.GetAllAdhocCoProhibitions()):
+    if prohib.is_grammatical_prohibition:
+        print(prohib.name, len(prohib.members))
+    else:
+        for msa_or_form in prohib.items:
+            print(msa_or_form.ShortName)
+```
+
+```python
+# BEFORE: GetName could raise on a morpheme prohibition
+name = project.MorphRules.GetName(morph_prohib)
+
+# AFTER (#967): empty string when the type has no Name field
+name = project.MorphRules.GetName(morph_prohib)  # ""
+project.MorphRules.SetName(morph_prohib, "ignored")  # no-op, not an error
+```
+
+### Who Is Affected
+
+Scripts that imported `AdhocProhibition` members from an old usage guide, or that
+called `MorphRuleOperations.GetName` / `SetName` on morpheme or allomorph
+prohibitions expecting a name or an exception. Full property tables live in
+`docs/USAGE_PROHIBITIONS.md`.
+
