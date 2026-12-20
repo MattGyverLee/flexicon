@@ -1188,3 +1188,56 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: ad hoc prohibition name and description accessors (issue #967, 4.14.0)
+
+### What Changed
+
+Morpheme (`MoMorphAdhocProhib`) and allomorph (`MoAlloAdhocProhib`) ad hoc
+co-prohibitions have no `Name` or `Description` fields on the LCM type.
+**#967** stops `MorphRuleOperations` from treating them like grammatical
+groups (`MoAdhocProhibGr`):
+
+| Call | Morpheme / allomorph prohibition | Grammatical prohibition |
+|------|----------------------------------|-------------------------|
+| `GetName` / `GetDescription` | Returns `""` (no LCM field) | Returns stored text |
+| `SetName` / `SetDescription` | No-op; does not open a transaction | Writes to LCM |
+| `SetName(..., "")` | Still raises `FP_ParameterError` (empty name rejected before the no-op guard) | Writes or raises per usual rules |
+
+`GetAllAdhocCoProhibitions()` docstring now states that only the grammatical
+kind carries `Name` / `Description`. Wrapper `AdhocProhibition.name` /
+`description` follow the same empty-string semantics on morpheme and allomorph
+kinds (see also **#937**).
+
+### Migration
+
+```python
+# BEFORE (4.13.x): callers could see AttributeError or assumed a name existed
+morph_prohib = project.MorphRules.GetAllAdhocCoProhibitions()[0]
+name = morph_prohib.Name  # direct LCM access fails on morpheme types
+
+# AFTER (4.14.0): use MorphRuleOperations; expect "" and no-op sets (#967)
+name = project.MorphRules.GetName(morph_prohib)  # ""
+project.MorphRules.SetName(morph_prohib, "ignored")  # no-op, not an error
+project.MorphRules.SetDescription(morph_prohib, "ignored")  # no-op
+```
+
+```python
+# Grammatical groups behave as before
+gr = project.MorphRules.CreateAdhocProhibitionGrammatical("My group", "notes")
+project.MorphRules.SetName(gr, "Renamed")
+assert project.MorphRules.GetName(gr) == "Renamed"
+```
+
+Offline behaviour lock:
+`tests/operations/test_issue967_adhoc_prohibition_name_offline.py`.
+Live verification: `specs/issue-967/evidence/live-967.md`.
+
+### Who Is Affected
+
+Scripts that called `MorphRuleOperations.GetName` / `SetName` /
+`GetDescription` / `SetDescription` on morpheme or allomorph prohibitions and
+relied on an exception, or that stored a non-empty name for those types.
+Expect empty strings and silent no-op writes instead.
+
