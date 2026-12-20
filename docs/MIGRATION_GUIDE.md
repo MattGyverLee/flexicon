@@ -1188,3 +1188,75 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: translation-row compare helpers for custom diffs (issue #1057, 4.14.0)
+
+### What Changed
+
+**#995 / #1007** — `ExampleOperations.CompareTo` returns
+``CompareToDifferences``: a dict of ``{property: (left, right)}`` tuples so
+``for name, (a, b) in differences.items()`` stays safe. When ``TranslationsOC``
+differs only by per-row ``Guid`` strings (same gloss/type at each index), the
+property still appears in the dict but is also listed on
+``differences.guid_only_keys`` so sync callers can treat it as cosmetic drift.
+
+**#1057 / #1048** — That row-equality logic is public in
+``flexicon.code.Shared.compare_to``:
+
+| Helper | Use when |
+|--------|----------|
+| ``translation_rows_equal_modulo_guid(rows1, rows2)`` | Comparing two ``TranslationsOC`` payload lists before/after apply |
+| ``compareto_has_substantive_differences(differences)`` | Deciding whether a CompareTo payload has drift beyond ``guid_only_keys`` (#1082) |
+
+``flexicon.sync`` uses these helpers instead of private ``ExampleOperations``
+compare utilities. Custom merge or diff scripts should too.
+
+Migration siblings: **#1148** documents ``guid_only_keys`` on example compare;
+**#1122** documents merge ``update_object`` CompareTo gates.
+
+### Migration
+
+```python
+# STILL VALID: tuple unpacking on CompareToDifferences (#1007)
+diff = example_ops.CompareTo(left, right_props)
+for name, (a, b) in diff.items():
+    print(name, a, "->", b)
+
+# NEW (4.14.0): skip cosmetic translation identity drift
+if "TranslationsOC" in diff.guid_only_keys:
+    actionable = {
+        k: v for k, v in diff.items() if k not in diff.guid_only_keys
+    }
+```
+
+```python
+# BEFORE: hand-rolled translation row compare (misses type/GUID edge cases)
+def rows_match(a, b):
+    return [r.get("Translation") for r in a] == [r.get("Translation") for r in b]
+
+# AFTER (#1057): shared helper ignores per-row Guid only
+from flexicon.code.Shared.compare_to import translation_rows_equal_modulo_guid
+
+if translation_rows_equal_modulo_guid(src_rows, tgt_rows):
+    ...  # text/type match; Guid churn alone is not substantive
+```
+
+```python
+# Gate custom sync on substantive drift (#1082)
+from flexicon.code.Shared.compare_to import compareto_has_substantive_differences
+
+diff = ops.CompareTo(target_obj, props)
+if not compareto_has_substantive_differences(diff):
+    return  # guid-only translation drift or empty diff
+```
+
+### Who Is Affected
+
+Integrators that call ``CompareTo`` or walk property diffs outside
+``flexicon.sync`` and either break on Guid-only ``TranslationsOC`` churn or
+reimplemented row comparison against ``ExampleOperations`` internals.
+
+Offline behaviour proof: ``tests/operations/test_issue995_example_compareto_offline.py``,
+``tests/operations/test_issue1007_compareto_differences_contract.py``.
+
