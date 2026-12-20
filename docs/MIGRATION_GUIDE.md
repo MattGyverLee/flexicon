@@ -1188,3 +1188,62 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+## Behaviour Change: CompareTo `guid_only_keys` on sync gates (issue #1082, 4.14.0)
+
+### What Changed
+
+`Operations.CompareTo()` can mark some reported property differences as
+**guid-only**: the differences mapping exposes `guid_only_keys`, and only
+properties outside that set are substantive (#1082).
+
+`DiffEngine` and `MergeOperations.update_object` now call
+`compareto_has_substantive_differences()` after `CompareTo()`. When every
+remaining entry is guid-only, they treat the object as **unchanged** — no
+MODIFIED row in diff output and no `copy_properties` on update. Translation
+row drift explained by a prior `translation_guid_replacements` map (#1012,
+#1019) is still evaluated before this short-circuit.
+
+| Situation | Before 4.14.0 (#1082) | 4.14.0 |
+|------|------|------|
+| CompareTo lists only `guid_only_keys` properties | Diff reports MODIFIED; merge runs `copy_properties` | Diff unchanged; merge skips copy |
+| CompareTo lists substantive + guid-only properties | Both paths process all listed keys | Substantive keys still drive diff/merge |
+| Only `TranslationsOC` Guid drift, explained by remap map | Could still MODIFIED / copy | Remap check may clear drift (#1012) |
+| CompareTo with `ws_map` reconciliation (#1074) | N/A to guid-only gate | `ws_map` applied first; guid-only gate runs on remaining differences |
+
+### Migration
+
+Integrators rarely call `CompareTo()` directly; sync and merge do. If you
+mirror sync diff/merge logic or interpret CompareTo payloads yourself:
+
+```python
+# BEFORE: any non-empty differences dict meant "modified"
+is_different, differences = source_ops.CompareTo(
+    source_obj, target_obj, ops1=source_ops, ops2=target_ops
+)
+if is_different:
+    merger.copy_properties(...)   # ran even when only guid-only keys differed
+
+# AFTER: rely on flexicon.sync paths, or check substantive keys
+from flexicon.code.Shared.compare_to import compareto_has_substantive_differences
+
+is_different, differences = source_ops.CompareTo(
+    source_obj, target_obj, ops1=source_ops, ops2=target_ops
+)
+if is_different and compareto_has_substantive_differences(differences):
+    merger.copy_properties(...)
+```
+
+Use `SyncEngine.compare` / `SyncEngine.sync` or `MergeOperations.update_object`
+rather than reimplementing this gate. Pair with `translation_guid_replacements`
+from the prior apply or import run when diffing translation rows (#1012).
+
+### Who Is Affected
+
+Custom sync tooling that called `CompareTo()` and treated any `is_different`
+as proof of substantive drift, or that ran `copy_properties` without the
+guid-only filter. Runtime behaviour reference:
+`tests/test_issue1082_compareto_guid_only_offline.py`,
+`flexicon/sync/tests/test_diff_compareto_guid_only_1082.py`,
+`flexicon/sync/tests/test_merge_ops_compareto_guid_only_1082.py`.
+See also **#1012** (translation Guid remap), **#1074** (CompareTo `ws_map`).
+
