@@ -1188,3 +1188,68 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+## Behaviour Change: `HierarchicalImporter` creates owned objects under their owner (#926 / #932, 4.14.0)
+
+### What Changed
+
+`HierarchicalImporter` and `MergeOperations.create_object` no longer create
+senses, subsenses, examples, allomorphs, pronunciations and similar owned
+types with no owner. Each owned object is created under the target object
+built from its source owner in the dependency graph, using an explicit per-class
+`CREATE_STRATEGIES` table instead of guessing `Create()` arguments from
+`GetForm` / `GetName`.
+
+| Behaviour | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Owned object import | Often `Create()` with no parent; wrong guesses for many types | `parent_obj` required; recipe per Operations class |
+| Graph type lookup | `project.LexSense` (no such accessor) | Maps to `Senses`, `Allomorphs`, ... |
+| Root GUID fetch | Bare `ICmObject` hid `SensesOS` | `cast_to_concrete` before reading owned members |
+| Entry + senses | Blank extra sense; lexeme form duplicated as allomorph | `create_blank_sense=False`; lexeme maps to `LexemeFormOA` |
+| Empty required text | LCM error deep in `Create()` | `FP_ParameterError` naming the field before `Create()` |
+| `SyncEngine` / `SelectiveImport` owned create | Confusing LCM failure | Clear `FP_ParameterError` (no parent passed) |
+
+Unsupported types and morph types without a creation path still raise
+`FP_ParameterError`. Cross-project morph types continue to match by analysis-language
+name; only plain values cross projects.
+
+### Migration
+
+```python
+# BEFORE (4.13.x): importer could "succeed" but omit the owned tree
+importer = HierarchicalImporter(source, target)
+result = importer.import_with_dependencies(entry_guid)
+# entry in target with no senses — no error
+
+# AFTER (4.14.0): use HierarchicalImporter for owned trees; cast lookups are internal
+importer = HierarchicalImporter(source, target)
+result = importer.import_with_dependencies(entry_guid)
+assert result.num_created > 0  # senses/examples created under the target entry
+```
+
+```python
+# BEFORE: direct MergeOperations.create_object on a sense without parent_obj
+merger.create_object(target_sense_ops, source_sense, source_sense_ops)
+
+# AFTER: pass the target owner (or use HierarchicalImporter)
+merger.create_object(
+    target_sense_ops,
+    source_sense,
+    source_sense_ops,
+    parent_obj=target_entry,
+)
+```
+
+Custom tools that called `create_object` on owned types from `SyncEngine` or
+`SelectiveImport` (no parent in those call paths) must route through
+`HierarchicalImporter`, supply `parent_obj`, or expect `FP_ParameterError`.
+
+Writing-system behaviour for create-time text is covered separately (#891,
+#939). Sense POS / domain relinking during import is **#953**; default
+validation with `importing_guids` is **#962**.
+
+### Who Is Affected
+
+Scripts using `HierarchicalImporter` for entry or sub-lexicon import, and any
+caller of `MergeOperations.create_object` on owned types without `parent_obj`.
+Integrators upgrading from 4.13.x who relied on partial imports with no error.
+
