@@ -1188,3 +1188,63 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: hierarchical import relinks senses to POS and domains (issue #953, 4.14.0)
+
+### What Changed
+
+**#953** finishes `HierarchicalImporter` imports by relinking each sense the run
+created to grammatical and semantic metadata in the **target** project:
+
+| Step | 4.14.0 behaviour |
+|------|------------------|
+| Morphosyntactic analysis | Each new sense gets an MSA on its **entry** (`MSAOperations.CreateStem` / `CreateInflAff` / `CreateUnclassifiedAffix` / `CreateDerivAff`) of the same **class** as the source MSA, named against the mapped POS. |
+| Shared source MSA | Senses that shared one source MSA share the new MSA (`Senses.SetGrammaticalInfo`). |
+| Part of speech | Resolved to the object this import created from the source reference, else the target object with the same GUID. |
+| Semantic domains | Attached with `Senses.AddSemanticDomain` using the same resolution rule. |
+| Sub-POS / sub-domains | `DependencyResolver` adds **OWNERSHIP** edges for owner chains so nested categories import before dependents (#953). |
+
+**Not** relinked or copied by this pass: inflection class, affix slots, and
+feature values on the MSA (text and scalar sync still follow `copy_properties` /
+`ApplySyncableProperties` elsewhere).
+
+Default pre-create validation (**#962**) now checks the POS behind the cast MSA
+(not the entry-owned MSA handle in the target), and `validate_before_create(...,
+importing_guids=...)` treats references satisfied by objects created in the same
+import graph. Merge error types for importer failures are documented above
+(**#954**).
+
+### Migration
+
+```python
+# BEFORE (4.13.x): imported senses often had no POS / domains in the target
+importer.import_with_dependencies(source_project, entry_guids)
+# MorphoSyntaxAnalysisRA and SemanticDomains might be missing or stale
+
+# AFTER (4.14.0): rely on the built-in post-create relink (#953)
+importer.import_with_dependencies(source_project, entry_guids)
+for sense in created_senses:
+    assert sense.MorphoSyntaxAnalysisRA  # MSA on the entry, POS wired
+    assert sense.SemanticDomainsOC.Count >= expected_domains
+```
+
+```python
+# Custom validation: pass the GUID set this run can create (#962)
+graph_guids = {node.guid for node in importer.pending_nodes}
+validator.validate_before_create(obj, importing_guids=graph_guids)
+```
+
+### Who Is Affected
+
+Scripts that call `HierarchicalImporter` directly and previously patched POS,
+MSA, or semantic-domain links by hand after import. `SelectiveImport` uses a
+subset of the same validation rules but does not perform the full **#953**
+relink pass.
+
+Live verification: `specs/962-953-954-importer-links/evidence/live-962-953-954.md`.
+Offline behaviour tests: `flexicon/sync/tests/test_importer_962_953_954.py`.
+Import order / source-GUID preservation siblings: **#972** / **#973** (see
+`CHANGELOG.md`). Writing-system maps on hierarchical import: **#1062** /
+migration umbrella **#1114**.
+
