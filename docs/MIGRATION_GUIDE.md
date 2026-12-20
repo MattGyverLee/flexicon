@@ -1188,3 +1188,65 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: `skip_existing=False` re-import must not duplicate owned children (issue #978, 4.14.0)
+
+### What Changed
+
+`HierarchicalImporter` uses `DependencyConfig.skip_existing` (default **True**).
+With `skip_existing=True`, the dependency resolver stops when an object's GUID
+is already in the target -- the usual one-shot import path.
+
+With **`skip_existing=False`**, the resolver still walks an entry's owned tree
+even when that entry already exists in the target (for example to refresh data
+after a partial first pass). Entries, senses and examples keep their **source
+GUID** from 4.14.0 (#973), so a second pass finds them and skips creation.
+
+Before **#978**, alternate forms (`Allomorphs`), pronunciations and etymologies
+were still created with **new** GUIDs each time. A re-import with
+`skip_existing=False` therefore **duplicated** those owned children under the
+same target entry. From 4.14.0 the importer passes each source GUID into
+``Create(..., guid=...)`` for those types (same pattern as entries and senses),
+so a second run locates the rows already under the owner and does not create
+them again.
+
+| Situation | Before 4.14.0 (`skip_existing=False`) | 4.14.0 (#978) |
+|-----------|----------------------------------------|---------------|
+| Second hierarchical import of the same entry | Duplicate allomorphs / pronunciations / etymologies | Owned children found by source GUID; counts unchanged |
+| Default `skip_existing=True` re-run | Entry skipped (unchanged) | Unchanged |
+
+### Migration
+
+```python
+from flexicon.sync import HierarchicalImporter
+from flexicon.sync.dependency_resolver import DependencyConfig
+
+# Non-default: refresh an entry subtree even when the entry GUID exists.
+config = DependencyConfig(skip_existing=False)
+importer = HierarchicalImporter(source_project, target_project)
+
+result = importer.import_with_dependencies("LexEntry", [entry_guid], config=config)
+# Safe to repeat: alternate forms, pronunciations and etymologies are not
+# duplicated on a second run (offline regression: flexicon/sync/tests/test_importer_978.py).
+
+result2 = importer.import_with_dependencies("LexEntry", [entry_guid], config=config)
+```
+
+If you relied on counting owned children to detect a re-import, switch to stable
+keys (form text, order, or GUID) -- duplicate rows from 4.13.x are data to clean
+up manually, not something a third import removes.
+
+### Who Is Affected
+
+Scripts that set `DependencyConfig(skip_existing=False)` on
+`HierarchicalImporter.import_with_dependencies` or `import_related`, especially
+automated re-runs against the same target. Callers using the default
+`skip_existing=True` are unaffected.
+
+### Related shipped issues
+
+Source GUID retention and sibling import order: **#972**, **#973** (see also
+cron doc issue **#1152** when that migration section lands). Translation-row
+Guid remap and `sync_engine` wiring are separate (**#1051**, **#1114**).
+
