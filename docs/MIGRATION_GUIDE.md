@@ -1188,3 +1188,66 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: translation Guid remap reads vs consumption (issue #1019, 4.14.0)
+
+### What Changed
+
+**#1019** separates **reading** translation-row Guid remaps from **consuming**
+them on shared ``ExampleOperations``:
+
+| API | Behaviour |
+|-----|-----------|
+| ``GetLastTranslationGuidReplacements()`` | Returns a copy of remaps from the most recent ``ApplySyncableProperties`` on this thread; leaves the bucket intact. |
+| ``TakeLastTranslationGuidReplacements()`` | Returns the same map and **clears** the bucket so later applies cannot leak state (#1019). |
+| ``flexicon.sync`` merge paths | Call ``TakeLast…`` (or discard stale ops state at ``update_object`` start, **#1047**) and accumulate remaps on ``MergeOperations`` / ``SyncResult``. |
+
+After engine merge, a direct ``GetLast…`` on ``project.Examples`` is often
+``{}`` even when remaps were recorded during the merge, because the merger
+already took them.
+
+Thread-local storage (**#1050**, migration **#1134**) still applies: only the
+thread that ran ``ApplySyncableProperties`` has bucket state. Engine-level remap
+maps (**#1114**) are the durable source for the next ``compare()`` /
+``sync()`` pass.
+
+### Migration
+
+```python
+# AFTER a direct ApplySyncableProperties (custom script, same thread):
+props = {...}
+project.Examples.ApplySyncableProperties(example, props)
+remap = project.Examples.GetLastTranslationGuidReplacements()
+if remap:
+    record_for_next_diff(remap)
+
+# OR consume explicitly so a later apply cannot see stale remaps:
+remap = project.Examples.TakeLastTranslationGuidReplacements()
+```
+
+```python
+# BEFORE (4.13.x mental model): poll GetLast after SyncEngine.merge
+result = engine.sync(...)
+remap = project.Examples.GetLastTranslationGuidReplacements()  # often {}
+
+# AFTER (4.14.0): read engine / merger aggregates
+result = engine.sync(...)
+cumulative = result.translation_guid_replacements
+per_update = merger.GetLastUpdateTranslationGuidReplacements()
+```
+
+```python
+# Custom MergeOperations.update_object wrapper: do not assume GetLast survives
+merger.update_object(target_ops, source_obj, source_ops, ...)
+# merger already called TakeLast on target_ops.Examples — read merger state.
+```
+
+### Who Is Affected
+
+Scripts that call ``ExampleOperations.ApplySyncableProperties`` directly and
+then hand remaps to a custom diff engine, or that read ``GetLast…`` after
+``flexicon.sync`` merge/update paths. See **#1114** for ``translation_guid_replacements``
+on ``SyncEngine`` / importers; **#1134** for cross-thread ``GetLast…`` returning
+``{}``; offline behaviour: ``tests/operations/test_issue1019_translation_guid_stale_offline.py``.
+
