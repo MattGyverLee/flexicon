@@ -1188,3 +1188,80 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: sync merge copies the full syncable payload (issues #941, #952, 4.14.0)
+
+### What Changed
+
+`MergeOperations.copy_properties` is the shared apply path behind
+`SyncEngine.sync`, `SelectiveImport`, and `HierarchicalImporter` when an
+object's properties are copied onto an existing target row.
+
+Before 4.14.0 it read the source with `GetSyncableProperties` but wrote only
+six hard-coded keys (form, gloss, definition, and similar scalars). Publication
+settings, sense notes, etymology languages, example translations, feature
+structures, and most references were **silently not synced** (#941). An
+allomorph's `MorphTypeRA` arrived as a GUID string and was passed to
+`SetMorphType`, which raised `TypeError`; the morph type was skipped with a
+WARNING and never copied (#952).
+
+From 4.14.0 the merge path sends the differing keys from the source payload to
+the target ops `ApplySyncableProperties(..., fill_gaps=False, ws_map=ws_map)`
+inside one transaction. Each Operations class handles its own shapes (for
+example rebuilding `TranslationsOC` or publication settings). Keys whose source
+value already equals the target's are omitted. Unresolved `*RA` GUID strings are
+looked up in the **target** project and assigned when the object exists;
+morph-type GUIDs are shared across projects and resolve the same way (#952).
+
+| Topic | Before 4.14.0 | 4.14.0 (#941 / #952) |
+|-------|----------------|----------------------|
+| Fields synced by `copy_properties` | Six scalar keys only | Full `GetSyncableProperties` surface via `ApplySyncableProperties` |
+| Allomorph morph type | Skipped (`TypeError` on GUID string) | Applied when stem/affix class matches |
+| `HomographNumber` | Not in the six-key table | Still not copied (target assigns its own homographs) |
+| Empty source value (`None`, `""`) | N/A | Does **not** clear a non-empty target |
+| `ApplySyncableProperties` failure | Often logged per property | Propagates; `create_object` deletes the row it just created |
+
+Optional `ws_map` on merge/import entry points remaps writing-system Ids across
+projects (#929, #1064). Translation-row `Guid` remap hand-off and `sync_engine`
+wiring are documented separately when issue **#1114** lands; this section is only
+about **which fields** merge apply copies.
+
+### Migration
+
+```python
+from flexicon.sync import MergeOperations
+
+merger = MergeOperations(target_project)
+
+# Same entry point as before, but apply now runs the target class's full sync
+# surface (example translations, publications, MSA features, morph type, ...).
+changed = merger.copy_properties(
+    target_entry_ops,
+    target_entry,
+    source_entry,
+    source_entry_ops,
+    ws_map={3: 3},  # optional cross-project WS id map
+)
+```
+
+Callers that assumed only gloss/definition-like text synced should re-run a diff
+after upgrade: objects that looked unchanged before may now pick up publication
+or translation data. If you depend on **not** overwriting target-only fields,
+use selective import filters or a custom merge -- empty source strings still do
+not clear the target.
+
+For morph types, ensure the source morph type's stem/affix kind matches the
+target allomorph's LCM class; a stem-to-affix mismatch is skipped with a WARNING
+rather than corrupting the form.
+
+Offline regression for importer integration with the wider merge surface:
+`flexicon/sync/tests/test_importer_962_953_954.py`.
+
+### Who Is Affected
+
+Scripts that call `MergeOperations.copy_properties` directly, or that used merge/
+import before 4.14.0 and assumed the six-key limitation still applies.
+`SyncEngine`, `SelectiveImport`, and `HierarchicalImporter` inherit the new
+behaviour automatically.
+
