@@ -1188,3 +1188,65 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: homograph numbers in merge and compare (issues #941, #1037, #1086, #1096)
+
+### What Changed
+
+Cross-project sync treats **homograph numbers** differently for **LexEntry**
+vs **Variant** (`ILexEntryRef`) payloads:
+
+| Surface | LexEntry merge | Variant merge |
+|---------|----------------|---------------|
+| ``HomographNumber`` in sync payload | Usually absent or ignored for apply | **#1037** exports the **owning entry** homograph on ``GetSyncableProperties`` |
+| ``MergeOperations`` apply (**#941**) | ``NOT_COPIED`` — target project keeps its own numbering | **#1086** applies homograph to the owner entry (``NOT_COPIED`` only skips LexEntry-style merges) |
+| CompareTo / diff gates (**#1096**) | Homograph-only drift is **non-actionable** (merge will not copy it) | Owning-entry homograph drift stays **actionable** |
+
+``flexicon.sync`` uses ``compareto_has_merge_actionable_differences`` (in
+``flexicon.code.Shared.compare_to``) alongside the **#1082** ``guid_only_keys``
+gate. Custom scripts that call ``CompareTo`` or walk diff payloads by hand
+should use the same helper instead of treating every differing key as a required
+update.
+
+See migration **#1122** for the general ``update_object`` CompareTo gate
+story; **#1120** documents the same homograph rules in ``API_ISSUES_CATEGORIZED``
+(**#941** section).
+
+### Migration
+
+```python
+# BEFORE: homograph-only LexEntry drift looked like a required sync update
+diff = target_ops.CompareTo(target_entry, source_props)
+if diff:
+    schedule_modified(target_entry)  # perpetual MODIFIED when only HomographNumber differs
+
+# AFTER (4.14.0): ignore NOT_COPIED keys unless you are on VariantOperations
+from flexicon.code.Shared.compare_to import compareto_has_merge_actionable_differences
+
+if compareto_has_merge_actionable_differences(diff, target_ops):
+  schedule_modified(target_entry)
+```
+
+```python
+# Variant payloads carry owner homograph — merge apply must honour it (#1037 / #1086)
+props = variant_ops.GetSyncableProperties(variant_ref)
+assert "HomographNumber" in props  # owning LexEntry number for sync
+# flexicon.sync MergeOperations forwards this to the target owner entry on apply
+```
+
+```python
+# LexEntry merge still never copies source homograph scalars (#941)
+merger.copy_properties(target_entry, source_props, LexEntryOperations, ...)
+# HomographNumber in source_props is skipped; target numbering unchanged
+```
+
+### Who Is Affected
+
+Integrators running custom merge or diff logic outside ``flexicon.sync`` who
+assumed ``HomographNumber`` in a CompareTo dict always implies a write, or who
+sync variants without reading the owning-entry homograph field. Offline
+behaviour references: ``flexicon/sync/tests/test_merge_ops_apply_syncable.py``
+(homograph never copied on LexEntry apply) and
+``tests/test_issue1096_lexentry_homograph_compare_offline.py`` (#1096 gate).
+
