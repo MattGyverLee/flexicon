@@ -1182,9 +1182,46 @@ except FP_RuntimeError as e:   # refused value, missing writing system, ...
     log(e)
 ```
 
+### HierarchicalImporter import errors (issue #934, with #954)
+
+`HierarchicalImporter` records a per-object failure in `SyncResult.errors`
+only when `flexicon.sync.dependency_resolver.is_import_data_error(exc)` is
+true. That covers `FP_RuntimeError`, `ValueError`, and LCM `.NET` exceptions
+(`IMPORT_DATA_ERRORS`). **`FP_ReadOnlyError` is never treated as a per-object
+data error** -- the whole import cannot proceed.
+
+With **#954**, merge paths raise `FP_RuntimeError` for merge data conditions
+instead of a plain `RuntimeError`. The importer **does not unwrap
+`RuntimeError.__cause__`** to recover an inner exception, and a bare
+`RuntimeError` is **not** classified as importable data. Programming errors
+(`TypeError`, `AttributeError`, ...) propagate so bugs cannot hide inside
+`SyncResult` (issue #934).
+
+```python
+# BEFORE (4.13.x mental model): catch RuntimeError around import; expect
+# wrapped merge failures and sometimes __cause__ chaining
+try:
+    result = importer.import_with_dependencies("LexEntry", guids)
+except RuntimeError as e:
+    inner = getattr(e, "__cause__", e)
+    log(inner)
+
+# AFTER (4.14.0): data errors are typed; let programming errors raise
+from flexicon.code.exceptions import FP_RuntimeError
+
+try:
+    result = importer.import_with_dependencies("LexEntry", guids)
+except FP_RuntimeError as e:
+    log(e)  # also appears on result.errors when raised per-object inside import
+# TypeError / AttributeError from a bug: do not swallow -- fix the script
+```
+
+Offline contract: `flexicon/sync/tests/test_importer_resolver_933_934_927.py`
+and `flexicon/sync/tests/test_importer_962_953_954.py`.
+
 ### Who Is Affected
 
 Scripts that call `MergeOperations` directly and catch `RuntimeError`.
-`SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
-`FP_RuntimeError` is not a subclass of `RuntimeError`.
+`SyncEngine`, `SelectiveImport` and `HierarchicalImporter` follow the rules
+above; `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
