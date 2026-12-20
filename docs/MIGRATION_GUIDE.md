@@ -1188,3 +1188,67 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: example translations keep their GUID when synced (issue #985, 4.14.0)
+
+### What Changed
+
+**#985** makes example translation sync **GUID-stable**:
+
+| Surface | 4.14.0 behaviour |
+|---------|------------------|
+| ``GetSyncableProperties`` | Each ``TranslationsOC`` row includes a ``Guid`` string. |
+| ``ApplySyncableProperties`` | Matches payload rows to translations the example already owns by ``Guid``: update in place, create missing rows (using the source ``Guid`` when valid), remove any translation not listed. |
+| Rows without ``Guid`` | Still accepted; a new identity is assigned on create (as before). |
+| ``Guid`` owned elsewhere | Raises ``FP_ParameterError`` before writing; the example is unchanged. |
+
+Before **#985**, apply cleared ``TranslationsOC`` and recreated every row under
+new Guids, so cross-project sync and round-trips produced perpetual
+``TranslationsOC`` identity drift even when text was unchanged.
+
+Create-row Guid recovery (**#1008**, migration **#1140**) and
+``CompareTo`` ``guid_only_keys`` (**#995**, migration **#1148**) are siblings;
+translation Guid remap plumbing (**#1012**, migration **#1114**) records when
+apply regenerates a row identity.
+
+### Migration
+
+```python
+# BEFORE (4.13.x mental model): apply always recreated translations
+props = source_ops.GetSyncableProperties(source_ex)  # no per-row Guid
+target_ops.ApplySyncableProperties(target_ex, props)
+# target translations get new Guids every sync pass
+
+# AFTER (4.14.0): export and honour Guid on each row
+props = source_ops.GetSyncableProperties(source_ex)
+for row in props.get("TranslationsOC") or []:
+    assert "Guid" in row  # stable identity for cross-project sync
+target_ops.ApplySyncableProperties(target_ex, props)
+```
+
+```python
+# Same project: strip Guid before copy, or apply raises FP_ParameterError (#985)
+props = project.Examples.GetSyncableProperties(ex_a)
+for row in props.get("TranslationsOC") or []:
+    row.pop("Guid", None)
+project.Examples.ApplySyncableProperties(ex_b, props)
+```
+
+```python
+# Legacy target rows: GUID-only drift until one successful re-sync
+diff = target_ops.CompareTo(target_ex, props)
+if diff and diff.get("guid_only_keys"):
+    # cosmetic drift only — see #995 / #1082
+    ...
+```
+
+### Who Is Affected
+
+Custom sync or merge scripts that call ``ExampleOperations.ApplySyncableProperties``
+directly, or that assumed translation rows were disposable on every apply.
+See **#1140** for malformed/clashing create-row Guids (**#1008**); **#1148**
+for filtering ``guid_only_keys`` on compare; **#1114** for engine-level
+``translation_guid_replacements``. Offline behaviour proof:
+`tests/operations/test_issue985_986_translations_offline.py`.
+
