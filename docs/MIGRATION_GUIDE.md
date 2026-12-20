@@ -1188,3 +1188,54 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: pronunciation and notebook `Title` use `{ws_id: text}` (#970, 4.14.0)
+
+### What Changed
+
+**#957** (see also open migration work **#1156**) moved LexSense, LexEntry, and
+Example single `ITsString` fields to `{ws_id: text}` in
+`GetSyncableProperties` / `ApplySyncableProperties`. **#970** extends the same
+read and apply contract to:
+
+| Operations class | Fields now `{ws_id: text}` on get |
+|------------------|-----------------------------------|
+| `PronunciationOperations` | `CVPattern`, `Tone` |
+| `DataNotebookOperations` | `Title` on notebook records |
+
+Before 4.14.0 these three fields were exported as plain `str` (when non-empty)
+and applied through the base loop's legacy branch into the **target default
+analysis writing system**, which mis-tagged text when source and target default
+analysis writing systems differed (same class of bug as pre-#957 `Source` /
+`Reference`).
+
+Plain `str` values on apply are still accepted and still land in the default
+analysis writing system, matching the #957 legacy path.
+
+### Migration
+
+```python
+# BEFORE (4.13.x): hand-built pronunciation payload used bare strings
+props = {"CVPattern": "CV", "Tone": "H"}
+
+# AFTER (4.14.0): match GetSyncableProperties — dict per writing system
+props = {"CVPattern": {"en": "CV"}, "Tone": {"en-fonipa": "H"}}
+pron_ops.ApplySyncableProperties(pronunciation, props, ws_map=my_ws_map)
+```
+
+```python
+# Notebook record title (#970)
+props = {"Title": {"en": "Field note 12"}}
+notebook_ops.ApplySyncableProperties(record, props, ws_map=my_ws_map)
+```
+
+### Who Is Affected
+
+Integrators that build or consume sync property dicts by hand for pronunciations
+or notebook records, or tests that assert bare `str` for `CVPattern`, `Tone`, or
+`Title` in `GetSyncableProperties` output.
+
+**Related:** #955, #956, #957, #970; migration notes for the #957 field set in
+**#1156**.
+
