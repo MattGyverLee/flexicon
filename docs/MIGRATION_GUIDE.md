@@ -1188,3 +1188,55 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: Grammar LCM class names match the contract baseline (issue #960, 4.14.0)
+
+### What Changed
+
+**#960** adds an offline contract over every Grammar `*Operations.py`
+module: each `ClassName` string passed to `_Resolve` / `resolve`, each
+discriminator tuple (for example `_FEAT_DEFN_CLASSES`), and related literals
+must name an interface present in
+`tests/contract/snapshots/liblcm_baseline.json`, or one of the documented
+abstract LCM bases (`MoAdhocProhib`, `MoCompoundRule`, `PhSegmentRule`,
+`PhPhonRule`, `CmObject`). The guard is
+`tests/test_grammar_lcm_class_names_contract.py`; it prevents the class of
+bugs where Operations code invents a non-existent LCM type (issue #923).
+
+As part of the same fix, `FsOpenFeature` was removed from
+`_FEAT_DEFN_CLASSES` in `InflectionFeatureOperations` and
+`PhonFeatureOperations`. The LCM model has no `IFsOpenFeature`; treating it
+like `FsClosedFeature` / `FsComplexFeature` was incorrect.
+
+### Migration
+
+```python
+# BEFORE (4.13.x): subclassing or patching Grammar operations could use
+# invented ClassName strings; feature-definition routing included FsOpenFeature.
+class_name = "FsOpenFeature"  # not in liblcm_baseline.json
+
+# AFTER (4.14.0): only baseline-backed names (plus the abstract-base allowlist)
+# pass the contract test; FsOpenFeature is not a feature-definition kind (#960)
+# Use FsClosedFeature / FsComplexFeature (or the concrete feature type) instead.
+```
+
+Forks that added custom Grammar `*Operations` modules or extended resolver
+tuples should run:
+
+```text
+python -m pytest tests/test_grammar_lcm_class_names_contract.py -m "not requires_live_project" -q
+```
+
+and align any new `ClassName` literals with `liblcm_baseline.json`.
+
+Offline behaviour lock: `tests/test_grammar_lcm_class_names_contract.py`.
+Live LCM: not required (static contract over source and baseline JSON).
+
+### Who Is Affected
+
+Maintainers with private Grammar operation subclasses or monkeypatches that
+introduce new LCM `ClassName` strings without updating the baseline snapshot.
+End-user scripts that only call public `FLExProject` Grammar APIs and do not
+patch resolvers are unaffected.
+
