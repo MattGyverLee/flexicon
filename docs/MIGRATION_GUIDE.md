@@ -1188,3 +1188,67 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+## Behaviour Change: `CompareTo()` returns `CompareToDifferences` (issue #1007, 4.14.0)
+
+### What Changed
+
+`Operations.CompareTo()` still reports `(is_different, differences)`, but
+`differences` is now a `CompareToDifferences` mapping (#1007). Every key is a
+property name whose value is a two-tuple `(source_value, target_value)`, so the
+documented iteration idiom stays safe:
+
+```python
+for name, (left, right) in differences.items():
+    ...
+```
+
+Guid-only properties (for example `TranslationsOC` row `Guid` drift marked by
+#995) are listed in the mapping for inspection, with their names collected on
+`differences.guid_only_keys`. There is no `__guid_only_keys__` entry inside the
+dict anymore — that interim shape broke unpack loops.
+
+| Payload shape | Before 4.14.0 (#1007) | 4.14.0 |
+|------|------|------|
+| Iterate `differences.items()` as pairs | Could raise on a synthetic metadata key | Always `(v1, v2)` per key |
+| Read guid-only property names | Not supported consistently | `differences.guid_only_keys` (tuple) |
+| Type of `differences` | Plain `dict` | `CompareToDifferences` (`dict` subclass) |
+
+`flexicon.sync` and merge paths read `guid_only_keys` via `getattr` and, from
+#1082 onward, call `compareto_has_substantive_differences()` before treating
+drift as substantive. See **CompareTo `guid_only_keys` on sync gates** when
+that section is present in this guide.
+
+### Migration
+
+```python
+# BEFORE (interim / brittle): skip magic keys by hand
+for key, val in differences.items():
+    if key.startswith("__"):
+        continue
+    left, right = val
+
+# AFTER: unpack every entry; read metadata on the mapping object
+from flexicon.code.Shared.compare_to import CompareToDifferences
+
+is_different, differences = entry_ops.CompareTo(
+    source_entry, target_entry, ops1=source_ops, ops2=target_ops
+)
+assert isinstance(differences, CompareToDifferences) or hasattr(
+    differences, "guid_only_keys"
+)
+for name, (left, right) in differences.items():
+    handle(name, left, right)
+guid_only = getattr(differences, "guid_only_keys", ())
+```
+
+When deciding whether drift is user-visible, prefer
+`compareto_has_substantive_differences(differences)` (#1082) or the built-in
+sync APIs instead of reimplementing guid-only rules.
+
+### Who Is Affected
+
+Scripts that call `CompareTo()` directly, log difference dicts, or fork diff
+logic outside `flexicon.sync`. Behaviour reference:
+`tests/operations/test_issue1007_compareto_differences_contract.py`.
+See also **#995** (example translation GUID-only CompareTo), **#1082** (sync gates).
+
