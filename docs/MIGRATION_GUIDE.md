@@ -1188,3 +1188,75 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour change: each sync create gets its own translation Guid remap bucket (issue #1071, 4.14.0)
+
+### What Changed
+
+**#1071** isolates translation-row Guid remap metadata **per create** on the
+merge path:
+
+| Surface | 4.14.0 behaviour |
+|---------|------------------|
+| `MergeOperations.create_object` | Calls `begin_per_object_translation_guid_capture` immediately before `copy_properties`, clearing stale remap state on the merger and on the target `ExampleOperations` instance (#1047). |
+| `SyncEngine.sync` create changes | When `create_object` regenerated translation identities, the create `SyncChange` may include `details["translation_guid_replacements"]` for **that object only**, mirroring the update path (#1019). |
+| `SyncResult.translation_guid_replacements` | Cumulative map across the whole sync pass; engine `compare()` on the next run can treat explained guid-only drift as unchanged (#1012, #1082). |
+
+Before **#1071**, remap state from one create could leak into the next create's
+`SyncChange.details` or into ops-local readers, so multi-create sync passes were
+hard to audit. Import create `SyncChange.details` for **#1078** and lexeme-form
+prelude **#1080** build on the same per-object capture; broad `ws_map` /
+`sync_engine` wiring is **#1114**; import-focused **#1168** documents the import
+slice without replacing this per-create contract.
+
+### Migration
+
+```python
+from flexicon.sync import SyncEngine
+
+engine = SyncEngine(source_project, target_project)
+result = engine.sync(changes)
+
+# Read remaps per create, not only from the top-level result dict.
+for change in result.changes:
+    if change.change_type != "create":
+        continue
+    details = change.details or {}
+    per_object = details.get("translation_guid_replacements") or {}
+    if per_object:
+        print(change.object_guid, per_object)
+
+# Whole-pass map for the next compare():
+print(result.translation_guid_replacements)
+```
+
+```python
+# Custom merge: each create_object resets ops-local remap readers (#1050).
+merger = MergeOperations(target_project)
+for source in sources:
+    merger.begin_per_object_translation_guid_capture(target_project.Examples)
+    created = merger.create_object(
+        target_project.LexEntry,
+        source,
+        source_ops,
+        target_ops,
+        parent_obj=entry,
+    )
+    # Prefer merger.details_for_last_translation_guid_replacements() or
+    # TakeLastTranslationGuidReplacements() on the same thread that ran apply.
+```
+
+Do not assume `GetLastTranslationGuidReplacements()` after a second
+`create_object` without an intervening `TakeLast…` still shows the first
+object's remaps (#1019). Thread-local reads return `{}` off the applying thread
+(**#1050**).
+
+### Who Is Affected
+
+Scripts that call `MergeOperations.create_object` in a loop, or that audit
+`SyncResult.changes` after `SyncEngine.sync`, and need accurate per-row
+translation Guid remap metadata. Offline behaviour references:
+`flexicon/sync/tests/test_merge_translation_guid.py` and issue **#1078** importer
+tests.
+
