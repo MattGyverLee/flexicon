@@ -1188,3 +1188,65 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: `HierarchicalImporter` owns a `SyncEngine` (issue #1051, 4.14.0)
+
+### What Changed
+
+**#1051** makes translation-row Guid remap hand-off **unconditional** on
+hierarchical import. Every import run updates a pair-scoped
+``SyncEngine.translation_guid_replacements`` map (the same finalize path as
+**#1046**), not only when the caller remembered ``sync_engine=``.
+
+| Caller | 4.13.x | 4.14.0 (#1051) |
+|--------|--------|----------------|
+| ``HierarchicalImporter(source, target)`` | Remaps on ``SyncResult`` only if you passed ``sync_engine`` | A dedicated ``SyncEngine(source, target)`` is created; read ``importer.sync_engine`` |
+| ``HierarchicalImporter(..., sync_engine=engine)`` | Shared map when passed | Unchanged — explicit engine still wins |
+| Follow-on ``compare()`` / ``sync()`` | Easy to drop remaps between import and diff | Use ``importer.sync_engine`` or the engine you passed in |
+
+``SyncResult.translation_guid_replacements`` still lists remaps for **that**
+import run; the engine map is **cumulative** across runs on the same pair.
+
+Offline contracts: ``tests/operations/test_issue1051_importer_sync_engine_offline.py``,
+``flexicon/sync/tests/test_sync_engine_translation_guid_remap.py`` (see ``#1051:`` cases).
+
+### Migration
+
+```python
+# BEFORE (4.13.x): remaps reached SyncEngine only when you wired sync_engine yourself
+importer = HierarchicalImporter(source, target)
+result = importer.import_with_dependencies("LexEntry", [entry_guid])
+# engine.translation_guid_replacements stayed empty unless you built one earlier
+
+# AFTER (4.14.0): default engine is always available (#1051)
+importer = HierarchicalImporter(source, target)
+result = importer.import_with_dependencies("LexEntry", [entry_guid])
+engine = importer.sync_engine
+diff = engine.compare(
+    "LexEntry",
+    translation_guid_replacements=engine.translation_guid_replacements,
+)
+```
+
+```python
+# Shared import + sync workflow: pass one SyncEngine for both steps
+from flexicon.sync import HierarchicalImporter, SyncEngine
+
+engine = SyncEngine(source, target)
+importer = HierarchicalImporter(source, target, sync_engine=engine)
+result = importer.import_with_dependencies("LexEntry", [entry_guid])
+assert result.translation_guid_replacements
+engine.sync("LexEntry")  # same cumulative remap map
+```
+
+Demos: ``examples/hierarchical_import_demo.py`` (default ``importer.sync_engine``),
+``examples/sync_hierarchical_demo.py`` (explicit shared engine).
+
+### Who Is Affected
+
+Integrators that run hierarchical import and a separate compare/sync pass on the
+same project pair. Sibling docs: **#1046** / **#1166** (remap reach on merge paths),
+**#1060** / **#1176** (``SelectiveImport`` engine hand-off), **#1114** (broad
+``ws_map`` and ``translation_guid_replacements`` kwargs).
+
