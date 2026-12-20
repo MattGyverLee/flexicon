@@ -1188,3 +1188,59 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+## Behaviour Change: `HierarchicalImporter` construction and lookup (#892, 4.14.0)
+
+### What Changed
+
+The public `flexicon.sync.HierarchicalImporter` could not be constructed in
+4.13.x: `__init__` passed `(source_project, target_project)` to
+`MergeOperations`, which accepts only the **target** project, so every call
+raised `TypeError` before any import ran.
+
+4.14.0 fixes construction and lookup:
+
+| Behaviour | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| `HierarchicalImporter(src, tgt)` | Always `TypeError` on `MergeOperations(...)` | Succeeds; merger is `MergeOperations(target_project)` only |
+| Resolve object by GUID inside importer | N/A (never constructed) | `project.Object(guid)` on source/target |
+| Unknown GUID | N/A | `FP_ParameterError` from `Object` → reported as a resolve/import error |
+| `import_related(..., validate_references=...)` | Ignored | Honoured (same as `import_with_dependencies`) |
+
+Creating objects through the importer (owned senses, examples, several types) may
+still fail at merge time; see the **#926 / #932** migration entry when present.
+
+### Migration
+
+```python
+# BEFORE (4.13.x): construction failed immediately
+from flexicon.sync import HierarchicalImporter
+
+importer = HierarchicalImporter(source, target)  # TypeError
+
+# AFTER (4.14.0): construct, then run imports
+importer = HierarchicalImporter(source, target)
+result = importer.import_with_dependencies("LexEntry", [entry_guid], dry_run=True)
+if result.num_errors:
+    for err in result.get_errors():
+        print(err)
+```
+
+```python
+# AFTER (4.14.0): unknown GUIDs are data errors on the result, not uncaught exceptions
+result = importer.import_with_dependencies("LexEntry", ["00000000-0000-0000-0000-000000000000"])
+assert any(e.operation == "resolve" for e in result.errors)
+```
+
+```python
+# AFTER (4.14.0): related import can skip reference validation when appropriate
+result = importer.import_related(entry_guid, validate_references=False)
+```
+
+### Who Is Affected
+
+Any script that imports `HierarchicalImporter` from `flexicon.sync` (including
+demos added after the package rename). Integrators who worked around the
+`TypeError` by avoiding the class should switch back to the supported importer
+for dependency-aware copies; pair this entry with later 4.14.0 importer sections
+(#933 / #934 / #927, #926 / #932, and dry-run counters).
+
