@@ -1190,50 +1190,101 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: object-or-HVO parameters use `_Resolve` (issue #922, 4.14.0)
+## Behaviour change: example translation create rows recover unusable Guids (issue #1008, 4.14.0)
 
 ### What Changed
 
+`ExampleOperations.ApplySyncableProperties` remaps `TranslationsOC` on an
+example. For each row this example **already owns**, updates still match by
+payload `Guid` (#985). For rows that **create** a new `ICmTranslation`, an
+unusable `Guid` is no longer left to fail deep in the LCM or escape as
+`FP_ParameterError` on cross-example sync copies.
+
+| Situation on a create row | Before (4.13.x) | 4.14.0 |
+|---------------------------|-----------------|--------|
+| Malformed `Guid` string | Undefined failure | Warning logged; fresh LCM identity assigned (#1008) |
+| Duplicate `Guid` within the same payload | Undefined | Warning logged; fresh identity for the duplicate row |
+| `Guid` already used on another object in the project | Often `FP_ParameterError` or LCM refusal | Warning logged; fresh identity on the new row |
+| Update to an owned translation | Matched by `Guid` | Unchanged (#985) |
+
+Each payload `Guid` → assigned `Guid` pair from the apply is available from
+`GetLastTranslationGuidReplacements()` on the same thread (#1012). Sync and
+import paths accumulate these maps as `translation_guid_replacements` so later
+`DiffEngine` / `CompareTo` passes can treat explained Guid-only drift as
+unchanged.
+
+### Migration: stop assuming payload Guids survive create rows
+
+```python
+# BEFORE (4.13.x): cached payload Guid for a row copied from another example
+props = {"TranslationsOC": [{"Guid": foreign_guid, "Translation": {"en": "text"}}]}
+project.Example.ApplySyncableProperties(target_example, props)
+# Might raise or leave target inconsistent when foreign_guid is in use elsewhere.
+
+# AFTER (4.14.0): read remaps after apply when you persist or diff payloads
+project.Example.ApplySyncableProperties(target_example, props)
+remap = project.Example.GetLastTranslationGuidReplacements()
+if remap:
+    # e.g. foreign_guid.lower() -> newly_assigned_guid
+    ...
+```
+
+Sync callers should use merger / `SyncResult` remap state after
+`create_object` or `copy_properties`, not only direct `ExampleOperations`
+reads (#1019, #1071).
+
+### Migration: merge and import pipelines
+
+```python
+# BEFORE: expected MODIFIED when only translation row Guids differed after a remint
+diff = engine.compare(source_ops, target_ops)
+# False positives when create-row Guids were regenerated on import.
+
+# AFTER (4.14.0): pass cumulative translation_guid_replacements on compare/sync
+diff = engine.compare(
+    source_ops, target_ops, translation_guid_replacements=result.translation_guid_replacements
+)
+```
+
+See `CHANGELOG` `[Unreleased]` for thread-local remap reads (#1050) and
+`ws_map` / `sync_engine` wiring when you upgrade sync tooling beyond this
+apply-time contract.
+
+### Who Is Affected
+
+Scripts that copy example payloads between projects or examples and reuse
+translation `Guid` values, that catch `FP_ParameterError` around
+`ApplySyncableProperties` expecting clash failures, or that diff sync payloads
+without feeding prior Guid remap maps (#1012).
+## Behaviour change: object-or-HVO parameters use `_Resolve` (issue #922, 4.14.0)
 Operations methods that take an LCM object or HVO now resolve the argument through
 `BaseOperations._Resolve` instead of inline `project.Object` calls (#922). Callers
 may pass a live LCM object, a flexicon wrapper, an HVO (`int`), or a GUID
 (`str` or `System.Guid`). Subclasses match: a `PartOfSpeech` is accepted wherever a
 `CmPossibility` is expected.
-
 | Behaviour | Before (4.13.x) | After (4.14.0) |
 |-----------|-----------------|----------------|
 | Wrong Python type (e.g. a bare `str` name) | Often failed deep in the method with `AttributeError` | `FP_ParameterError` at the Operations boundary |
 | Wrong LCM class (e.g. `LexSense` where `LexEntry` is required) | Undefined: sometimes used, sometimes failed late | `FP_ParameterError` naming expected vs actual class |
 | GUID / HVO only in hand | Caller called `project.Object` first | May pass GUID or HVO directly where documented |
 | `ParagraphOperations.GetOwningText` / `DiscourseOperations.GetOwningText` on a `StText` not owned by `Text` | Returned the non-text owner (e.g. Scripture `ScrSection`) | Raises `FP_ParameterError` (bug fix; API rule 5) |
-
 `None` still raises `FP_NullParameterError` on parameters that document `None` as invalid.
-
 ### Migration: pass GUIDs or HVOs directly
-
-```python
 # BEFORE (4.13.x): materialize before every Operations call
 entry_hvo = 12345
 entry = project.Object(entry_hvo)
 project.LexSense.Create(entry, gloss="stem")
-
 # AFTER (4.14.0): pass HVO or GUID where the method accepts entry_or_hvo
 project.LexSense.Create(entry_hvo, gloss="stem")
 project.LexSense.Create("{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}", gloss="stem")
-```
-
 ### Migration: catch `FP_ParameterError` for caller mistakes
-
-```python
 # BEFORE: broad except or AttributeError far from the call site
 try:
     project.Text.SetGenre(text, bad_object)
 except AttributeError as e:
     log(e)
-
 # AFTER: catch parameter errors at the boundary (#922)
 from flexicon.code.FLExProject import FP_ParameterError
-
 try:
     project.Text.SetGenre(text, bad_object)
 except FP_ParameterError as e:
@@ -1292,7 +1343,6 @@ new_style = project.StStyles.CopyFromStyle(
   source_style,
   name="MyUserStyle",
   guid=str(source_style.Guid),
-)
 # WRONG (4.14.0): worker thread applies, main thread polls GetLast...
 import threading
 remap_holder = {}
@@ -1345,10 +1395,6 @@ props = entry_ops.GetSyncableProperties(entry)
 # Opt in when a field has alternatives only in stored inactive writing systems
 props = entry_ops.GetSyncableProperties(entry, include_stored_inactive=True)
 texts = project.GetMultiStringDict(sense.Gloss, include_stored_inactive=True)
-```
-
-### Who Is Affected
-
 Integrations that passed opaque handles (GUID strings, HVO integers, wrappers) through
 custom helpers before calling Operations, or that caught generic exceptions expecting
 late failures when the wrong object type was supplied.
@@ -1386,7 +1432,6 @@ remaps = merger.GetLastUpdateTranslationGuidReplacements()
 engine.compare(
     "LexEntry",
     translation_guid_replacements=importer.sync_engine.translation_guid_replacements,
-)
 Custom importers that call `copy_properties` on a lexeme form without going
 through `HierarchicalImporter` must call
 `merge_ops.begin_per_object_translation_guid_capture(target_entry_ops)` before
@@ -1491,7 +1536,6 @@ importer = HierarchicalImporter(source, target)  # owns a dedicated SyncEngine
 result = importer.import_with_dependencies("LexEntry", [str(entry.Guid)])
 engine = importer.sync_engine
 # Next compare sees explained translation-row Guid churn from the import
-diff = engine.compare(
     translation_guid_replacements=engine.translation_guid_replacements,
 To run selective import and sync on one shared engine:
 engine = SyncEngine(source, target)
