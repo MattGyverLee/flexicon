@@ -1238,4 +1238,110 @@ details.
 Scripts that import entries with the hierarchical lexeme-form shortcut and
 consume per-object translation Guid remap metadata without resetting the
 `MergeOperations` bucket between objects.
+## New: C4 grammar `SpecGuid` on feature-structure sync (4.14.0)
+4.14.0 preserves **closed/complex feature-spec row identity** when grammar
+objects sync through `GetSyncableProperties` / `ApplySyncableProperties`:
+| Piece | Where | Behaviour |
+|-------|--------|-----------|
+| Export **#1068** | `NaturalClassOperations`, `PhonemeOperations` | Legacy flat-list `Features` entries may include ``SpecGuid`` (the ``IFsClosedValue`` / row GUID) alongside ``FeatureGuid`` / ``ValueGuid`` |
+| Apply **#998 / #1026** | `BaseOperations._ApplyFeatureStrucSpecMap` | Recursive C4 dicts and legacy flat lists honour optional ``SpecGuid``; when present, the target row is created or matched with that GUID via ``_CreateWithGuid`` |
+Omitting ``SpecGuid`` still works (LCM assigns fresh row identities). Stripping
+it on a custom transfer path drops stable closed-spec identity across projects.
+### Migration: keep `SpecGuid` in hand-edited payloads
+# BEFORE (4.13.x): exporter omitted row GUID; apply always minted new closed values
+features = [
+    {"FeatureGuid": feat_guid, "ValueGuid": val_guid},
+]
+# AFTER (4.14.0): round-trip the row GUID when your workflow copies sync JSON
+features = [
+    {
+        "FeatureGuid": feat_guid,
+        "ValueGuid": val_guid,
+        "SpecGuid": closed_row_guid,  # from GetSyncableProperties; do not discard
+    },
+]
+target_ops.ApplySyncableProperties(props, fill_gaps=False)
+GramTrans-style callers that filter unknown keys must **allowlist ``SpecGuid``**
+on feature rows and nested C4 value dicts. ``flexicon.sync`` merge paths pass
+properties through unchanged.
+Scripts that serialize phoneme or natural-class feature structures outside
+``flexicon.sync``, or that post-process ``GetSyncableProperties`` output before
+``ApplySyncableProperties``.
+## Behaviour change: `MergeOperations.update_object` CompareTo gates (4.14.0)
+Before 4.14.0, `MergeOperations.update_object` ran `copy_properties`
+whenever `CompareTo()` reported any drift. On cross-project sync that
+produced spurious writes and false "updated" counts when the only
+differences were:
+| Drift shape | Fixed in | Gate on `update_object` |
+|-------------|----------|-------------------------|
+| Multistring / example translation text differs only by writing-system Id | **#1076** | Re-filter CompareTo through `ws_map` before copying |
+| Example `TranslationsOC` differs only by per-row `Guid` explained by a prior remap | **#1084** | Honour `translation_guid_replacements` on the CompareTo payload |
+| CompareTo lists only keys in `guid_only_keys` (translation-row Guid identity) | **#1082** | Skip copy when no substantive properties remain |
+`SyncEngine.sync` forwards `ws_map` and `translation_guid_replacements` to
+both `compare()` and each `update_object` call, so apply matches diff when
+you use one engine for the pair (#1012).
+### Migration: use the same maps on sync that you use on compare
+# BEFORE (4.13.x): sync always copied when CompareTo saw ws Id mismatch
+engine.sync("LexEntry")  # wrote analysis text into wrong WS slot
+# AFTER (4.14.0): pass ws_map on sync (and compare) for the same pair
+ws_map = build_ws_map(source, target)
+engine.compare("LexEntry", ws_map=ws_map)
+engine.sync("LexEntry", ws_map=ws_map)
+# Round-trip: forward cumulative translation Guid remaps on both steps
+remaps = engine.translation_guid_replacements
+    "LexSense",
+    ws_map=ws_map,
+    translation_guid_replacements=remaps,
+engine.sync(
+    "LexSense",
+    ws_map=ws_map,
+    translation_guid_replacements=remaps,
+Direct `MergeOperations.update_object(...)` callers must pass the same
+keyword arguments when they rely on CompareTo short-circuiting.
+Scripts that call `MergeOperations.update_object` directly, or that
+observed unnecessary `copy_properties` runs / inflated update counts when
+syncing between projects with different writing-system Ids or regenerated
+example translation Guids. No API removal: omitting the keywords keeps the
+legacy "copy on any CompareTo drift" path except where `CompareTo` itself
+now reports `guid_only_keys` (#1082).
+## New: cross-project writing-system map and translation Guid remaps (4.14.0)
+4.14.0 adds optional **writing-system remapping** and **translation-row Guid remap
+hand-off** across the sync stack. These are additive keywords; omitting them keeps
+the pre-4.14.0 behaviour (match writing systems by Id, compare translation Guids
+literally).
+| Feature | Entry points | Purpose |
+|---------|----------------|---------|
+| `ws_map={source_ws_id: target_ws_id}` | `SyncEngine.compare` / `sync`, `SelectiveImport.import_new_objects` / `import_by_filter`, `HierarchicalImporter.import_with_dependencies` / `import_related`, `MergeOperations.create_object` / `update_object` / `copy_properties` | Steer copied multistring text and CompareTo diffs when source and target projects use different writing-system Ids for the same language (#929, #1064, #1074) |
+| `sync_engine=` | `HierarchicalImporter(...)`, `SelectiveImport(...)` | Share one `SyncEngine` so translation-row Guid remaps from import accumulate for a later `compare()` on the same pair (#1046, #1051, #1060) |
+| `translation_guid_replacements` | `SyncEngine.compare` / `sync`; `SyncResult` / create `SyncChange.details` | Treat translation-row Guid-only drift as explained after apply/import regenerated identities (#1012, #1019, #1071, #1078) |
+`HierarchicalImporter` still creates a dedicated `SyncEngine` when you do not pass
+one; read `importer.sync_engine.translation_guid_replacements` after import before
+calling `compare()`.
+### Migration: pass `ws_map` when Ids differ
+# BEFORE (4.13.x): Sena analysis "pt" vs Target "en" — false MODIFIED diffs
+diff = engine.compare("LexEntry")
+engine.sync("LexEntry")
+# AFTER (4.14.0): map source WS Ids to the target project's Ids
+ws_map = {"abcd1234": "efgh5678"}  # build from your projects' writing systems
+diff = engine.compare("LexEntry", ws_map=ws_map)
+importer = HierarchicalImporter(source, target)
+importer.import_with_dependencies("LexEntry", [str(entry.Guid)], ws_map=ws_map)
+Unmapped writing systems still match by Id. A missing target writing system logs a
+WARNING and skips that alternative, same as merge copy rules (#939).
+### Migration: hand off translation Guid remaps across import and compare
+importer = HierarchicalImporter(source, target)  # owns a dedicated SyncEngine
+result = importer.import_with_dependencies("LexEntry", [str(entry.Guid)])
+engine = importer.sync_engine
+# Next compare sees explained translation-row Guid churn from the import
+diff = engine.compare(
+    translation_guid_replacements=engine.translation_guid_replacements,
+To run selective import and sync on one shared engine:
+engine = SyncEngine(source, target)
+selector = SelectiveImport(source, target, sync_engine=engine)
+selector.import_new_objects("LexEntry", guids)
+engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_replacements)
+Scripts that sync or import between projects whose writing-system catalogs use
+different Ids, or that run `compare()` after import without forwarding
+`translation_guid_replacements` and therefore saw spurious MODIFIED rows for
+example translations.
 
