@@ -12,6 +12,8 @@ breaking changes**, all to methods that never worked as documented -- see
 - #828: `Pronunciations.AddMediaFile` now returns an `ICmMedia` (use
   `.MediaFileRA` for the `ICmFile`), and `RemoveMediaFile` raises
   `FP_ParameterError` instead of returning silently.
+  `DataNotebookOperations` media on `IRnGenericRec.MediaFilesOS` follows the
+  same `ICmMedia` contract (#1259).
 - #830: `Allomorphs` inflection-class methods now act on affix allomorphs
   only; on stem allomorphs they return `[]` or raise `FP_ParameterError`.
 - #831: the `Examples` media methods are deprecated (removal in 5.0); the
@@ -38,6 +40,10 @@ breaking changes**, all to methods that never worked as documented -- see
   **`AddMediaFile` now returns an `ICmMedia`**; use `.MediaFileRA` to get the
   `ICmFile`. `RemoveMediaFile` and `MoveMediaFile` also accept an `ICmFile` or
   HVO.
+- **Notebook record media** (`DataNotebookOperations.GetMediaFiles`,
+  `AddMediaFile`, `RemoveMediaFile` on `IRnGenericRec`) now uses `ICmMedia`
+  on `MediaFilesOS` (#828, #1259). `GetMediaFiles` returns `ICmMedia`
+  elements; `AddMediaFile` wraps a catalog `ICmFile` via `MediaFileRA`.
 - **`LexReferences.GetAll`** no longer raises: it works project-wide, per sense
   and per entry (#829).
 - **Allomorph inflection classes** (`GetInflectionClasses`,
