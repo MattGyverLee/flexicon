@@ -1190,24 +1190,43 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: `ExampleOperations.CompareTo` flags translation Guid-only drift (#995, 4.14.0)
+## Behaviour change: example translation rows keep untyped text (#986, 4.14.0)
 
 ### What Changed
 
+`ExampleOperations.ApplySyncableProperties` no longer drops a translation row
+because it has no type or because the type GUID from a source project is absent
+in the target (#986). Untyped rows stay untyped; nested translation types can be
+matched by ``TypeName`` / ``TypeAbbrev`` when the GUID does not map (#994). With
+``strict_translation_types=True``, an unresolvable type raises
+``FP_ParameterError`` instead of logging and skipping the row. Every row is
+checked in a planning pass **before** any write, so a rejected payload leaves the
+example and its existing translations unchanged.
+
+Before 4.14.0, missing or unknown types often meant the translation text never
+reached the LCM, with only a log warning.
+
+| Situation | Before 4.14.0 | 4.14.0 (default) |
+|-----------|---------------|------------------|
+| Row has translation text, no ``TypeRA`` | Often dropped | Applied as untyped |
+| ``TypeRA`` GUID missing in target | Often dropped | Matched by name/abbrev when possible, else untyped + warning |
+| Type cannot be resolved and ``strict_translation_types=True`` | Dropped with warning | ``FP_ParameterError``; no partial write |
+
+This is separate from **translation GUID retention** (#985) and **create-row Guid
+recovery** (#1008); it only governs whether the row text and ``TypeRA`` survive
+apply.
+## Behaviour change: `ExampleOperations.CompareTo` flags translation Guid-only drift (#995, 4.14.0)
 When two examples differ only in ``TranslationsOC`` **row GUIDs** (same translation
 text and ``TypeRA`` at each index), ``ExampleOperations.CompareTo`` still reports a
 difference but marks the property on ``CompareToDifferences.guid_only_keys`` (issue
 #995). The tuple is exposed alongside the normal ``differences`` mapping; iterating
 ``for key, (old, new) in differences.items()`` is unchanged (#1007).
-
 Before 4.14.0, the same Guid-only drift either looked like a full content change or
 was harder to filter without reimplementing row-by-row comparison.
-
 | Situation | Before 4.14.0 | 4.14.0 |
 |-----------|---------------|--------|
 | Same translation text/type, different row GUIDs | Actionable diff only via ad hoc comparison | ``is_diff=True``; ``"TranslationsOC" in differences.guid_only_keys`` |
 | Real text or type change on a row | Reported in ``differences`` | Unchanged — not listed in ``guid_only_keys`` |
-
 This is separate from **create-row Guid recovery** on apply (#1008): updates still match
 translations the example already owns by GUID (#985). When apply **regenerated**
 identities, use ``GetLastTranslationGuidReplacements`` / ``translation_guid_replacements``
@@ -1252,23 +1271,42 @@ as well.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): assumed missing types were skipped — no error, but text lost
+props = source_ops.GetSyncableProperties(source_ex)
+target_ops.ApplySyncableProperties(target_ex, props)
+
+# AFTER (4.14.0): untyped and resolvable rows apply; validate strict payloads first
+from flexicon import FP_ParameterError
+
+props = source_ops.GetSyncableProperties(source_ex)
+try:
+    target_ops.ApplySyncableProperties(
+        target_ex,
+        props,
+        strict_translation_types=True,
+    )
+except FP_ParameterError as e:
+    # Add the translation type to the target, or set TypeRA to None in the payload
+    raise
+```
+
+```python
+# Cross-project sync: prefer leaving TypeRA None when the target has no matching type
+for row in props.get("TranslationsOC", ()):
+    if row.get("TypeRA") and not target_has_type(row["TypeRA"]):
+        if not row.get("TypeName") and not row.get("TypeAbbrev"):
+            row["TypeRA"] = None  # keep text without a type (#986)
 # BEFORE (4.13.x): any CompareTo difference triggers an update
 is_diff, differences = source_ops.CompareTo(source_ex, target_ex)
 if is_diff:
     target_ops.ApplySyncableProperties(target_ex, source_ops.GetSyncableProperties(source_ex))
-
 # AFTER (4.14.0): skip updates when the only drift is cosmetic translation Guids
 is_diff, differences = source_ops.CompareTo(source_ex, target_ex)
 guid_only = getattr(differences, "guid_only_keys", ())
 if is_diff and not (
     len(differences) == 1 and "TranslationsOC" in guid_only
 ):
-    target_ops.ApplySyncableProperties(
         target_ex, source_ops.GetSyncableProperties(source_ex)
-    )
-```
-
-```python
 # Sync stack: prefer engine compare + translation_guid_replacements over hand-rolled gates
 diff = engine.compare(
     "LexEntry",
@@ -1279,6 +1317,10 @@ diff = engine.compare(
 
 ### Who Is Affected
 
+Custom import or merge scripts that call ``ExampleOperations.ApplySyncableProperties``
+directly and relied on unknown translation types being skipped silently, and sync
+pipelines that must now add missing types or clear ``TypeRA`` when text should land
+without a label.
 Custom sync or diff scripts that call ``ExampleOperations.CompareTo`` directly and
 treat every reported difference as data to copy, especially after examples were
 synced once under 4.13.x (Guid-only drift until re-synced per CHANGELOG).
