@@ -1190,30 +1190,44 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour Change: cross-project multistring compare (issues #949 / #976, 4.14.0)
+## Behaviour Change: selective import hands off translation Guid remaps (issue #1060, 4.14.0)
 
 ### What Changed
 
+**#1060** makes `SelectiveImport` participate in the same translation-row Guid
+remap pipeline as bidirectional sync (#1012, #1046):
+
+| Surface | 4.14.0 behaviour |
+|---------|------------------|
+| ``SelectiveImport.__init__`` | Optional ``sync_engine``; when omitted, constructs a dedicated ``SyncEngine`` for the source/target pair (#1051 parity). |
+| ``import_new_objects`` / ``import_by_filter`` | After each run, copies ``MergeOperations`` per-run remaps onto ``SyncResult.translation_guid_replacements`` and merges them into ``sync_engine.translation_guid_replacements``. |
+| Follow-on ``compare()`` | Pass the same ``sync_engine`` (or read ``importer.sync_engine``) so explained ``TranslationsOC`` Guid drift is not reported as MODIFIED. |
+
+Before **#1060**, selective import could regenerate translation Guids during
+``create_object`` but dropped the merger map, so ``result.translation_guid_replacements``
+stayed empty and the next diff against the same projects still showed unexplained
+translation Guid drift.
+
+Per-create audit metadata on ``SyncChange.details`` is **#1078** (#1168);
+cumulative engine reach for hierarchical import is **#1046** (#1166). **#1060** is
+the selective-import surfacing and default-engine slice.
+## Behaviour Change: cross-project multistring compare (issues #949 / #976, 4.14.0)
 Before **#949**, sync diff fallback and `FieldMatchStrategy` called getters
 such as `GetForm(obj)` with **no writing-system argument**. Each side returned
 text in **that project's default** analysis writing system. When source
 default was `pt` and target default was `en`, the same underlying gloss could
 read as different strings and sync reported **MODIFIED** or failed to match
 objects that were actually aligned.
-
 **#976** (on `main` as the #949 read-side fix) compares multistring fields
 **per writing-system handle** via `MergeOperations._read_source_alternatives`,
 in both:
-
 - `DiffEngine._compare_objects` getter fallback (when `CompareTo()` is unavailable), and
 - `FieldMatchStrategy` key-field matching (`match_strategies.py`).
-
 Optional ``ws_map`` remaps source ws Ids to target Ids so the same logical
 language line compares even when handles differ between projects. **#1064** /
 **#1066** / **#1074** forward ``ws_map`` on engine compare and reconcile
 `CompareTo()` payloads; they do not replace the per-WS read semantics from
 #949.
-
 | Scenario | Before 4.14.0 (#949 unfixed) | After #949 / #976 |
 |----------|------------------------------|-------------------|
 | Same text, different default WS per project | Often **MODIFIED** / non-match | **UNCHANGED** when per-handle text agrees |
@@ -1485,10 +1499,29 @@ as well.
 ### Migration
 
 ```python
-# BEFORE (4.13.x mental model): one "gloss string" per object per project
-engine = SyncEngine(source, target)
-changes = engine.compare("LexSense")  # false drift when defaults differ (pt vs en)
+from flexicon.sync import SelectiveImport, SyncEngine
 
+# BEFORE (4.13.x mental model): import returned changes but no remap hand-off
+selector = SelectiveImport(source, target)
+result = selector.import_new_objects("LexEntry", created_after=backup_time)
+engine = SyncEngine(source, target)
+engine.compare("LexEntry")  # false translation Guid drift after import
+
+# AFTER (4.14.0): reuse the importer's engine (created by default)
+selector = SelectiveImport(source, target)
+result = selector.import_new_objects("LexEntry", created_after=backup_time)
+run_remaps = result.translation_guid_replacements  # dict for this import
+changes = selector.sync_engine.compare("LexEntry")
+```
+
+```python
+# Share one engine across import and sync runs (#1046)
+engine = SyncEngine(source, target)
+selector = SelectiveImport(source, target, sync_engine=engine)
+selector.import_new_objects("LexExampleSentence", created_after=backup_time)
+engine.sync("LexExampleSentence")  # same cumulative translation_guid_replacements
+# BEFORE (4.13.x mental model): one "gloss string" per object per project
+changes = engine.compare("LexSense")  # false drift when defaults differ (pt vs en)
 # AFTER (4.14.0): per-WS compare; remap Ids when projects disagree on handles
 ws_map = {
     str(source.AnalysisWritingSystem.Id): str(target.AnalysisWritingSystem.Id),
@@ -1496,12 +1529,8 @@ ws_map = {
 }
 changes = engine.compare("LexSense", ws_map=ws_map)
 engine.sync("LexSense", ws_map=ws_map)
-```
-
-```python
 # Field-based matching (allomorph form keys) uses the same per-WS reads (#949)
 from flexicon.sync.match_strategies import FieldMatchStrategy
-
 strategy = FieldMatchStrategy(key_fields=["form"])
 engine.compare("MoStemAllomorph", match_strategy=strategy, ws_map=ws_map)
 from flexicon.sync import SyncEngine
@@ -1528,7 +1557,6 @@ result = engine.sync("LexEntry", ws_map=ws_map)
 # AFTER (4.14.0): false MODIFIED from unmapped multistring keys is suppressed
 # when values match under ws_map.
 from flexicon.sync import SelectiveImport
-selector = SelectiveImport(source, target)
 result = selector.import_new_objects("LexEntry", [str(entry_guid)])
 for change in result.changes:
     if change.operation != "create":
@@ -1573,6 +1601,11 @@ engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_re
 
 ### Who Is Affected
 
+Workflows that import new lexical material into a stable project, then run
+``compare()`` or ``sync()`` on the same pair in the same session without passing
+remap state. See sibling migration **#1114** for ``ws_map`` on import surfaces;
+**#1168** for per-create ``SyncChange.details``; **#1166** for hierarchical
+``sync_engine`` reach. Offline behaviour proof: `tests/operations/test_issue1060_selective_import_guid_offline.py`.
 Cross-project sync or import between FLEx projects whose default analysis
 writing systems differ, or whose stored ws Ids differ for the same language
 tags. See sibling migration **#1114** for where to pass ``ws_map`` on import
