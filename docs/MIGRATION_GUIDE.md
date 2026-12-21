@@ -1190,17 +1190,34 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour Change: merge clears stale translation Guid remaps on ops (issue #1047, 4.14.0)
+## Behaviour Change: importers surface translation Guid remaps on the sync engine (issue #1046, 4.14.0)
 
 ### What Changed
 
+When an import regenerates translation-row Guids during merge (`#1012`),
+**#1046** copies the merger's per-run remap dict onto:
+
+- `SyncResult.translation_guid_replacements` on the import return value, and
+- `sync_engine.translation_guid_replacements` when an engine is wired (default
+  engines are created when `sync_engine` is omitted, per **#1051**;
+  `SelectiveImport` follows the same finalize path as **#1060**).
+
+Without this hand-off, a follow-up `SyncEngine.compare()` on the same
+source/target pair can report unexplained translation Guid drift because the
+compare step never saw the payload→assigned identities from import.
+
+| Integration | Supported | Unsupported |
+|-------------|-----------|-------------|
+| `HierarchicalImporter(..., sync_engine=engine).import_with_dependencies(...)` | Remaps on `result` **and** `engine` | Calling private `_finalize_translation_guid_replacements` after manual `create_object` (#1052) |
+| `SelectiveImport(..., sync_engine=engine).import_new_objects(...)` | Same | Reading only ops-local remap dicts without `sync_engine` |
+| Later `engine.compare(..., translation_guid_replacements=engine.translation_guid_replacements)` | Drift explained | Dropping the engine map between import and compare |
+## Behaviour Change: merge clears stale translation Guid remaps on ops (issue #1047, 4.14.0)
 Translation-row **Guid remap** state lives on the shared
 `ExampleOperations` instance and is **thread-local** (#1047). Each
 `ApplySyncableProperties` that regenerates create-row translation identities
 records mappings until something calls
 `TakeLastTranslationGuidReplacements()` (or the reader APIs documented under
 #1050).
-
 Before calling `copy_properties` or `CompareTo`, **`MergeOperations.update_object`**
 and **`begin_per_object_translation_guid_capture`** discard any leftover remap
 still sitting on `target_ops` from an earlier direct apply on the same thread.
@@ -1208,7 +1225,6 @@ That prevents one merge/update from attaching another object's translation-row
 identities. Remaps produced **during** the merge copy are taken on the merger
 via `GetLastUpdateTranslationGuidReplacements()` and accumulated on
 `GetTranslationGuidReplacements()` (#1012, #1019).
-
 | Call pattern | Stale ops remap before merge | Remaps from this merge |
 |--------------|------------------------------|------------------------|
 | `Examples.ApplySyncableProperties` then `merger.update_object` | **Dropped** at update start (#1047) | Recorded on merger only if this update regenerates rows |
@@ -1396,11 +1412,28 @@ as well.
 ### Migration
 
 ```python
+from flexicon.sync import HierarchicalImporter, SyncEngine
+from flexicon.sync.dependency_resolver import DependencyConfig
+
+engine = SyncEngine(source, target)
+importer = HierarchicalImporter(source, target, sync_engine=engine)
+
+result = importer.import_with_dependencies(
+    "LexEntry",
+    [str(entry_guid)],
+    config=DependencyConfig(resolve_references=False),
+    validate_references=False,
+)
+assert result.translation_guid_replacements
+assert engine.translation_guid_replacements
+
+diff = engine.compare(
+    "LexEntry",
+    translation_guid_replacements=engine.translation_guid_replacements,
 # BEFORE (unsafe assumption): apply, then merge on the same ops without reading remaps
 project.Examples.ApplySyncableProperties(example, payload)
 merger.update_object(target_ex, source_ex, source_ops, project.Examples)
 # Stale remaps from the apply were cleared — not forwarded (#1047)
-
 # AFTER: capture remaps you still need before merge, or let SyncEngine own the hand-off
 replacements = project.Examples.TakeLastTranslationGuidReplacements()
 merger.update_object(
@@ -1413,6 +1446,8 @@ merger.update_object(
 ```
 
 ```python
+# Manual merge + private finalize is not a public contract (#1052 ratchet).
+# Use the importer entry points above, or SyncEngine.sync, instead.
 # Prefer engine/import paths that accumulate on MergeOperations / SyncEngine
 engine = SyncEngine(source, target)
 engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_replacements)
@@ -1421,6 +1456,14 @@ engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_re
 
 ### Who Is Affected
 
+Scripts that import lexicon objects and run a separate compare/sync pass on the
+same project pair without threading translation Guid remaps through a shared
+`SyncEngine`. See sibling migration **#1114** for `ws_map` and
+`translation_guid_replacements` kwargs; **#1164** / **#1047** for stale ops
+remap discard when mixing direct `ApplySyncableProperties` with manual
+`MergeOperations.update_object`. Live proof:
+`tests/operations/test_issue1046_1047_translation_guid_live.py`;
+offline ratchet: `tests/operations/test_issue1052_translation_guid_hardening_offline.py`.
 Custom scripts that mix **direct** `ApplySyncableProperties` on examples with
 **manual** `MergeOperations.update_object` on the same project/thread, and
 expected ops-local remap dicts to survive into the merge without calling
