@@ -48,11 +48,10 @@ breaking changes**, all to methods that never worked as documented -- see
   `AddMediaFile`, `RemoveMediaFile`, `MoveMediaFile`) are deprecated. An example
   sentence has no media collection; its audio appears to be a file name in
   the audio writing-system alternative (observed in surveyed projects; not yet
-  exercised by flexicon tests). Purpose-built
-  methods are planned for 4.14.0 (#831).
+  exercised by flexicon tests). There is no dedicated example-audio Operations API in 4.14.0 (#831); write the file name into the audio writing-system alternative with `Examples.SetExample` (untested in flexicon).
 - **Dependent clauses** take an `IConstChartRow` or its HVO (#832). These methods
   write only `DependentClausesRS`; FLEx also sets the row's clause type and
-  group flags, and a helper for that is planned for 4.14.0.
+  Start/End dependent-clause group flags. No Operations helper sets those row fields in 4.14.0; set them via raw LCM.
 
 `CHANGELOG.md`, section `[4.13.1]`, has the full list.
 
