@@ -946,6 +946,33 @@ project.Pronunciations.RemoveMediaFile(pron, media)
 Code that wrapped `RemoveMediaFile` in a "remove if present" pattern must
 now catch `FP_ParameterError` or check `GetMediaFiles(pron)` first.
 
+### Notebook records (`IRnGenericRec`, DataNotebook)
+
+The same **`MediaFilesOS` element type** applies to notebook records, not only
+pronunciations (`docs/API_ISSUES_CATEGORIZED.md`, Category 8):
+
+- `project.DataNotebook.GetMediaFiles(record)` returns **`ICmMedia`** objects
+  from `MediaFilesOS`, not bare LinkedFiles **`ICmFile`** catalog entries.
+- `project.DataNotebook.AddMediaFile(record, media_file)` accepts a catalog
+  **`ICmFile`** (or an **`ICmMedia`** already on that record) and stores
+  **`ICmMedia`** in `MediaFilesOS`, with `MediaFileRA` pointing at the file
+  (issue **#1259**).
+- `project.DataNotebook.RemoveMediaFile` resolves **`ICmMedia`**, its HVO, or
+  the referenced **`ICmFile`** (issues **#682**, **#828**).
+
+Use `project.Media.Create` / `Find` for the LinkedFiles **`ICmFile`** catalog;
+use `GetMediaFiles` return values (or their `.MediaFileRA`) when you need
+paths and labels on the file behind a notebook attachment.
+
+```python
+record = project.DataNotebook.Find("Interview 1")
+catalog = project.Media.Find("interview.wav")
+project.DataNotebook.AddMediaFile(record, catalog)
+
+for media in project.DataNotebook.GetMediaFiles(record):
+  path = media.MediaFileRA.InternalPath
+```
+
 ---
 
 ## Change: `LexReferences.GetAll` works (issue #829)
