@@ -1190,14 +1190,29 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: sync merge copies the full syncable payload (issues #941, #952, 4.14.0)
+## Behaviour change: each sync create gets its own translation Guid remap bucket (issue #1071, 4.14.0)
 
 ### What Changed
 
+**#1071** isolates translation-row Guid remap metadata **per create** on the
+merge path:
+
+| Surface | 4.14.0 behaviour |
+|---------|------------------|
+| `MergeOperations.create_object` | Calls `begin_per_object_translation_guid_capture` immediately before `copy_properties`, clearing stale remap state on the merger and on the target `ExampleOperations` instance (#1047). |
+| `SyncEngine.sync` create changes | When `create_object` regenerated translation identities, the create `SyncChange` may include `details["translation_guid_replacements"]` for **that object only**, mirroring the update path (#1019). |
+| `SyncResult.translation_guid_replacements` | Cumulative map across the whole sync pass; engine `compare()` on the next run can treat explained guid-only drift as unchanged (#1012, #1082). |
+
+Before **#1071**, remap state from one create could leak into the next create's
+`SyncChange.details` or into ops-local readers, so multi-create sync passes were
+hard to audit. Import create `SyncChange.details` for **#1078** and lexeme-form
+prelude **#1080** build on the same per-object capture; broad `ws_map` /
+`sync_engine` wiring is **#1114**; import-focused **#1168** documents the import
+slice without replacing this per-create contract.
+## Behaviour change: sync merge copies the full syncable payload (issues #941, #952, 4.14.0)
 `MergeOperations.copy_properties` is the shared apply path behind
 `SyncEngine.sync`, `SelectiveImport`, and `HierarchicalImporter` when an
 object's properties are copied onto an existing target row.
-
 Before 4.14.0 it read the source with `GetSyncableProperties` but wrote only
 six hard-coded keys (form, gloss, definition, and similar scalars). Publication
 settings, sense notes, etymology languages, example translations, feature
@@ -1205,7 +1220,6 @@ structures, and most references were **silently not synced** (#941). An
 allomorph's `MorphTypeRA` arrived as a GUID string and was passed to
 `SetMorphType`, which raised `TypeError`; the morph type was skipped with a
 WARNING and never copied (#952).
-
 From 4.14.0 the merge path sends the differing keys from the source payload to
 the target ops `ApplySyncableProperties(..., fill_gaps=False, ws_map=ws_map)`
 inside one transaction. Each Operations class handles its own shapes (for
@@ -1213,7 +1227,6 @@ example rebuilding `TranslationsOC` or publication settings). Keys whose source
 value already equals the target's are omitted. Unresolved `*RA` GUID strings are
 looked up in the **target** project and assigned when the object exists;
 morph-type GUIDs are shared across projects and resolve the same way (#952).
-
 | Topic | Before 4.14.0 | 4.14.0 (#941 / #952) |
 |-------|----------------|----------------------|
 | Fields synced by `copy_properties` | Six scalar keys only | Full `GetSyncableProperties` surface via `ApplySyncableProperties` |
@@ -1221,7 +1234,6 @@ morph-type GUIDs are shared across projects and resolve the same way (#952).
 | `HomographNumber` | Not in the six-key table | Still not copied (target assigns its own homographs) |
 | Empty source value (`None`, `""`) | N/A | Does **not** clear a non-empty target |
 | `ApplySyncableProperties` failure | Often logged per property | Propagates; `create_object` deletes the row it just created |
-
 Optional `ws_map` on merge/import entry points remaps writing-system Ids across
 projects (#929, #1064). Translation-row `Guid` remap hand-off and `sync_engine`
 wiring are documented separately when issue **#1114** lands; this section is only
@@ -1340,8 +1352,6 @@ Migration siblings: **#1148** documents ``guid_only_keys`` on example compare;
 **#1122** documents merge ``update_object`` CompareTo gates.
 ## Behaviour Change: example translations keep their GUID when synced (issue #985, 4.14.0)
 **#985** makes example translation sync **GUID-stable**:
-| Surface | 4.14.0 behaviour |
-|---------|------------------|
 | ``GetSyncableProperties`` | Each ``TranslationsOC`` row includes a ``Guid`` string. |
 | ``ApplySyncableProperties`` | Matches payload rows to translations the example already owns by ``Guid``: update in place, create missing rows (using the source ``Guid`` when valid), remove any translation not listed. |
 | Rows without ``Guid`` | Still accepted; a new identity is assigned on create (as before). |
@@ -1654,10 +1664,53 @@ as well.
 ### Migration
 
 ```python
-from flexicon.sync import MergeOperations
+from flexicon.sync import SyncEngine
 
+engine = SyncEngine(source_project, target_project)
+result = engine.sync(changes)
+
+# Read remaps per create, not only from the top-level result dict.
+for change in result.changes:
+    if change.change_type != "create":
+        continue
+    details = change.details or {}
+    per_object = details.get("translation_guid_replacements") or {}
+    if per_object:
+        print(change.object_guid, per_object)
+
+# Whole-pass map for the next compare():
+print(result.translation_guid_replacements)
+```
+
+```python
+# Custom merge: each create_object resets ops-local remap readers (#1050).
 merger = MergeOperations(target_project)
+for source in sources:
+    merger.begin_per_object_translation_guid_capture(target_project.Examples)
+    created = merger.create_object(
+        target_project.LexEntry,
+        source,
+        source_ops,
+        target_ops,
+        parent_obj=entry,
+    )
+    # Prefer merger.details_for_last_translation_guid_replacements() or
+    # TakeLastTranslationGuidReplacements() on the same thread that ran apply.
+```
 
+Do not assume `GetLastTranslationGuidReplacements()` after a second
+`create_object` without an intervening `TakeLast…` still shows the first
+object's remaps (#1019). Thread-local reads return `{}` off the applying thread
+(**#1050**).
+
+### Who Is Affected
+
+Scripts that call `MergeOperations.create_object` in a loop, or that audit
+`SyncResult.changes` after `SyncEngine.sync`, and need accurate per-row
+translation Guid remap metadata. Offline behaviour references:
+`flexicon/sync/tests/test_merge_translation_guid.py` and issue **#1078** importer
+tests.
+from flexicon.sync import MergeOperations
 # Same entry point as before, but apply now runs the target class's full sync
 # surface (example translations, publications, MSA features, morph type, ...).
 changed = merger.copy_properties(
@@ -1667,23 +1720,16 @@ changed = merger.copy_properties(
     source_entry_ops,
     ws_map={3: 3},  # optional cross-project WS id map
 )
-```
-
 Callers that assumed only gloss/definition-like text synced should re-run a diff
 after upgrade: objects that looked unchanged before may now pick up publication
 or translation data. If you depend on **not** overwriting target-only fields,
 use selective import filters or a custom merge -- empty source strings still do
 not clear the target.
-
 For morph types, ensure the source morph type's stem/affix kind matches the
 target allomorph's LCM class; a stem-to-affix mismatch is skipped with a WARNING
 rather than corrupting the form.
-
 Offline regression for importer integration with the wider merge surface:
 `flexicon/sync/tests/test_importer_962_953_954.py`.
-
-### Who Is Affected
-
 Scripts that call `MergeOperations.copy_properties` directly, or that used merge/
 import before 4.14.0 and assumed the six-key limitation still applies.
 `SyncEngine`, `SelectiveImport`, and `HierarchicalImporter` inherit the new
@@ -1719,7 +1765,6 @@ engine = importer.sync_engine
 diff = engine.compare(
     "LexEntry",
     translation_guid_replacements=engine.translation_guid_replacements,
-```python
 # Shared import + sync workflow: pass one SyncEngine for both steps
 from flexicon.sync import HierarchicalImporter, SyncEngine
 engine = SyncEngine(source, target)
@@ -1860,7 +1905,6 @@ engine.sync("LexSense", ws_map=ws_map)
 from flexicon.sync.match_strategies import FieldMatchStrategy
 strategy = FieldMatchStrategy(key_fields=["form"])
 engine.compare("MoStemAllomorph", match_strategy=strategy, ws_map=ws_map)
-from flexicon.sync import SyncEngine
 ws_map = {"en-GB": "en"}  # source Id -> target Id for this pair
 changes = engine.compare(
     "Allomorph",
@@ -1882,9 +1926,7 @@ result = engine.sync("LexEntry", ws_map=ws_map)
 # when values match under ws_map.
 from flexicon.sync import SelectiveImport
 result = selector.import_new_objects("LexEntry", [str(entry_guid)])
-for change in result.changes:
     if change.operation != "create":
-        continue
     remaps = (change.details or {}).get("translation_guid_replacements")
     if remaps:
         log_object_remaps(change.object_guid, remaps)
@@ -2097,7 +2139,6 @@ try:
         target_ex,
         props,
         strict_translation_types=True,
-    )
 except FP_ParameterError as e:
     # Add the translation type to the target, or set TypeRA to None in the payload
     raise
