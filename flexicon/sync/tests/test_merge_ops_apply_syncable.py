@@ -165,7 +165,7 @@ class TestCopyPropertiesUsesApply(unittest.TestCase):
         self.assertTrue(call["in_tx"])
         self.assertEqual(ops.transactions, ["Copy syncable properties"])
 
-    def test_homograph_number_is_never_copied(self):
+    def test_homograph_number_is_never_copied_for_lexentry_like_ops(self):
         target = SimpleNamespace(Gloss={}, DiscourseNote={}, IsAbstract=False, HomographNumber=0)
 
         changed, ops = self._run({"HomographNumber": 2}, target)
@@ -173,6 +173,21 @@ class TestCopyPropertiesUsesApply(unittest.TestCase):
         self.assertFalse(changed)
         self.assertEqual(ops.apply_calls, [])
         self.assertEqual(target.HomographNumber, 0)
+
+    def test_homograph_number_is_copied_for_variant_ops(self):
+        """#1086: Variant merge must apply owning-entry HomographNumber (#1037)."""
+        target = SimpleNamespace(Gloss={}, DiscourseNote={}, IsAbstract=False, HomographNumber=0)
+        VariantOps = type("VariantOperations", (_TargetOps,), {})
+        project = _Project()
+        ops = VariantOps(project, self.KEYS)
+
+        changed = MergeOperations(project).copy_properties(
+            object(), target, _SourceOps({"HomographNumber": 2}), ops
+        )
+
+        self.assertTrue(changed)
+        self.assertEqual(ops.apply_calls[0]["props"], {"HomographNumber": 2})
+        self.assertEqual(target.HomographNumber, 2)
 
     def test_none_source_value_is_not_applied(self):
         target = SimpleNamespace(Gloss={}, DiscourseNote={"en": "keep"}, IsAbstract=False, HomographNumber=0)

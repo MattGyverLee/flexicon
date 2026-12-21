@@ -278,6 +278,16 @@ NOT_COPIED = frozenset({"HomographNumber"})
 _MISSING = object()
 
 
+def _skip_not_copied_key(key: str, target_ops: Any) -> bool:
+    """True when a GetSyncableProperties key must not be forwarded to apply (#941)."""
+    if key not in NOT_COPIED:
+        return False
+    # Variant sync carries the owning LexEntry homograph (#1037, #1086).
+    if key == "HomographNumber" and type(target_ops).__name__ == "VariantOperations":
+        return False
+    return True
+
+
 def _same_value(source_value: Any, target_value: Any, ws_map: Optional[Dict[str, str]]) -> bool:
     """True if copying source_value would not change target_value.
 
@@ -795,7 +805,9 @@ class MergeOperations:
         Not copied:
 
         - ``HomographNumber``: the target project numbers its own
-          homographs; a source number would collide there.
+          homographs; a source number would collide there. **Exception:**
+          ``VariantOperations`` still receives ``HomographNumber`` for the
+          owning entry (#1037, #1086).
         - A None or "" source value (an unset reference or single
           string). An empty source value never clears the target's:
           clearing an allomorph's morph type would break it.
@@ -925,7 +937,7 @@ class MergeOperations:
 
         props = {}
         for key, value in source_props.items():
-            if key in NOT_COPIED or value is None or value == "":
+            if _skip_not_copied_key(key, target_ops) or value is None or value == "":
                 continue
             if before is not None and _same_value(value, before.get(key, _MISSING), ws_map):
                 continue
