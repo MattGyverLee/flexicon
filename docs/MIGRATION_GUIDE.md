@@ -1190,14 +1190,35 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: variant ILexEntryRef sync exports owning-entry fields (#884 / #826, 4.14.0)
+## Behaviour change: collection membership is HVO-based (#893, 4.14.0)
 
 ### What Changed
 
+Every find, test, insert, move and remove of an owning or reference collection
+member (`...OS` / `...OC` / `...RS` / `...RC`) now goes through
+`flexicon.code.Shared.collection_membership.Members`, reached from Operations
+classes as `self._Members(owner, "PropertyName")`. The suffix sets the
+collection kind; it is never inferred from the .NET type (pythonnet generic
+checks are unreliable).
+
+pythonnet can return different proxy objects for the same LCM object, so
+Python `x in collection` and `==` against collection members were unsafe.
+Membership is decided by **HVO** in one place.
+
+| Collection kind | Property suffix | Not found on `remove` | Duplicate on `add` |
+|-----------------|-------------------|------------------------|--------------------|
+| Owning sequence / collection | `...OS` / `...OC` | raises `FP_ParameterError` | n/a (sequence rules apply) |
+| Reference collection (set) | `...RC` | no-op | no-op (set semantics) |
+| Reference sequence (list) | `...RS` | no-op | allowed (duplicates legal) |
+
+`VariantOperations.Delete` is the one **caller-visible** behaviour fix: passing
+an `ILexEntryRef` that is not in its owning entry's `EntryRefsOS` used to return
+silently and delete nothing; it now raises `FP_ParameterError` before opening a
+transaction (API rule 5).
+## Behaviour change: variant ILexEntryRef sync exports owning-entry fields (#884 / #826, 4.14.0)
 `VariantOperations.GetSyncableProperties` / `ApplySyncableProperties` now
 round-trip reference-sequence membership and **owning-entry** lexicon fields on
 each `ILexEntryRef`, not only ref-level scalars (`RefType`, `HideMinorEntry`).
-
 | Payload area | Before 4.14.0 | 4.14.0 |
 |--------------|---------------|--------|
 | Reference sequences (#884) | Omitted from variant sync payloads | Ordered GUID lists: `show_complex_forms_in_rs`, `variant_entry_types_rs`, `component_lexemes_rs`, `complex_entry_types_rs`, `primary_lexemes_rs` |
@@ -1206,12 +1227,10 @@ each `ILexEntryRef`, not only ref-level scalars (`RefType`, `HideMinorEntry`).
 | Owning-entry homograph (#1037) | Not exported | `HomographNumber` as `int` (including `0`) |
 | Owning-entry publication RCs (#1039) | Not exported | `DoNotPublishInRC` / `DoNotShowMainEntryInRC` as `frozenset` of publication GUID strings |
 | Owning-entry import residue (#1041) | Not exported | `ImportResidue` as `{ws_id: text}` |
-
 On **apply**, `VariantOperations` rebuilds each `*RS` list (warn-and-skip for
 GUIDs missing in the target project), then delegates the owner-entry keys to
 `LexEntryOperations.ApplySyncableProperties` on the typed owner entry with the
 same `ws_map` / `fill_gaps` you pass to the variant call.
-
 **Homograph on LexEntry merge vs variant:** sync merge still treats
 `LexEntry.HomographNumber` as `NOT_COPIED` when copying a bare entry (#941), so
 the target assigns its own homograph numbers. **Variant** payloads are the
@@ -1341,9 +1360,35 @@ as well.
 ### Migration
 
 ```python
+# BEFORE: proxy identity on a .NET owning collection
+if bad_ref in entry.EntryRefsOS:
+    entry.EntryRefsOS.Remove(bad_ref)   # can miss when proxies differ
+
+# AFTER: use Operations paths (preferred) or the same HVO rule internally
+project.Variants.Delete(bad_ref)        # raises if not in EntryRefsOS (4.14.0)
+```
+
+```python
+# Extension / fork authors mirroring Operations collection writes:
+members = self._Members(sense, "ExamplesOS")
+member = members.require(example)           # validate outside the bracket
+with self._TransactionCM("Delete example"):
+    members.remove(member)                  # mutate inside the bracket
+```
+
+Custom scripts that hand-roll `for x in coll: if int(x.Hvo) == ...` should
+switch to the public Operations reorder/delete APIs, or import `Members` with an
+explicit kind (`"OS"`, `"OC"`, `"RS"`, `"RC"`) and the same not-found table
+above.
+
+### Who Is Affected
+
+Integrators that manipulate `...OS` / `...OC` / `...RS` / `...RC` collections
+directly, tests that asserted `VariantOperations.Delete` was a silent no-op for
+a detached `ILexEntryRef`, and forks that duplicated per-method HVO loops
+instead of `_Members`.
 # BEFORE (4.13.x): hand-built variant payload = ref scalars only
 props = {"RefType": 0, "HideMinorEntry": 0}
-
 # AFTER (4.14.0): match GetSyncableProperties — RS lists + owner fields
 props = {
     "RefType": 0,
@@ -1354,9 +1399,6 @@ props = {
     "HomographNumber": 1,
 }
 project.Variants.ApplySyncableProperties(variant_ref, props, ws_map=my_ws_map)
-```
-
-```python
 # Reading a variant for GramTrans-style export
 variant = project.Variants.GetAll(entry)[0]
 payload = project.Variants.GetSyncableProperties(variant)
@@ -1438,10 +1480,6 @@ diff = engine.compare(
     translation_guid_replacements=engine.translation_guid_replacements,
 )
 # DiffEngine / merge update_object honour guid_only_keys when configured (#1082)
-```
-
-### Who Is Affected
-
 Integrators that build or consume `ILexEntryRef` property dicts outside
 `MergeOperations.copy_properties`, GramTrans-style variant transfer scripts,
 and tests that assert on pre-4.14 variant sync shapes (ref scalars only).
