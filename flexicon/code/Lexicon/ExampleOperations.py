@@ -53,9 +53,8 @@ _EXAMPLE_MEDIA_WITHDRAWN = (
     "stores example audio as a file name in the audio writing-system "
     "alternative of the Example field; writing that alternative with "
     "ExampleOperations.SetExample(example, text, wsHandle) is the expected "
-    "route (not yet exercised by flexicon tests). Dedicated audio methods "
-    "are planned for 4.14.0; "
-    "these methods are removed in 5.0."
+    "route (not yet exercised by flexicon tests). No dedicated audio methods "
+    "ship in 4.14.0; these methods are removed in 5.0."
 )
 
 
