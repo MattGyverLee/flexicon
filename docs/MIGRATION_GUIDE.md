@@ -1190,21 +1190,40 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: `VariantOperations.Delete` rejects orphans (4.14.0)
+## Added: `FP_FieldWorksNotFoundError` when FieldWorks is missing (4.14.0)
 
 ### What Changed
 
+flexicon 4.14.0 raises **`FP_FieldWorksNotFoundError`** (a subclass of
+`FP_ProjectError`) when FieldWorks cannot be located or the resolved directory
+is not a usable FLEx install. Typical causes:
+
+- No FieldWorks registry entry on the machine
+- `FLEXICON_FW_DIR` points at a missing or unreadable directory
+- The directory exists but does not contain required LCM assemblies
+  (for example `FieldWorks.exe` / expected DLLs)
+
+The exception carries:
+
+- **`.path`** — the directory flexicon tried
+- **`.source`** — how that path was chosen (`FLEXICON_FW_DIR`, registry, …)
+- A message with a short remediation hint (fix the env var, install FieldWorks, …)
+
+Before 4.14.0, the same failures surfaced as less specific `FP_ProjectError`
+text or opaque import errors during assembly load.
+
+| Situation | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Bad / missing FLEx install path | Generic project or load failure | `FP_FieldWorksNotFoundError` with `.path` / `.source` |
+| Valid install, bad project file | `FP_FileNotFoundError` / other `FP_ProjectError` | Unchanged |
+## Behaviour change: `VariantOperations.Delete` rejects orphans (4.14.0)
 `VariantOperations.Delete(variant_or_hvo)` now verifies that the
 `ILexEntryRef` is still listed on its owning entry's `EntryRefsOS` before it
 opens a transaction. If the reference is missing from that sequence (stale
 handle, wrong entry, or a ref already removed), the call raises
 `FP_ParameterError` instead of returning with no effect.
-
-| Situation | Before 4.14.0 | 4.14.0 |
-|-----------|---------------|--------|
 | Variant ref not in owner `EntryRefsOS` | Silent no-op (nothing deleted) | `FP_ParameterError` before any write |
 | Valid ref in `EntryRefsOS` | Removes the reference | Unchanged |
-
 This is a bug fix (API rule 5): the silent path looked successful while leaving
 orphaned or wrong references linked.
 ## Behaviour change: `Phonemes.Create()` seeds the first code (4.14.0)
@@ -1221,20 +1240,52 @@ as well.
 ### Migration
 
 ```python
-# BEFORE (4.13.x): assumed Delete was idempotent on stale refs
-stale_ref = ...  # handle from cache; entry no longer lists it
-project.Variants.Delete(stale_ref)   # appeared to succeed
-
-# AFTER (4.14.0): treat a refused delete as a caller bug or stale state
-from flexicon.code.FLExProject import FP_ParameterError
+# BEFORE (4.13.x): catch only the base project error
+from flexicon import FLExProject
+from flexicon import FP_ProjectError
 
 try:
-    project.Variants.Delete(stale_ref)
-except FP_ParameterError as e:
-    log(e)   # re-fetch variants from project.Variants.GetAll(entry) if needed
+    project = FLExProject.Open(project_path)
+except FP_ProjectError as e:
+    raise SystemExit(f"Cannot open FLEx: {e}") from e
+
+# AFTER (4.14.0): distinguish "FW not installed / misconfigured" from project errors
+from flexicon import FLExProject, FP_ProjectError, FP_FieldWorksNotFoundError
+
+try:
+    project = FLExProject.Open(project_path)
+except FP_FieldWorksNotFoundError as e:
+    raise SystemExit(
+        f"FieldWorks install problem at {e.path!r} ({e.source}): {e}"
+    ) from e
+except FP_ProjectError as e:
+    raise SystemExit(f"Cannot open project: {e}") from e
 ```
 
 ```python
+# HEADLESS / CI: set FLEXICON_FW_DIR only when you mean to override discovery
+import os
+os.environ["FLEXICON_FW_DIR"] = r"C:\Program Files\SIL\FieldWorks 9"
+# A typo here now raises FP_FieldWorksNotFoundError before any project I/O
+```
+
+Existing `except FP_ProjectError` and broad `except Exception` handlers continue
+to catch `FP_FieldWorksNotFoundError` because it is a subclass.
+
+### Who Is Affected
+
+Scripts and FlexTools modules that open projects on machines where FieldWorks may
+be absent (CI agents, shared servers, mis-set `FLEXICON_FW_DIR`), and operators who
+want a single exception type to detect install/configuration problems versus
+per-project open failures.
+# BEFORE (4.13.x): assumed Delete was idempotent on stale refs
+stale_ref = ...  # handle from cache; entry no longer lists it
+project.Variants.Delete(stale_ref)   # appeared to succeed
+# AFTER (4.14.0): treat a refused delete as a caller bug or stale state
+from flexicon.code.FLExProject import FP_ParameterError
+    project.Variants.Delete(stale_ref)
+except FP_ParameterError as e:
+    log(e)   # re-fetch variants from project.Variants.GetAll(entry) if needed
 # OPTIONAL: guard before delete when membership is uncertain
 variants = list(project.Variants.GetAll(entry))
 if variant in variants:  # or compare HVO / Guid
@@ -1248,10 +1299,6 @@ phoneme = project.Phonemes.Create("/p/")
 project.Phonemes.AddCode(phoneme, "[pʰ]")  # allophones only
 # ImportCatalog() paths inherit Create() behaviour — drop redundant AddCode
 # for the same string you passed to Create / catalog primary representation.
-```
-
-### Who Is Affected
-
 Scripts that call `Variants.Delete` with handles cached across edits, or that
 interpret a successful return as proof the variant link was removed regardless
 of `EntryRefsOS` membership.
@@ -1326,13 +1373,11 @@ project.LexSense.Create(entry_hvo, gloss="stem")
 project.LexSense.Create("{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}", gloss="stem")
 ### Migration: catch `FP_ParameterError` for caller mistakes
 # BEFORE: broad except or AttributeError far from the call site
-try:
     project.Text.SetGenre(text, bad_object)
 except AttributeError as e:
     log(e)
 # AFTER: catch parameter errors at the boundary (#922)
 from flexicon.code.FLExProject import FP_ParameterError
-try:
     project.Text.SetGenre(text, bad_object)
 except FP_ParameterError as e:
     log(e)   # e.g. "Expected a CmPossibility; got a LexEntry."
