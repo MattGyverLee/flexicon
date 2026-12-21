@@ -1188,28 +1188,79 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
----
-
-## Behaviour change: `SyncEngine` forwards `ws_map` on compare (issue #1064, 4.14.0)
+## Behaviour Change: CompareTo `guid_only_keys` on sync gates (issue #1082, 4.14.0)
 
 ### What Changed
 
+`Operations.CompareTo()` can mark some reported property differences as
+**guid-only**: the differences mapping exposes `guid_only_keys`, and only
+properties outside that set are substantive (#1082).
+
+`DiffEngine` and `MergeOperations.update_object` now call
+`compareto_has_substantive_differences()` after `CompareTo()`. When every
+remaining entry is guid-only, they treat the object as **unchanged** — no
+MODIFIED row in diff output and no `copy_properties` on update. Translation
+row drift explained by a prior `translation_guid_replacements` map (#1012,
+#1019) is still evaluated before this short-circuit.
+
+| Situation | Before 4.14.0 (#1082) | 4.14.0 |
+|------|------|------|
+| CompareTo lists only `guid_only_keys` properties | Diff reports MODIFIED; merge runs `copy_properties` | Diff unchanged; merge skips copy |
+| CompareTo lists substantive + guid-only properties | Both paths process all listed keys | Substantive keys still drive diff/merge |
+| Only `TranslationsOC` Guid drift, explained by remap map | Could still MODIFIED / copy | Remap check may clear drift (#1012) |
+| CompareTo with `ws_map` reconciliation (#1074) | N/A to guid-only gate | `ws_map` applied first; guid-only gate runs on remaining differences |
+
+### Migration
+
+Integrators rarely call `CompareTo()` directly; sync and merge do. If you
+mirror sync diff/merge logic or interpret CompareTo payloads yourself:
+
+```python
+# BEFORE: any non-empty differences dict meant "modified"
+is_different, differences = source_ops.CompareTo(
+    source_obj, target_obj, ops1=source_ops, ops2=target_ops
+)
+if is_different:
+    merger.copy_properties(...)   # ran even when only guid-only keys differed
+
+# AFTER: rely on flexicon.sync paths, or check substantive keys
+from flexicon.code.Shared.compare_to import compareto_has_substantive_differences
+
+is_different, differences = source_ops.CompareTo(
+    source_obj, target_obj, ops1=source_ops, ops2=target_ops
+)
+if is_different and compareto_has_substantive_differences(differences):
+    merger.copy_properties(...)
+```
+
+Use `SyncEngine.compare` / `SyncEngine.sync` or `MergeOperations.update_object`
+rather than reimplementing this gate. Pair with `translation_guid_replacements`
+from the prior apply or import run when diffing translation rows (#1012).
+
+### Who Is Affected
+
+Custom sync tooling that called `CompareTo()` and treated any `is_different`
+as proof of substantive drift, or that ran `copy_properties` without the
+guid-only filter. Runtime behaviour reference:
+`tests/test_issue1082_compareto_guid_only_offline.py`,
+`flexicon/sync/tests/test_diff_compareto_guid_only_1082.py`,
+`flexicon/sync/tests/test_merge_ops_compareto_guid_only_1082.py`.
+See also **#1012** (translation Guid remap), **#1074** (CompareTo `ws_map`).
+---
+## Behaviour change: `SyncEngine` forwards `ws_map` on compare (issue #1064, 4.14.0)
 Cross-project sync compares multistring fields using writing-system Ids. From
 **#949**, `DiffEngine.compare` accepts `ws_map` `{source_ws_id: target_ws_id}` so
 Gloss or Analysis text that differs only by Id mapping is not treated as
 substantive drift.
-
 Before **#1064**, `MergeOperations` create/update paths could honour `ws_map` while
 the **compare** step inside `SyncEngine.sync` omitted it. Integrators therefore saw
 false **modified** counts when they passed `ws_map` only to `sync()`, or when they
 called `SyncEngine.compare` without the same map the merge path would use.
-
 | Surface | 4.14.0 behaviour |
 |---------|------------------|
 | `SyncEngine.compare` | Accepts `ws_map` and forwards it to `DiffEngine.compare` (#1064). |
 | `SyncEngine.sync` | Passes the same `ws_map` into the internal `compare` before create/update/delete (#1064). |
 | `FieldMatchStrategy` | When the strategy instance has no embedded map, `compare` may still apply `ws_map` via `_strategy_with_ws_map` (#1066). |
-
 CompareTo-time reconciliation for mapped multistrings is **#1074** (**#1170**). Broad
 `ws_map` / `sync_engine` / translation Guid migration is **#1114**.
 ## Behaviour change: each sync create gets its own translation Guid remap bucket (issue #1071, 4.14.0)
@@ -1445,14 +1496,12 @@ When a create path regenerates translation-row Guids during merge (#1012,
 #1008), **#1078** attaches the same per-object remap metadata that
 `SyncEngine.sync` already surfaced on create changes (#1071). Each successful
 create `SyncChange` may include:
-```python
 details = {
     "translation_guid_replacements": {
         "<payload-guid>": "<assigned-guid>",
         ...
     }
 }
-```
 populated from `MergeOperations.details_for_last_translation_guid_replacements()`.
 | Path | Create `SyncChange.details` |
 |------|----------------------------|
@@ -1675,37 +1724,21 @@ as well.
 |----------|---------------|--------|
 | `Create("/p/")` only | Often no codes until `AddCode` | One code `"/p/"` |
 | `Create("/p/")` then `AddCode(phoneme, "/p/")` | Single code (idempotent habit) | **Duplicate** codes |
-
-### Migration
-
-```python
 from flexicon.sync import SyncEngine
-
 ws_map = {"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee": "ffffffff-1111-2222-3333-444444444444"}
-
 engine = SyncEngine(source_project, target_project)
-
 # Diff-only: pass ws_map here or mapped fields look modified (#1064).
 preview = engine.compare(object_type="LexEntry", ws_map=ws_map)
 print(preview.num_modified)
-
 # Full sync: one map for compare and apply (#1064 + merge path #941).
 result = engine.sync(object_type="LexEntry", ws_map=ws_map)
-```
-
-```python
 # BEFORE 4.14.0 (pitfall): custom pipeline that compared without ws_map
 diff = engine.compare("LexSense")  # missing ws_map
 engine.sync("LexSense", ws_map=ws_map)  # diff and apply disagree on "modified"
-
 # AFTER: use the same ws_map on compare and sync
 diff = engine.compare("LexSense", ws_map=ws_map)
 if diff.num_modified:
     engine.sync("LexSense", ws_map=ws_map)
-```
-
-### Who Is Affected
-
 Scripts that call `SyncEngine.compare` or rely on the pre-sync diff inside
 `SyncEngine.sync` when source and target projects use different writing-system
 Ids for the same analysis language. Offline behaviour reference:
@@ -1752,7 +1785,6 @@ changed = merger.copy_properties(
     source_entry,
     source_entry_ops,
     ws_map={3: 3},  # optional cross-project WS id map
-)
 Callers that assumed only gloss/definition-like text synced should re-run a diff
 after upgrade: objects that looked unchanged before may now pick up publication
 or translation data. If you depend on **not** overwriting target-only fields,
@@ -1888,7 +1920,6 @@ from flexicon.code.Shared.compare_to import translation_rows_equal_modulo_guid
 if translation_rows_equal_modulo_guid(src_rows, tgt_rows):
     ...  # text/type match; Guid churn alone is not substantive
 # Gate custom sync on substantive drift (#1082)
-from flexicon.code.Shared.compare_to import compareto_has_substantive_differences
 diff = ops.CompareTo(target_obj, props)
 if not compareto_has_substantive_differences(diff):
     return  # guid-only translation drift or empty diff
