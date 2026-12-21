@@ -1190,13 +1190,27 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour Change: hierarchical import relinks senses to POS and domains (issue #953, 4.14.0)
+## Behaviour Change: `AdhocProhibition` exposes real LCM members (issue #937, 4.14.0)
 
 ### What Changed
 
+**#937** aligns the `AdhocProhibition` wrapper, `ProhibitionCollection`, and
+`docs/USAGE_PROHIBITIONS.md` with the LCM. Ad hoc co-prohibitions are one of
+three concrete types (`MoAdhocProhibGr`, `MoMorphAdhocProhib`, `MoAlloAdhocProhib`);
+the wrapper no longer advertises members that no interface has.
+
+| Surface | Before 4.14.0 (stale guide / wrapper) | 4.14.0 |
+|--------|----------------------------------------|--------|
+| Morpheme / allomorph “name” | Some call paths raised or implied a `Name` field | Wrapper `name` / `description` are `""`; use `adjacency`, `disabled`, `first_item`, `items` |
+| Fictional refs | `FeatureRA`, `MorphemeRA`, `ProhibitedMorphemeRA`, `AllomorphRA`, ... | Removed; read morphemes via `FirstMorphemeRA` + `RestOfMorphsRS` (and allomorph analogues) through `items` |
+| Bulk access | Assumed `GetAllAdhocCoProhibitions()` returned a collection | Wrap the iterable: `ProhibitionCollection(project.MorphRules.GetAllAdhocCoProhibitions())` |
+| `MorphRuleOperations.GetName` / `SetName` on morpheme or allomorph prohibitions | Could fail when the LCM type has no `Name` | **#967:** getters return `""`, setters no-op (grammatical groups unchanged) |
+
+Contract: `tests/test_adhoc_prohibition_contract.py` against
+`tests/contract/snapshots/liblcm_baseline.json`.
+## Behaviour Change: hierarchical import relinks senses to POS and domains (issue #953, 4.14.0)
 **#953** finishes `HierarchicalImporter` imports by relinking each sense the run
 created to grammatical and semantic metadata in the **target** project:
-
 | Step | 4.14.0 behaviour |
 |------|------------------|
 | Morphosyntactic analysis | Each new sense gets an MSA on its **entry** (`MSAOperations.CreateStem` / `CreateInflAff` / `CreateUnclassifiedAffix` / `CreateDerivAff`) of the same **class** as the source MSA, named against the mapped POS. |
@@ -1204,11 +1218,9 @@ created to grammatical and semantic metadata in the **target** project:
 | Part of speech | Resolved to the object this import created from the source reference, else the target object with the same GUID. |
 | Semantic domains | Attached with `Senses.AddSemanticDomain` using the same resolution rule. |
 | Sub-POS / sub-domains | `DependencyResolver` adds **OWNERSHIP** edges for owner chains so nested categories import before dependents (#953). |
-
 **Not** relinked or copied by this pass: inflection class, affix slots, and
 feature values on the MSA (text and scalar sync still follow `copy_properties` /
 `ApplySyncableProperties` elsewhere).
-
 Default pre-create validation (**#962**) now checks the POS behind the cast MSA
 (not the entry-owned MSA handle in the target), and `validate_before_create(...,
 importing_guids=...)` treats references satisfied by objects created in the same
@@ -1578,18 +1590,36 @@ as well.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): fictional wrapper attributes or raw interface guessing
+prohib = project.MorphRules.GetAllAdhocCoProhibitions()[0]
+# prohib.MorphemeRA  # never existed on the LCM interface
+
+# AFTER (4.14.0): wrap once, read the unified surface (#937)
+from flexicon.code.Grammar.prohibition_collection import ProhibitionCollection
+
+for prohib in ProhibitionCollection(project.MorphRules.GetAllAdhocCoProhibitions()):
+    if prohib.is_grammatical_prohibition:
+        print(prohib.name, len(prohib.members))
+    else:
+        for msa_or_form in prohib.items:
+            print(msa_or_form.ShortName)
+```
+
+```python
+# BEFORE: GetName could raise on a morpheme prohibition
+name = project.MorphRules.GetName(morph_prohib)
+
+# AFTER (#967): empty string when the type has no Name field
+name = project.MorphRules.GetName(morph_prohib)  # ""
+project.MorphRules.SetName(morph_prohib, "ignored")  # no-op, not an error
 # BEFORE (4.13.x): imported senses often had no POS / domains in the target
 importer.import_with_dependencies(source_project, entry_guids)
 # MorphoSyntaxAnalysisRA and SemanticDomains might be missing or stale
-
 # AFTER (4.14.0): rely on the built-in post-create relink (#953)
 importer.import_with_dependencies(source_project, entry_guids)
 for sense in created_senses:
     assert sense.MorphoSyntaxAnalysisRA  # MSA on the entry, POS wired
     assert sense.SemanticDomainsOC.Count >= expected_domains
-```
-
-```python
 # Custom validation: pass the GUID set this run can create (#962)
 graph_guids = {node.guid for node in importer.pending_nodes}
 validator.validate_before_create(obj, importing_guids=graph_guids)
@@ -1763,6 +1793,10 @@ engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_re
 
 ### Who Is Affected
 
+Scripts that imported `AdhocProhibition` members from an old usage guide, or that
+called `MorphRuleOperations.GetName` / `SetName` on morpheme or allomorph
+prohibitions expecting a name or an exception. Full property tables live in
+`docs/USAGE_PROHIBITIONS.md`.
 Scripts that call `HierarchicalImporter` directly and previously patched POS,
 MSA, or semantic-domain links by hand after import. `SelectiveImport` uses a
 subset of the same validation rules but does not perform the full **#953**
