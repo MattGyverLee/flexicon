@@ -1190,17 +1190,65 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: writing-system store vs active union (#997, 4.14.0)
+## Behaviour change: translation Guid remap reads are thread-local (#1050, 4.14.0)
 
 ### What Changed
 
+When `ApplySyncableProperties` assigns fresh identities to new example
+translation rows (#1008, #1012), `ExampleOperations` records payload
+``Guid`` → assigned ``Guid`` mappings for sync callers. That bucket is
+**per-thread** on the operations instance (#1047, #1050):
+
+| Call | Same thread as the apply | Different thread |
+|------|--------------------------|------------------|
+| `GetLastTranslationGuidReplacements()` | Returns the remap dict (may be empty) | Always `{}` |
+| `TakeLastTranslationGuidReplacements()` | Returns and clears the dict | Always `{}` |
+
+`flexicon.sync` merge paths consume remaps with `TakeLast…` on the merge
+thread, so a direct `GetLast…` immediately after `MergeOperations.update_object`
+is often `{}` even when remaps were forwarded to `SyncResult`,
+`SyncChange.details`, or `SyncEngine.translation_guid_replacements` (#1019).
+Pass `translation_guid_replacements` into the next `compare()` / `sync()` call
+rather than re-reading per-instance ops getters.
+
+### Migration
+
+```python
+# WRONG (4.14.0): worker thread applies, main thread polls GetLast...
+import threading
+
+remap_holder = {}
+
+def apply_on_worker():
+    project.Example.ApplySyncableProperties(example, props)
+    remap_holder["map"] = project.Example.GetLastTranslationGuidReplacements()
+
+threading.Thread(target=apply_on_worker).start()
+threading.Thread(target=apply_on_worker).join()
+assert remap_holder["map"] == {}  # cross-thread read is always empty
+
+# RIGHT: read remaps on the thread that ran ApplySyncableProperties
+def apply_and_record():
+    project.Example.ApplySyncableProperties(example, props)
+    return project.Example.GetLastTranslationGuidReplacements()
+
+remap = apply_and_record()
+```
+
+```python
+# WRONG: expect GetLast... after merge still shows remaps
+merger.update_object(target_ops, source_obj, source_ops, ...)
+print(target_ops.GetLastTranslationGuidReplacements())  # often {}
+
+# RIGHT: read from SyncEngine / SyncResult / compare kwargs (#1012, #1019)
+engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_replacements)
+## Behaviour change: writing-system store vs active union (#997, 4.14.0)
 On live LCM, ``ServiceLocator.WritingSystems.AllWritingSystems`` is only the
 **active** vernacular/analysis union. The full LDML catalog lives on
 ``WritingSystemManager.WritingSystems``. Before 4.14.0, ``ExistsInStore`` and
 tag/handle resolution could miss stored-but-inactive writing systems (for
 example an inactive ``fr.ldml`` tag), so Ensure/Create and sync export behaved
 as if those tags did not exist.
-
 | API | 4.13.x expectation | 4.14.0 |
 |-----|-------------------|--------|
 | ``ExistsInStore`` / ``_GetWSByTag`` | Often consulted only the active union | Reads the LDML store (mock-safe fallback when the manager exposes no iterable collection) |
@@ -1208,33 +1256,22 @@ as if those tags did not exist.
 | ``GetAllInStore()`` | (not available) | Lists **every** tag in the LDML store |
 | ``GetSyncableProperties(..., include_stored_inactive=...)`` | Always active union only | Default ``False``; ``True`` exports multistring text in stored inactive writing systems for sync |
 | ``FLExProject.GetMultiStringDict(..., include_stored_inactive=...)`` | Active union only | Same opt-in as sync export |
-
 Capability ``sync-stored-writing-systems`` on ``flexicon.CAPABILITIES`` advertises
 the opt-in export path. Sync **apply** still targets active writing systems unless
 you remap with ``ws_map`` (see the 4.14.0 sync migration notes in sibling releases).
-
 ### Migration: detect inactive stored tags
-
-```python
 import flexicon
-
 # BEFORE: only active tags — inactive store entries were invisible
 active = project.WritingSystems.GetAll()
 print(project.WritingSystems.ExistsInStore("fr.ldml"))  # often False while tag sat in store
-
 # AFTER: store-wide enumeration and lookup (#997)
 if project.WritingSystems.ExistsInStore("fr.ldml"):
     for ws in project.WritingSystems.GetAllInStore():
         if ws.Id == "fr.ldml":
             ...
-```
-
 ### Migration: export inactive store text for sync
-
-```python
 # Default export — active union only (unchanged)
 props = entry_ops.GetSyncableProperties(entry)
-
 # Opt in when a field has alternatives only in stored inactive writing systems
 props = entry_ops.GetSyncableProperties(entry, include_stored_inactive=True)
 texts = project.GetMultiStringDict(sense.Gloss, include_stored_inactive=True)
@@ -1242,6 +1279,10 @@ texts = project.GetMultiStringDict(sense.Gloss, include_stored_inactive=True)
 
 ### Who Is Affected
 
+Integrators that call `ApplySyncableProperties` from a pool thread but read
+`GetLastTranslationGuidReplacements` on another thread, or that debug sync by
+polling per-instance ops getters after `flexicon.sync` merge instead of
+`translation_guid_replacements` on the engine or result.
 Scripts that called ``ExistsInStore`` or tag resolution assuming it reflected the
 full LDML store, or that sync between projects with text in **stored inactive**
 writing systems and never saw those alternatives in ``GetSyncableProperties``.
