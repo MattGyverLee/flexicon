@@ -1190,15 +1190,29 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour Change: create `SyncChange.details` carry translation Guid remaps (issue #1078, 4.14.0)
+## Behaviour Change: CompareTo diff honours `ws_map` (issue #1074, 4.14.0)
 
 ### What Changed
 
+**#1064** threaded optional `ws_map` through `SyncEngine.compare` /
+`sync`, import entry points, and merge create/update paths. The **getter
+fallback** compare path already aligned multistring keys under `ws_map`
+(#949). **#1074** applies the same rules when `DiffEngine._compare_objects`
+uses `Operations.CompareTo()`: property-level differences whose values are
+equal under `ws_map` are dropped before the object is reported modified.
+
+| CompareTo property | `ws_map` handling (#1074) |
+|--------------------|---------------------------|
+| Multistring dicts (`Gloss`, `Form`, …) | Compared via `_same_value(..., ws_map)` |
+| `TranslationsOC` rows | Non-`Translation` fields strict; each row's `Translation` multistring through `ws_map` |
+
+`guid_only_keys` and `translation_guid_replacements` reconciliation (#1012,
+#1082) still run **after** the `ws_map` filter on the remaining differences.
+## Behaviour Change: create `SyncChange.details` carry translation Guid remaps (issue #1078, 4.14.0)
 When a create path regenerates translation-row Guids during merge (#1012,
 #1008), **#1078** attaches the same per-object remap metadata that
 `SyncEngine.sync` already surfaced on create changes (#1071). Each successful
 create `SyncChange` may include:
-
 ```python
 details = {
     "translation_guid_replacements": {
@@ -1207,15 +1221,12 @@ details = {
     }
 }
 ```
-
 populated from `MergeOperations.details_for_last_translation_guid_replacements()`.
-
 | Path | Create `SyncChange.details` |
 |------|----------------------------|
 | `SyncEngine.sync` | Present when the create regenerated translation Guids |
 | `SelectiveImport.import_new_objects` / `import_by_filter` | Same |
 | `HierarchicalImporter` create / lexeme-form `copy_properties` | Same |
-
 Cumulative maps (`SyncResult.translation_guid_replacements`,
 `sync_engine.translation_guid_replacements`, #1046, #1051, #1060) are unchanged:
 they still aggregate remaps for the whole run. **#1078** makes per-object audit
@@ -1436,43 +1447,54 @@ as well.
 ### Migration
 
 ```python
-from flexicon.sync import SelectiveImport
+from flexicon.sync import SyncEngine
 
+# Map source writing-system Ids to target Ids for this project pair.
+ws_map = {"aaaa1111-en-GB": "bbbb2222-en"}
+
+engine = SyncEngine(source, target)
+changes = engine.compare(
+    "LexEntry",
+    ws_map=ws_map,
+    translation_guid_replacements=engine.translation_guid_replacements,
+)
+
+result = engine.sync("LexEntry", ws_map=ws_map)
+# Pass the same ws_map on sync that you pass on compare; CompareTo-only
+# multistring drift keyed by unmapped ws Ids is no longer reported as MODIFIED.
+```
+
+```python
+# BEFORE (4.13.x / pre-#1074): CompareTo reported MODIFIED when Gloss differed
+# only by ws Id (e.g. en-GB vs en) even when ws_map was set on compare.
+
+# AFTER (4.14.0): false MODIFIED from unmapped multistring keys is suppressed
+# when values match under ws_map.
+from flexicon.sync import SelectiveImport
 selector = SelectiveImport(source, target)
 result = selector.import_new_objects("LexEntry", [str(entry_guid)])
-
 for change in result.changes:
     if change.operation != "create":
         continue
     remaps = (change.details or {}).get("translation_guid_replacements")
     if remaps:
         log_object_remaps(change.object_guid, remaps)
-
 # Cumulative map (whole import) -- still read for compare hand-off:
 assert result.translation_guid_replacements is not None  # may be {}
-```
-
-```python
 # BEFORE (4.13.x / pre-#1078): create changes had details=None even when
 # translation Guids were regenerated during the create.
-
 # AFTER (4.14.0): inspect change.details on each create row when building
 # audit logs or replaying explained translation Guid drift.
 from flexicon.sync import HierarchicalImporter, SyncEngine
 from flexicon.sync.dependency_resolver import DependencyConfig
-engine = SyncEngine(source, target)
 importer = HierarchicalImporter(source, target, sync_engine=engine)
 result = importer.import_with_dependencies(
-    "LexEntry",
     [str(entry_guid)],
     config=DependencyConfig(resolve_references=False),
     validate_references=False,
-)
 assert result.translation_guid_replacements
 assert engine.translation_guid_replacements
 diff = engine.compare(
-    "LexEntry",
-    translation_guid_replacements=engine.translation_guid_replacements,
 # BEFORE (unsafe assumption): apply, then merge on the same ops without reading remaps
 project.Examples.ApplySyncableProperties(example, payload)
 merger.update_object(target_ex, source_ex, source_ops, project.Examples)
@@ -1485,17 +1507,22 @@ merger.update_object(
     source_ops,
     project.Examples,
     translation_guid_replacements=replacements or None,
-)
 # Manual merge + private finalize is not a public contract (#1052 ratchet).
 # Use the importer entry points above, or SyncEngine.sync, instead.
 # Prefer engine/import paths that accumulate on MergeOperations / SyncEngine
-engine = SyncEngine(source, target)
 engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_replacements)
 # See sibling migration **#1114** for ws_map and shared sync_engine kwargs.
 ```
 
 ### Who Is Affected
 
+Callers who enabled `ws_map` on `SyncEngine` after **#1064** but still saw
+CompareTo-driven false modifications on multistrings or example translations.
+See sibling migration **#1114** for `ws_map` / `sync_engine` hand-off;
+**#1122** for merge `update_object` CompareTo gates (#1076/#1084/#1082), which
+are separate from diff-path **#1074**. Offline proof:
+`flexicon/sync/tests/test_diff_compareto_ws_map_1074.py`,
+`tests/test_issue1074_diff_compareto_ws_map_offline.py`.
 Scripts that iterate `SyncResult.changes` after selective or hierarchical
 import (or `SyncEngine.sync`) and assumed `details` was always empty on
 creates. See sibling migration **#1114** for `ws_map` and shared
