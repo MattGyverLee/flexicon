@@ -1190,22 +1190,37 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour Change: `AdhocProhibition` exposes real LCM members (issue #937, 4.14.0)
+## Behaviour Change: `HierarchicalImporter` owns a `SyncEngine` (issue #1051, 4.14.0)
 
 ### What Changed
 
+**#1051** makes translation-row Guid remap hand-off **unconditional** on
+hierarchical import. Every import run updates a pair-scoped
+``SyncEngine.translation_guid_replacements`` map (the same finalize path as
+**#1046**), not only when the caller remembered ``sync_engine=``.
+
+| Caller | 4.13.x | 4.14.0 (#1051) |
+|--------|--------|----------------|
+| ``HierarchicalImporter(source, target)`` | Remaps on ``SyncResult`` only if you passed ``sync_engine`` | A dedicated ``SyncEngine(source, target)`` is created; read ``importer.sync_engine`` |
+| ``HierarchicalImporter(..., sync_engine=engine)`` | Shared map when passed | Unchanged — explicit engine still wins |
+| Follow-on ``compare()`` / ``sync()`` | Easy to drop remaps between import and diff | Use ``importer.sync_engine`` or the engine you passed in |
+
+``SyncResult.translation_guid_replacements`` still lists remaps for **that**
+import run; the engine map is **cumulative** across runs on the same pair.
+
+Offline contracts: ``tests/operations/test_issue1051_importer_sync_engine_offline.py``,
+``flexicon/sync/tests/test_sync_engine_translation_guid_remap.py`` (see ``#1051:`` cases).
+## Behaviour Change: `AdhocProhibition` exposes real LCM members (issue #937, 4.14.0)
 **#937** aligns the `AdhocProhibition` wrapper, `ProhibitionCollection`, and
 `docs/USAGE_PROHIBITIONS.md` with the LCM. Ad hoc co-prohibitions are one of
 three concrete types (`MoAdhocProhibGr`, `MoMorphAdhocProhib`, `MoAlloAdhocProhib`);
 the wrapper no longer advertises members that no interface has.
-
 | Surface | Before 4.14.0 (stale guide / wrapper) | 4.14.0 |
 |--------|----------------------------------------|--------|
 | Morpheme / allomorph “name” | Some call paths raised or implied a `Name` field | Wrapper `name` / `description` are `""`; use `adjacency`, `disabled`, `first_item`, `items` |
 | Fictional refs | `FeatureRA`, `MorphemeRA`, `ProhibitedMorphemeRA`, `AllomorphRA`, ... | Removed; read morphemes via `FirstMorphemeRA` + `RestOfMorphsRS` (and allomorph analogues) through `items` |
 | Bulk access | Assumed `GetAllAdhocCoProhibitions()` returned a collection | Wrap the iterable: `ProhibitionCollection(project.MorphRules.GetAllAdhocCoProhibitions())` |
 | `MorphRuleOperations.GetName` / `SetName` on morpheme or allomorph prohibitions | Could fail when the LCM type has no `Name` | **#967:** getters return `""`, setters no-op (grammatical groups unchanged) |
-
 Contract: `tests/test_adhoc_prohibition_contract.py` against
 `tests/contract/snapshots/liblcm_baseline.json`.
 ## Behaviour Change: hierarchical import relinks senses to POS and domains (issue #953, 4.14.0)
@@ -1590,25 +1605,54 @@ as well.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): remaps reached SyncEngine only when you wired sync_engine yourself
+importer = HierarchicalImporter(source, target)
+result = importer.import_with_dependencies("LexEntry", [entry_guid])
+# engine.translation_guid_replacements stayed empty unless you built one earlier
+
+# AFTER (4.14.0): default engine is always available (#1051)
+importer = HierarchicalImporter(source, target)
+result = importer.import_with_dependencies("LexEntry", [entry_guid])
+engine = importer.sync_engine
+diff = engine.compare(
+    "LexEntry",
+    translation_guid_replacements=engine.translation_guid_replacements,
+)
+```
+
+```python
+# Shared import + sync workflow: pass one SyncEngine for both steps
+from flexicon.sync import HierarchicalImporter, SyncEngine
+
+engine = SyncEngine(source, target)
+importer = HierarchicalImporter(source, target, sync_engine=engine)
+result = importer.import_with_dependencies("LexEntry", [entry_guid])
+assert result.translation_guid_replacements
+engine.sync("LexEntry")  # same cumulative remap map
+```
+
+Demos: ``examples/hierarchical_import_demo.py`` (default ``importer.sync_engine``),
+``examples/sync_hierarchical_demo.py`` (explicit shared engine).
+
+### Who Is Affected
+
+Integrators that run hierarchical import and a separate compare/sync pass on the
+same project pair. Sibling docs: **#1046** / **#1166** (remap reach on merge paths),
+**#1060** / **#1176** (``SelectiveImport`` engine hand-off), **#1114** (broad
+``ws_map`` and ``translation_guid_replacements`` kwargs).
 # BEFORE (4.13.x): fictional wrapper attributes or raw interface guessing
 prohib = project.MorphRules.GetAllAdhocCoProhibitions()[0]
 # prohib.MorphemeRA  # never existed on the LCM interface
-
 # AFTER (4.14.0): wrap once, read the unified surface (#937)
 from flexicon.code.Grammar.prohibition_collection import ProhibitionCollection
-
 for prohib in ProhibitionCollection(project.MorphRules.GetAllAdhocCoProhibitions()):
     if prohib.is_grammatical_prohibition:
         print(prohib.name, len(prohib.members))
     else:
         for msa_or_form in prohib.items:
             print(msa_or_form.ShortName)
-```
-
-```python
 # BEFORE: GetName could raise on a morpheme prohibition
 name = project.MorphRules.GetName(morph_prohib)
-
 # AFTER (#967): empty string when the type has no Name field
 name = project.MorphRules.GetName(morph_prohib)  # ""
 project.MorphRules.SetName(morph_prohib, "ignored")  # no-op, not an error
@@ -1700,7 +1744,6 @@ from flexicon.sync import SelectiveImport, SyncEngine
 # BEFORE (4.13.x mental model): import returned changes but no remap hand-off
 selector = SelectiveImport(source, target)
 result = selector.import_new_objects("LexEntry", created_after=backup_time)
-engine = SyncEngine(source, target)
 engine.compare("LexEntry")  # false translation Guid drift after import
 # AFTER (4.14.0): reuse the importer's engine (created by default)
 selector = SelectiveImport(source, target)
@@ -1708,7 +1751,6 @@ result = selector.import_new_objects("LexEntry", created_after=backup_time)
 run_remaps = result.translation_guid_replacements  # dict for this import
 changes = selector.sync_engine.compare("LexEntry")
 # Share one engine across import and sync runs (#1046)
-engine = SyncEngine(source, target)
 selector = SelectiveImport(source, target, sync_engine=engine)
 selector.import_new_objects("LexExampleSentence", created_after=backup_time)
 engine.sync("LexExampleSentence")  # same cumulative translation_guid_replacements
@@ -1731,7 +1773,6 @@ changes = engine.compare(
     "Allomorph",
     match_strategy=strategy,
     ws_map=ws_map,
-)
 # Allomorphs with the same form text under mapped ws Ids align as UNCHANGED
 # instead of spurious NEW.
 # Optional: bake ws_map into the strategy instead of passing on compare
@@ -1739,8 +1780,6 @@ strategy = FieldMatchStrategy(key_fields=["form"], ws_map={"en-GB": "en"})
 engine.compare("Allomorph", match_strategy=strategy)  # strategy map used
 # Map source writing-system Ids to target Ids for this project pair.
 ws_map = {"aaaa1111-en-GB": "bbbb2222-en"}
-    "LexEntry",
-    translation_guid_replacements=engine.translation_guid_replacements,
 result = engine.sync("LexEntry", ws_map=ws_map)
 # Pass the same ws_map on sync that you pass on compare; CompareTo-only
 # multistring drift keyed by unmapped ws Ids is no longer reported as MODIFIED.
@@ -1762,16 +1801,12 @@ assert result.translation_guid_replacements is not None  # may be {}
 # translation Guids were regenerated during the create.
 # AFTER (4.14.0): inspect change.details on each create row when building
 # audit logs or replaying explained translation Guid drift.
-from flexicon.sync import HierarchicalImporter, SyncEngine
 from flexicon.sync.dependency_resolver import DependencyConfig
-importer = HierarchicalImporter(source, target, sync_engine=engine)
 result = importer.import_with_dependencies(
     [str(entry_guid)],
     config=DependencyConfig(resolve_references=False),
     validate_references=False,
-assert result.translation_guid_replacements
 assert engine.translation_guid_replacements
-diff = engine.compare(
 # BEFORE (unsafe assumption): apply, then merge on the same ops without reading remaps
 project.Examples.ApplySyncableProperties(example, payload)
 merger.update_object(target_ex, source_ex, source_ops, project.Examples)
@@ -1789,10 +1824,6 @@ merger.update_object(
 # Prefer engine/import paths that accumulate on MergeOperations / SyncEngine
 engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_replacements)
 # See sibling migration **#1114** for ws_map and shared sync_engine kwargs.
-```
-
-### Who Is Affected
-
 Scripts that imported `AdhocProhibition` members from an old usage guide, or that
 called `MorphRuleOperations.GetName` / `SetName` on morpheme or allomorph
 prohibitions expecting a name or an exception. Full property tables live in
@@ -1801,7 +1832,6 @@ Scripts that call `HierarchicalImporter` directly and previously patched POS,
 MSA, or semantic-domain links by hand after import. `SelectiveImport` uses a
 subset of the same validation rules but does not perform the full **#953**
 relink pass.
-
 Live verification: `specs/962-953-954-importer-links/evidence/live-962-953-954.md`.
 Offline behaviour tests: `flexicon/sync/tests/test_importer_962_953_954.py`.
 Import order / source-GUID preservation siblings: **#972** / **#973** (see
@@ -1998,9 +2028,6 @@ if is_diff and not (
 ):
         target_ex, source_ops.GetSyncableProperties(source_ex)
 # Sync stack: prefer engine compare + translation_guid_replacements over hand-rolled gates
-diff = engine.compare(
-    "LexEntry",
-    translation_guid_replacements=engine.translation_guid_replacements,
 # DiffEngine / merge update_object honour guid_only_keys when configured (#1082)
 Integrators that build or consume `ILexEntryRef` property dicts outside
 `MergeOperations.copy_properties`, GramTrans-style variant transfer scripts,
@@ -2386,14 +2413,12 @@ engine.sync("LexEntry")
 # AFTER (4.14.0): map source WS Ids to the target project's Ids
 ws_map = {"abcd1234": "efgh5678"}  # build from your projects' writing systems
 diff = engine.compare("LexEntry", ws_map=ws_map)
-importer = HierarchicalImporter(source, target)
 importer.import_with_dependencies("LexEntry", [str(entry.Guid)], ws_map=ws_map)
 Unmapped writing systems still match by Id. A missing target writing system logs a
 WARNING and skips that alternative, same as merge copy rules (#939).
 ### Migration: hand off translation Guid remaps across import and compare
 importer = HierarchicalImporter(source, target)  # owns a dedicated SyncEngine
 result = importer.import_with_dependencies("LexEntry", [str(entry.Guid)])
-engine = importer.sync_engine
 # Next compare sees explained translation-row Guid churn from the import
 To run selective import and sync on one shared engine:
 selector = SelectiveImport(source, target, sync_engine=engine)
