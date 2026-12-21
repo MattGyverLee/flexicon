@@ -98,6 +98,41 @@ class MediaOperations(BaseOperations):
             return self.project.project.DefaultAnalWs
         return self.project._FLExProject__WSHandle(wsHandle, self.project.project.DefaultAnalWs)
 
+    def _ResolveCatalogFile(self, media_or_hvo):
+        """
+        Resolve to the LinkedFiles ICmFile catalog entry.
+
+        Accepts an ICmFile (or its HVO) or an owned ICmMedia from
+        MediaFilesOS via MediaFileRA (issue #828).
+        """
+        self._ValidateParam(media_or_hvo, "media_or_hvo")
+
+        from .object_resolution import unwrap
+
+        raw = unwrap(media_or_hvo)
+        if isinstance(raw, int):
+            try:
+                return self._Resolve(media_or_hvo, "CmFile")
+            except FP_ParameterError:
+                owned = self._Resolve(media_or_hvo, "CmMedia")
+                ref = getattr(owned, "MediaFileRA", None)
+                if ref is None:
+                    raise FP_ParameterError(
+                        "ICmMedia has no MediaFileRA; cannot resolve catalog ICmFile"
+                    ) from None
+                return ref
+
+        class_name = getattr(raw, "ClassName", None)
+        if class_name is not None and str(class_name) == "CmMedia":
+            ref = getattr(raw, "MediaFileRA", None)
+            if ref is None:
+                raise FP_ParameterError(
+                    "ICmMedia has no MediaFileRA; cannot resolve catalog ICmFile"
+                )
+            return ref
+
+        return self._Resolve(media_or_hvo, "CmFile")
+
     # Image extensions used to route a new file to the Pictures folder.
     __IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff", ".svg"}
 
@@ -614,7 +649,8 @@ class MediaOperations(BaseOperations):
         LinkedFiles directory or an absolute path.
 
         Args:
-            media_or_hvo: Either an ICmFile object or its HVO
+            media_or_hvo: An ICmFile, its HVO, or an owned ICmMedia from
+                MediaFilesOS (issue #828; uses MediaFileRA).
 
         Returns:
             str: The internal path (empty string if not set)
@@ -640,8 +676,7 @@ class MediaOperations(BaseOperations):
         """
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
-        # Resolve to media object
-        media = self._Resolve(media_or_hvo, "CmFile")
+        media = self._ResolveCatalogFile(media_or_hvo)
 
         return media.InternalPath or ""
 
@@ -654,7 +689,8 @@ class MediaOperations(BaseOperations):
         relative to the project's LinkedFiles directory if needed.
 
         Args:
-            media_or_hvo: Either an ICmFile object or its HVO
+            media_or_hvo: An ICmFile, its HVO, or an owned ICmMedia from
+                MediaFilesOS (issue #828; uses MediaFileRA).
 
         Returns:
             str: The absolute file path (may not exist on disk)
@@ -686,8 +722,7 @@ class MediaOperations(BaseOperations):
         """
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
-        # Resolve to media object
-        media = self._Resolve(media_or_hvo, "CmFile")
+        media = self._ResolveCatalogFile(media_or_hvo)
 
         internal_path = media.InternalPath or ""
 
@@ -992,7 +1027,8 @@ class MediaOperations(BaseOperations):
         Get the media type (audio/video/image) based on file extension.
 
         Args:
-            media_or_hvo: Either an ICmFile object or its HVO
+            media_or_hvo: An ICmFile, its HVO, or an owned ICmMedia from
+                MediaFilesOS (issue #828; uses MediaFileRA).
 
         Returns:
             int: Media type constant (MediaType.AUDIO, VIDEO, IMAGE, or UNKNOWN)
@@ -1029,8 +1065,7 @@ class MediaOperations(BaseOperations):
         """
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
-        # Resolve to media object
-        media = self._Resolve(media_or_hvo, "CmFile")
+        media = self._ResolveCatalogFile(media_or_hvo)
 
         internal_path = media.InternalPath or ""
         if not internal_path:
@@ -1201,8 +1236,7 @@ class MediaOperations(BaseOperations):
         """
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
-        # Resolve to media object
-        media = self._Resolve(media_or_hvo, "CmFile")
+        media = self._ResolveCatalogFile(media_or_hvo)
 
         # Get all incoming references
         # ICmFile objects track their owners via the Owner property.
@@ -1413,7 +1447,8 @@ class MediaOperations(BaseOperations):
         Get the GUID (Globally Unique Identifier) of a media file.
 
         Args:
-            media_or_hvo: Either an ICmFile object or its HVO
+            media_or_hvo: An ICmFile, its HVO, or an owned ICmMedia from
+                MediaFilesOS (returns the catalog ICmFile GUID; issue #828).
 
         Returns:
             System.Guid: The media file's GUID
@@ -1449,8 +1484,7 @@ class MediaOperations(BaseOperations):
         """
         self._ValidateParam(media_or_hvo, "media_or_hvo")
 
-        # Resolve to media object
-        media = self._Resolve(media_or_hvo, "CmFile")
+        media = self._ResolveCatalogFile(media_or_hvo)
 
         return media.Guid
 
