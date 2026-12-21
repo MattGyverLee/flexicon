@@ -504,6 +504,12 @@ Methods for managing pictures on lexical senses including:
 
 ### PronunciationOperations
 
+Pronunciation **media** (`GetMediaFiles`, `AddMediaFile`, `RemoveMediaFile`) uses
+**`ICmMedia`** on `MediaFilesOS`, not bare `ICmFile` objects (breaking change
+issue **#828**, 4.13.1). Each `ICmMedia` carries a `Label` and references the
+LinkedFiles file through `MediaFileRA`. See `docs/MIGRATION_GUIDE.md`
+("Pronunciation media is `ICmMedia`, not `ICmFile`").
+
 #### `project.Pronunciations.GetAll(entry_or_hvo)`
 **Replaces:** `ILexEntry.PronunciationsOS` iteration
 
@@ -523,16 +529,19 @@ Methods for managing pictures on lexical senses including:
 **Replaces:** `TsStringUtils.MakeString()`, `ILexPronunciation.Form.set_String()`
 
 #### `project.Pronunciations.GetMediaFiles(pronunciation_or_hvo)`
-**Replaces:** `ILexPronunciation.MediaFilesOS` list conversion
+**Replaces:** `ILexPronunciation.MediaFilesOS` list conversion  
+**Returns:** list of **`ICmMedia`** (empty when none; issue **#828**)
 
 #### `project.Pronunciations.GetMediaCount(pronunciation_or_hvo)`
 **Replaces:** `ILexPronunciation.MediaFilesOS.Count`
 
 #### `project.Pronunciations.AddMediaFile(pronunciation_or_hvo, file_path, label=None)`
-**Replaces:** `MediaOperations.CopyToProject()`, `ILexPronunciation.MediaFilesOS.Add()`
+**Replaces:** `ICmMediaFactory` + `MediaOperations.CopyToProject()` on `MediaFileRA`, `MediaFilesOS.Add()`  
+**Returns:** **`ICmMedia`** created on the pronunciation (`label` optional; issue **#828**)
 
 #### `project.Pronunciations.RemoveMediaFile(pronunciation_or_hvo, media_or_hvo)`
-**Replaces:** `ILexPronunciation.MediaFilesOS.Remove()`
+**Replaces:** `ILexPronunciation.MediaFilesOS.Remove()`  
+**Accepts:** `ICmMedia`, its HVO, or the `ICmFile` referenced by `MediaFileRA` (issue **#828**)
 
 #### `project.Pronunciations.GetLocation(pronunciation_or_hvo)`
 **Replaces:** `ILexPronunciation.LocationRA` property access
