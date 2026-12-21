@@ -1190,16 +1190,38 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: hierarchical import keeps source order and GUIDs (#972, #973, 4.14.0)
+## Behaviour change: wrapper assignment writes through to the LCM (#968, 4.14.0)
 
 ### What Changed
 
+`LCMObjectWrapper` (and subclasses such as `AdhocProhibition`) route property
+reads through `__getattr__`, but before 4.14.0 they had no `__setattr__`.
+Assigning a public LCM property on the wrapper created a **Python attribute on
+the wrapper** that shadowed the LCM member: later reads on **that wrapper**
+returned the new value while the LCM object was unchanged, so the write looked
+like it succeeded.
+
+From 4.14.0, assignment uses the same resolution order as reads (concrete type
+first, then base interface). LCM errors (read-only property, wrong value type)
+still propagate. A name that neither the wrapper class nor the wrapped LCM object
+has now raises `AttributeError` instead of silently setting wrapper state.
+
+| Situation | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| `wrapper.Adjacency = 2` on an ad hoc prohibition | Shadow on wrapper; LCM unchanged | `Adjacency` updated on the LCM object |
+| Fresh wrapper on same LCM object | May not see the shadowed value | Sees LCM truth |
+| `wrapper.TypoName = 1` (unknown public name) | Silent shadow on wrapper | `AttributeError` |
+| `wrapper._cache = {}` | On wrapper (unchanged) | On wrapper (unchanged) |
+
+Not breaking for correct code: scripts that used `lcm_object` or Operations
+setters already wrote the LCM. The change fixes misleading shadow assignment and
+surfaces typos.
+## Behaviour change: hierarchical import keeps source order and GUIDs (#972, #973, 4.14.0)
 `HierarchicalImporter` used to create sibling senses, subsenses and examples in
 **GUID string order** because `DependencyGraph.get_import_order` broke ties by
 sorting GUIDs (#972). Each `Create` appends to its owner's collection, so sense
 numbers in the target could disagree with the source even when the lexical data
 matched.
-
 The importer also minted **new GUIDs** for every object it created (#973). A
 second import pass could not find those rows under the source GUID and created
 duplicates. From 4.14.0, objects the importer creates for entries, senses,
@@ -1207,9 +1229,6 @@ examples, parts of speech, semantic domains, allomorphs, pronunciations and
 etymologies keep their **source GUID**. Supported ``Create`` methods accept an
 optional ``guid=`` (default ``None``: a fresh GUID, unchanged for ordinary
 callers).
-
-| Situation | Before 4.14.0 | 4.14.0 |
-|-----------|---------------|--------|
 | Three senses added in source order | Often renumbered in GUID order | Same sequence as the source graph |
 | Re-run hierarchical import on same GUIDs | Duplicate entries/senses/examples | Existing target objects found and skipped |
 | Script calls ``LexEntry.Create(..., guid=...)`` | Not supported | Optional; same contract as the importer |
@@ -1286,20 +1305,32 @@ as well.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): assignment on the wrapper did not persist to the LCM
+rule = phonRuleOps.GetAll()[0]
+rule.Adjacency = 2
+assert rule.Adjacency == 2          # True on the same wrapper instance
+assert rule.lcm_object.Adjacency != 2  # LCM unchanged — data loss
+
+# AFTER (4.14.0): use the wrapper or the LCM object; both see the same value
+rule.Adjacency = 2
+assert rule.lcm_object.Adjacency == 2
+assert phonRuleOps.GetAll()[0].Adjacency == 2  # new wrapper, same LCM
+```
+
+```python
+# Prefer Operations methods when they exist; wrappers are for reads and
+# occasional direct LCM fields without a setter wrapper yet.
+prohibition.Disabled = True   # writes through (#968)
+# prohibition.disable = True  # 4.14.0: AttributeError (typo), not a silent shadow
 # BEFORE (4.13.x): assumed sense 1 in the target matched sense 1 in the source
 # after import — check by gloss, not index, when comparing projects.
-
 # AFTER (4.14.0): sibling order matches the source; still verify by stable keys.
 from flexicon.sync import HierarchicalImporter
-
 importer = HierarchicalImporter(source_project, target_project)
 result = importer.import_objects(entry_guids, "LexEntry")
 # Re-import is idempotent when target objects exist under the same GUIDs:
 result2 = importer.import_objects(entry_guids, "LexEntry")
 assert result2.num_skipped >= result.num_created
-```
-
-```python
 # Mirror the importer when creating owned objects in your own script:
 entry = target.LexEntry.Create("lemma", guid=str(source_entry.Guid))
 sense = target.Senses.Create(entry.SensesOS[0], "gloss", guid=str(source_sense.Guid))
@@ -1344,6 +1375,10 @@ diff = engine.compare(
 
 ### Who Is Affected
 
+Scripts that assigned LCM properties on wrapper instances returned from
+`GetAll()`, smart collections, or `cast_to_concrete()`-style helpers without
+going through `lcm_object` or an Operations setter, and any code that
+accidentally relied on shadow attributes masking LCM state.
 Workflows that run `HierarchicalImporter` more than once against the same target,
 tools that compared imported entries by sense index, and custom import scripts that
 need stable cross-project GUIDs without going through merge sync.
