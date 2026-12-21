@@ -20,6 +20,12 @@ Targets 4.14.0.
   LexEntry-only ``HomographNumber`` drift as actionable MODIFIED when
   merge apply skips the key via ``NOT_COPIED`` (#941). Variant refs keep
   homograph drift actionable for the owning-entry apply path (#1037).
+- **Variant ``HomographNumber`` on sync merge (#1086).**
+  ``MergeOperations.copy_properties`` no longer applies the global
+  ``NOT_COPIED`` skip to ``HomographNumber`` when the target ops class is
+  ``VariantOperations``, so cross-project Variant sync can apply owning-entry
+  homograph drift through the merge path (#1037) while LexEntry copies still
+  skip source homograph scalars (#941).
 
 - **CompareTo diff honours ``ws_map`` (#1074).** When
   ``DiffEngine`` uses ``Operations.CompareTo()`` (the usual sync-enabled
@@ -27,6 +33,13 @@ Targets 4.14.0.
   compare through the same ``ws_map`` rules as the getter fallback path
   (#949), so cross-project sync no longer reports false modifications after
   #1064 plumbing alone.
+
+- **CompareTo merge update honours ``ws_map`` (#1076).**
+  ``MergeOperations.update_object`` now reconciles CompareTo multistring and
+  ``TranslationsOC`` differences through ``ws_map`` before calling
+  ``copy_properties``, matching ``DiffEngine`` (#1074) so cross-project sync
+  apply no longer runs spurious property copies when only writing-system Ids
+  differ.
 
 - **Translation Guid remaps on import create changes (#1078).**
   ``SelectiveImport`` and ``HierarchicalImporter`` now attach per-object
@@ -46,6 +59,12 @@ Targets 4.14.0.
   payloads whose only drift is listed in ``guid_only_keys`` as unchanged,
   avoiding false MODIFIED reports and spurious ``copy_properties`` when only
   translation-row Guids differ (#1007, #1012).
+
+- **Translation Guid remaps on merge update CompareTo gate (#1084).**
+  ``MergeOperations.update_object`` and ``SyncEngine.sync`` now honour
+  ``translation_guid_replacements`` when CompareTo reports only
+  ``TranslationsOC`` drift explained by a prior sync's remap table, matching
+  ``DiffEngine`` (#1012).
 
 - **Hierarchical import writing-system map (issues #929, #1062).**
   ``HierarchicalImporter.import_with_dependencies`` and ``import_related``
@@ -108,23 +127,14 @@ Targets 4.14.0.
   remaps into ``compare()`` on the next diff/sync so ``DiffEngine`` can treat
   explained ``TranslationsOC`` guid-only drift as unchanged.
   ``HierarchicalImporter`` creates a dedicated ``sync_engine`` when none is
-  passed and merges each import run into that engine's cumulative map (#1046,
-  #1051). Pass an existing ``SyncEngine`` to share remap state across import
-  and sync. ``MergeOperations``
+  passed (#1051) or accepts an optional engine and merges each import run into
+  that engine's cumulative map (#1046). ``SelectiveImport`` does the same for
+  ``import_new_objects`` and ``import_by_filter`` (#1060). Pass an existing
+  ``SyncEngine`` to share remap state across import and sync. ``MergeOperations``
   discards any stale ops remap at the start of ``update_object`` (#1047).
-
-  ``HierarchicalImporter`` accepts an optional ``sync_engine`` and merges each
-  import run into that engine's cumulative map (#1046). ``SelectiveImport``
-  does the same for ``import_new_objects`` and ``import_by_filter`` (#1060).
-  ``MergeOperations`` discards any stale ops remap at the start of
-  ``update_object`` (#1047).
-
-  payload ``Guid`` to the identity LCM assigned. ``flexicon.sync`` merge and
-  import paths accumulate remaps on ``MergeOperations`` and
-  ``SyncResult.translation_guid_replacements``; ``DiffEngine.compare`` can
-  treat ``TranslationsOC`` drift explained by a prior remap as unchanged.
-  ``SyncEngine.sync`` accepts the same map and forwards it to ``compare`` for
-  round-trip sync.
+  ``SyncEngine.sync`` accepts a translation-guid remap map and forwards it to
+  ``compare`` so later diffs treat explained ``TranslationsOC`` drift as
+  unchanged.
 
 ### Changed
 
