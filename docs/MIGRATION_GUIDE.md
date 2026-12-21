@@ -1190,20 +1190,39 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: translation Guid remap reads are thread-local (#1050, 4.14.0)
+## Added: paragraph style operations (`StStyles`, #1045, 4.14.0)
 
 ### What Changed
 
+4.14.0 exposes **`FLExProject.StStyles`** (`StStyleOperations`) for user-created
+paragraph styles on `LangProject.StylesOC`. GramTrans and other transfer tools
+can enumerate styles by name, serialize scalar fields for cross-project compare,
+and copy a style (including **`Rules`**) without hand-rolling LCM factory calls
+(#1045).
+
+| Capability | API |
+|------------|-----|
+| Find / list | `StStyles.FindByName(name)`, `GetAll(user_created_only=True)` |
+| Compare / patch scalars | `GetSyncableProperties(style)`, `ApplySyncableProperties(style, props)` |
+| Full copy with formatting rules | `CopyFromStyle(source_style, name=..., guid=...)` |
+
+`GetSyncableProperties` emits scalar fields (`Name`, `Type`, `Context`, …) plus
+`BasedOnGuid` and `NextGuid`. `ApplySyncableProperties` resolves those GUIDs on
+the target project (warn-and-skip when a referenced style is missing). **`Rules`**
+(`ITsTextProps`) are not flattened in the property dict; use **`CopyFromStyle`**
+for a complete in-process duplicate including formatting rules.
+
+`CopyFromStyle` requires **`IStStyleFactory`** on the LCM build; otherwise it
+raises `FP_ParameterError`.
+## Behaviour change: translation Guid remap reads are thread-local (#1050, 4.14.0)
 When `ApplySyncableProperties` assigns fresh identities to new example
 translation rows (#1008, #1012), `ExampleOperations` records payload
 ``Guid`` → assigned ``Guid`` mappings for sync callers. That bucket is
 **per-thread** on the operations instance (#1047, #1050):
-
 | Call | Same thread as the apply | Different thread |
 |------|--------------------------|------------------|
 | `GetLastTranslationGuidReplacements()` | Returns the remap dict (may be empty) | Always `{}` |
 | `TakeLastTranslationGuidReplacements()` | Returns and clears the dict | Always `{}` |
-
 `flexicon.sync` merge paths consume remaps with `TakeLast…` on the merge
 thread, so a direct `GetLast…` immediately after `MergeOperations.update_object`
 is often `{}` even when remaps were forwarded to `SyncResult`,
@@ -1214,32 +1233,48 @@ rather than re-reading per-instance ops getters.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): walk StylesOC and no reviewed create/sync surface
+styles = list(project.lp.StylesOC)
+by_name = {s.Name: s for s in styles}
+src = by_name.get("MyUserStyle")
+
+# AFTER (4.14.0): StStyles for enumerate, sync, and copy (#1045)
+src = project.StStyles.FindByName("MyUserStyle")
+if src is not None:
+  props = project.StStyles.GetSyncableProperties(src)
+  existing = project.StStyles.FindByName(props["Name"])
+  if existing is None:
+    project.StStyles.CopyFromStyle(src, guid=props["Guid"])
+  else:
+    project.StStyles.ApplySyncableProperties(existing, props)
+```
+
+```python
+# Property sync does not replace Rules; use CopyFromStyle for full transfer
+props = project.StStyles.GetSyncableProperties(source_style)
+# props omit flattened Rules — copying Rules requires:
+new_style = project.StStyles.CopyFromStyle(
+  source_style,
+  name="MyUserStyle",
+  guid=str(source_style.Guid),
+)
 # WRONG (4.14.0): worker thread applies, main thread polls GetLast...
 import threading
-
 remap_holder = {}
-
 def apply_on_worker():
     project.Example.ApplySyncableProperties(example, props)
     remap_holder["map"] = project.Example.GetLastTranslationGuidReplacements()
-
 threading.Thread(target=apply_on_worker).start()
 threading.Thread(target=apply_on_worker).join()
 assert remap_holder["map"] == {}  # cross-thread read is always empty
-
 # RIGHT: read remaps on the thread that ran ApplySyncableProperties
 def apply_and_record():
     project.Example.ApplySyncableProperties(example, props)
     return project.Example.GetLastTranslationGuidReplacements()
-
 remap = apply_and_record()
-```
-
-```python
 # WRONG: expect GetLast... after merge still shows remaps
 merger.update_object(target_ops, source_obj, source_ops, ...)
 print(target_ops.GetLastTranslationGuidReplacements())  # often {}
-
 # RIGHT: read from SyncEngine / SyncResult / compare kwargs (#1012, #1019)
 engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_replacements)
 ## Behaviour change: writing-system store vs active union (#997, 4.14.0)
@@ -1279,6 +1314,9 @@ texts = project.GetMultiStringDict(sense.Gloss, include_stored_inactive=True)
 
 ### Who Is Affected
 
+Tools that transfer user-created paragraph styles between FLEx projects
+(for example GramTrans #311) and previously relied on raw `StylesOC` iteration
+or undocumented LCM factories.
 Integrators that call `ApplySyncableProperties` from a pool thread but read
 `GetLastTranslationGuidReplacements` on another thread, or that debug sync by
 polling per-instance ops getters after `flexicon.sync` merge instead of
