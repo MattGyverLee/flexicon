@@ -1040,7 +1040,11 @@ project.Examples.AddMediaFile(example, "C:/audio/word.wav")
 project.Examples.SetExample(example, "word.wav", wsHandle=audio_ws_handle)
 ```
 
-Purpose-built audio methods are planned for 4.14.0 as additive API.
+There is no dedicated example-audio Operations API in 4.14.0: the five
+withdrawn media methods remain the only surface until 5.0 removes them.
+Continue using the audio writing-system alternative via `SetExample` (see
+`_EXAMPLE_MEDIA_WITHDRAWN` in `ExampleOperations` for the exact withdrawal
+message).
 
 ### Who Is Affected
 
