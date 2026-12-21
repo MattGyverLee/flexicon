@@ -281,15 +281,18 @@ is chosen (§ below — central vs. per-site is **still open**), a residual of
 at least 17 sites (8 + 6 + 3 undecorated `CatalogBackedMixin` methods) needs
 individual, hand-added brackets regardless.
 
-**Wrapper-calls-wrapper: three real, decorated→decorated, mutating pairs
+**Wrapper-calls-wrapper: two real, decorated→decorated, mutating pairs
 exist today (P2):**
 
 - `Lexicon/LexSenseOperations.py:1439` `SetPartOfSpeech` →
   `self.project.MSA.CreateInflAff` (`Lexicon/MSAOperations.py:243`)
-- `Lexicon/ExampleOperations.py:1215` `AddMediaFile` →
-  `self.project.Media.CopyToProject` (`Shared/MediaOperations.py:1280`)
 - `TextsWords/ParagraphOperations.py:342` `Duplicate` →
   `self.project.Segments.AppendSentence` (`TextsWords/SegmentOperations.py:544`)
+
+The former third pair — `ExampleOperations.AddMediaFile` →
+`Media.CopyToProject` — no longer exists: issue **#831** withdrew the five
+`Examples` media methods; `AddMediaFile` warns and raises `FP_ParameterError`
+before any nested wrapper call, file copy, or LCM write.
 
 Nesting-awareness for these is **not new work**: `_NestingAwareTransaction.__enter__`
 (`transaction.py`) reads `cache.ActionHandlerAccessor.CurrentDepth` and
