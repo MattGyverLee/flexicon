@@ -15,12 +15,56 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
+  ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
+  fields that remained absent after the initial #826 lexicon slice: metathesis
+  **StrucChange** on phonological rules (#872), ad hoc co-prohibition
+  **Adjacency** on morph rules (#874), phonological feature gloss bracket
+  metadata (#876), **LexEntryInflType** gloss brackets, inflection features,
+  and template slots (#878, #880), and plain **LexEntryType** multistrings
+  (#882).
+- **Variant reference owner-entry sync (#826; #884–#1041).**
+  ``VariantOperations.GetSyncableProperties`` and
+  ``ApplySyncableProperties`` on **ILexEntryRef** now include owning-entry
+  fields in variant sync payloads: ref reference-sequence keys (#884),
+  **LexemeForm** / **CitationForm** (#886, #888), multistring owner
+  notes (**Comment**, **Bibliography**, **LiteralMeaning**,
+  **SummaryDefinition**, **Restrictions**; #1029–#1035),
+  **HomographNumber** (#1037), publication exclusion collections
+  **DoNotPublishInRC** / **DoNotShowMainEntryInRC** (#1039), and
+  **ImportResidue** (#1041), delegating writes to ``LexEntryOperations``
+  on the typed owner entry.
+- **Homograph ``NOT_COPIED`` sync alignment (#1098; #1086 / #1096).**
+  Variant merge apply passes owning-entry ``HomographNumber`` through
+  ``copy_properties`` (#1086 / #1037) while LexEntry copies still skip source
+  homograph scalars (#941). ``DiffEngine`` and ``update_object`` no longer treat
+  LexEntry-only ``HomographNumber`` CompareTo drift as actionable MODIFIED;
+  Variant homograph drift remains actionable for apply (#1096).
+- **LexEntry ``HomographNumber`` CompareTo churn (#1096).**
+  ``DiffEngine`` and ``MergeOperations.update_object`` no longer treat
+  LexEntry-only ``HomographNumber`` drift as actionable MODIFIED when
+  merge apply skips the key via ``NOT_COPIED`` (#941). Variant refs keep
+  homograph drift actionable for the owning-entry apply path (#1037).
+- **Variant ``HomographNumber`` on sync merge (#1086).**
+  ``MergeOperations.copy_properties`` no longer applies the global
+  ``NOT_COPIED`` skip to ``HomographNumber`` when the target ops class is
+  ``VariantOperations``, so cross-project Variant sync can apply owning-entry
+  homograph drift through the merge path (#1037) while LexEntry copies still
+  skip source homograph scalars (#941).
+
 - **CompareTo diff honours ``ws_map`` (#1074).** When
   ``DiffEngine`` uses ``Operations.CompareTo()`` (the usual sync-enabled
   path), multistring properties and example ``TranslationsOC`` row text now
   compare through the same ``ws_map`` rules as the getter fallback path
   (#949), so cross-project sync no longer reports false modifications after
   #1064 plumbing alone.
+
+- **CompareTo merge update honours ``ws_map`` (#1076).**
+  ``MergeOperations.update_object`` now reconciles CompareTo multistring and
+  ``TranslationsOC`` differences through ``ws_map`` before calling
+  ``copy_properties``, matching ``DiffEngine`` (#1074) so cross-project sync
+  apply no longer runs spurious property copies when only writing-system Ids
+  differ.
 
 - **Translation Guid remaps on import create changes (#1078).**
   ``SelectiveImport`` and ``HierarchicalImporter`` now attach per-object
@@ -41,11 +85,30 @@ Targets 4.14.0.
   avoiding false MODIFIED reports and spurious ``copy_properties`` when only
   translation-row Guids differ (#1007, #1012).
 
+- **Shared translation-row compare (#1048).**
+  ``translation_rows_equal_modulo_guid`` in
+  ``flexicon.code.Shared.compare_to`` centralizes example
+  ``TranslationsOC`` equality modulo per-row ``Guid`` for
+  ``ExampleOperations.CompareTo`` and ``DiffEngine``, so the sync layer no
+  longer reaches into an ``ExampleOperations`` private compare helper
+  (#1057).
+- **Translation Guid remaps on merge update CompareTo gate (#1084).**
+  ``MergeOperations.update_object`` and ``SyncEngine.sync`` now honour
+  ``translation_guid_replacements`` when CompareTo reports only
+  ``TranslationsOC`` drift explained by a prior sync's remap table, matching
+  ``DiffEngine`` (#1012).
+
 - **Hierarchical import writing-system map (issues #929, #1062).**
   ``HierarchicalImporter.import_with_dependencies`` and ``import_related``
   accept optional ``ws_map`` and pass it through to ``MergeOperations``
   ``create_object`` / ``copy_properties``, matching ``SyncEngine.sync`` and
   ``SelectiveImport``. Hierarchical import demos document the parameter.
+
+- **C4 feature-spec apply preserves ``SpecGuid`` (#998).**
+  ``_ApplyFeatureStrucSpecMap`` honors ``SpecGuid`` on closed/complex C4
+  feature-spec rows when applying sync payloads (via ``_CreateWithGuid``),
+  with legacy bare value-GUID strings still accepted (#1025). Complements
+  #1026 apply support and #1068 export.
 
 - **C4a feature-spec export (issue #1068).** `NaturalClassOperations` and
   `PhonemeOperations` `GetSyncableProperties` now include ``SpecGuid`` (the
@@ -102,23 +165,14 @@ Targets 4.14.0.
   remaps into ``compare()`` on the next diff/sync so ``DiffEngine`` can treat
   explained ``TranslationsOC`` guid-only drift as unchanged.
   ``HierarchicalImporter`` creates a dedicated ``sync_engine`` when none is
-  passed and merges each import run into that engine's cumulative map (#1046,
-  #1051). Pass an existing ``SyncEngine`` to share remap state across import
-  and sync. ``MergeOperations``
+  passed (#1051) or accepts an optional engine and merges each import run into
+  that engine's cumulative map (#1046). ``SelectiveImport`` does the same for
+  ``import_new_objects`` and ``import_by_filter`` (#1060). Pass an existing
+  ``SyncEngine`` to share remap state across import and sync. ``MergeOperations``
   discards any stale ops remap at the start of ``update_object`` (#1047).
-
-  ``HierarchicalImporter`` accepts an optional ``sync_engine`` and merges each
-  import run into that engine's cumulative map (#1046). ``SelectiveImport``
-  does the same for ``import_new_objects`` and ``import_by_filter`` (#1060).
-  ``MergeOperations`` discards any stale ops remap at the start of
-  ``update_object`` (#1047).
-
-  payload ``Guid`` to the identity LCM assigned. ``flexicon.sync`` merge and
-  import paths accumulate remaps on ``MergeOperations`` and
-  ``SyncResult.translation_guid_replacements``; ``DiffEngine.compare`` can
-  treat ``TranslationsOC`` drift explained by a prior remap as unchanged.
-  ``SyncEngine.sync`` accepts the same map and forwards it to ``compare`` for
-  round-trip sync.
+  ``SyncEngine.sync`` accepts a translation-guid remap map and forwards it to
+  ``compare`` so later diffs treat explained ``TranslationsOC`` drift as
+  unchanged.
 
 ### Changed
 
@@ -401,8 +455,11 @@ Targets 4.14.0.
   looked up in the target project and assigned, or skipped with a
   WARNING if the target has no such object (an MSA only if it belongs to
   the target object's own entry).
-  - Not copied: `HomographNumber` (the target numbers its own
-    homographs); a `None` or `""` source value (an empty source value
+  - Not copied on LexEntry merge: `HomographNumber` (each target project
+    numbers its own homographs, #941). Variant ref sync payloads still
+    include the owning entry's `HomographNumber` (#1037); merge apply
+    dropped that key for every ops type via global `NOT_COPIED` until
+    #1086 / #1098. A `None` or `""` source value (an empty source value
     never clears the target's); a morph type that would turn a stem
     allomorph into an affix one or the reverse (WARNING). A feature
     structure and its `...Guid` key are always sent together.
@@ -419,8 +476,9 @@ Targets 4.14.0.
     `SyncEngine.sync`, `SelectiveImport.import_new_objects` /
     `import_by_filter`, and `MergeOperations.create_object` /
     `update_object` / `copy_properties` / `has_placeable_text`. It applies
-    to create-time text as well as copied fields. `HierarchicalImporter`
-    does not take one yet.
+    to create-time text as well as copied fields.
+    `HierarchicalImporter.import_with_dependencies` /
+    `import_related` accept the same keyword (#929, #1062).
 
 - **`AllomorphOperations.Delete` on a lexeme form with alternates promotes
   the first alternate (#945).** It removed the first alternate from
@@ -582,8 +640,8 @@ repairs to surfaces that never worked (#828, #829, #830, #831, #832).
   `FP_ParameterError` unconditionally, before copying a file or opening a
   transaction; `GetMediaFiles` returns `[]` and `GetMediaCount` returns `0`.
   Removal is planned for 5.0. Possible replacement (untested): write the file name
-  into the audio writing-system alternative with `Examples.SetExample`;
-  purpose-built methods are planned for 4.14.0.
+  into the audio writing-system alternative with `Examples.SetExample`. There is
+  no dedicated example-audio Operations API in 4.14.0.
 
 ### Fixed
 
@@ -647,8 +705,8 @@ repairs to surfaces that never worked (#828, #829, #830, #831, #832).
   only `DependentClausesRS`; FLEx also sets the row's `ClauseType` and the
   Start/End dependent-clause group flags, so a row left `Normal` with both
   flags `False` is a state FLEx essentially never produces. A warning is
-  logged when the added row is `Normal`. A helper that sets those fields is
-  planned for 4.14.0.
+  logged when the added row is `Normal`. No Operations helper sets those row fields
+  in 4.14.0; set `ClauseType` and the Start/End group flags via raw LCM.
 
 ### Internal
 
