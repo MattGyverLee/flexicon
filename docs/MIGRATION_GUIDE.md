@@ -1188,24 +1188,39 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
-## Behaviour Change: `HierarchicalImporter` construction and lookup (#892, 4.14.0)
+---
+
+## Behaviour Change: ad hoc prohibition name and description accessors (issue #967, 4.14.0)
 
 ### What Changed
 
+Morpheme (`MoMorphAdhocProhib`) and allomorph (`MoAlloAdhocProhib`) ad hoc
+co-prohibitions have no `Name` or `Description` fields on the LCM type.
+**#967** stops `MorphRuleOperations` from treating them like grammatical
+groups (`MoAdhocProhibGr`):
+
+| Call | Morpheme / allomorph prohibition | Grammatical prohibition |
+|------|----------------------------------|-------------------------|
+| `GetName` / `GetDescription` | Returns `""` (no LCM field) | Returns stored text |
+| `SetName` / `SetDescription` | No-op; does not open a transaction | Writes to LCM |
+| `SetName(..., "")` | Still raises `FP_ParameterError` (empty name rejected before the no-op guard) | Writes or raises per usual rules |
+
+`GetAllAdhocCoProhibitions()` docstring now states that only the grammatical
+kind carries `Name` / `Description`. Wrapper `AdhocProhibition.name` /
+`description` follow the same empty-string semantics on morpheme and allomorph
+kinds (see also **#937**).
+## Behaviour Change: `HierarchicalImporter` construction and lookup (#892, 4.14.0)
 The public `flexicon.sync.HierarchicalImporter` could not be constructed in
 4.13.x: `__init__` passed `(source_project, target_project)` to
 `MergeOperations`, which accepts only the **target** project, so every call
 raised `TypeError` before any import ran.
-
 4.14.0 fixes construction and lookup:
-
 | Behaviour | Before 4.14.0 | 4.14.0 |
 |-----------|---------------|--------|
 | `HierarchicalImporter(src, tgt)` | Always `TypeError` on `MergeOperations(...)` | Succeeds; merger is `MergeOperations(target_project)` only |
 | Resolve object by GUID inside importer | N/A (never constructed) | `project.Object(guid)` on source/target |
 | Unknown GUID | N/A | `FP_ParameterError` from `Object` → reported as a resolve/import error |
 | `import_related(..., validate_references=...)` | Ignored | Honoured (same as `import_with_dependencies`) |
-
 Creating objects through the importer (owned senses, examples, several types) may
 still fail at merge time; see the **#926 / #932** migration entry when present.
 ## Behaviour Change: `HierarchicalImporter` resolver maps and error policy (#933 / #934 / #927, 4.14.0)
@@ -1273,7 +1288,6 @@ the target during import, so they were never in the target when validation ran).
 | `SelectiveImport` validation | Same bug class when references omitted | `importing_guids` not passed (unchanged contract: ensure references exist or disable validation) |
 Morph types (`MoMorphType`) still have no import path and must already exist in
 the target project.
----
 ## Behaviour change: pronunciation and notebook `Title` use `{ws_id: text}` (#970, 4.14.0)
 **#957** (see also open migration work **#1156**) moved LexSense, LexEntry, and
 Example single `ITsString` fields to `{ws_id: text}` in
@@ -1362,32 +1376,47 @@ about **where each alternative is written**.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): callers could see AttributeError or assumed a name existed
+morph_prohib = project.MorphRules.GetAllAdhocCoProhibitions()[0]
+name = morph_prohib.Name  # direct LCM access fails on morpheme types
+
+# AFTER (4.14.0): use MorphRuleOperations; expect "" and no-op sets (#967)
+name = project.MorphRules.GetName(morph_prohib)  # ""
+project.MorphRules.SetName(morph_prohib, "ignored")  # no-op, not an error
+project.MorphRules.SetDescription(morph_prohib, "ignored")  # no-op
+```
+
+```python
+# Grammatical groups behave as before
+gr = project.MorphRules.CreateAdhocProhibitionGrammatical("My group", "notes")
+project.MorphRules.SetName(gr, "Renamed")
+assert project.MorphRules.GetName(gr) == "Renamed"
+```
+
+Offline behaviour lock:
+`tests/operations/test_issue967_adhoc_prohibition_name_offline.py`.
+Live verification: `specs/issue-967/evidence/live-967.md`.
+
+### Who Is Affected
+
+Scripts that called `MorphRuleOperations.GetName` / `SetName` /
+`GetDescription` / `SetDescription` on morpheme or allomorph prohibitions and
+relied on an exception, or that stored a non-empty name for those types.
+Expect empty strings and silent no-op writes instead.
 # BEFORE (4.13.x): construction failed immediately
 from flexicon.sync import HierarchicalImporter
-
 importer = HierarchicalImporter(source, target)  # TypeError
-
 # AFTER (4.14.0): construct, then run imports
 importer = HierarchicalImporter(source, target)
 result = importer.import_with_dependencies("LexEntry", [entry_guid], dry_run=True)
 if result.num_errors:
     for err in result.get_errors():
         print(err)
-```
-
-```python
 # AFTER (4.14.0): unknown GUIDs are data errors on the result, not uncaught exceptions
 result = importer.import_with_dependencies("LexEntry", ["00000000-0000-0000-0000-000000000000"])
 assert any(e.operation == "resolve" for e in result.errors)
-```
-
-```python
 # AFTER (4.14.0): related import can skip reference validation when appropriate
 result = importer.import_related(entry_guid, validate_references=False)
-```
-
-### Who Is Affected
-
 Any script that imports `HierarchicalImporter` from `flexicon.sync` (including
 demos added after the package rename). Integrators who worked around the
 `TypeError` by avoiding the class should switch back to the supported importer
@@ -2174,8 +2203,6 @@ for prohib in ProhibitionCollection(project.MorphRules.GetAllAdhocCoProhibitions
 # BEFORE: GetName could raise on a morpheme prohibition
 name = project.MorphRules.GetName(morph_prohib)
 # AFTER (#967): empty string when the type has no Name field
-name = project.MorphRules.GetName(morph_prohib)  # ""
-project.MorphRules.SetName(morph_prohib, "ignored")  # no-op, not an error
 # BEFORE (4.13.x): imported senses often had no POS / domains in the target
 importer.import_with_dependencies(source_project, entry_guids)
 # MorphoSyntaxAnalysisRA and SemanticDomains might be missing or stale
