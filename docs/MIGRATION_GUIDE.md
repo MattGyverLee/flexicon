@@ -1190,16 +1190,29 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: `Phonemes.Create()` seeds the first code (4.14.0)
+## Behaviour change: `VariantOperations.Delete` rejects orphans (4.14.0)
 
 ### What Changed
 
+`VariantOperations.Delete(variant_or_hvo)` now verifies that the
+`ILexEntryRef` is still listed on its owning entry's `EntryRefsOS` before it
+opens a transaction. If the reference is missing from that sequence (stale
+handle, wrong entry, or a ref already removed), the call raises
+`FP_ParameterError` instead of returning with no effect.
+
+| Situation | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Variant ref not in owner `EntryRefsOS` | Silent no-op (nothing deleted) | `FP_ParameterError` before any write |
+| Valid ref in `EntryRefsOS` | Removes the reference | Unchanged |
+
+This is a bug fix (API rule 5): the silent path looked successful while leaving
+orphaned or wrong references linked.
+## Behaviour change: `Phonemes.Create()` seeds the first code (4.14.0)
 `Phonemes.Create(representation)` now gives the new phoneme **one code** whose
 representation matches `representation`, as the FieldWorks UI does. A phoneme
 with no code is invisible to HermitCrab. `Phonemes.ImportCatalog()` creates
 phonemes through `Create()`, so catalog-imported phonemes carry that initial code
 as well.
-
 | Sequence | Before 4.14.0 | 4.14.0 |
 |----------|---------------|--------|
 | `Create("/p/")` only | Often no codes until `AddCode` | One code `"/p/"` |
@@ -1208,23 +1221,40 @@ as well.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): assumed Delete was idempotent on stale refs
+stale_ref = ...  # handle from cache; entry no longer lists it
+project.Variants.Delete(stale_ref)   # appeared to succeed
+
+# AFTER (4.14.0): treat a refused delete as a caller bug or stale state
+from flexicon.code.FLExProject import FP_ParameterError
+
+try:
+    project.Variants.Delete(stale_ref)
+except FP_ParameterError as e:
+    log(e)   # re-fetch variants from project.Variants.GetAll(entry) if needed
+```
+
+```python
+# OPTIONAL: guard before delete when membership is uncertain
+variants = list(project.Variants.GetAll(entry))
+if variant in variants:  # or compare HVO / Guid
+    project.Variants.Delete(variant)
 # BEFORE (4.13.x habit): Create then seed the primary code explicitly
 phoneme = project.Phonemes.Create("/p/")
 project.Phonemes.AddCode(phoneme, "/p/")   # looked harmless
-
 # AFTER (4.14.0): Create already seeds the primary code
 phoneme = project.Phonemes.Create("/p/")
 # project.Phonemes.GetCodes(phoneme) == ["/p/"]
 project.Phonemes.AddCode(phoneme, "[pʰ]")  # allophones only
-```
-
-```python
 # ImportCatalog() paths inherit Create() behaviour — drop redundant AddCode
 # for the same string you passed to Create / catalog primary representation.
 ```
 
 ### Who Is Affected
 
+Scripts that call `Variants.Delete` with handles cached across edits, or that
+interpret a successful return as proof the variant link was removed regardless
+of `EntryRefsOS` membership.
 Scripts and importers that call `Phonemes.Create()` (or `ImportCatalog()`) and
 still call `AddCode` with the same representation to “ensure” a primary code.
 ## Behaviour change: example translation create rows recover unusable Guids (issue #1008, 4.14.0)
