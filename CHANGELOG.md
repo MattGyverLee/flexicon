@@ -15,6 +15,14 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
+  ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
+  fields that remained absent after the initial #826 lexicon slice: metathesis
+  **StrucChange** on phonological rules (#872), ad hoc co-prohibition
+  **Adjacency** on morph rules (#874), phonological feature gloss bracket
+  metadata (#876), **LexEntryInflType** gloss brackets, inflection features,
+  and template slots (#878, #880), and plain **LexEntryType** multistrings
+  (#882).
 - **Variant reference owner-entry sync (#826; #884–#1041).**
   ``VariantOperations.GetSyncableProperties`` and
   ``ApplySyncableProperties`` on **ILexEntryRef** now include owning-entry
