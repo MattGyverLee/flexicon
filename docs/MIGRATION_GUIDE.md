@@ -1190,22 +1190,37 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour Change: CompareTo diff honours `ws_map` (issue #1074, 4.14.0)
+## Behaviour Change: FieldMatchStrategy honours compare `ws_map` (issue #1066, 4.14.0)
 
 ### What Changed
 
+**#1064** added optional `ws_map` on `SyncEngine.compare` / `sync` and threaded
+it into `DiffEngine.compare`. Custom **field matching** (`FieldMatchStrategy`)
+compares configured key fields (often multistrings such as allomorph **form**)
+using each project's writing-system handles. **#1066** forwards the
+compare-level `ws_map` into `FieldMatchStrategy` when the strategy instance
+does not already define `ws_map`, so objects match across projects whose
+writing-system Ids differ but text is the same.
+
+| Surface | Before #1066 | After #1066 |
+|---------|--------------|-------------|
+| `engine.compare(..., match_strategy=FieldMatchStrategy(...), ws_map=...)` | `ws_map` on compare did not reach field keys; false **NEW** when only ws Ids differed | Compare-level map applied to field matching |
+| `FieldMatchStrategy(..., ws_map={...})` | N/A | Explicit strategy map unchanged (wins over compare map) |
+| Registered / shared strategy instances | N/A | Not mutated; compare wraps a copy when needed |
+
+CompareTo `ws_map` reconciliation (**#1074**) and merge `update_object`
+CompareTo gates (**#1122**) are separate paths.
+## Behaviour Change: CompareTo diff honours `ws_map` (issue #1074, 4.14.0)
 **#1064** threaded optional `ws_map` through `SyncEngine.compare` /
 `sync`, import entry points, and merge create/update paths. The **getter
 fallback** compare path already aligned multistring keys under `ws_map`
 (#949). **#1074** applies the same rules when `DiffEngine._compare_objects`
 uses `Operations.CompareTo()`: property-level differences whose values are
 equal under `ws_map` are dropped before the object is reported modified.
-
 | CompareTo property | `ws_map` handling (#1074) |
 |--------------------|---------------------------|
 | Multistring dicts (`Gloss`, `Form`, …) | Compared via `_same_value(..., ws_map)` |
 | `TranslationsOC` rows | Non-`Translation` fields strict; each row's `Translation` multistring through `ws_map` |
-
 `guid_only_keys` and `translation_guid_replacements` reconciliation (#1012,
 #1082) still run **after** the `ws_map` filter on the remaining differences.
 ## Behaviour Change: create `SyncChange.details` carry translation Guid remaps (issue #1078, 4.14.0)
@@ -1448,26 +1463,34 @@ as well.
 
 ```python
 from flexicon.sync import SyncEngine
+from flexicon.sync.match_strategies import FieldMatchStrategy
 
-# Map source writing-system Ids to target Ids for this project pair.
-ws_map = {"aaaa1111-en-GB": "bbbb2222-en"}
+ws_map = {"en-GB": "en"}  # source Id -> target Id for this pair
+strategy = FieldMatchStrategy(key_fields=["form"])
 
 engine = SyncEngine(source, target)
 changes = engine.compare(
-    "LexEntry",
+    "Allomorph",
+    match_strategy=strategy,
     ws_map=ws_map,
-    translation_guid_replacements=engine.translation_guid_replacements,
 )
-
-result = engine.sync("LexEntry", ws_map=ws_map)
-# Pass the same ws_map on sync that you pass on compare; CompareTo-only
-# multistring drift keyed by unmapped ws Ids is no longer reported as MODIFIED.
+# Allomorphs with the same form text under mapped ws Ids align as UNCHANGED
+# instead of spurious NEW.
 ```
 
 ```python
+# Optional: bake ws_map into the strategy instead of passing on compare
+strategy = FieldMatchStrategy(key_fields=["form"], ws_map={"en-GB": "en"})
+engine.compare("Allomorph", match_strategy=strategy)  # strategy map used
+# Map source writing-system Ids to target Ids for this project pair.
+ws_map = {"aaaa1111-en-GB": "bbbb2222-en"}
+    "LexEntry",
+    translation_guid_replacements=engine.translation_guid_replacements,
+result = engine.sync("LexEntry", ws_map=ws_map)
+# Pass the same ws_map on sync that you pass on compare; CompareTo-only
+# multistring drift keyed by unmapped ws Ids is no longer reported as MODIFIED.
 # BEFORE (4.13.x / pre-#1074): CompareTo reported MODIFIED when Gloss differed
 # only by ws Id (e.g. en-GB vs en) even when ws_map was set on compare.
-
 # AFTER (4.14.0): false MODIFIED from unmapped multistring keys is suppressed
 # when values match under ws_map.
 from flexicon.sync import SelectiveImport
@@ -1516,6 +1539,13 @@ engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_re
 
 ### Who Is Affected
 
+Scripts that register `FieldMatchStrategy` for types without stable Guids and
+pass `ws_map` on compare after **#1064**, or that still set `ws_map` only on
+the strategy when they meant compare-level forwarding. See sibling migration
+**#1114** for general `ws_map` / `sync_engine` hand-off; **#1074** for
+CompareTo diff filtering. Offline proof:
+`flexicon/sync/tests/test_issue1066_field_match_ws_map_offline.py`,
+`tests/test_issue1066_field_match_ws_map_offline.py`.
 Callers who enabled `ws_map` on `SyncEngine` after **#1064** but still saw
 CompareTo-driven false modifications on multistrings or example translations.
 See sibling migration **#1114** for `ws_map` / `sync_engine` hand-off;
