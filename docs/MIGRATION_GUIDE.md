@@ -1188,3 +1188,53 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
+---
+
+## Behaviour Change: `SaveChanges()` depth guard and `CloseProject()` persistence (issue #243, 4.14.0)
+
+### What Changed
+
+Issue **#243** tightened how owned projects flush work to disk when a liblcm unit
+of work is open:
+
+| Call | When `CurrentDepth > 0` | Under `undoable=False` (session-long envelope) |
+|---|---|---|
+| `SaveChanges()` | Raises `FP_TransactionError` before `usm.Save()` is attempted | Same refusal -- do **not** call mid-session; use `CloseProject()` to persist |
+| `CloseProject()` on an **owned** project | Ends the non-undoable envelope when needed, then calls `usm.Save()` | Guards `EndNonUndoableTask()` so a raise there cannot skip `usm.Save()` |
+
+Before the guard, a mid-session `SaveChanges()` under `undoable=False` could reach
+liblcm, fail with `"Commit at wrong place."`, and collapse the session envelope as a
+side effect -- discarding in-memory work with nothing written to disk.
+
+Attached views from `FromOpenProject()` are unchanged: `CloseProject()` and
+`SaveChanges()` remain host-owned (see the FlexTools bridge section above).
+
+### Migration
+
+```python
+# undoable=True (default since 4.4.0): flush AFTER the transaction block exits
+with project.Transaction("batch"):
+    project.LexEntry.Create("word", "stem")
+# CurrentDepth is back to 0 here -- safe
+project.SaveChanges()
+
+# undoable=False: never call SaveChanges() while HasOpenSessionTask() is true
+project = FLExProject.OpenProject(path, writeEnabled=True, undoable=False)
+project.LexEntry.Create("word", "stem")
+project.CloseProject()  # ends envelope, then saves
+```
+
+Catch `FP_TransactionError` instead of liblcm `InvalidOperationException` when a
+`SaveChanges()` call is refused.
+
+This pairs with the [`Transaction()` unit-of-work](#breaking-change-transaction-is-a-real-unit-of-work-under-undoabletrue-4140)
+section: together they describe when writes commit, roll back, and how to persist
+without destroying the session envelope.
+
+### Who Is Affected
+
+Long-running scripts opened with `undoable=False`, batch tools that called
+`SaveChanges()` between Operations batches, and code that caught liblcm commit errors
+instead of `FP_TransactionError`. Full mode notes and measured incident context:
+`docs/TRANSACTION_GUIDE.md` (issue #243).
+
