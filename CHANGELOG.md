@@ -640,8 +640,8 @@ repairs to surfaces that never worked (#828, #829, #830, #831, #832).
   `FP_ParameterError` unconditionally, before copying a file or opening a
   transaction; `GetMediaFiles` returns `[]` and `GetMediaCount` returns `0`.
   Removal is planned for 5.0. Possible replacement (untested): write the file name
-  into the audio writing-system alternative with `Examples.SetExample`;
-  purpose-built methods are planned for 4.14.0.
+  into the audio writing-system alternative with `Examples.SetExample`. There is
+  no dedicated example-audio Operations API in 4.14.0.
 
 ### Fixed
 
@@ -705,8 +705,8 @@ repairs to surfaces that never worked (#828, #829, #830, #831, #832).
   only `DependentClausesRS`; FLEx also sets the row's `ClauseType` and the
   Start/End dependent-clause group flags, so a row left `Normal` with both
   flags `False` is a state FLEx essentially never produces. A warning is
-  logged when the added row is `Normal`. A helper that sets those fields is
-  planned for 4.14.0.
+  logged when the added row is `Normal`. No Operations helper sets those row fields
+  in 4.14.0; set `ClauseType` and the Start/End group flags via raw LCM.
 
 ### Internal
 
