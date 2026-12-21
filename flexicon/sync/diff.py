@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from .match_strategies import MatchStrategy
 from .merge_ops import MergeOperations, _same_value
 from ..code.Shared.compare_to import (
-    compareto_has_substantive_differences,
+    compareto_has_merge_actionable_differences,
     translation_rows_equal_modulo_guid,
 )
 
@@ -671,7 +671,9 @@ class DiffEngine:
                         if translation_rows_equal_modulo_guid(remapped, tgt_rows):
                             return False, {}
 
-                if is_different and not compareto_has_substantive_differences(differences):
+                if is_different and not compareto_has_merge_actionable_differences(
+                    differences, target_ops
+                ):
                     return False, {}
 
                 if is_different:

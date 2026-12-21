@@ -77,6 +77,27 @@ def compareto_has_substantive_differences(differences) -> bool:
     return any(prop not in guid_only for prop in differences)
 
 
+# Keys merge apply skips via ``merge_ops.NOT_COPIED`` (#941). Mirrored here
+# to keep diff/merge CompareTo gates free of a circular import.
+MERGE_NOT_COPIED = frozenset({"HomographNumber"})
+
+
+def compareto_has_merge_actionable_differences(differences, target_ops) -> bool:
+    """True when a merge or diff should treat CompareTo drift as MODIFIED (#1096).
+
+    Extends #1082: ignore ``guid_only_keys`` and ``MERGE_NOT_COPIED`` keys that
+    ``copy_properties`` will not apply, except on ``VariantOperations`` where
+    owning-entry ``HomographNumber`` must remain actionable (#1037, #1086).
+    """
+    if not differences:
+        return False
+    guid_only = getattr(differences, "guid_only_keys", ())
+    ignored = set(guid_only)
+    if getattr(target_ops, "__class__", type(target_ops)).__name__ != "VariantOperations":
+        ignored |= MERGE_NOT_COPIED
+    return any(prop not in ignored for prop in differences)
+
+
 def translation_rows_equal_modulo_guid(rows1, rows2):
     """True when two ``TranslationsOC`` payloads match except per-row ``Guid``."""
     if rows1 == rows2:
