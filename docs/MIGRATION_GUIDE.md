@@ -1190,25 +1190,46 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: sync payload shape for references, lexeme form, and single strings (#955 / #956 / #957, 4.14.0)
+## Behaviour change: variant ILexEntryRef sync exports owning-entry fields (#884 / #826, 4.14.0)
 
 ### What Changed
 
+`VariantOperations.GetSyncableProperties` / `ApplySyncableProperties` now
+round-trip reference-sequence membership and **owning-entry** lexicon fields on
+each `ILexEntryRef`, not only ref-level scalars (`RefType`, `HideMinorEntry`).
+
+| Payload area | Before 4.14.0 | 4.14.0 |
+|--------------|---------------|--------|
+| Reference sequences (#884) | Omitted from variant sync payloads | Ordered GUID lists: `show_complex_forms_in_rs`, `variant_entry_types_rs`, `component_lexemes_rs`, `complex_entry_types_rs`, `primary_lexemes_rs` |
+| Owning-entry surface form (#886 / #888) | Not on the variant dict | `LexemeForm` and `CitationForm` as `{ws_id: text}` multistring dicts (same shape as `LexEntryOperations`) |
+| Owning-entry prose fields (#1029–#1035) | Not exported | `Comment`, `Bibliography`, `LiteralMeaning`, `SummaryDefinition`, `Restrictions` as multistring dicts |
+| Owning-entry homograph (#1037) | Not exported | `HomographNumber` as `int` (including `0`) |
+| Owning-entry publication RCs (#1039) | Not exported | `DoNotPublishInRC` / `DoNotShowMainEntryInRC` as `frozenset` of publication GUID strings |
+| Owning-entry import residue (#1041) | Not exported | `ImportResidue` as `{ws_id: text}` |
+
+On **apply**, `VariantOperations` rebuilds each `*RS` list (warn-and-skip for
+GUIDs missing in the target project), then delegates the owner-entry keys to
+`LexEntryOperations.ApplySyncableProperties` on the typed owner entry with the
+same `ws_map` / `fill_gaps` you pass to the variant call.
+
+**Homograph on LexEntry merge vs variant:** sync merge still treats
+`LexEntry.HomographNumber` as `NOT_COPIED` when copying a bare entry (#941), so
+the target assigns its own homograph numbers. **Variant** payloads are the
+supported path to align the owning entry's homograph through merge (#1037); omit
+`HomographNumber` when you want the target entry's current number kept.
+## Behaviour change: sync payload shape for references, lexeme form, and single strings (#955 / #956 / #957, 4.14.0)
 Direct callers of `GetSyncableProperties` / `ApplySyncableProperties` (outside
 `MergeOperations.copy_properties`) now round-trip three field kinds that used to
 be wrong or silently dropped:
-
 | Area | Before 4.14.0 | 4.14.0 |
 |------|---------------|--------|
 | `*RA` keys whose value is a GUID string (#955) | Skipped silently in the base apply loop | Resolved in the target project and assigned (WARNING + skip on unsafe morph-type flip, missing GUID, wrong-type MSA, and similar guards) |
 | `LexEntry` payload key `LexemeForm` (#956) | Dropped (no matching ILexEntry attribute) | Applied to `LexemeFormOA.Form` with `ws_map` / `fill_gaps`; entry with no lexeme-form allomorph logs WARNING and skips |
 | Single `ITsString` fields on LexSense / LexEntry / Example (#957) | `Get` returned plain `str`; `Apply` forced default analysis WS | `Get` returns `{ws_id: text}`; `Apply` writes in that writing system (plain `str` still accepted as legacy) |
-
 Fields in the #957 shape change: LexSense `Source`, `ScientificName`, and
 `ImportResidue`; LexEntry `ImportResidue`; Example `Reference`. Not converted:
 writing-system-neutral index text such as `LexPronunciation.CVPattern` /
 `PhonMetathesisRule.StrucChange` (still plain `str`).
-
 `None` never clears a reference under #955; under `fill_gaps=True` an existing
 reference is kept when the payload omits or supplies `None`.
 ## Behaviour change: wrapper assignment writes through to the LCM (#968, 4.14.0)
@@ -1320,24 +1341,37 @@ as well.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): hand-built variant payload = ref scalars only
+props = {"RefType": 0, "HideMinorEntry": 0}
+
+# AFTER (4.14.0): match GetSyncableProperties — RS lists + owner fields
+props = {
+    "RefType": 0,
+    "variant_entry_types_rs": [str(variant_type_guid)],
+    "component_lexemes_rs": [str(component_guid)],
+    "LexemeForm": {"en": "dog"},
+    "CitationForm": {"en": "dog"},
+    "HomographNumber": 1,
+}
+project.Variants.ApplySyncableProperties(variant_ref, props, ws_map=my_ws_map)
+```
+
+```python
+# Reading a variant for GramTrans-style export
+variant = project.Variants.GetAll(entry)[0]
+payload = project.Variants.GetSyncableProperties(variant)
+# payload now includes owner-entry multistrings — do not strip them when
+# round-tripping unless you intend to leave those entry fields unchanged.
 # BEFORE (4.13.x): hand-built payload used a bare string for Source
 props = {"Source": "Smith 1990"}  # read shape depended on version; apply used analysis WS only
-
 # AFTER (4.14.0): match GetSyncableProperties — dict per writing system
 props = {"Source": {"en": "Smith 1990"}}
 entry_ops.ApplySyncableProperties(sense, props, ws_map=my_ws_map)
-```
-
-```python
 # BEFORE: MorphTypeRA GUID in payload was ignored by base apply
 props = {"MorphTypeRA": str(morph_type_guid), "Form": {"en": "dog"}}
 allomorph_ops.ApplySyncableProperties(allomorph, props)  # MorphTypeRA unchanged
-
 # AFTER (4.14.0): resolve and assign (or WARNING + skip on refusal)
 allomorph_ops.ApplySyncableProperties(allomorph, props, ws_map=my_ws_map)
-```
-
-```python
 # Lexeme form on entry sync (#956)
 props = {"LexemeForm": {"en": "dog"}}
 entry_ops.ApplySyncableProperties(entry, props, ws_map=my_ws_map)
@@ -1408,6 +1442,9 @@ diff = engine.compare(
 
 ### Who Is Affected
 
+Integrators that build or consume `ILexEntryRef` property dicts outside
+`MergeOperations.copy_properties`, GramTrans-style variant transfer scripts,
+and tests that assert on pre-4.14 variant sync shapes (ref scalars only).
 Integrators that build or consume sync property dicts by hand, GramTrans-style
 transfer scripts, or tests that assert on pre-4.14 payload shapes (bare `str`
 for single-string fields, or `*RA` / `LexemeForm` keys that appeared in
