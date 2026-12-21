@@ -15,6 +15,17 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **Variant reference owner-entry sync (#826; #884–#1041).**
+  ``VariantOperations.GetSyncableProperties`` and
+  ``ApplySyncableProperties`` on **ILexEntryRef** now include owning-entry
+  fields in variant sync payloads: ref reference-sequence keys (#884),
+  **LexemeForm** / **CitationForm** (#886, #888), multistring owner
+  notes (**Comment**, **Bibliography**, **LiteralMeaning**,
+  **SummaryDefinition**, **Restrictions**; #1029–#1035),
+  **HomographNumber** (#1037), publication exclusion collections
+  **DoNotPublishInRC** / **DoNotShowMainEntryInRC** (#1039), and
+  **ImportResidue** (#1041), delegating writes to ``LexEntryOperations``
+  on the typed owner entry.
 - **Homograph ``NOT_COPIED`` sync alignment (#1098; #1086 / #1096).**
   Variant merge apply passes owning-entry ``HomographNumber`` through
   ``copy_properties`` (#1086 / #1037) while LexEntry copies still skip source
