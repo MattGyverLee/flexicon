@@ -372,9 +372,10 @@ class ConstChartClauseMarkerOperations(BaseOperations):
             and the ``StartDependentClauseGroup`` / ``EndDependentClauseGroup``
             flags on the first and last row of a group. A row left Normal
             with both flags False is a state FLEx essentially never
-            produces, and a warning is logged for it. Until the FLEx-faithful
-            helper arrives (planned for 4.14.0), set those row fields
-            yourself through raw LCM (``IConstChartRow.ClauseType`` etc.).
+            produces, and flexicon logs ``[WARN]`` for it without changing
+            those fields. There is no Operations helper for this in 4.14.0:
+            set ``IConstChartRow.ClauseType`` and the group flags yourself
+            through raw LCM before or after this call, as FieldWorks would.
 
         Notes:
             - Idempotent: a row already referenced (by HVO) is not re-added
@@ -436,10 +437,11 @@ class ConstChartClauseMarkerOperations(BaseOperations):
             each referenced row's ``ClauseType`` (Dependent, Speech or Song)
             and the ``StartDependentClauseGroup`` / ``EndDependentClauseGroup``
             flags. A row left Normal with both flags False is a state FLEx
-            essentially never produces, and a warning is logged for it. Until
-            the FLEx-faithful helper arrives (planned for 4.14.0), set those
-            row fields yourself through raw LCM (``IConstChartRow.ClauseType``
-            etc.).
+            essentially never produces, and flexicon logs ``[WARN]`` for it
+            without changing those fields. There is no Operations helper for
+            this in 4.14.0: set ``IConstChartRow.ClauseType`` and the group
+            flags yourself through raw LCM before or after this call, as
+            FieldWorks would.
 
         See Also:
             AddDependentClause, RemoveDependentClause, GetDependentClauses
