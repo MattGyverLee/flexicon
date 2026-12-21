@@ -48,6 +48,12 @@ Targets 4.14.0.
   avoiding false MODIFIED reports and spurious ``copy_properties`` when only
   translation-row Guids differ (#1007, #1012).
 
+- **Translation Guid remaps on merge update CompareTo gate (#1084).**
+  ``MergeOperations.update_object`` and ``SyncEngine.sync`` now honour
+  ``translation_guid_replacements`` when CompareTo reports only
+  ``TranslationsOC`` drift explained by a prior sync's remap table, matching
+  ``DiffEngine`` (#1012).
+
 - **Hierarchical import writing-system map (issues #929, #1062).**
   ``HierarchicalImporter.import_with_dependencies`` and ``import_related``
   accept optional ``ws_map`` and pass it through to ``MergeOperations``
