@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 # Import FLEx LCM types
 from SIL.LCModel import (
+    ICmMediaFactory,
     IRnGenericRecFactory,
     IStTextFactory,
     IStTxtParaFactory,
@@ -34,6 +35,7 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 # Import string utilities
 from ..Shared.string_utils import normalize_text, normalize_match_key
 from ..Shared.gendate_utils import gendate_from_input
+from ..Shared.arg_checks import require_lcm_object
 from ..Shared.object_resolution import concrete
 
 
@@ -2130,6 +2132,28 @@ class DataNotebookOperations(BaseOperations):
 
     # --- Media File Operations ---
 
+    def __FindOwnedMedia(self, record, media_or_hvo):
+        """
+        Resolve ICmMedia, ICmFile, or HVO to the ICmMedia on record.MediaFilesOS
+        (issues #828, #682).
+        """
+        target_hvo = (
+            media_or_hvo
+            if isinstance(media_or_hvo, int)
+            else require_lcm_object(media_or_hvo, "ICmMedia or ICmFile").Hvo
+        )
+        # Membership by HVO (issue #682). MediaFilesOS can yield bare interface
+        # views while callers pass cast handles from Object(hvo).
+        media = self._Members(record, "MediaFilesOS").get(target_hvo)
+        if media is not None:
+            return media
+        if hasattr(record, "MediaFilesOS"):
+            for item in record.MediaFilesOS:
+                ref = item.MediaFileRA
+                if ref is not None and ref.Hvo == target_hvo:
+                    return item
+        return None
+
     @OperationsMethod
     def GetMediaFiles(self, record_or_hvo):
         """
@@ -2225,15 +2249,22 @@ class DataNotebookOperations(BaseOperations):
         self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
-        if hasattr(record, "MediaFilesOS"):
-            # Membership by HVO (issue #682). MediaFilesOS can yield bare interface
-            # views while callers pass cast handles from Object(hvo); Python ``in``
-            # then false-negates and Add can duplicate-link.
-            target_hvo = media_file.Hvo
-            already_linked = self._Members(record, "MediaFilesOS").contains(target_hvo)
-            if not already_linked:
-                with self._TransactionCM("Add media file to notebook record"):
-                    record.MediaFilesOS.Add(media_file)
+        if not hasattr(record, "MediaFilesOS"):
+            return
+
+        target = self._Resolve(media_file, ("CmMedia", "CmFile"))
+        if self.__FindOwnedMedia(record, target.Hvo) is not None:
+            return
+
+        with self._TransactionCM("Add media file to notebook record"):
+            if target.ClassName == "CmMedia":
+                record.MediaFilesOS.Add(target)
+            else:
+                # MediaFilesOS holds ICmMedia (not ICmFile): wrap the catalog file (#828).
+                media_factory = self.project.project.ServiceLocator.GetService(ICmMediaFactory)
+                new_media = media_factory.Create()
+                record.MediaFilesOS.Add(new_media)
+                new_media.MediaFileRA = target
 
     @OperationsMethod
     def RemoveMediaFile(self, record_or_hvo, media_file):
@@ -2274,15 +2305,10 @@ class DataNotebookOperations(BaseOperations):
         record = self._Resolve(record_or_hvo, "RnGenericRec")
 
         if hasattr(record, "MediaFilesOS"):
-            # Membership by HVO (issue #682). MediaFilesOS can yield bare interface
-            # views while callers pass cast handles from Object(hvo); Python ``in``
-            # then false-negates and Remove becomes a silent no-op.
-            target_hvo = media_file.Hvo
-            members = self._Members(record, "MediaFilesOS")
-            linked = members.get(target_hvo)
+            linked = self.__FindOwnedMedia(record, media_file)
             if linked is not None:
                 with self._TransactionCM("Remove media file from notebook record"):
-                    members.remove(linked)
+                    self._Members(record, "MediaFilesOS").remove(linked)
 
     # --- Status Operations ---
 
