@@ -1190,28 +1190,43 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: translation-row compare helpers for custom diffs (issue #1057, 4.14.0)
+## Behaviour Change: homograph numbers in merge and compare (issues #941, #1037, #1086, #1096)
 
 ### What Changed
 
+Cross-project sync treats **homograph numbers** differently for **LexEntry**
+vs **Variant** (`ILexEntryRef`) payloads:
+
+| Surface | LexEntry merge | Variant merge |
+|---------|----------------|---------------|
+| ``HomographNumber`` in sync payload | Usually absent or ignored for apply | **#1037** exports the **owning entry** homograph on ``GetSyncableProperties`` |
+| ``MergeOperations`` apply (**#941**) | ``NOT_COPIED`` — target project keeps its own numbering | **#1086** applies homograph to the owner entry (``NOT_COPIED`` only skips LexEntry-style merges) |
+| CompareTo / diff gates (**#1096**) | Homograph-only drift is **non-actionable** (merge will not copy it) | Owning-entry homograph drift stays **actionable** |
+
+``flexicon.sync`` uses ``compareto_has_merge_actionable_differences`` (in
+``flexicon.code.Shared.compare_to``) alongside the **#1082** ``guid_only_keys``
+gate. Custom scripts that call ``CompareTo`` or walk diff payloads by hand
+should use the same helper instead of treating every differing key as a required
+update.
+
+See migration **#1122** for the general ``update_object`` CompareTo gate
+story; **#1120** documents the same homograph rules in ``API_ISSUES_CATEGORIZED``
+(**#941** section).
+## Behaviour change: translation-row compare helpers for custom diffs (issue #1057, 4.14.0)
 **#995 / #1007** — `ExampleOperations.CompareTo` returns
 ``CompareToDifferences``: a dict of ``{property: (left, right)}`` tuples so
 ``for name, (a, b) in differences.items()`` stays safe. When ``TranslationsOC``
 differs only by per-row ``Guid`` strings (same gloss/type at each index), the
 property still appears in the dict but is also listed on
 ``differences.guid_only_keys`` so sync callers can treat it as cosmetic drift.
-
 **#1057 / #1048** — That row-equality logic is public in
 ``flexicon.code.Shared.compare_to``:
-
 | Helper | Use when |
 |--------|----------|
 | ``translation_rows_equal_modulo_guid(rows1, rows2)`` | Comparing two ``TranslationsOC`` payload lists before/after apply |
 | ``compareto_has_substantive_differences(differences)`` | Deciding whether a CompareTo payload has drift beyond ``guid_only_keys`` (#1082) |
-
 ``flexicon.sync`` uses these helpers instead of private ``ExampleOperations``
 compare utilities. Custom merge or diff scripts should too.
-
 Migration siblings: **#1148** documents ``guid_only_keys`` on example compare;
 **#1122** documents merge ``update_object`` CompareTo gates.
 ## Behaviour Change: example translations keep their GUID when synced (issue #985, 4.14.0)
@@ -1530,34 +1545,47 @@ as well.
 ### Migration
 
 ```python
+# BEFORE: homograph-only LexEntry drift looked like a required sync update
+diff = target_ops.CompareTo(target_entry, source_props)
+if diff:
+    schedule_modified(target_entry)  # perpetual MODIFIED when only HomographNumber differs
+
+# AFTER (4.14.0): ignore NOT_COPIED keys unless you are on VariantOperations
+from flexicon.code.Shared.compare_to import compareto_has_merge_actionable_differences
+
+if compareto_has_merge_actionable_differences(diff, target_ops):
+  schedule_modified(target_entry)
+```
+
+```python
+# Variant payloads carry owner homograph — merge apply must honour it (#1037 / #1086)
+props = variant_ops.GetSyncableProperties(variant_ref)
+assert "HomographNumber" in props  # owning LexEntry number for sync
+# flexicon.sync MergeOperations forwards this to the target owner entry on apply
+```
+
+```python
+# LexEntry merge still never copies source homograph scalars (#941)
+merger.copy_properties(target_entry, source_props, LexEntryOperations, ...)
+# HomographNumber in source_props is skipped; target numbering unchanged
 # STILL VALID: tuple unpacking on CompareToDifferences (#1007)
 diff = example_ops.CompareTo(left, right_props)
 for name, (a, b) in diff.items():
     print(name, a, "->", b)
-
 # NEW (4.14.0): skip cosmetic translation identity drift
 if "TranslationsOC" in diff.guid_only_keys:
     actionable = {
         k: v for k, v in diff.items() if k not in diff.guid_only_keys
     }
-```
-
-```python
 # BEFORE: hand-rolled translation row compare (misses type/GUID edge cases)
 def rows_match(a, b):
     return [r.get("Translation") for r in a] == [r.get("Translation") for r in b]
-
 # AFTER (#1057): shared helper ignores per-row Guid only
 from flexicon.code.Shared.compare_to import translation_rows_equal_modulo_guid
-
 if translation_rows_equal_modulo_guid(src_rows, tgt_rows):
     ...  # text/type match; Guid churn alone is not substantive
-```
-
-```python
 # Gate custom sync on substantive drift (#1082)
 from flexicon.code.Shared.compare_to import compareto_has_substantive_differences
-
 diff = ops.CompareTo(target_obj, props)
 if not compareto_has_substantive_differences(diff):
     return  # guid-only translation drift or empty diff
@@ -1677,6 +1705,12 @@ engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_re
 
 ### Who Is Affected
 
+Integrators running custom merge or diff logic outside ``flexicon.sync`` who
+assumed ``HomographNumber`` in a CompareTo dict always implies a write, or who
+sync variants without reading the owning-entry homograph field. Offline
+behaviour references: ``flexicon/sync/tests/test_merge_ops_apply_syncable.py``
+(homograph never copied on LexEntry apply) and
+``tests/test_issue1096_lexentry_homograph_compare_offline.py`` (#1096 gate).
 Integrators that call ``CompareTo`` or walk property diffs outside
 ``flexicon.sync`` and either break on Guid-only ``TranslationsOC`` churn or
 reimplemented row comparison against ``ExampleOperations`` internals.
