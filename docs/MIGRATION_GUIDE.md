@@ -1188,57 +1188,108 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
-## Behaviour Change: CompareTo `guid_only_keys` on sync gates (issue #1082, 4.14.0)
+---
+
+## Behaviour change: sync merge keeps each writing-system alternative (#891, #939, #928, 4.14.0)
 
 ### What Changed
 
+`MergeOperations.copy_properties` (and every merge path that copies multistring
+text) used to read the source with a default-writing-system getter and write
+everything into the **target default** writing system. When the projects used
+different defaults (`pt` vs `en`, or a Sena 3 analysis tag vs Target `etu`),
+later alternatives overwrote earlier ones under the wrong language (#891).
+
+From 4.14.0 each source alternative is written to the target writing system with
+the **same Id**: exact tag match first, then a case/separator-tolerant match.
+An alternative whose writing system the target does not have is **skipped** and
+logged at WARNING; it is never folded into the default. If one source Id maps to
+two distinct target writing systems, `FP_ParameterError` is raised (surfaced from
+`create_object` / `update_object` as a data error). Properties that are already
+equal are not rewritten.
+
+Follow-up **#939** / **#928** applied the same rules to paths that still used
+default-WS-only getters:
+
+| Path | Before | 4.14.0 |
+|------|--------|--------|
+| `copy_properties` fallback (ops without `GetSyncableProperties`) | Default WS only | Per-alternative #891 rules |
+| `update_object(fields=[...])` | Default WS only | Per-alternative #891 rules |
+| `create_object` create-time text (`CREATE_STRATEGIES`) | Default WS text into target default | Each WS the target has; optional `ws_map` (#929) |
+| Etymology `Form` / `Gloss` on `Create()` | Passed to `Create()` once | Copied per WS after create |
+
+When **none** of an object's text is in a writing system the target has, it is
+not created (WARNING, `create_object` returns `None`) unless another imported
+object depends on it; then it is created with FLEx's `***` placeholder in the
+default slot (`needed_by_others` from `HierarchicalImporter`).
+
+Cross-project **Id** mismatches without a `ws_map` still make alternatives look
+"missing" even when the languages are the same string; pass `ws_map` on
+`SyncEngine.sync`, `SelectiveImport`, and `HierarchicalImporter` entry points
+(#929, #1064) or reconcile writing systems before diffing.
+
+The wider **which fields** merge applies beyond gloss/form text is documented in
+the **#941 / #952** section when issue **#1194** lands; this section is only
+about **where each alternative is written**.
+
+### Migration
+
+```python
+# AFTER: optional ws_map on merge -- Ids on the target project
+merger.copy_properties(
+    target_sense_ops,
+    target_sense,
+    source_sense,
+    source_sense_ops,
+    ws_map={3: 5, 7: 7},  # source WS id -> target WS id
+)
+```
+
+Re-run a diff after upgrade if you sync between projects with different default
+writing systems or inactive store tags (#997). Inspect logs for WARNING lines
+about skipped alternatives instead of assuming silent success.
+
+Offline regression for per-WS copy: `flexicon/sync/tests/test_merge_ops_writing_systems.py`.
+Live cross-project checks: `tests/operations/test_issue891_merge_ops_ws_live.py`.
+
+### Who Is Affected
+
+Scripts that call `MergeOperations` directly, or that relied on merge/import
+before 4.14.0 when multistring text appeared only under the target default
+writing system. `SyncEngine`, `SelectiveImport`, and `HierarchicalImporter`
+inherit the behaviour through `merge_ops`.
+## Behaviour Change: CompareTo `guid_only_keys` on sync gates (issue #1082, 4.14.0)
 `Operations.CompareTo()` can mark some reported property differences as
 **guid-only**: the differences mapping exposes `guid_only_keys`, and only
 properties outside that set are substantive (#1082).
-
 `DiffEngine` and `MergeOperations.update_object` now call
 `compareto_has_substantive_differences()` after `CompareTo()`. When every
 remaining entry is guid-only, they treat the object as **unchanged** — no
 MODIFIED row in diff output and no `copy_properties` on update. Translation
 row drift explained by a prior `translation_guid_replacements` map (#1012,
 #1019) is still evaluated before this short-circuit.
-
 | Situation | Before 4.14.0 (#1082) | 4.14.0 |
 |------|------|------|
 | CompareTo lists only `guid_only_keys` properties | Diff reports MODIFIED; merge runs `copy_properties` | Diff unchanged; merge skips copy |
 | CompareTo lists substantive + guid-only properties | Both paths process all listed keys | Substantive keys still drive diff/merge |
 | Only `TranslationsOC` Guid drift, explained by remap map | Could still MODIFIED / copy | Remap check may clear drift (#1012) |
 | CompareTo with `ws_map` reconciliation (#1074) | N/A to guid-only gate | `ws_map` applied first; guid-only gate runs on remaining differences |
-
-### Migration
-
 Integrators rarely call `CompareTo()` directly; sync and merge do. If you
 mirror sync diff/merge logic or interpret CompareTo payloads yourself:
-
-```python
 # BEFORE: any non-empty differences dict meant "modified"
 is_different, differences = source_ops.CompareTo(
     source_obj, target_obj, ops1=source_ops, ops2=target_ops
-)
 if is_different:
     merger.copy_properties(...)   # ran even when only guid-only keys differed
-
 # AFTER: rely on flexicon.sync paths, or check substantive keys
 from flexicon.code.Shared.compare_to import compareto_has_substantive_differences
-
 is_different, differences = source_ops.CompareTo(
     source_obj, target_obj, ops1=source_ops, ops2=target_ops
-)
 if is_different and compareto_has_substantive_differences(differences):
     merger.copy_properties(...)
-```
-
 Use `SyncEngine.compare` / `SyncEngine.sync` or `MergeOperations.update_object`
 rather than reimplementing this gate. Pair with `translation_guid_replacements`
 from the prior apply or import run when diffing translation rows (#1012).
-
-### Who Is Affected
-
 Custom sync tooling that called `CompareTo()` and treated any `is_different`
 as proof of substantive drift, or that ran `copy_properties` without the
 guid-only filter. Runtime behaviour reference:
@@ -1246,7 +1297,6 @@ guid-only filter. Runtime behaviour reference:
 `flexicon/sync/tests/test_diff_compareto_guid_only_1082.py`,
 `flexicon/sync/tests/test_merge_ops_compareto_guid_only_1082.py`.
 See also **#1012** (translation Guid remap), **#1074** (CompareTo `ws_map`).
----
 ## Behaviour change: `SyncEngine` forwards `ws_map` on compare (issue #1064, 4.14.0)
 Cross-project sync compares multistring fields using writing-system Ids. From
 **#949**, `DiffEngine.compare` accepts `ws_map` `{source_ws_id: target_ws_id}` so
