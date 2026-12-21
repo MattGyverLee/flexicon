@@ -15,6 +15,11 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **LexEntry ``HomographNumber`` CompareTo churn (#1096).**
+  ``DiffEngine`` and ``MergeOperations.update_object`` no longer treat
+  LexEntry-only ``HomographNumber`` drift as actionable MODIFIED when
+  merge apply skips the key via ``NOT_COPIED`` (#941). Variant refs keep
+  homograph drift actionable for the owning-entry apply path (#1037).
 - **Variant ``HomographNumber`` on sync merge (#1086).**
   ``MergeOperations.copy_properties`` no longer applies the global
   ``NOT_COPIED`` skip to ``HomographNumber`` when the target ops class is
