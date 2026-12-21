@@ -15,6 +15,12 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **Homograph ``NOT_COPIED`` sync alignment (#1098; #1086 / #1096).**
+  Variant merge apply passes owning-entry ``HomographNumber`` through
+  ``copy_properties`` (#1086 / #1037) while LexEntry copies still skip source
+  homograph scalars (#941). ``DiffEngine`` and ``update_object`` no longer treat
+  LexEntry-only ``HomographNumber`` CompareTo drift as actionable MODIFIED;
+  Variant homograph drift remains actionable for apply (#1096).
 - **LexEntry ``HomographNumber`` CompareTo churn (#1096).**
   ``DiffEngine`` and ``MergeOperations.update_object`` no longer treat
   LexEntry-only ``HomographNumber`` drift as actionable MODIFIED when
