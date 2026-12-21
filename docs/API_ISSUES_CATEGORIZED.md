@@ -1620,6 +1620,14 @@ result as `MergeOperations.copy_properties`.
   - Not converted (still plain str, default analysis WS on apply):
     `LexPronunciation.CVPattern` / `Tone`, `PhMetathesisRule.StrucChange`
     (writing-system-neutral index text), and `RnGenericRec.Title`.
+- **#998 / #1026 / #1068: C4 feature-spec `SpecGuid`.** Recursive C4 feature
+  structures (`_GetFeatureStruc` / `_ApplyFeatureStrucSpecMap`) carry each
+  `IFsClosedValue` / `IFsComplexValue` row identity as optional `SpecGuid`
+  alongside value GUIDs; apply recreates rows with `_CreateWithGuid` when
+  `SpecGuid` is present, and still accepts legacy closed specs as bare value-GUID
+  strings. `NaturalClassOperations` and `PhonemeOperations`
+  `GetSyncableProperties` also emit `SpecGuid` on flat-list `Features` entries
+  so sync payloads preserve closed-spec identity on export (**#1068**).
 
 ---
 
