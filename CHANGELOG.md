@@ -423,8 +423,11 @@ Targets 4.14.0.
   looked up in the target project and assigned, or skipped with a
   WARNING if the target has no such object (an MSA only if it belongs to
   the target object's own entry).
-  - Not copied: `HomographNumber` (the target numbers its own
-    homographs); a `None` or `""` source value (an empty source value
+  - Not copied on LexEntry merge: `HomographNumber` (each target project
+    numbers its own homographs, #941). Variant ref sync payloads still
+    include the owning entry's `HomographNumber` (#1037); merge apply
+    dropped that key for every ops type via global `NOT_COPIED` until
+    #1086 / #1098. A `None` or `""` source value (an empty source value
     never clears the target's); a morph type that would turn a stem
     allomorph into an affix one or the reverse (WARNING). A feature
     structure and its `...Guid` key are always sent together.
