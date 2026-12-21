@@ -744,7 +744,8 @@ class PronunciationOperations(BaseOperations):
             - Multiple media files can be added to one pronunciation
 
         See Also:
-            RemoveMediaFile, GetMediaFiles, GetMediaCount, project.Media.CopyToProject
+            LinkMediaFile, RemoveMediaFile, GetMediaFiles, GetMediaCount,
+            project.Media.CopyToProject
         """
         self._EnsureWriteEnabled()
 
@@ -770,6 +771,73 @@ class PronunciationOperations(BaseOperations):
             new_media = media_factory.Create()
             pronunciation.MediaFilesOS.Add(new_media)
             new_media.MediaFileRA = media_file
+            if label:
+                ws = self.project.project.DefaultAnalWs
+                new_media.Label.set_String(ws, TsStringUtils.MakeString(label, ws))
+
+        return new_media
+
+    @OperationsMethod
+    def LinkMediaFile(self, pronunciation_or_hvo, media_file, label=None):
+        """
+        Link an existing LinkedFiles catalog file to a pronunciation.
+
+        Unlike :meth:`AddMediaFile`, does not copy bytes from disk. Wraps the
+        given catalog ``ICmFile`` in a new ``ICmMedia`` on ``MediaFilesOS``
+        (issue #828), matching ``DataNotebookOperations.AddMediaFile``.
+
+        Args:
+            pronunciation_or_hvo: The ILexPronunciation object or HVO.
+            media_file: Catalog ``ICmFile`` (from ``project.Media``), an
+                ``ICmMedia`` already on this pronunciation, or an HVO for either.
+            label (str, optional): Descriptive label stored on ``ICmMedia.Label``.
+
+        Returns:
+            ICmMedia: The owned media entry (existing when already linked).
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If pronunciation_or_hvo or media_file is None.
+            FP_ParameterError: If the pronunciation has no media collection, the
+                catalog file does not exist, or ``ICmMedia`` is not on this
+                pronunciation.
+
+        Example:
+            >>> pron = list(project.Pronunciations.GetAll(entry))[0]
+            >>> catalog = project.Media.Find("shared.wav")
+            >>> owned = project.Pronunciations.LinkMediaFile(pron, catalog)
+            >>> pron2 = entry.PronunciationsOS[1]
+            >>> project.Pronunciations.LinkMediaFile(pron2, catalog)  # same ICmFile, two ICmMedia
+
+        See Also:
+            AddMediaFile, RemoveMediaFile, GetMediaFiles
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
+        self._ValidateParam(media_file, "media_file")
+
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
+
+        if not hasattr(pronunciation, "MediaFilesOS"):
+            raise FP_ParameterError("Pronunciation does not support media files")
+
+        try:
+            return self.__FindOwnedMedia(pronunciation, media_file)
+        except FP_ParameterError:
+            pass
+
+        target = self._Resolve(media_file, ("CmMedia", "CmFile"))
+        if target.ClassName == "CmMedia":
+            raise FP_ParameterError("Media is not linked to this pronunciation")
+
+        catalog_file = target
+
+        with self._TransactionCM("Link pronunciation catalog media"):
+            media_factory = self.project.project.ServiceLocator.GetService(ICmMediaFactory)
+            new_media = media_factory.Create()
+            pronunciation.MediaFilesOS.Add(new_media)
+            new_media.MediaFileRA = catalog_file
             if label:
                 ws = self.project.project.DefaultAnalWs
                 new_media.Label.set_String(ws, TsStringUtils.MakeString(label, ws))
