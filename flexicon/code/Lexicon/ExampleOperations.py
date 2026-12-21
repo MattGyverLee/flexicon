@@ -63,8 +63,12 @@ class ExampleOperations(BaseOperations):
     This class provides operations for managing example sentences in a FieldWorks project.
 
     Example sentences illustrate the usage of lexical senses in context. Each example
-    can have vernacular text, translations in multiple analysis languages, references
-    to source texts, and associated media files.
+    can have vernacular text, translations in multiple analysis languages, and
+    references to source texts. Example audio in surveyed projects is stored as a
+    file name in the audio writing-system alternative of the ``Example`` field
+    (use :meth:`SetExample` with ``wsHandle``); ``ILexExampleSentence`` has no
+    media collection, and the dedicated media helper methods are withdrawn (issue
+    #831, removal in 5.0).
 
     Usage::
 
@@ -203,7 +207,8 @@ class ExampleOperations(BaseOperations):
         Notes:
             - The example is added to the end of the sense's examples list
             - You can add translations after creation using SetTranslation()
-            - References and media can also be added separately
+            - Audio file names use the audio writing-system alternative via
+              SetExample(..., wsHandle=...) (issue #831; not a MediaFilesOS API)
             - Use vernacular writing system for the example text
 
         See Also:
