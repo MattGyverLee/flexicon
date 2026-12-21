@@ -13,7 +13,8 @@ on FLEx databases see FLExTools [2]_.
 
 .. note::
 
-   **flexicon was previously named flexicon.** It began as a fork of
+   **flexicon was previously published as flexlibs2** (PyPI ``pyflexlibs2``).
+   It began as a fork of
    cdfarrow/flexlibs (LGPL-2.1) and is now an independent successor library.
    The legacy ``flexlibs2`` import name still works as a deprecated alias
    (removed in v5.0.0) -- existing FlexTools / FlexTrans scripts keep running
