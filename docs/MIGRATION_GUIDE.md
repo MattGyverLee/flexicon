@@ -1190,28 +1190,70 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Added: paragraph style operations (`StStyles`, #1045, 4.14.0)
+## Behaviour change: object-or-HVO parameters use `_Resolve` (issue #922, 4.14.0)
 
 ### What Changed
 
+Operations methods that take an LCM object or HVO now resolve the argument through
+`BaseOperations._Resolve` instead of inline `project.Object` calls (#922). Callers
+may pass a live LCM object, a flexicon wrapper, an HVO (`int`), or a GUID
+(`str` or `System.Guid`). Subclasses match: a `PartOfSpeech` is accepted wherever a
+`CmPossibility` is expected.
+
+| Behaviour | Before (4.13.x) | After (4.14.0) |
+|-----------|-----------------|----------------|
+| Wrong Python type (e.g. a bare `str` name) | Often failed deep in the method with `AttributeError` | `FP_ParameterError` at the Operations boundary |
+| Wrong LCM class (e.g. `LexSense` where `LexEntry` is required) | Undefined: sometimes used, sometimes failed late | `FP_ParameterError` naming expected vs actual class |
+| GUID / HVO only in hand | Caller called `project.Object` first | May pass GUID or HVO directly where documented |
+| `ParagraphOperations.GetOwningText` / `DiscourseOperations.GetOwningText` on a `StText` not owned by `Text` | Returned the non-text owner (e.g. Scripture `ScrSection`) | Raises `FP_ParameterError` (bug fix; API rule 5) |
+
+`None` still raises `FP_NullParameterError` on parameters that document `None` as invalid.
+
+### Migration: pass GUIDs or HVOs directly
+
+```python
+# BEFORE (4.13.x): materialize before every Operations call
+entry_hvo = 12345
+entry = project.Object(entry_hvo)
+project.LexSense.Create(entry, gloss="stem")
+
+# AFTER (4.14.0): pass HVO or GUID where the method accepts entry_or_hvo
+project.LexSense.Create(entry_hvo, gloss="stem")
+project.LexSense.Create("{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}", gloss="stem")
+```
+
+### Migration: catch `FP_ParameterError` for caller mistakes
+
+```python
+# BEFORE: broad except or AttributeError far from the call site
+try:
+    project.Text.SetGenre(text, bad_object)
+except AttributeError as e:
+    log(e)
+
+# AFTER: catch parameter errors at the boundary (#922)
+from flexicon.code.FLExProject import FP_ParameterError
+
+try:
+    project.Text.SetGenre(text, bad_object)
+except FP_ParameterError as e:
+    log(e)   # e.g. "Expected a CmPossibility; got a LexEntry."
+## Added: paragraph style operations (`StStyles`, #1045, 4.14.0)
 4.14.0 exposes **`FLExProject.StStyles`** (`StStyleOperations`) for user-created
 paragraph styles on `LangProject.StylesOC`. GramTrans and other transfer tools
 can enumerate styles by name, serialize scalar fields for cross-project compare,
 and copy a style (including **`Rules`**) without hand-rolling LCM factory calls
 (#1045).
-
 | Capability | API |
 |------------|-----|
 | Find / list | `StStyles.FindByName(name)`, `GetAll(user_created_only=True)` |
 | Compare / patch scalars | `GetSyncableProperties(style)`, `ApplySyncableProperties(style, props)` |
 | Full copy with formatting rules | `CopyFromStyle(source_style, name=..., guid=...)` |
-
 `GetSyncableProperties` emits scalar fields (`Name`, `Type`, `Context`, …) plus
 `BasedOnGuid` and `NextGuid`. `ApplySyncableProperties` resolves those GUIDs on
 the target project (warn-and-skip when a referenced style is missing). **`Rules`**
 (`ITsTextProps`) are not flattened in the property dict; use **`CopyFromStyle`**
 for a complete in-process duplicate including formatting rules.
-
 `CopyFromStyle` requires **`IStStyleFactory`** on the LCM build; otherwise it
 raises `FP_ParameterError`.
 ## Behaviour change: translation Guid remap reads are thread-local (#1050, 4.14.0)
@@ -1229,15 +1271,11 @@ is often `{}` even when remaps were forwarded to `SyncResult`,
 `SyncChange.details`, or `SyncEngine.translation_guid_replacements` (#1019).
 Pass `translation_guid_replacements` into the next `compare()` / `sync()` call
 rather than re-reading per-instance ops getters.
-
 ### Migration
-
-```python
 # BEFORE (4.13.x): walk StylesOC and no reviewed create/sync surface
 styles = list(project.lp.StylesOC)
 by_name = {s.Name: s for s in styles}
 src = by_name.get("MyUserStyle")
-
 # AFTER (4.14.0): StStyles for enumerate, sync, and copy (#1045)
 src = project.StStyles.FindByName("MyUserStyle")
 if src is not None:
@@ -1247,9 +1285,6 @@ if src is not None:
     project.StStyles.CopyFromStyle(src, guid=props["Guid"])
   else:
     project.StStyles.ApplySyncableProperties(existing, props)
-```
-
-```python
 # Property sync does not replace Rules; use CopyFromStyle for full transfer
 props = project.StStyles.GetSyncableProperties(source_style)
 # props omit flattened Rules — copying Rules requires:
@@ -1314,6 +1349,9 @@ texts = project.GetMultiStringDict(sense.Gloss, include_stored_inactive=True)
 
 ### Who Is Affected
 
+Integrations that passed opaque handles (GUID strings, HVO integers, wrappers) through
+custom helpers before calling Operations, or that caught generic exceptions expecting
+late failures when the wrong object type was supplied.
 Tools that transfer user-created paragraph styles between FLEx projects
 (for example GramTrans #311) and previously relied on raw `StylesOC` iteration
 or undocumented LCM factories.
