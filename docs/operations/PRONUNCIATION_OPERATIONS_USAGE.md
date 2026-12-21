@@ -202,10 +202,12 @@ pron = list(project.Pronunciations.GetAll(entry))[0]
 media = project.Pronunciations.GetMediaFiles(pron)
 
 for m in media:
-    print(f"Media file: {m.InternalPath}")
+    path = m.MediaFileRA.InternalPath if m.MediaFileRA else m.Label
+    print(f"Media file: {path}")
 ```
 
-**Returns:** List of `ICmFile` objects (empty list if none)
+**Returns:** List of `ICmMedia` objects (empty list if none). Each entry's
+`MediaFileRA` is the `ICmFile` stored under LinkedFiles.
 **Raises:** `FP_NullParameterError` if pronunciation is None
 
 ---
@@ -244,7 +246,8 @@ media = project.Pronunciations.AddMediaFile(pron,
 - `pronunciation_or_hvo`: ILexPronunciation object or HVO
 - `file_path`: Path to media file
 
-**Returns:** `ICmFile` object
+**Returns:** `ICmMedia` object (the element added to `MediaFilesOS`; use
+`media.MediaFileRA` for the LinkedFiles `ICmFile` path)
 **Raises:**
 - `FP_ReadOnlyError` if project not write-enabled
 - `FP_NullParameterError` if pronunciation or file_path is None
@@ -255,8 +258,9 @@ media = project.Pronunciations.AddMediaFile(pron,
 - **Video:** MP4, AVI
 
 **Important Notes:**
-- File is NOT copied - path reference is stored
-- File should be in project's `LinkedFiles` folder for best FLEx compatibility
+- Source file is copied into the project's LinkedFiles tree (see
+  `project.Media.CopyToProject`)
+- Returns `ICmMedia`, the same type `GetMediaFiles` yields (issue #828)
 - Multiple media files can be added to one pronunciation
 
 ---
@@ -275,7 +279,8 @@ if media_files:
 
 **Args:**
 - `pronunciation_or_hvo`: ILexPronunciation object or HVO
-- `media_or_hvo`: ICmFile object or HVO to remove
+- `media_or_hvo`: `ICmMedia` (as from `GetMediaFiles`), its HVO, or the
+  referenced `ICmFile` to remove
 
 **Raises:**
 - `FP_ReadOnlyError` if project not write-enabled
@@ -615,9 +620,9 @@ Methods accept either:
 | `Reorder(entry, list)` | Reorder pronunciations | None |
 | `GetForm(pron, ws)` | Get pronunciation text | String |
 | `SetForm(pron, text, ws)` | Set pronunciation text | None |
-| `GetMediaFiles(pron)` | Get media file list | List of ICmFile |
+| `GetMediaFiles(pron)` | Get media file list | List of ICmMedia |
 | `GetMediaCount(pron)` | Count media files | Integer |
-| `AddMediaFile(pron, path)` | Add audio/video file | ICmFile |
+| `AddMediaFile(pron, path)` | Add audio/video file | ICmMedia |
 | `RemoveMediaFile(pron, media)` | Remove media file | None |
 | `GetLocation(pron)` | Get CV pattern location | Object or None |
 | `SetLocation(pron, loc)` | Set CV pattern location | None |
