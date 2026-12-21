@@ -120,6 +120,10 @@ class _TargetOps:
         self.deleted.append(obj)
 
 
+class VariantOperations(_TargetOps):
+    """Fake Variant ops: merge_ops keys off this class name (#1086 / #1037)."""
+
+
 def _sense(**kw):
     base = dict(Hvo=1, Guid="sense-guid", ClassName="LexSense", Owner=None, DiscourseNote={}, IsAbstract=False, SenseTypeRA=None)
     base.update(kw)
@@ -165,7 +169,7 @@ class TestCopyPropertiesUsesApply(unittest.TestCase):
         self.assertTrue(call["in_tx"])
         self.assertEqual(ops.transactions, ["Copy syncable properties"])
 
-    def test_homograph_number_is_never_copied(self):
+    def test_homograph_number_is_never_copied_for_lexentry_style_ops(self):
         target = SimpleNamespace(Gloss={}, DiscourseNote={}, IsAbstract=False, HomographNumber=0)
 
         changed, ops = self._run({"HomographNumber": 2}, target)
@@ -173,6 +177,19 @@ class TestCopyPropertiesUsesApply(unittest.TestCase):
         self.assertFalse(changed)
         self.assertEqual(ops.apply_calls, [])
         self.assertEqual(target.HomographNumber, 0)
+
+    def test_variant_homograph_number_reaches_apply_syncable(self):
+        target = SimpleNamespace(Gloss={}, DiscourseNote={}, IsAbstract=False, HomographNumber=0)
+        project = _Project()
+        ops = VariantOperations(project, self.KEYS)
+        changed = MergeOperations(project).copy_properties(
+            object(), target, _SourceOps({"HomographNumber": 2}), ops
+        )
+
+        self.assertTrue(changed)
+        self.assertEqual(len(ops.apply_calls), 1)
+        self.assertEqual(ops.apply_calls[0]["props"]["HomographNumber"], 2)
+        self.assertEqual(target.HomographNumber, 2)
 
     def test_none_source_value_is_not_applied(self):
         target = SimpleNamespace(Gloss={}, DiscourseNote={"en": "keep"}, IsAbstract=False, HomographNumber=0)
