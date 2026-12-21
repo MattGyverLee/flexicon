@@ -696,10 +696,10 @@ Methods for managing entry allomorphs:
 Methods for managing media files:
 
 #### `project.Media.GetAll()`
-**Replaces:** `ICmMediaRepository.AllInstances()` or media folder iteration
+**Replaces:** `ICmFileRepository` enumeration via `ObjectsIn` (broader than a folder walk)
 
 #### `project.Media.Create(filepath, label=None)`
-**Replaces:** `ICmMediaFactory.Create()`, file copy operations, `ICmFolder.FilesOC.Add()`
+**Replaces:** `ICmFileFactory.Create()`, `ICmFolder.FilesOC.Add()`, `ICmFile.InternalPath` assignment (optional `Description` when `label=` is passed)
 
 #### `project.Media.Delete(media_or_hvo)`
 **Replaces:** `ICmFolder.FilesOC.Remove()`, file cleanup
@@ -708,13 +708,13 @@ Methods for managing media files:
 **Replaces:** Media repository search by filename
 
 #### `project.Media.GetInternalPath(media_or_hvo)`
-**Replaces:** `ICmMedia.InternalPath` or `ICmFile.InternalPath` property access
+**Replaces:** `ICmFile.InternalPath` property access (`_Resolve` accepts `ICmFile` or HVO)
 
 #### `project.Media.GetLabel(media_or_hvo, wsHandle=None)`
-**Replaces:** `ICmMedia.Label.get_String()`, `ITsString.Text`
+**Replaces:** `ICmFile.Description.get_String()`, `ITsString.Text`
 
 #### `project.Media.SetLabel(media_or_hvo, label, wsHandle=None)`
-**Replaces:** `TsStringUtils.MakeString()`, `ICmMedia.Label.set_String()`
+**Replaces:** `TsStringUtils.MakeString()`, `ICmFile.Description.set_String()`
 
 ### PersonOperations
 
