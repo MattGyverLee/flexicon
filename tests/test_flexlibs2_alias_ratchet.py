@@ -204,6 +204,8 @@ _PROSE_ALLOWED = {
     "docs/FLEXTOOLSMCP_WRITE_CONTRACT.md": "describes the shim's behaviour",
     "docs/_templates/MIGRATION_GUIDE_SECTION.md":
         "worked example quotes a real pre-rename migration entry",
+    "docs/MIGRATION_GUIDE.md":
+        "alias-removal section quotes the legacy imports it replaces (#240)",
 }
 
 # Python files allowed to name the alias in a comment or docstring.
@@ -220,6 +222,8 @@ _PY_PROSE_ALLOWED = {
     "scripts/live_coverage_metric.py": "same guard comment",
     "tests/test_264_sldr_single_init_path.py":
         "module docstring names this file as the ratchet pattern it models",
+    "tests/test_issue1222_migration_flexlibs2_offline.py":
+        "offline ratchet for the alias-removal migration guidance (#1222)",
 }
 
 # What a *teaching* reference looks like: an import the reader would copy, an
