@@ -1190,10 +1190,28 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour Change: Grammar LCM class names match the contract baseline (issue #960, 4.14.0)
+## Breaking Change: `flexlibs2` import alias removed at v5.0.0 (issue #240)
 
 ### What Changed
 
+The distribution **`pyflexicon`** installs the **`flexicon`** package. A
+compatibility package **`flexlibs2`** still re-exports the same modules so
+legacy FlexTools / FlexTrans scripts on disk keep working:
+
+```python
+import flexlibs2
+from flexlibs2 import FLExProject
+from flexlibs2.code.lcm_casting import cast_to_concrete
+```
+
+Each `flexlibs2.*` import resolves to the **same module object** as the
+matching `flexicon.*` path (identity is preserved for `isinstance` checks).
+Importing `flexlibs2` emits a **`DeprecationWarning`** naming removal in
+**v5.0.0**.
+
+Nothing inside the shipped library may import `flexlibs2`; that boundary is
+enforced by `tests/test_flexlibs2_alias_ratchet.py` (issue **#240**).
+## Behaviour Change: Grammar LCM class names match the contract baseline (issue #960, 4.14.0)
 **#960** adds an offline contract over every Grammar `*Operations.py`
 module: each `ClassName` string passed to `_Resolve` / `resolve`, each
 discriminator tuple (for example `_FEAT_DEFN_CLASSES`), and related literals
@@ -1203,7 +1221,6 @@ abstract LCM bases (`MoAdhocProhib`, `MoCompoundRule`, `PhSegmentRule`,
 `PhPhonRule`, `CmObject`). The guard is
 `tests/test_grammar_lcm_class_names_contract.py`; it prevents the class of
 bugs where Operations code invents a non-existent LCM type (issue #923).
-
 As part of the same fix, `FsOpenFeature` was removed from
 `_FEAT_DEFN_CLASSES` in `InflectionFeatureOperations` and
 `PhonFeatureOperations`. The LCM model has no `IFsOpenFeature`; treating it
@@ -1322,10 +1339,8 @@ analysis writing system, matching the #957 legacy path.
 `differences` is now a `CompareToDifferences` mapping (#1007). Every key is a
 property name whose value is a two-tuple `(source_value, target_value)`, so the
 documented iteration idiom stays safe:
-```python
 for name, (left, right) in differences.items():
     ...
-```
 Guid-only properties (for example `TranslationsOC` row `Guid` drift marked by
 #995) are listed in the mapping for inspection, with their names collected on
 `differences.guid_only_keys`. There is no `__guid_only_keys__` entry inside the
@@ -1389,29 +1404,46 @@ about **where each alternative is written**.
 ### Migration
 
 ```python
-# BEFORE (4.13.x): subclassing or patching Grammar operations could use
-# invented ClassName strings; feature-definition routing included FsOpenFeature.
-class_name = "FsOpenFeature"  # not in liblcm_baseline.json
+# BEFORE (legacy scripts, still works until v5.0.0)
+import flexlibs2 as fl
+project = fl.FLExProject.Open(path, writeEnabled=False)
 
-# AFTER (4.14.0): only baseline-backed names (plus the abstract-base allowlist)
-# pass the contract test; FsOpenFeature is not a feature-definition kind (#960)
-# Use FsClosedFeature / FsComplexFeature (or the concrete feature type) instead.
+# AFTER (preferred for all new and maintained code)
+import flexicon
+project = flexicon.FLExProject.Open(path, writeEnabled=False)
 ```
 
-Forks that added custom Grammar `*Operations` modules or extended resolver
-tuples should run:
+Replace every `flexlibs2` prefix with `flexicon` in your script tree, including
+deep paths such as `flexlibs2.code.Grammar.*` → `flexicon.code.Grammar.*`.
 
-```text
-python -m pytest tests/test_grammar_lcm_class_names_contract.py -m "not requires_live_project" -q
+To fail fast on any remaining alias use while you migrate:
+
+```bash
+python -W error::DeprecationWarning your_script.py
 ```
-
-and align any new `ClassName` literals with `liblcm_baseline.json`.
-
-Offline behaviour lock: `tests/test_grammar_lcm_class_names_contract.py`.
-Live LCM: not required (static contract over source and baseline JSON).
 
 ### Who Is Affected
 
+Maintainers of FlexTools modules, FlexTrans pipelines, or ad hoc scripts that
+still spell the old import name. After **v5.0.0** those imports will raise
+`ModuleNotFoundError`; pin an earlier flexicon release only as a short-term
+bridge while you update imports.
+
+Offline documentation lock:
+`tests/test_issue1222_migration_flexlibs2_offline.py`.
+# BEFORE (4.13.x): subclassing or patching Grammar operations could use
+# invented ClassName strings; feature-definition routing included FsOpenFeature.
+class_name = "FsOpenFeature"  # not in liblcm_baseline.json
+# AFTER (4.14.0): only baseline-backed names (plus the abstract-base allowlist)
+# pass the contract test; FsOpenFeature is not a feature-definition kind (#960)
+# Use FsClosedFeature / FsComplexFeature (or the concrete feature type) instead.
+Forks that added custom Grammar `*Operations` modules or extended resolver
+tuples should run:
+```text
+python -m pytest tests/test_grammar_lcm_class_names_contract.py -m "not requires_live_project" -q
+and align any new `ClassName` literals with `liblcm_baseline.json`.
+Offline behaviour lock: `tests/test_grammar_lcm_class_names_contract.py`.
+Live LCM: not required (static contract over source and baseline JSON).
 Maintainers with private Grammar operation subclasses or monkeypatches that
 introduce new LCM `ClassName` strings without updating the baseline snapshot.
 End-user scripts that only call public `FLExProject` Grammar APIs and do not
@@ -2832,7 +2864,6 @@ Capability ``sync-stored-writing-systems`` on ``flexicon.CAPABILITIES`` advertis
 the opt-in export path. Sync **apply** still targets active writing systems unless
 you remap with ``ws_map`` (see the 4.14.0 sync migration notes in sibling releases).
 ### Migration: detect inactive stored tags
-import flexicon
 # BEFORE: only active tags — inactive store entries were invisible
 active = project.WritingSystems.GetAll()
 print(project.WritingSystems.ExistsInStore("fr.ldml"))  # often False while tag sat in store
