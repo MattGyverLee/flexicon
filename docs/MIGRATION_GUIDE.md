@@ -1066,10 +1066,22 @@ markers. In 4.13.1:
 - Add is idempotent by HVO.
 
 Caveat: these methods write only `DependentClausesRS`. FLEx also sets the row's
-`ClauseType` and the Start/End dependent-clause group flags. A row left
+`ClauseType` (Dependent, Speech, or Song) and the
+`StartDependentClauseGroup` / `EndDependentClauseGroup` flags. A row left
 `Normal` with both flags `False` is a state FLEx essentially never produces,
-so a warning is logged when the added row is `Normal`. Set those fields through
-raw LCM until the 4.14.0 helper arrives.
+so flexicon logs `[WARN]` when the added row is `Normal` but does not change
+those fields for you. There is no Operations helper in 4.14.0: set
+`IConstChartRow.ClauseType` and the group flags through raw LCM before or
+after the call, as FieldWorks would.
+
+```python
+# AFTER AddDependentClause: set row fields yourself when FLEx would
+project.ConstChartClauseMarkers.AddDependentClause(marker, row)
+# On the IConstChartRow (resolve from row_or_hvo as needed):
+row.ClauseType = ...  # Dependent, Speech, or Song -- SIL.LCModel ClauseTypes
+row.StartDependentClauseGroup = True
+row.EndDependentClauseGroup = False
+```
 
 ### Before / After
 
