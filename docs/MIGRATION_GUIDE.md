@@ -1188,31 +1188,48 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
-## Behaviour Change: `CompareTo()` returns `CompareToDifferences` (issue #1007, 4.14.0)
+---
+
+## Behaviour change: pronunciation and notebook `Title` use `{ws_id: text}` (#970, 4.14.0)
 
 ### What Changed
 
+**#957** (see also open migration work **#1156**) moved LexSense, LexEntry, and
+Example single `ITsString` fields to `{ws_id: text}` in
+`GetSyncableProperties` / `ApplySyncableProperties`. **#970** extends the same
+read and apply contract to:
+
+| Operations class | Fields now `{ws_id: text}` on get |
+|------------------|-----------------------------------|
+| `PronunciationOperations` | `CVPattern`, `Tone` |
+| `DataNotebookOperations` | `Title` on notebook records |
+
+Before 4.14.0 these three fields were exported as plain `str` (when non-empty)
+and applied through the base loop's legacy branch into the **target default
+analysis writing system**, which mis-tagged text when source and target default
+analysis writing systems differed (same class of bug as pre-#957 `Source` /
+`Reference`).
+
+Plain `str` values on apply are still accepted and still land in the default
+analysis writing system, matching the #957 legacy path.
+## Behaviour Change: `CompareTo()` returns `CompareToDifferences` (issue #1007, 4.14.0)
 `Operations.CompareTo()` still reports `(is_different, differences)`, but
 `differences` is now a `CompareToDifferences` mapping (#1007). Every key is a
 property name whose value is a two-tuple `(source_value, target_value)`, so the
 documented iteration idiom stays safe:
-
 ```python
 for name, (left, right) in differences.items():
     ...
 ```
-
 Guid-only properties (for example `TranslationsOC` row `Guid` drift marked by
 #995) are listed in the mapping for inspection, with their names collected on
 `differences.guid_only_keys`. There is no `__guid_only_keys__` entry inside the
 dict anymore — that interim shape broke unpack loops.
-
 | Payload shape | Before 4.14.0 (#1007) | 4.14.0 |
 |------|------|------|
 | Iterate `differences.items()` as pairs | Could raise on a synthetic metadata key | Always `(v1, v2)` per key |
 | Read guid-only property names | Not supported consistently | `differences.guid_only_keys` (tuple) |
 | Type of `differences` | Plain `dict` | `CompareToDifferences` (`dict` subclass) |
-
 `flexicon.sync` and merge paths read `guid_only_keys` via `getattr` and, from
 #1082 onward, call `compareto_has_substantive_differences()` before treating
 drift as substantive. See **CompareTo `guid_only_keys` on sync gates** when
@@ -1231,7 +1248,6 @@ longer required.
 Deleting the lexeme form when there are **no** alternates still clears
 `LexemeFormOA` to `None`. Deleting an **alternate** (not the lexeme form) is
 unchanged: the object is removed from `AlternateFormsOS` only.
----
 ## Behaviour change: sync merge keeps each writing-system alternative (#891, #939, #928, 4.14.0)
 `MergeOperations.copy_properties` (and every merge path that copies multistring
 text) used to read the source with a default-writing-system getter and write
@@ -1268,15 +1284,35 @@ about **where each alternative is written**.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): hand-built pronunciation payload used bare strings
+props = {"CVPattern": "CV", "Tone": "H"}
+
+# AFTER (4.14.0): match GetSyncableProperties — dict per writing system
+props = {"CVPattern": {"en": "CV"}, "Tone": {"en-fonipa": "H"}}
+pron_ops.ApplySyncableProperties(pronunciation, props, ws_map=my_ws_map)
+```
+
+```python
+# Notebook record title (#970)
+props = {"Title": {"en": "Field note 12"}}
+notebook_ops.ApplySyncableProperties(record, props, ws_map=my_ws_map)
+```
+
+### Who Is Affected
+
+Integrators that build or consume sync property dicts by hand for pronunciations
+or notebook records, or tests that assert bare `str` for `CVPattern`, `Tone`, or
+`Title` in `GetSyncableProperties` output.
+
+**Related:** #955, #956, #957, #970; migration notes for the #957 field set in
+**#1156**.
 # BEFORE (interim / brittle): skip magic keys by hand
 for key, val in differences.items():
     if key.startswith("__"):
         continue
     left, right = val
-
 # AFTER: unpack every entry; read metadata on the mapping object
 from flexicon.code.Shared.compare_to import CompareToDifferences
-
 is_different, differences = entry_ops.CompareTo(
     source_entry, target_entry, ops1=source_ops, ops2=target_ops
 )
@@ -1286,14 +1322,9 @@ assert isinstance(differences, CompareToDifferences) or hasattr(
 for name, (left, right) in differences.items():
     handle(name, left, right)
 guid_only = getattr(differences, "guid_only_keys", ())
-```
-
 When deciding whether drift is user-visible, prefer
 `compareto_has_substantive_differences(differences)` (#1082) or the built-in
 sync APIs instead of reimplementing guid-only rules.
-
-### Who Is Affected
-
 Scripts that call `CompareTo()` directly, log difference dicts, or fork diff
 logic outside `flexicon.sync`. Behaviour reference:
 `tests/operations/test_issue1007_compareto_differences_contract.py`.
@@ -2277,7 +2308,6 @@ payload = project.Variants.GetSyncableProperties(variant)
 # round-tripping unless you intend to leave those entry fields unchanged.
 # BEFORE (4.13.x): hand-built payload used a bare string for Source
 props = {"Source": "Smith 1990"}  # read shape depended on version; apply used analysis WS only
-# AFTER (4.14.0): match GetSyncableProperties — dict per writing system
 props = {"Source": {"en": "Smith 1990"}}
 entry_ops.ApplySyncableProperties(sense, props, ws_map=my_ws_map)
 # BEFORE: MorphTypeRA GUID in payload was ignored by base apply
