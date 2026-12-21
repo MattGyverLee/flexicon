@@ -1188,28 +1188,43 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
-## Behaviour Change: `HierarchicalImporter` default validation accepts real entries (#962, 4.14.0)
+## Behaviour Change: `HierarchicalImporter` creates owned objects under their owner (#926 / #932, 4.14.0)
 
 ### What Changed
 
+`HierarchicalImporter` and `MergeOperations.create_object` no longer create
+senses, subsenses, examples, allomorphs, pronunciations and similar owned
+types with no owner. Each owned object is created under the target object
+built from its source owner in the dependency graph, using an explicit per-class
+`CREATE_STRATEGIES` table instead of guessing `Create()` arguments from
+`GetForm` / `GetName`.
+
+| Behaviour | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Owned object import | Often `Create()` with no parent; wrong guesses for many types | `parent_obj` required; recipe per Operations class |
+| Graph type lookup | `project.LexSense` (no such accessor) | Maps to `Senses`, `Allomorphs`, ... |
+| Root GUID fetch | Bare `ICmObject` hid `SensesOS` | `cast_to_concrete` before reading owned members |
+| Entry + senses | Blank extra sense; lexeme form duplicated as allomorph | `create_blank_sense=False`; lexeme maps to `LexemeFormOA` |
+| Empty required text | LCM error deep in `Create()` | `FP_ParameterError` naming the field before `Create()` |
+| `SyncEngine` / `SelectiveImport` owned create | Confusing LCM failure | Clear `FP_ParameterError` (no parent passed) |
+
+Unsupported types and morph types without a creation path still raise
+`FP_ParameterError`. Cross-project morph types continue to match by analysis-language
+name; only plain values cross projects.
+## Behaviour Change: `HierarchicalImporter` default validation accepts real entries (#962, 4.14.0)
 With `validate_references=True` (the default), `HierarchicalImporter` now
 passes the GUIDs of every object it can create in the current dependency graph
 to `LinguisticValidator.validate_before_create(..., importing_guids=...)`.
 References, owners, and owned examples or subsenses among those GUIDs count as
 satisfied instead of being reported as missing in the target.
-
 The validator also checks the **part of speech behind the sense's MSA** —
 `PartOfSpeechRA` on stem / unclassified affix MSAs, or `From` /
 `ToPartOfSpeechRA` on derivational MSAs — not the sense's owned
 `MorphoSyntaxAnalysisRA` object (MSAs are owned by the entry and are created on
 the target during import, so they were never in the target when validation ran).
-
-| Behaviour | Before 4.14.0 | 4.14.0 |
-|-----------|---------------|--------|
 | Entry import with default validation | Spurious CRITICAL/WARNING results (MSA "missing", same-run imports counted absent) | Validation matches what the importer can create in one run |
 | POS behind sense grammar | Validated via owned MSA object | Validated via POS reference on the cast MSA |
 | `SelectiveImport` validation | Same bug class when references omitted | `importing_guids` not passed (unchanged contract: ensure references exist or disable validation) |
-
 Morph types (`MoMorphType`) still have no import path and must already exist in
 the target project.
 ---
@@ -1301,28 +1316,55 @@ about **where each alternative is written**.
 ### Migration
 
 ```python
-# BEFORE (4.13.x): many scripts disabled validation because the default lied
-importer = HierarchicalImporter(source, target, validate_references=False)
+# BEFORE (4.13.x): importer could "succeed" but omit the owned tree
+importer = HierarchicalImporter(source, target)
+result = importer.import_with_dependencies(entry_guid)
+# entry in target with no senses — no error
 
-# AFTER (4.14.0): keep the default; only disable when you intentionally skip checks
-importer = HierarchicalImporter(source, target)  # validate_references=True
+# AFTER (4.14.0): use HierarchicalImporter for owned trees; cast lookups are internal
+importer = HierarchicalImporter(source, target)
+result = importer.import_with_dependencies(entry_guid)
+assert result.num_created > 0  # senses/examples created under the target entry
 ```
 
 ```python
-# BEFORE: assumed every referenced POS had to exist in the target before import
-# (because validation reported them missing even when the same run would create them)
+# BEFORE: direct MergeOperations.create_object on a sense without parent_obj
+merger.create_object(target_sense_ops, source_sense, source_sense_ops)
 
-# AFTER: import POS / domains / subcategories in the same dependency graph;
-# owner chains for referenced sub-POS / sub-domains are pulled in as OWNERSHIP
-# edges (#953). Morph types must still be pre-seeded in the target.
+# AFTER: pass the target owner (or use HierarchicalImporter)
+merger.create_object(
+    target_sense_ops,
+    source_sense,
+    source_sense_ops,
+    parent_obj=target_entry,
+)
 ```
 
-Custom callers that invoke `LinguisticValidator.validate_before_create`
-directly should pass `importing_guids` when validating objects that will be
-created together in one batch (same set the importer derives from its graph).
+Custom tools that called `create_object` on owned types from `SyncEngine` or
+`SelectiveImport` (no parent in those call paths) must route through
+`HierarchicalImporter`, supply `parent_obj`, or expect `FP_ParameterError`.
+
+Writing-system behaviour for create-time text is covered separately (#891,
+#939). Sense POS / domain relinking during import is **#953**; default
+validation with `importing_guids` is **#962**.
 
 ### Who Is Affected
 
+Scripts using `HierarchicalImporter` for entry or sub-lexicon import, and any
+caller of `MergeOperations.create_object` on owned types without `parent_obj`.
+Integrators upgrading from 4.13.x who relied on partial imports with no error.
+# BEFORE (4.13.x): many scripts disabled validation because the default lied
+importer = HierarchicalImporter(source, target, validate_references=False)
+# AFTER (4.14.0): keep the default; only disable when you intentionally skip checks
+importer = HierarchicalImporter(source, target)  # validate_references=True
+# BEFORE: assumed every referenced POS had to exist in the target before import
+# (because validation reported them missing even when the same run would create them)
+# AFTER: import POS / domains / subcategories in the same dependency graph;
+# owner chains for referenced sub-POS / sub-domains are pulled in as OWNERSHIP
+# edges (#953). Morph types must still be pre-seeded in the target.
+Custom callers that invoke `LinguisticValidator.validate_before_create`
+directly should pass `importing_guids` when validating objects that will be
+created together in one batch (same set the importer derives from its graph).
 Scripts using `HierarchicalImporter` with the default
 `validate_references=True`, especially entry/sense imports that previously set
 `validate_references=False` as a workaround, and tooling that reuses
@@ -1349,10 +1391,8 @@ for key, val in differences.items():
 from flexicon.code.Shared.compare_to import CompareToDifferences
 is_different, differences = entry_ops.CompareTo(
     source_entry, target_entry, ops1=source_ops, ops2=target_ops
-)
 assert isinstance(differences, CompareToDifferences) or hasattr(
     differences, "guid_only_keys"
-)
 for name, (left, right) in differences.items():
     handle(name, left, right)
 guid_only = getattr(differences, "guid_only_keys", ())
@@ -1380,10 +1420,7 @@ lexicon editors that mirror FieldWorks lexeme-form promotion should align with
 the automatic promotion semantics above.
 # AFTER: optional ws_map on merge -- Ids on the target project
 merger.copy_properties(
-    target_sense_ops,
     target_sense,
-    source_sense,
-    source_sense_ops,
     ws_map={3: 5, 7: 7},  # source WS id -> target WS id
 Re-run a diff after upgrade if you sync between projects with different default
 writing systems or inactive store tags (#997). Inspect logs for WARNING lines
@@ -2005,11 +2042,9 @@ Source GUID retention and sibling import order: **#972**, **#973** (see also
 cron doc issue **#1152** when that migration section lands). Translation-row
 Guid remap and `sync_engine` wiring are separate (**#1051**, **#1114**).
 # BEFORE (4.13.x): remaps reached SyncEngine only when you wired sync_engine yourself
-importer = HierarchicalImporter(source, target)
 result = importer.import_with_dependencies("LexEntry", [entry_guid])
 # engine.translation_guid_replacements stayed empty unless you built one earlier
 # AFTER (4.14.0): default engine is always available (#1051)
-importer = HierarchicalImporter(source, target)
 result = importer.import_with_dependencies("LexEntry", [entry_guid])
 engine = importer.sync_engine
 diff = engine.compare(
