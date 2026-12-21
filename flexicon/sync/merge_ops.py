@@ -22,7 +22,7 @@ from ..code.BaseOperations import _resolve_ws_handle
 from ..code.exceptions import FP_ParameterError, FP_RuntimeError
 from ..code.Shared.compare_to import (
     apply_ws_map_to_compareto_differences,
-    compareto_has_substantive_differences,
+    compareto_has_merge_actionable_differences,
     translation_rows_equal_modulo_guid,
 )
 from ..code.lcm_casting import cast_to_concrete
@@ -271,9 +271,20 @@ def _guid_of(obj: Any) -> str:
     return str(getattr(obj, "Guid", "?"))
 
 
-# GetSyncableProperties keys copy_properties never copies (#941). The
-# target project numbers its own homographs; a source number would collide.
+# GetSyncableProperties keys copy_properties usually skips (#941). LexEntry
+# homograph numbers are project-local; copying a source scalar can collide.
+# Variant refs apply HomographNumber onto the owning entry (#1037) and are
+# exempt -- see _merge_skips_not_copied_key.
 NOT_COPIED = frozenset({"HomographNumber"})
+
+
+def _merge_skips_not_copied_key(key: str, target_ops: Any) -> bool:
+    """True when merge must not copy a NOT_COPIED syncable key for this ops type."""
+    if key not in NOT_COPIED:
+        return False
+    if key == "HomographNumber" and target_ops.__class__.__name__ == "VariantOperations":
+        return False
+    return True
 
 _MISSING = object()
 
@@ -693,11 +704,11 @@ class MergeOperations:
                                         "translation_guid_replacements; skipping copy_properties"
                                     )
                                     is_different = False
-                        if is_different and not compareto_has_substantive_differences(
-                            differences
+                        if is_different and not compareto_has_merge_actionable_differences(
+                            differences, target_ops
                         ):
                             logger.debug(
-                                "CompareTo: only guid-only differences; "
+                                "CompareTo: only non-actionable differences; "
                                 "skipping copy_properties"
                             )
                             is_different = False
@@ -925,7 +936,7 @@ class MergeOperations:
 
         props = {}
         for key, value in source_props.items():
-            if key in NOT_COPIED or value is None or value == "":
+            if _merge_skips_not_copied_key(key, target_ops) or value is None or value == "":
                 continue
             if before is not None and _same_value(value, before.get(key, _MISSING), ws_map):
                 continue
