@@ -1188,10 +1188,27 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
-## Behaviour Change: `HierarchicalImporter` resolver maps and error policy (#933 / #934 / #927, 4.14.0)
+## Behaviour Change: `HierarchicalImporter` construction and lookup (#892, 4.14.0)
 
 ### What Changed
 
+The public `flexicon.sync.HierarchicalImporter` could not be constructed in
+4.13.x: `__init__` passed `(source_project, target_project)` to
+`MergeOperations`, which accepts only the **target** project, so every call
+raised `TypeError` before any import ran.
+
+4.14.0 fixes construction and lookup:
+
+| Behaviour | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| `HierarchicalImporter(src, tgt)` | Always `TypeError` on `MergeOperations(...)` | Succeeds; merger is `MergeOperations(target_project)` only |
+| Resolve object by GUID inside importer | N/A (never constructed) | `project.Object(guid)` on source/target |
+| Unknown GUID | N/A | `FP_ParameterError` from `Object` → reported as a resolve/import error |
+| `import_related(..., validate_references=...)` | Ignored | Honoured (same as `import_with_dependencies`) |
+
+Creating objects through the importer (owned senses, examples, several types) may
+still fail at merge time; see the **#926 / #932** migration entry when present.
+## Behaviour Change: `HierarchicalImporter` resolver maps and error policy (#933 / #934 / #927, 4.14.0)
 **#933 -- `DependencyResolver` maps.** Ownership and reference maps were
 checked against live LCM interfaces. A sense's `MorphoSyntaxAnalysisRA` is an
 entry-owned MSA, not a POS; with `resolve_references=True` the old map tried to
@@ -1206,7 +1223,6 @@ suffix the ownership map cannot read (RS / RC where unsupported) raises
 `ValueError` at resolver construction instead of being silently skipped.
 Entry refs, entry-owned MSAs, pictures, extended notes and allomorph phone
 environments are deliberately not followed (no faithful create path).
-
 **#934 -- importer exceptions and dry runs.** `HierarchicalImporter` records
 only data errors per object (`IMPORT_DATA_ERRORS`: `FP_RuntimeError` except
 `FP_ReadOnlyError`, `ValueError`, and .NET exceptions from the LCM). Programming
@@ -1216,15 +1232,11 @@ dry run increments `SyncResult.num_would_create` (and `would_create()`) instead
 of counting would-be creates as `num_skipped`; `summary()` shows the counter
 only when non-zero. With **#954**, `MergeOperations` keeps typed failures so
 importers no longer depend on unwrapping `RuntimeError.__cause__`.
-
 **#927 -- `import_related` and diagnostics.** `import_related` accepts an
 optional `config` and honours `allow_cycles` and `validate_all` (shared
 planning with `import_with_dependencies`). Cycle breaking closes an open cycle
 list so the edge back to the start is considered. Log lines and
 `CircularDependencyError` messages use ASCII (`->`), not emoji.
-
-| Behaviour | Before 4.14.0 | 4.14.0 |
-|-----------|---------------|--------|
 | Sense MSA in resolver graph | Imported/cast as POS | POS read through MSA; MSA omitted |
 | Importer `except Exception` | Programming errors logged as import errors | Only `IMPORT_DATA_ERRORS` recorded |
 | Dry run counts | Objects to create counted as skipped | `num_would_create` / `would_create()` |
@@ -1350,62 +1362,75 @@ about **where each alternative is written**.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): construction failed immediately
+from flexicon.sync import HierarchicalImporter
+
+importer = HierarchicalImporter(source, target)  # TypeError
+
+# AFTER (4.14.0): construct, then run imports
+importer = HierarchicalImporter(source, target)
+result = importer.import_with_dependencies("LexEntry", [entry_guid], dry_run=True)
+if result.num_errors:
+    for err in result.get_errors():
+        print(err)
+```
+
+```python
+# AFTER (4.14.0): unknown GUIDs are data errors on the result, not uncaught exceptions
+result = importer.import_with_dependencies("LexEntry", ["00000000-0000-0000-0000-000000000000"])
+assert any(e.operation == "resolve" for e in result.errors)
+```
+
+```python
+# AFTER (4.14.0): related import can skip reference validation when appropriate
+result = importer.import_related(entry_guid, validate_references=False)
+```
+
+### Who Is Affected
+
+Any script that imports `HierarchicalImporter` from `flexicon.sync` (including
+demos added after the package rename). Integrators who worked around the
+`TypeError` by avoiding the class should switch back to the supported importer
+for dependency-aware copies; pair this entry with later 4.14.0 importer sections
+(#933 / #934 / #927, #926 / #932, and dry-run counters).
 # BEFORE: dry-run "skipped" included objects that would be created
 result = importer.import_with_dependencies(entry_guid, dry_run=True)
 if result.num_skipped:
     print("nothing to do")  # misleading — creations were in num_skipped
-
 # AFTER: inspect would-create separately
 result = importer.import_with_dependencies(entry_guid, dry_run=True)
 if result.would_create():
     print(f"would create {result.num_would_create} object(s)")
-if result.num_errors:
     print(result.get_errors())
-```
-
-```python
 # BEFORE: catching Exception swallowed importer bugs
 try:
     importer.import_with_dependencies(entry_guid)
 except Exception as e:
     log_import_failure(e)
-
 # AFTER: catch data errors; let programming errors surface (or handle explicitly)
 from flexicon.sync.dependency_resolver import is_import_data_error
-
 try:
     importer.import_with_dependencies(entry_guid)
 except Exception as e:
     if is_import_data_error(e):
         log_import_failure(e)
     raise
-```
-
-```python
 # AFTER (4.14.0): related import honours config flags
 from flexicon.sync import ImportConfig
-
 cfg = ImportConfig(allow_cycles=False, validate_all=True)
 result = importer.import_related(entry_guid, config=cfg)
-```
-
 Sense POS / domain relinking (#953) and default validation with
 `importing_guids` (#962) are documented in their own migration entries.
 Typed `MergeOperations` errors are **#954** (section above).
-
-### Who Is Affected
-
 Scripts driving `HierarchicalImporter` dry runs, log parsers expecting every
 failure in `SyncResult.errors`, and tools calling `import_related` without
 passing `ImportConfig`. Integrators who relied on broad `except Exception`
 around imports to mask `TypeError` / `AttributeError` in custom Operations
 wrappers.
 # BEFORE (4.13.x): importer could "succeed" but omit the owned tree
-importer = HierarchicalImporter(source, target)
 result = importer.import_with_dependencies(entry_guid)
 # entry in target with no senses — no error
 # AFTER (4.14.0): use HierarchicalImporter for owned trees; cast lookups are internal
-importer = HierarchicalImporter(source, target)
 result = importer.import_with_dependencies(entry_guid)
 assert result.num_created > 0  # senses/examples created under the target entry
 # BEFORE: direct MergeOperations.create_object on a sense without parent_obj
@@ -2094,7 +2119,6 @@ Scripts that call `MergeOperations.copy_properties` directly, or that used merge
 import before 4.14.0 and assumed the six-key limitation still applies.
 `SyncEngine`, `SelectiveImport`, and `HierarchicalImporter` inherit the new
 behaviour automatically.
-from flexicon.sync import HierarchicalImporter
 from flexicon.sync.dependency_resolver import DependencyConfig
 # Non-default: refresh an entry subtree even when the entry GUID exists.
 config = DependencyConfig(skip_existing=False)
