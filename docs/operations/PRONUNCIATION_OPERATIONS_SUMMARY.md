@@ -38,10 +38,10 @@
 6. ✅ `SetForm(pronunciation, text, ws)` - Set form
 
 #### Media Files (4 methods)
-7. ✅ `GetMediaFiles(pronunciation)` - Get audio files
+7. ✅ `GetMediaFiles(pronunciation)` - Get `ICmMedia` list from `MediaFilesOS`
 8. ✅ `GetMediaCount(pronunciation)` - Count media files
-9. ✅ `AddMediaFile(pronunciation, file_path)` - Add audio
-10. ✅ `RemoveMediaFile(pronunciation, media)` - Remove audio
+9. ✅ `AddMediaFile(pronunciation, file_path)` - Add audio (returns `ICmMedia`)
+10. ✅ `RemoveMediaFile(pronunciation, media)` - Remove `ICmMedia`, HVO, or `ICmFile`
 
 #### CV Pattern/Location (2 methods)
 11. ✅ `GetLocation(pronunciation)` - Get CV pattern location
@@ -79,8 +79,7 @@ from SIL.LCModel import (
     ILexEntry,
     ILexPronunciation,
     ILexPronunciationFactory,
-    ICmFile,
-    ICmFileFactory,
+    ICmMediaFactory,
 )
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
@@ -96,7 +95,8 @@ from SIL.LCModel.Core.Text import TsStringUtils
 2. **Media File Management**
    - Links audio/video files to pronunciations
    - Supports WAV, MP3, OGG, WMA, MP4, AVI formats
-   - Uses ICmFile objects from LCM
+   - `MediaFilesOS` holds `ICmMedia` entries (issue #828); each `MediaFileRA`
+     references the LinkedFiles `ICmFile` path
 
 3. **CV Pattern Support**
    - Optional phonological environment locations
@@ -218,8 +218,7 @@ $ grep -E "^\s+def\s+[^_]" PronunciationOperations.py | wc -l
 All required LCM types imported and used correctly:
 - ✅ ILexPronunciation
 - ✅ ILexPronunciationFactory
-- ✅ ICmFile
-- ✅ ICmFileFactory
+- ✅ ICmMediaFactory (media on `MediaFilesOS`; issue #828)
 - ✅ ITsString
 - ✅ TsStringUtils
 
