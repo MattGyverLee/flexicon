@@ -1190,24 +1190,43 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour Change: `HierarchicalImporter` owns a `SyncEngine` (issue #1051, 4.14.0)
+## Behaviour change: `skip_existing=False` re-import must not duplicate owned children (issue #978, 4.14.0)
 
 ### What Changed
 
+`HierarchicalImporter` uses `DependencyConfig.skip_existing` (default **True**).
+With `skip_existing=True`, the dependency resolver stops when an object's GUID
+is already in the target -- the usual one-shot import path.
+
+With **`skip_existing=False`**, the resolver still walks an entry's owned tree
+even when that entry already exists in the target (for example to refresh data
+after a partial first pass). Entries, senses and examples keep their **source
+GUID** from 4.14.0 (#973), so a second pass finds them and skips creation.
+
+Before **#978**, alternate forms (`Allomorphs`), pronunciations and etymologies
+were still created with **new** GUIDs each time. A re-import with
+`skip_existing=False` therefore **duplicated** those owned children under the
+same target entry. From 4.14.0 the importer passes each source GUID into
+``Create(..., guid=...)`` for those types (same pattern as entries and senses),
+so a second run locates the rows already under the owner and does not create
+them again.
+
+| Situation | Before 4.14.0 (`skip_existing=False`) | 4.14.0 (#978) |
+|-----------|----------------------------------------|---------------|
+| Second hierarchical import of the same entry | Duplicate allomorphs / pronunciations / etymologies | Owned children found by source GUID; counts unchanged |
+| Default `skip_existing=True` re-run | Entry skipped (unchanged) | Unchanged |
+## Behaviour Change: `HierarchicalImporter` owns a `SyncEngine` (issue #1051, 4.14.0)
 **#1051** makes translation-row Guid remap hand-off **unconditional** on
 hierarchical import. Every import run updates a pair-scoped
 ``SyncEngine.translation_guid_replacements`` map (the same finalize path as
 **#1046**), not only when the caller remembered ``sync_engine=``.
-
 | Caller | 4.13.x | 4.14.0 (#1051) |
 |--------|--------|----------------|
 | ``HierarchicalImporter(source, target)`` | Remaps on ``SyncResult`` only if you passed ``sync_engine`` | A dedicated ``SyncEngine(source, target)`` is created; read ``importer.sync_engine`` |
 | ``HierarchicalImporter(..., sync_engine=engine)`` | Shared map when passed | Unchanged — explicit engine still wins |
 | Follow-on ``compare()`` / ``sync()`` | Easy to drop remaps between import and diff | Use ``importer.sync_engine`` or the engine you passed in |
-
 ``SyncResult.translation_guid_replacements`` still lists remaps for **that**
 import run; the engine map is **cumulative** across runs on the same pair.
-
 Offline contracts: ``tests/operations/test_issue1051_importer_sync_engine_offline.py``,
 ``flexicon/sync/tests/test_sync_engine_translation_guid_remap.py`` (see ``#1051:`` cases).
 ## Behaviour Change: `AdhocProhibition` exposes real LCM members (issue #937, 4.14.0)
@@ -1605,11 +1624,40 @@ as well.
 ### Migration
 
 ```python
+from flexicon.sync import HierarchicalImporter
+from flexicon.sync.dependency_resolver import DependencyConfig
+
+# Non-default: refresh an entry subtree even when the entry GUID exists.
+config = DependencyConfig(skip_existing=False)
+importer = HierarchicalImporter(source_project, target_project)
+
+result = importer.import_with_dependencies("LexEntry", [entry_guid], config=config)
+# Safe to repeat: alternate forms, pronunciations and etymologies are not
+# duplicated on a second run (offline regression: flexicon/sync/tests/test_importer_978.py).
+
+result2 = importer.import_with_dependencies("LexEntry", [entry_guid], config=config)
+```
+
+If you relied on counting owned children to detect a re-import, switch to stable
+keys (form text, order, or GUID) -- duplicate rows from 4.13.x are data to clean
+up manually, not something a third import removes.
+
+### Who Is Affected
+
+Scripts that set `DependencyConfig(skip_existing=False)` on
+`HierarchicalImporter.import_with_dependencies` or `import_related`, especially
+automated re-runs against the same target. Callers using the default
+`skip_existing=True` are unaffected.
+
+### Related shipped issues
+
+Source GUID retention and sibling import order: **#972**, **#973** (see also
+cron doc issue **#1152** when that migration section lands). Translation-row
+Guid remap and `sync_engine` wiring are separate (**#1051**, **#1114**).
 # BEFORE (4.13.x): remaps reached SyncEngine only when you wired sync_engine yourself
 importer = HierarchicalImporter(source, target)
 result = importer.import_with_dependencies("LexEntry", [entry_guid])
 # engine.translation_guid_replacements stayed empty unless you built one earlier
-
 # AFTER (4.14.0): default engine is always available (#1051)
 importer = HierarchicalImporter(source, target)
 result = importer.import_with_dependencies("LexEntry", [entry_guid])
@@ -1618,24 +1666,16 @@ diff = engine.compare(
     "LexEntry",
     translation_guid_replacements=engine.translation_guid_replacements,
 )
-```
-
 ```python
 # Shared import + sync workflow: pass one SyncEngine for both steps
 from flexicon.sync import HierarchicalImporter, SyncEngine
-
 engine = SyncEngine(source, target)
 importer = HierarchicalImporter(source, target, sync_engine=engine)
 result = importer.import_with_dependencies("LexEntry", [entry_guid])
 assert result.translation_guid_replacements
 engine.sync("LexEntry")  # same cumulative remap map
-```
-
 Demos: ``examples/hierarchical_import_demo.py`` (default ``importer.sync_engine``),
 ``examples/sync_hierarchical_demo.py`` (explicit shared engine).
-
-### Who Is Affected
-
 Integrators that run hierarchical import and a separate compare/sync pass on the
 same project pair. Sibling docs: **#1046** / **#1166** (remap reach on merge paths),
 **#1060** / **#1176** (``SelectiveImport`` engine hand-off), **#1114** (broad
@@ -1801,7 +1841,6 @@ assert result.translation_guid_replacements is not None  # may be {}
 # translation Guids were regenerated during the create.
 # AFTER (4.14.0): inspect change.details on each create row when building
 # audit logs or replaying explained translation Guid drift.
-from flexicon.sync.dependency_resolver import DependencyConfig
 result = importer.import_with_dependencies(
     [str(entry_guid)],
     config=DependencyConfig(resolve_references=False),
@@ -1987,8 +2026,6 @@ prohibition.Disabled = True   # writes through (#968)
 # BEFORE (4.13.x): assumed sense 1 in the target matched sense 1 in the source
 # after import — check by gloss, not index, when comparing projects.
 # AFTER (4.14.0): sibling order matches the source; still verify by stable keys.
-from flexicon.sync import HierarchicalImporter
-importer = HierarchicalImporter(source_project, target_project)
 result = importer.import_objects(entry_guids, "LexEntry")
 # Re-import is idempotent when target objects exist under the same GUIDs:
 result2 = importer.import_objects(entry_guids, "LexEntry")
