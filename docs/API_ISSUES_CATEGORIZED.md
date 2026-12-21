@@ -1759,6 +1759,9 @@ Behaviour now:
   `SyncEngine` when the caller passes none, or merges each import run into a
   shared engine (#1046, #1051). `SelectiveImport` accepts optional
   `sync_engine` on `import_new_objects` and `import_by_filter` (#1060).
+  text. ``HierarchicalImporter.import_with_dependencies`` and
+  ``import_related`` accept optional ``ws_map`` and forward it through
+  ``_import_objects`` to merge paths (**#929** / **#1062**, PR #1063).
 
 Gaps found here, since fixed in `ApplySyncableProperties` itself (see
 the #955 / #956 / #957 section above): the base method skipped `*RA` GUID
@@ -1810,8 +1813,11 @@ Behaviour now:
 Verified live (sena3_sandbox -> target_sandbox):
 `specs/939-merge-ops-default-ws/evidence/live-939.md`.
 
-Related, not fixed here: `diff.py` and `match_strategies.py` still compare
-default-writing-system text across projects (#949).
+**Read/compare path (#949).** `diff.py` and `match_strategies.py` used to
+compare default-writing-system text across projects; that gap is fixed on
+`main` (**#949**, PR #976). CompareTo and field-match paths honour ``ws_map``
+(**#1064** / **#1066**, **#1074** / **#1076**); see `[Unreleased]` in
+`CHANGELOG.md`.
 
 ---
 
