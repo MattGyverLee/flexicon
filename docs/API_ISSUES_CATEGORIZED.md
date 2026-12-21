@@ -1753,6 +1753,11 @@ Behaviour now:
   structure".
 - `update_object` casts both objects before `CompareTo`, so raw
   `project.Object(guid)` objects compare on their real fields.
+- **Lexeme-form import (#1080).** `HierarchicalImporter` calls
+  `MergeOperations.begin_per_object_translation_guid_capture` immediately before
+  the lexeme-form `copy_properties` shortcut so per-object translation Guid
+  remap metadata cannot inherit remaps from a prior object in the same import
+  run (same prelude as `create_object` / `update_object`, **#1071**).
 - **CompareTo gate on update (#1076 / #1084 / #1082).** When
   `update_object` runs without a `fields` list and the ops class implements
   `CompareTo`, differences are filtered before `copy_properties`:
