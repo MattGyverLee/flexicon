@@ -1188,22 +1188,46 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
-## Behaviour change: `AllomorphOperations.Delete` promotes the first alternate (#945, 4.14.0)
+## Behaviour Change: `CompareTo()` returns `CompareToDifferences` (issue #1007, 4.14.0)
 
 ### What Changed
 
+`Operations.CompareTo()` still reports `(is_different, differences)`, but
+`differences` is now a `CompareToDifferences` mapping (#1007). Every key is a
+property name whose value is a two-tuple `(source_value, target_value)`, so the
+documented iteration idiom stays safe:
+
+```python
+for name, (left, right) in differences.items():
+    ...
+```
+
+Guid-only properties (for example `TranslationsOC` row `Guid` drift marked by
+#995) are listed in the mapping for inspection, with their names collected on
+`differences.guid_only_keys`. There is no `__guid_only_keys__` entry inside the
+dict anymore — that interim shape broke unpack loops.
+
+| Payload shape | Before 4.14.0 (#1007) | 4.14.0 |
+|------|------|------|
+| Iterate `differences.items()` as pairs | Could raise on a synthetic metadata key | Always `(v1, v2)` per key |
+| Read guid-only property names | Not supported consistently | `differences.guid_only_keys` (tuple) |
+| Type of `differences` | Plain `dict` | `CompareToDifferences` (`dict` subclass) |
+
+`flexicon.sync` and merge paths read `guid_only_keys` via `getattr` and, from
+#1082 onward, call `compareto_has_substantive_differences()` before treating
+drift as substantive. See **CompareTo `guid_only_keys` on sync gates** when
+that section is present in this guide.
+## Behaviour change: `AllomorphOperations.Delete` promotes the first alternate (#945, 4.14.0)
 Deleting an entry's **lexeme form** while `AlternateFormsOS` still has members
 now succeeds and leaves the entry with a valid lexeme form. The **first**
 alternate becomes the new lexeme form; LCM moves that object into `LexemeFormOA`
 and deletes the old lexeme form.
-
 Before 4.14.0 the implementation removed the first alternate from
 `AlternateFormsOS` **before** assigning it to `LexemeFormOA`. Removing an owned
 object from its owning sequence deletes it in the LCM, so the assignment always
 raised `LcmObjectDeletedException` and the entry was left inconsistent.
 Workarounds that manually promoted an alternate before calling `Delete` are no
 longer required.
-
 Deleting the lexeme form when there are **no** alternates still clears
 `LexemeFormOA` to `None`. Deleting an **alternate** (not the lexeme form) is
 unchanged: the object is removed from `AlternateFormsOS` only.
@@ -1244,24 +1268,47 @@ about **where each alternative is written**.
 ### Migration
 
 ```python
-# BEFORE: failed when alternates existed (manual promotion was a workaround)
-project.Allomorphs.Delete(lexeme_allomorph)  # -> LcmObjectDeletedException
+# BEFORE (interim / brittle): skip magic keys by hand
+for key, val in differences.items():
+    if key.startswith("__"):
+        continue
+    left, right = val
 
-# AFTER: first alternate becomes the lexeme form automatically
-project.Allomorphs.Delete(lexeme_allomorph)
-assert entry.LexemeFormOA.Hvo == first_alternate.Hvo
+# AFTER: unpack every entry; read metadata on the mapping object
+from flexicon.code.Shared.compare_to import CompareToDifferences
+
+is_different, differences = entry_ops.CompareTo(
+    source_entry, target_entry, ops1=source_ops, ops2=target_ops
+)
+assert isinstance(differences, CompareToDifferences) or hasattr(
+    differences, "guid_only_keys"
+)
+for name, (left, right) in differences.items():
+    handle(name, left, right)
+guid_only = getattr(differences, "guid_only_keys", ())
 ```
 
-Re-read the entry from the LCM after delete if you cache allomorph handles;
-promotion reuses the alternate's identity (same HVO), but the old lexeme form
-object is deleted (`IsValidObject` is false).
-
-Offline regression: `tests/operations/test_allomorph_delete_lexeme_form_offline.py`.
-Live proof on `target_sandbox`: `tests/operations/test_allomorph_delete_lexeme_form_live.py`
-(`specs/945-allomorph-delete-lexeme-form/evidence/`).
+When deciding whether drift is user-visible, prefer
+`compareto_has_substantive_differences(differences)` (#1082) or the built-in
+sync APIs instead of reimplementing guid-only rules.
 
 ### Who Is Affected
 
+Scripts that call `CompareTo()` directly, log difference dicts, or fork diff
+logic outside `flexicon.sync`. Behaviour reference:
+`tests/operations/test_issue1007_compareto_differences_contract.py`.
+See also **#995** (example translation GUID-only CompareTo), **#1082** (sync gates).
+# BEFORE: failed when alternates existed (manual promotion was a workaround)
+project.Allomorphs.Delete(lexeme_allomorph)  # -> LcmObjectDeletedException
+# AFTER: first alternate becomes the lexeme form automatically
+project.Allomorphs.Delete(lexeme_allomorph)
+assert entry.LexemeFormOA.Hvo == first_alternate.Hvo
+Re-read the entry from the LCM after delete if you cache allomorph handles;
+promotion reuses the alternate's identity (same HVO), but the old lexeme form
+object is deleted (`IsValidObject` is false).
+Offline regression: `tests/operations/test_allomorph_delete_lexeme_form_offline.py`.
+Live proof on `target_sandbox`: `tests/operations/test_allomorph_delete_lexeme_form_live.py`
+(`specs/945-allomorph-delete-lexeme-form/evidence/`).
 Scripts that delete lexeme forms on entries with alternates, or that caught
 `LcmObjectDeletedException` and treated it as expected behaviour. UI-oriented
 lexicon editors that mirror FieldWorks lexeme-form promotion should align with
@@ -1273,7 +1320,6 @@ merger.copy_properties(
     source_sense,
     source_sense_ops,
     ws_map={3: 5, 7: 7},  # source WS id -> target WS id
-)
 Re-run a diff after upgrade if you sync between projects with different default
 writing systems or inactive store tags (#997). Inspect logs for WARNING lines
 about skipped alternatives instead of assuming silent success.
@@ -1822,7 +1868,6 @@ result = engine.sync(changes)
 # Read remaps per create, not only from the top-level result dict.
 for change in result.changes:
     if change.change_type != "create":
-        continue
     details = change.details or {}
     per_object = details.get("translation_guid_replacements") or {}
     if per_object:
@@ -2292,7 +2337,6 @@ if is_diff:
     target_ops.ApplySyncableProperties(target_ex, source_ops.GetSyncableProperties(source_ex))
 # AFTER (4.14.0): skip updates when the only drift is cosmetic translation Guids
 is_diff, differences = source_ops.CompareTo(source_ex, target_ex)
-guid_only = getattr(differences, "guid_only_keys", ())
 if is_diff and not (
     len(differences) == 1 and "TranslationsOC" in guid_only
 ):
