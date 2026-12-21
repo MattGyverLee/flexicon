@@ -1190,10 +1190,30 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: example translation rows keep untyped text (#986, 4.14.0)
+## Behaviour change: hierarchical import keeps source order and GUIDs (#972, #973, 4.14.0)
 
 ### What Changed
 
+`HierarchicalImporter` used to create sibling senses, subsenses and examples in
+**GUID string order** because `DependencyGraph.get_import_order` broke ties by
+sorting GUIDs (#972). Each `Create` appends to its owner's collection, so sense
+numbers in the target could disagree with the source even when the lexical data
+matched.
+
+The importer also minted **new GUIDs** for every object it created (#973). A
+second import pass could not find those rows under the source GUID and created
+duplicates. From 4.14.0, objects the importer creates for entries, senses,
+examples, parts of speech, semantic domains, allomorphs, pronunciations and
+etymologies keep their **source GUID**. Supported ``Create`` methods accept an
+optional ``guid=`` (default ``None``: a fresh GUID, unchanged for ordinary
+callers).
+
+| Situation | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Three senses added in source order | Often renumbered in GUID order | Same sequence as the source graph |
+| Re-run hierarchical import on same GUIDs | Duplicate entries/senses/examples | Existing target objects found and skipped |
+| Script calls ``LexEntry.Create(..., guid=...)`` | Not supported | Optional; same contract as the importer |
+## Behaviour change: example translation rows keep untyped text (#986, 4.14.0)
 `ExampleOperations.ApplySyncableProperties` no longer drops a translation row
 because it has no type or because the type GUID from a source project is absent
 in the target (#986). Untyped rows stay untyped; nested translation types can be
@@ -1202,16 +1222,13 @@ matched by ``TypeName`` / ``TypeAbbrev`` when the GUID does not map (#994). With
 ``FP_ParameterError`` instead of logging and skipping the row. Every row is
 checked in a planning pass **before** any write, so a rejected payload leaves the
 example and its existing translations unchanged.
-
 Before 4.14.0, missing or unknown types often meant the translation text never
 reached the LCM, with only a log warning.
-
 | Situation | Before 4.14.0 | 4.14.0 (default) |
 |-----------|---------------|------------------|
 | Row has translation text, no ``TypeRA`` | Often dropped | Applied as untyped |
 | ``TypeRA`` GUID missing in target | Often dropped | Matched by name/abbrev when possible, else untyped + warning |
 | Type cannot be resolved and ``strict_translation_types=True`` | Dropped with warning | ``FP_ParameterError``; no partial write |
-
 This is separate from **translation GUID retention** (#985) and **create-row Guid
 recovery** (#1008); it only governs whether the row text and ``TypeRA`` survive
 apply.
@@ -1223,8 +1240,6 @@ difference but marks the property on ``CompareToDifferences.guid_only_keys`` (is
 ``for key, (old, new) in differences.items()`` is unchanged (#1007).
 Before 4.14.0, the same Guid-only drift either looked like a full content change or
 was harder to filter without reimplementing row-by-row comparison.
-| Situation | Before 4.14.0 | 4.14.0 |
-|-----------|---------------|--------|
 | Same translation text/type, different row GUIDs | Actionable diff only via ad hoc comparison | ``is_diff=True``; ``"TranslationsOC" in differences.guid_only_keys`` |
 | Real text or type change on a row | Reported in ``differences`` | Unchanged — not listed in ``guid_only_keys`` |
 This is separate from **create-row Guid recovery** on apply (#1008): updates still match
@@ -1271,13 +1286,28 @@ as well.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): assumed sense 1 in the target matched sense 1 in the source
+# after import — check by gloss, not index, when comparing projects.
+
+# AFTER (4.14.0): sibling order matches the source; still verify by stable keys.
+from flexicon.sync import HierarchicalImporter
+
+importer = HierarchicalImporter(source_project, target_project)
+result = importer.import_objects(entry_guids, "LexEntry")
+# Re-import is idempotent when target objects exist under the same GUIDs:
+result2 = importer.import_objects(entry_guids, "LexEntry")
+assert result2.num_skipped >= result.num_created
+```
+
+```python
+# Mirror the importer when creating owned objects in your own script:
+entry = target.LexEntry.Create("lemma", guid=str(source_entry.Guid))
+sense = target.Senses.Create(entry.SensesOS[0], "gloss", guid=str(source_sense.Guid))
 # BEFORE (4.13.x): assumed missing types were skipped — no error, but text lost
 props = source_ops.GetSyncableProperties(source_ex)
 target_ops.ApplySyncableProperties(target_ex, props)
-
 # AFTER (4.14.0): untyped and resolvable rows apply; validate strict payloads first
 from flexicon import FP_ParameterError
-
 props = source_ops.GetSyncableProperties(source_ex)
 try:
     target_ops.ApplySyncableProperties(
@@ -1288,9 +1318,6 @@ try:
 except FP_ParameterError as e:
     # Add the translation type to the target, or set TypeRA to None in the payload
     raise
-```
-
-```python
 # Cross-project sync: prefer leaving TypeRA None when the target has no matching type
 for row in props.get("TranslationsOC", ()):
     if row.get("TypeRA") and not target_has_type(row["TypeRA"]):
@@ -1317,6 +1344,9 @@ diff = engine.compare(
 
 ### Who Is Affected
 
+Workflows that run `HierarchicalImporter` more than once against the same target,
+tools that compared imported entries by sense index, and custom import scripts that
+need stable cross-project GUIDs without going through merge sync.
 Custom import or merge scripts that call ``ExampleOperations.ApplySyncableProperties``
 directly and relied on unknown translation types being skipped silently, and sync
 pipelines that must now add missing types or clear ``TypeRA`` when text should land
