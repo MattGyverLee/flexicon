@@ -1190,19 +1190,34 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: each sync create gets its own translation Guid remap bucket (issue #1071, 4.14.0)
+## Behaviour change: `SyncEngine` forwards `ws_map` on compare (issue #1064, 4.14.0)
 
 ### What Changed
 
-**#1071** isolates translation-row Guid remap metadata **per create** on the
-merge path:
+Cross-project sync compares multistring fields using writing-system Ids. From
+**#949**, `DiffEngine.compare` accepts `ws_map` `{source_ws_id: target_ws_id}` so
+Gloss or Analysis text that differs only by Id mapping is not treated as
+substantive drift.
+
+Before **#1064**, `MergeOperations` create/update paths could honour `ws_map` while
+the **compare** step inside `SyncEngine.sync` omitted it. Integrators therefore saw
+false **modified** counts when they passed `ws_map` only to `sync()`, or when they
+called `SyncEngine.compare` without the same map the merge path would use.
 
 | Surface | 4.14.0 behaviour |
 |---------|------------------|
+| `SyncEngine.compare` | Accepts `ws_map` and forwards it to `DiffEngine.compare` (#1064). |
+| `SyncEngine.sync` | Passes the same `ws_map` into the internal `compare` before create/update/delete (#1064). |
+| `FieldMatchStrategy` | When the strategy instance has no embedded map, `compare` may still apply `ws_map` via `_strategy_with_ws_map` (#1066). |
+
+CompareTo-time reconciliation for mapped multistrings is **#1074** (**#1170**). Broad
+`ws_map` / `sync_engine` / translation Guid migration is **#1114**.
+## Behaviour change: each sync create gets its own translation Guid remap bucket (issue #1071, 4.14.0)
+**#1071** isolates translation-row Guid remap metadata **per create** on the
+merge path:
 | `MergeOperations.create_object` | Calls `begin_per_object_translation_guid_capture` immediately before `copy_properties`, clearing stale remap state on the merger and on the target `ExampleOperations` instance (#1047). |
 | `SyncEngine.sync` create changes | When `create_object` regenerated translation identities, the create `SyncChange` may include `details["translation_guid_replacements"]` for **that object only**, mirroring the update path (#1019). |
 | `SyncResult.translation_guid_replacements` | Cumulative map across the whole sync pass; engine `compare()` on the next run can treat explained guid-only drift as unchanged (#1012, #1082). |
-
 Before **#1071**, remap state from one create could leak into the next create's
 `SyncChange.details` or into ops-local readers, so multi-create sync passes were
 hard to audit. Import create `SyncChange.details` for **#1078** and lexeme-form
@@ -1666,9 +1681,36 @@ as well.
 ```python
 from flexicon.sync import SyncEngine
 
-engine = SyncEngine(source_project, target_project)
-result = engine.sync(changes)
+ws_map = {"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee": "ffffffff-1111-2222-3333-444444444444"}
 
+engine = SyncEngine(source_project, target_project)
+
+# Diff-only: pass ws_map here or mapped fields look modified (#1064).
+preview = engine.compare(object_type="LexEntry", ws_map=ws_map)
+print(preview.num_modified)
+
+# Full sync: one map for compare and apply (#1064 + merge path #941).
+result = engine.sync(object_type="LexEntry", ws_map=ws_map)
+```
+
+```python
+# BEFORE 4.14.0 (pitfall): custom pipeline that compared without ws_map
+diff = engine.compare("LexSense")  # missing ws_map
+engine.sync("LexSense", ws_map=ws_map)  # diff and apply disagree on "modified"
+
+# AFTER: use the same ws_map on compare and sync
+diff = engine.compare("LexSense", ws_map=ws_map)
+if diff.num_modified:
+    engine.sync("LexSense", ws_map=ws_map)
+```
+
+### Who Is Affected
+
+Scripts that call `SyncEngine.compare` or rely on the pre-sync diff inside
+`SyncEngine.sync` when source and target projects use different writing-system
+Ids for the same analysis language. Offline behaviour reference:
+`tests/test_issue1064_sync_engine_compare_ws_map_offline.py`.
+result = engine.sync(changes)
 # Read remaps per create, not only from the top-level result dict.
 for change in result.changes:
     if change.change_type != "create":
@@ -1677,12 +1719,8 @@ for change in result.changes:
     per_object = details.get("translation_guid_replacements") or {}
     if per_object:
         print(change.object_guid, per_object)
-
 # Whole-pass map for the next compare():
 print(result.translation_guid_replacements)
-```
-
-```python
 # Custom merge: each create_object resets ops-local remap readers (#1050).
 merger = MergeOperations(target_project)
 for source in sources:
@@ -1696,15 +1734,10 @@ for source in sources:
     )
     # Prefer merger.details_for_last_translation_guid_replacements() or
     # TakeLastTranslationGuidReplacements() on the same thread that ran apply.
-```
-
 Do not assume `GetLastTranslationGuidReplacements()` after a second
 `create_object` without an intervening `TakeLast…` still shows the first
 object's remaps (#1019). Thread-local reads return `{}` off the applying thread
 (**#1050**).
-
-### Who Is Affected
-
 Scripts that call `MergeOperations.create_object` in a loop, or that audit
 `SyncResult.changes` after `SyncEngine.sync`, and need accurate per-row
 translation Guid remap metadata. Offline behaviour references:
