@@ -618,7 +618,8 @@ repairs to surfaces that never worked (#828, #829, #830, #831, #832).
 >
 > - #828: `PronunciationOperations.AddMediaFile` now returns an `ICmMedia`
 >   instead of an `ICmFile`, and `RemoveMediaFile` raises `FP_ParameterError`
->   instead of returning silently.
+>   instead of returning silently. `DataNotebookOperations` media on
+>   `IRnGenericRec.MediaFilesOS` follows the same `ICmMedia` contract (#1259).
 > - #830: `Allomorphs.GetInflectionClasses` / `AddInflectionClass` /
 >   `RemoveInflectionClass` now act on affix allomorphs only; stem allomorphs
 >   still return `[]` (Add / Remove raise `FP_ParameterError`).
@@ -680,6 +681,13 @@ repairs to surfaces that never worked (#828, #829, #830, #831, #832).
   `ICmFile` or an HVO. `RemoveMediaFile` now raises `FP_ParameterError`
   instead of returning silently when the object has no media collection, and
   a rejected `AddMediaFile` no longer copies the file.
+- **DataNotebook record media uses `ICmMedia` on `MediaFilesOS` (#828,
+  #1259).** `DataNotebookOperations.GetMediaFiles`, `AddMediaFile`, and
+  `RemoveMediaFile` previously treated `MediaFilesOS` as holding bare
+  `ICmFile` entries. `GetMediaFiles` returns `ICmMedia` elements;
+  `AddMediaFile` wraps a catalog `ICmFile` via `ICmMediaFactory` and
+  `MediaFileRA` (or links an existing `ICmMedia`); `RemoveMediaFile` accepts
+  `ICmMedia`, its HVO, or the referenced `ICmFile`.
 - **`LexReferences.GetAll` works (#829).** It read the non-existent
   `ReferringLexReferences` and raised on every call. It now returns references
   project-wide (walking `ReferencesOA` and each type's `MembersOC`), per sense
