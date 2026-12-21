@@ -1190,30 +1190,42 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Added: `FP_FieldWorksNotFoundError` when FieldWorks is missing (4.14.0)
+## Behaviour change: `ExampleOperations.CompareTo` flags translation Guid-only drift (#995, 4.14.0)
 
 ### What Changed
 
+When two examples differ only in ``TranslationsOC`` **row GUIDs** (same translation
+text and ``TypeRA`` at each index), ``ExampleOperations.CompareTo`` still reports a
+difference but marks the property on ``CompareToDifferences.guid_only_keys`` (issue
+#995). The tuple is exposed alongside the normal ``differences`` mapping; iterating
+``for key, (old, new) in differences.items()`` is unchanged (#1007).
+
+Before 4.14.0, the same Guid-only drift either looked like a full content change or
+was harder to filter without reimplementing row-by-row comparison.
+
+| Situation | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Same translation text/type, different row GUIDs | Actionable diff only via ad hoc comparison | ``is_diff=True``; ``"TranslationsOC" in differences.guid_only_keys`` |
+| Real text or type change on a row | Reported in ``differences`` | Unchanged — not listed in ``guid_only_keys`` |
+
+This is separate from **create-row Guid recovery** on apply (#1008): updates still match
+translations the example already owns by GUID (#985). When apply **regenerated**
+identities, use ``GetLastTranslationGuidReplacements`` / ``translation_guid_replacements``
+(#1012) on the next sync compare so explained Guid drift is dropped (#1082).
+## Added: `FP_FieldWorksNotFoundError` when FieldWorks is missing (4.14.0)
 flexicon 4.14.0 raises **`FP_FieldWorksNotFoundError`** (a subclass of
 `FP_ProjectError`) when FieldWorks cannot be located or the resolved directory
 is not a usable FLEx install. Typical causes:
-
 - No FieldWorks registry entry on the machine
 - `FLEXICON_FW_DIR` points at a missing or unreadable directory
 - The directory exists but does not contain required LCM assemblies
   (for example `FieldWorks.exe` / expected DLLs)
-
 The exception carries:
-
 - **`.path`** — the directory flexicon tried
 - **`.source`** — how that path was chosen (`FLEXICON_FW_DIR`, registry, …)
 - A message with a short remediation hint (fix the env var, install FieldWorks, …)
-
 Before 4.14.0, the same failures surfaced as less specific `FP_ProjectError`
 text or opaque import errors during assembly load.
-
-| Situation | Before 4.14.0 | 4.14.0 |
-|-----------|---------------|--------|
 | Bad / missing FLEx install path | Generic project or load failure | `FP_FieldWorksNotFoundError` with `.path` / `.source` |
 | Valid install, bad project file | `FP_FileNotFoundError` / other `FP_ProjectError` | Unchanged |
 ## Behaviour change: `VariantOperations.Delete` rejects orphans (4.14.0)
@@ -1240,18 +1252,45 @@ as well.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): any CompareTo difference triggers an update
+is_diff, differences = source_ops.CompareTo(source_ex, target_ex)
+if is_diff:
+    target_ops.ApplySyncableProperties(target_ex, source_ops.GetSyncableProperties(source_ex))
+
+# AFTER (4.14.0): skip updates when the only drift is cosmetic translation Guids
+is_diff, differences = source_ops.CompareTo(source_ex, target_ex)
+guid_only = getattr(differences, "guid_only_keys", ())
+if is_diff and not (
+    len(differences) == 1 and "TranslationsOC" in guid_only
+):
+    target_ops.ApplySyncableProperties(
+        target_ex, source_ops.GetSyncableProperties(source_ex)
+    )
+```
+
+```python
+# Sync stack: prefer engine compare + translation_guid_replacements over hand-rolled gates
+diff = engine.compare(
+    "LexEntry",
+    translation_guid_replacements=engine.translation_guid_replacements,
+)
+# DiffEngine / merge update_object honour guid_only_keys when configured (#1082)
+```
+
+### Who Is Affected
+
+Custom sync or diff scripts that call ``ExampleOperations.CompareTo`` directly and
+treat every reported difference as data to copy, especially after examples were
+synced once under 4.13.x (Guid-only drift until re-synced per CHANGELOG).
 # BEFORE (4.13.x): catch only the base project error
 from flexicon import FLExProject
 from flexicon import FP_ProjectError
-
 try:
     project = FLExProject.Open(project_path)
 except FP_ProjectError as e:
     raise SystemExit(f"Cannot open FLEx: {e}") from e
-
 # AFTER (4.14.0): distinguish "FW not installed / misconfigured" from project errors
 from flexicon import FLExProject, FP_ProjectError, FP_FieldWorksNotFoundError
-
 try:
     project = FLExProject.Open(project_path)
 except FP_FieldWorksNotFoundError as e:
@@ -1260,20 +1299,12 @@ except FP_FieldWorksNotFoundError as e:
     ) from e
 except FP_ProjectError as e:
     raise SystemExit(f"Cannot open project: {e}") from e
-```
-
-```python
 # HEADLESS / CI: set FLEXICON_FW_DIR only when you mean to override discovery
 import os
 os.environ["FLEXICON_FW_DIR"] = r"C:\Program Files\SIL\FieldWorks 9"
 # A typo here now raises FP_FieldWorksNotFoundError before any project I/O
-```
-
 Existing `except FP_ProjectError` and broad `except Exception` handlers continue
 to catch `FP_FieldWorksNotFoundError` because it is a subclass.
-
-### Who Is Affected
-
 Scripts and FlexTools modules that open projects on machines where FieldWorks may
 be absent (CI agents, shared servers, mis-set `FLEXICON_FW_DIR`), and operators who
 want a single exception type to detect install/configuration problems versus
@@ -1340,9 +1371,7 @@ reads (#1019, #1071).
 diff = engine.compare(source_ops, target_ops)
 # False positives when create-row Guids were regenerated on import.
 # AFTER (4.14.0): pass cumulative translation_guid_replacements on compare/sync
-diff = engine.compare(
     source_ops, target_ops, translation_guid_replacements=result.translation_guid_replacements
-)
 See `CHANGELOG` `[Unreleased]` for thread-local remap reads (#1050) and
 `ws_map` / `sync_engine` wiring when you upgrade sync tooling beyond this
 apply-time contract.
@@ -1521,7 +1550,6 @@ stale = merger.GetLastUpdateTranslationGuidReplacements()  # prior object's rema
 importer.import_with_dependencies("LexEntry", guids)
 remaps = merger.GetLastUpdateTranslationGuidReplacements()
 engine.compare(
-    "LexEntry",
     translation_guid_replacements=importer.sync_engine.translation_guid_replacements,
 Custom importers that call `copy_properties` on a lexeme form without going
 through `HierarchicalImporter` must call
@@ -1627,7 +1655,6 @@ importer = HierarchicalImporter(source, target)  # owns a dedicated SyncEngine
 result = importer.import_with_dependencies("LexEntry", [str(entry.Guid)])
 engine = importer.sync_engine
 # Next compare sees explained translation-row Guid churn from the import
-    translation_guid_replacements=engine.translation_guid_replacements,
 To run selective import and sync on one shared engine:
 engine = SyncEngine(source, target)
 selector = SelectiveImport(source, target, sync_engine=engine)
