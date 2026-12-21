@@ -1190,68 +1190,85 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: example translation create rows recover unusable Guids (issue #1008, 4.14.0)
+## Behaviour change: `Phonemes.Create()` seeds the first code (4.14.0)
 
 ### What Changed
 
+`Phonemes.Create(representation)` now gives the new phoneme **one code** whose
+representation matches `representation`, as the FieldWorks UI does. A phoneme
+with no code is invisible to HermitCrab. `Phonemes.ImportCatalog()` creates
+phonemes through `Create()`, so catalog-imported phonemes carry that initial code
+as well.
+
+| Sequence | Before 4.14.0 | 4.14.0 |
+|----------|---------------|--------|
+| `Create("/p/")` only | Often no codes until `AddCode` | One code `"/p/"` |
+| `Create("/p/")` then `AddCode(phoneme, "/p/")` | Single code (idempotent habit) | **Duplicate** codes |
+
+### Migration
+
+```python
+# BEFORE (4.13.x habit): Create then seed the primary code explicitly
+phoneme = project.Phonemes.Create("/p/")
+project.Phonemes.AddCode(phoneme, "/p/")   # looked harmless
+
+# AFTER (4.14.0): Create already seeds the primary code
+phoneme = project.Phonemes.Create("/p/")
+# project.Phonemes.GetCodes(phoneme) == ["/p/"]
+project.Phonemes.AddCode(phoneme, "[pʰ]")  # allophones only
+```
+
+```python
+# ImportCatalog() paths inherit Create() behaviour — drop redundant AddCode
+# for the same string you passed to Create / catalog primary representation.
+```
+
+### Who Is Affected
+
+Scripts and importers that call `Phonemes.Create()` (or `ImportCatalog()`) and
+still call `AddCode` with the same representation to “ensure” a primary code.
+## Behaviour change: example translation create rows recover unusable Guids (issue #1008, 4.14.0)
 `ExampleOperations.ApplySyncableProperties` remaps `TranslationsOC` on an
 example. For each row this example **already owns**, updates still match by
 payload `Guid` (#985). For rows that **create** a new `ICmTranslation`, an
 unusable `Guid` is no longer left to fail deep in the LCM or escape as
 `FP_ParameterError` on cross-example sync copies.
-
 | Situation on a create row | Before (4.13.x) | 4.14.0 |
 |---------------------------|-----------------|--------|
 | Malformed `Guid` string | Undefined failure | Warning logged; fresh LCM identity assigned (#1008) |
 | Duplicate `Guid` within the same payload | Undefined | Warning logged; fresh identity for the duplicate row |
 | `Guid` already used on another object in the project | Often `FP_ParameterError` or LCM refusal | Warning logged; fresh identity on the new row |
 | Update to an owned translation | Matched by `Guid` | Unchanged (#985) |
-
 Each payload `Guid` → assigned `Guid` pair from the apply is available from
 `GetLastTranslationGuidReplacements()` on the same thread (#1012). Sync and
 import paths accumulate these maps as `translation_guid_replacements` so later
 `DiffEngine` / `CompareTo` passes can treat explained Guid-only drift as
 unchanged.
-
 ### Migration: stop assuming payload Guids survive create rows
-
-```python
 # BEFORE (4.13.x): cached payload Guid for a row copied from another example
 props = {"TranslationsOC": [{"Guid": foreign_guid, "Translation": {"en": "text"}}]}
 project.Example.ApplySyncableProperties(target_example, props)
 # Might raise or leave target inconsistent when foreign_guid is in use elsewhere.
-
 # AFTER (4.14.0): read remaps after apply when you persist or diff payloads
 project.Example.ApplySyncableProperties(target_example, props)
 remap = project.Example.GetLastTranslationGuidReplacements()
 if remap:
     # e.g. foreign_guid.lower() -> newly_assigned_guid
     ...
-```
-
 Sync callers should use merger / `SyncResult` remap state after
 `create_object` or `copy_properties`, not only direct `ExampleOperations`
 reads (#1019, #1071).
-
 ### Migration: merge and import pipelines
-
-```python
 # BEFORE: expected MODIFIED when only translation row Guids differed after a remint
 diff = engine.compare(source_ops, target_ops)
 # False positives when create-row Guids were regenerated on import.
-
 # AFTER (4.14.0): pass cumulative translation_guid_replacements on compare/sync
 diff = engine.compare(
     source_ops, target_ops, translation_guid_replacements=result.translation_guid_replacements
 )
-```
-
 See `CHANGELOG` `[Unreleased]` for thread-local remap reads (#1050) and
 `ws_map` / `sync_engine` wiring when you upgrade sync tooling beyond this
 apply-time contract.
-
-### Who Is Affected
-
 Scripts that copy example payloads between projects or examples and reuse
 translation `Guid` values, that catch `FP_ParameterError` around
 `ApplySyncableProperties` expecting clash failures, or that diff sync payloads
@@ -1322,7 +1339,6 @@ is often `{}` even when remaps were forwarded to `SyncResult`,
 `SyncChange.details`, or `SyncEngine.translation_guid_replacements` (#1019).
 Pass `translation_guid_replacements` into the next `compare()` / `sync()` call
 rather than re-reading per-instance ops getters.
-### Migration
 # BEFORE (4.13.x): walk StylesOC and no reviewed create/sync surface
 styles = list(project.lp.StylesOC)
 by_name = {s.Name: s for s in styles}
