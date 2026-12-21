@@ -2135,14 +2135,14 @@ class DataNotebookOperations(BaseOperations):
         """
         Get all media files attached to a notebook record.
 
-        Retrieves all ICmFile objects (audio, video, images) that are attached
-        to this notebook record.
+        Retrieves all ICmMedia wrappers (audio, video, images) linked on
+        ``MediaFilesOS`` for this notebook record (issue #828).
 
         Args:
             record_or_hvo: The notebook record object (IRnGenericRec) or its HVO.
 
         Returns:
-            list: List of ICmFile objects representing media files.
+            list: List of ICmMedia objects from MediaFilesOS (empty when none).
 
         Raises:
             FP_NullParameterError: If record_or_hvo is None.
@@ -2162,7 +2162,7 @@ class DataNotebookOperations(BaseOperations):
         Notes:
             - Returns empty list if no media files attached
             - Media can be audio, video, or images
-            - Files are ICmFile references, not file paths
+            - Entries are ICmMedia on MediaFilesOS, not bare file paths
 
         See Also:
             AddMediaFile, RemoveMediaFile
@@ -2184,7 +2184,8 @@ class DataNotebookOperations(BaseOperations):
 
         Args:
             record_or_hvo: The notebook record object (IRnGenericRec) or its HVO.
-            media_file: The media file object (ICmFile) to attach.
+            media_file: ICmMedia (as returned by GetMediaFiles) or ICmFile from
+                ``project.Media`` to link on MediaFilesOS (issue #828).
 
         Raises:
             FP_ReadOnlyError: If project is not opened with write enabled.
@@ -2244,7 +2245,8 @@ class DataNotebookOperations(BaseOperations):
 
         Args:
             record_or_hvo: The notebook record object (IRnGenericRec) or its HVO.
-            media_file: The media file object (ICmFile) to remove.
+            media_file: ICmMedia (as returned by GetMediaFiles), its HVO, or a
+                matching ICmFile handle (issues #828, #682).
 
         Raises:
             FP_ReadOnlyError: If project is not opened with write enabled.

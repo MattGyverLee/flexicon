@@ -1077,6 +1077,11 @@ Methods for phonological rule management:
 
 Methods for research notebook record management:
 
+Notebook record **media** (`GetMediaFiles`, `AddMediaFile`, `RemoveMediaFile`) uses
+**`ICmMedia`** on `MediaFilesOS`, not bare `ICmFile` catalog entries (issue **#828**,
+4.13.1). Each `ICmMedia` references the LinkedFiles file through `MediaFileRA`.
+`project.Media` still manages **`ICmFile`** objects in the catalog.
+
 #### `project.DataNotebook.GetAll()`
 **Replaces:** `IRnResearchNbkRepository.AllInstances()` iteration (top-level records only)
 
@@ -1165,13 +1170,16 @@ Methods for research notebook record management:
 **Replaces:** `IRnGenericRec.TextsRC.Remove()`
 
 #### `project.DataNotebook.GetMediaFiles(record_or_hvo)`
-**Replaces:** `IRnGenericRec.MediaFilesOS` list conversion (returns `ICmFile` objects)
+**Replaces:** `IRnGenericRec.MediaFilesOS` list conversion  
+**Returns:** list of **`ICmMedia`** (empty when none; issue **#828**)
 
 #### `project.DataNotebook.AddMediaFile(record_or_hvo, media_file)`
-**Replaces:** `IRnGenericRec.MediaFilesOS.Add()`
+**Replaces:** `IRnGenericRec.MediaFilesOS.Add()`  
+**Accepts:** **`ICmMedia`** or LinkedFiles **`ICmFile`** from `project.Media` (issue **#828**)
 
 #### `project.DataNotebook.RemoveMediaFile(record_or_hvo, media_file)`
-**Replaces:** `IRnGenericRec.MediaFilesOS.Remove()`
+**Replaces:** `IRnGenericRec.MediaFilesOS.Remove()`  
+**Accepts:** **`ICmMedia`**, its HVO, or a matching catalog **`ICmFile`** (issues **#828**, **#682**)
 
 #### `project.DataNotebook.GetStatus(record_or_hvo)`
 **Replaces:** `IRnGenericRec.Status` property access (returns `ICmPossibility`)
