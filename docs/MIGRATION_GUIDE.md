@@ -1190,24 +1190,37 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour Change: selective import hands off translation Guid remaps (issue #1060, 4.14.0)
+## Behaviour Change: example translations keep their GUID when synced (issue #985, 4.14.0)
 
 ### What Changed
 
-**#1060** makes `SelectiveImport` participate in the same translation-row Guid
-remap pipeline as bidirectional sync (#1012, #1046):
+**#985** makes example translation sync **GUID-stable**:
 
 | Surface | 4.14.0 behaviour |
 |---------|------------------|
+| ``GetSyncableProperties`` | Each ``TranslationsOC`` row includes a ``Guid`` string. |
+| ``ApplySyncableProperties`` | Matches payload rows to translations the example already owns by ``Guid``: update in place, create missing rows (using the source ``Guid`` when valid), remove any translation not listed. |
+| Rows without ``Guid`` | Still accepted; a new identity is assigned on create (as before). |
+| ``Guid`` owned elsewhere | Raises ``FP_ParameterError`` before writing; the example is unchanged. |
+
+Before **#985**, apply cleared ``TranslationsOC`` and recreated every row under
+new Guids, so cross-project sync and round-trips produced perpetual
+``TranslationsOC`` identity drift even when text was unchanged.
+
+Create-row Guid recovery (**#1008**, migration **#1140**) and
+``CompareTo`` ``guid_only_keys`` (**#995**, migration **#1148**) are siblings;
+translation Guid remap plumbing (**#1012**, migration **#1114**) records when
+apply regenerates a row identity.
+## Behaviour Change: selective import hands off translation Guid remaps (issue #1060, 4.14.0)
+**#1060** makes `SelectiveImport` participate in the same translation-row Guid
+remap pipeline as bidirectional sync (#1012, #1046):
 | ``SelectiveImport.__init__`` | Optional ``sync_engine``; when omitted, constructs a dedicated ``SyncEngine`` for the source/target pair (#1051 parity). |
 | ``import_new_objects`` / ``import_by_filter`` | After each run, copies ``MergeOperations`` per-run remaps onto ``SyncResult.translation_guid_replacements`` and merges them into ``sync_engine.translation_guid_replacements``. |
 | Follow-on ``compare()`` | Pass the same ``sync_engine`` (or read ``importer.sync_engine``) so explained ``TranslationsOC`` Guid drift is not reported as MODIFIED. |
-
 Before **#1060**, selective import could regenerate translation Guids during
 ``create_object`` but dropped the merger map, so ``result.translation_guid_replacements``
 stayed empty and the next diff against the same projects still showed unexplained
 translation Guid drift.
-
 Per-create audit metadata on ``SyncChange.details`` is **#1078** (#1168);
 cumulative engine reach for hierarchical import is **#1046** (#1166). **#1060** is
 the selective-import surfacing and default-engine slice.
@@ -1499,22 +1512,43 @@ as well.
 ### Migration
 
 ```python
-from flexicon.sync import SelectiveImport, SyncEngine
+# BEFORE (4.13.x mental model): apply always recreated translations
+props = source_ops.GetSyncableProperties(source_ex)  # no per-row Guid
+target_ops.ApplySyncableProperties(target_ex, props)
+# target translations get new Guids every sync pass
 
+# AFTER (4.14.0): export and honour Guid on each row
+props = source_ops.GetSyncableProperties(source_ex)
+for row in props.get("TranslationsOC") or []:
+    assert "Guid" in row  # stable identity for cross-project sync
+target_ops.ApplySyncableProperties(target_ex, props)
+```
+
+```python
+# Same project: strip Guid before copy, or apply raises FP_ParameterError (#985)
+props = project.Examples.GetSyncableProperties(ex_a)
+for row in props.get("TranslationsOC") or []:
+    row.pop("Guid", None)
+project.Examples.ApplySyncableProperties(ex_b, props)
+```
+
+```python
+# Legacy target rows: GUID-only drift until one successful re-sync
+diff = target_ops.CompareTo(target_ex, props)
+if diff and diff.get("guid_only_keys"):
+    # cosmetic drift only — see #995 / #1082
+    ...
+from flexicon.sync import SelectiveImport, SyncEngine
 # BEFORE (4.13.x mental model): import returned changes but no remap hand-off
 selector = SelectiveImport(source, target)
 result = selector.import_new_objects("LexEntry", created_after=backup_time)
 engine = SyncEngine(source, target)
 engine.compare("LexEntry")  # false translation Guid drift after import
-
 # AFTER (4.14.0): reuse the importer's engine (created by default)
 selector = SelectiveImport(source, target)
 result = selector.import_new_objects("LexEntry", created_after=backup_time)
 run_remaps = result.translation_guid_replacements  # dict for this import
 changes = selector.sync_engine.compare("LexEntry")
-```
-
-```python
 # Share one engine across import and sync runs (#1046)
 engine = SyncEngine(source, target)
 selector = SelectiveImport(source, target, sync_engine=engine)
@@ -1601,6 +1635,12 @@ engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_re
 
 ### Who Is Affected
 
+Custom sync or merge scripts that call ``ExampleOperations.ApplySyncableProperties``
+directly, or that assumed translation rows were disposable on every apply.
+See **#1140** for malformed/clashing create-row Guids (**#1008**); **#1148**
+for filtering ``guid_only_keys`` on compare; **#1114** for engine-level
+``translation_guid_replacements``. Offline behaviour proof:
+`tests/operations/test_issue985_986_translations_offline.py`.
 Workflows that import new lexical material into a stable project, then run
 ``compare()`` or ``sync()`` on the same pair in the same session without passing
 remap state. See sibling migration **#1114** for ``ws_map`` on import surfaces;
