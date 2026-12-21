@@ -1212,6 +1212,335 @@ update.
 See migration **#1122** for the general ``update_object`` CompareTo gate
 story; **#1120** documents the same homograph rules in ``API_ISSUES_CATEGORIZED``
 (**#941** section).
+## Behaviour change: translation-row compare helpers for custom diffs (issue #1057, 4.14.0)
+**#995 / #1007** — `ExampleOperations.CompareTo` returns
+``CompareToDifferences``: a dict of ``{property: (left, right)}`` tuples so
+``for name, (a, b) in differences.items()`` stays safe. When ``TranslationsOC``
+differs only by per-row ``Guid`` strings (same gloss/type at each index), the
+property still appears in the dict but is also listed on
+``differences.guid_only_keys`` so sync callers can treat it as cosmetic drift.
+**#1057 / #1048** — That row-equality logic is public in
+``flexicon.code.Shared.compare_to``:
+| Helper | Use when |
+|--------|----------|
+| ``translation_rows_equal_modulo_guid(rows1, rows2)`` | Comparing two ``TranslationsOC`` payload lists before/after apply |
+| ``compareto_has_substantive_differences(differences)`` | Deciding whether a CompareTo payload has drift beyond ``guid_only_keys`` (#1082) |
+``flexicon.sync`` uses these helpers instead of private ``ExampleOperations``
+compare utilities. Custom merge or diff scripts should too.
+Migration siblings: **#1148** documents ``guid_only_keys`` on example compare;
+**#1122** documents merge ``update_object`` CompareTo gates.
+## Behaviour Change: example translations keep their GUID when synced (issue #985, 4.14.0)
+**#985** makes example translation sync **GUID-stable**:
+| Surface | 4.14.0 behaviour |
+|---------|------------------|
+| ``GetSyncableProperties`` | Each ``TranslationsOC`` row includes a ``Guid`` string. |
+| ``ApplySyncableProperties`` | Matches payload rows to translations the example already owns by ``Guid``: update in place, create missing rows (using the source ``Guid`` when valid), remove any translation not listed. |
+| Rows without ``Guid`` | Still accepted; a new identity is assigned on create (as before). |
+| ``Guid`` owned elsewhere | Raises ``FP_ParameterError`` before writing; the example is unchanged. |
+Before **#985**, apply cleared ``TranslationsOC`` and recreated every row under
+new Guids, so cross-project sync and round-trips produced perpetual
+``TranslationsOC`` identity drift even when text was unchanged.
+Create-row Guid recovery (**#1008**, migration **#1140**) and
+``CompareTo`` ``guid_only_keys`` (**#995**, migration **#1148**) are siblings;
+translation Guid remap plumbing (**#1012**, migration **#1114**) records when
+apply regenerates a row identity.
+## Behaviour Change: selective import hands off translation Guid remaps (issue #1060, 4.14.0)
+**#1060** makes `SelectiveImport` participate in the same translation-row Guid
+remap pipeline as bidirectional sync (#1012, #1046):
+| ``SelectiveImport.__init__`` | Optional ``sync_engine``; when omitted, constructs a dedicated ``SyncEngine`` for the source/target pair (#1051 parity). |
+| ``import_new_objects`` / ``import_by_filter`` | After each run, copies ``MergeOperations`` per-run remaps onto ``SyncResult.translation_guid_replacements`` and merges them into ``sync_engine.translation_guid_replacements``. |
+| Follow-on ``compare()`` | Pass the same ``sync_engine`` (or read ``importer.sync_engine``) so explained ``TranslationsOC`` Guid drift is not reported as MODIFIED. |
+Before **#1060**, selective import could regenerate translation Guids during
+``create_object`` but dropped the merger map, so ``result.translation_guid_replacements``
+stayed empty and the next diff against the same projects still showed unexplained
+translation Guid drift.
+Per-create audit metadata on ``SyncChange.details`` is **#1078** (#1168);
+cumulative engine reach for hierarchical import is **#1046** (#1166). **#1060** is
+the selective-import surfacing and default-engine slice.
+## Behaviour Change: cross-project multistring compare (issues #949 / #976, 4.14.0)
+Before **#949**, sync diff fallback and `FieldMatchStrategy` called getters
+such as `GetForm(obj)` with **no writing-system argument**. Each side returned
+text in **that project's default** analysis writing system. When source
+default was `pt` and target default was `en`, the same underlying gloss could
+read as different strings and sync reported **MODIFIED** or failed to match
+objects that were actually aligned.
+**#976** (on `main` as the #949 read-side fix) compares multistring fields
+**per writing-system handle** via `MergeOperations._read_source_alternatives`,
+in both:
+- `DiffEngine._compare_objects` getter fallback (when `CompareTo()` is unavailable), and
+- `FieldMatchStrategy` key-field matching (`match_strategies.py`).
+Optional ``ws_map`` remaps source ws Ids to target Ids so the same logical
+language line compares even when handles differ between projects. **#1064** /
+**#1066** / **#1074** forward ``ws_map`` on engine compare and reconcile
+`CompareTo()` payloads; they do not replace the per-WS read semantics from
+#949.
+| Scenario | Before 4.14.0 (#949 unfixed) | After #949 / #976 |
+|----------|------------------------------|-------------------|
+| Same text, different default WS per project | Often **MODIFIED** / non-match | **UNCHANGED** when per-handle text agrees |
+| Same text, same tag, different ws **Id** handles | **MODIFIED** / non-match | Pass ``ws_map`` on compare/sync |
+## Behaviour Change: FieldMatchStrategy honours compare `ws_map` (issue #1066, 4.14.0)
+**#1064** added optional `ws_map` on `SyncEngine.compare` / `sync` and threaded
+it into `DiffEngine.compare`. Custom **field matching** (`FieldMatchStrategy`)
+compares configured key fields (often multistrings such as allomorph **form**)
+using each project's writing-system handles. **#1066** forwards the
+compare-level `ws_map` into `FieldMatchStrategy` when the strategy instance
+does not already define `ws_map`, so objects match across projects whose
+writing-system Ids differ but text is the same.
+| Surface | Before #1066 | After #1066 |
+|---------|--------------|-------------|
+| `engine.compare(..., match_strategy=FieldMatchStrategy(...), ws_map=...)` | `ws_map` on compare did not reach field keys; false **NEW** when only ws Ids differed | Compare-level map applied to field matching |
+| `FieldMatchStrategy(..., ws_map={...})` | N/A | Explicit strategy map unchanged (wins over compare map) |
+| Registered / shared strategy instances | N/A | Not mutated; compare wraps a copy when needed |
+CompareTo `ws_map` reconciliation (**#1074**) and merge `update_object`
+CompareTo gates (**#1122**) are separate paths.
+## Behaviour Change: CompareTo diff honours `ws_map` (issue #1074, 4.14.0)
+**#1064** threaded optional `ws_map` through `SyncEngine.compare` /
+`sync`, import entry points, and merge create/update paths. The **getter
+fallback** compare path already aligned multistring keys under `ws_map`
+(#949). **#1074** applies the same rules when `DiffEngine._compare_objects`
+uses `Operations.CompareTo()`: property-level differences whose values are
+equal under `ws_map` are dropped before the object is reported modified.
+| CompareTo property | `ws_map` handling (#1074) |
+|--------------------|---------------------------|
+| Multistring dicts (`Gloss`, `Form`, …) | Compared via `_same_value(..., ws_map)` |
+| `TranslationsOC` rows | Non-`Translation` fields strict; each row's `Translation` multistring through `ws_map` |
+`guid_only_keys` and `translation_guid_replacements` reconciliation (#1012,
+#1082) still run **after** the `ws_map` filter on the remaining differences.
+## Behaviour Change: create `SyncChange.details` carry translation Guid remaps (issue #1078, 4.14.0)
+When a create path regenerates translation-row Guids during merge (#1012,
+#1008), **#1078** attaches the same per-object remap metadata that
+`SyncEngine.sync` already surfaced on create changes (#1071). Each successful
+create `SyncChange` may include:
+```python
+details = {
+    "translation_guid_replacements": {
+        "<payload-guid>": "<assigned-guid>",
+        ...
+    }
+}
+```
+populated from `MergeOperations.details_for_last_translation_guid_replacements()`.
+| Path | Create `SyncChange.details` |
+|------|----------------------------|
+| `SyncEngine.sync` | Present when the create regenerated translation Guids |
+| `SelectiveImport.import_new_objects` / `import_by_filter` | Same |
+| `HierarchicalImporter` create / lexeme-form `copy_properties` | Same |
+Cumulative maps (`SyncResult.translation_guid_replacements`,
+`sync_engine.translation_guid_replacements`, #1046, #1051, #1060) are unchanged:
+they still aggregate remaps for the whole run. **#1078** makes per-object audit
+possible without inferring remaps from the cumulative map alone.
+## Behaviour Change: importers surface translation Guid remaps on the sync engine (issue #1046, 4.14.0)
+When an import regenerates translation-row Guids during merge (`#1012`),
+**#1046** copies the merger's per-run remap dict onto:
+- `SyncResult.translation_guid_replacements` on the import return value, and
+- `sync_engine.translation_guid_replacements` when an engine is wired (default
+  engines are created when `sync_engine` is omitted, per **#1051**;
+  `SelectiveImport` follows the same finalize path as **#1060**).
+Without this hand-off, a follow-up `SyncEngine.compare()` on the same
+source/target pair can report unexplained translation Guid drift because the
+compare step never saw the payload→assigned identities from import.
+| Integration | Supported | Unsupported |
+|-------------|-----------|-------------|
+| `HierarchicalImporter(..., sync_engine=engine).import_with_dependencies(...)` | Remaps on `result` **and** `engine` | Calling private `_finalize_translation_guid_replacements` after manual `create_object` (#1052) |
+| `SelectiveImport(..., sync_engine=engine).import_new_objects(...)` | Same | Reading only ops-local remap dicts without `sync_engine` |
+| Later `engine.compare(..., translation_guid_replacements=engine.translation_guid_replacements)` | Drift explained | Dropping the engine map between import and compare |
+## Behaviour Change: merge clears stale translation Guid remaps on ops (issue #1047, 4.14.0)
+Translation-row **Guid remap** state lives on the shared
+`ExampleOperations` instance and is **thread-local** (#1047). Each
+`ApplySyncableProperties` that regenerates create-row translation identities
+records mappings until something calls
+`TakeLastTranslationGuidReplacements()` (or the reader APIs documented under
+#1050).
+Before calling `copy_properties` or `CompareTo`, **`MergeOperations.update_object`**
+and **`begin_per_object_translation_guid_capture`** discard any leftover remap
+still sitting on `target_ops` from an earlier direct apply on the same thread.
+That prevents one merge/update from attaching another object's translation-row
+identities. Remaps produced **during** the merge copy are taken on the merger
+via `GetLastUpdateTranslationGuidReplacements()` and accumulated on
+`GetTranslationGuidReplacements()` (#1012, #1019).
+| Call pattern | Stale ops remap before merge | Remaps from this merge |
+|--------------|------------------------------|------------------------|
+| `Examples.ApplySyncableProperties` then `merger.update_object` | **Dropped** at update start (#1047) | Recorded on merger only if this update regenerates rows |
+| `merger.update_object` only | N/A | Same as above |
+| `TakeLastTranslationGuidReplacements()` between apply and merge | Already consumed; merge starts clean | As above |
+## Change: grammar and entry-type sync fields (#826 slice #872-#882, 4.14.0)
+The initial **#826** lexicon sync sweep left several grammar and
+**LexEntryType** surfaces absent from `GetSyncableProperties` /
+`ApplySyncableProperties`. 4.14.0 fills that gap (issues **#872**,
+**#874**, **#876**, **#878**, **#880**, **#882**). Payload keys are
+**additive**; no existing sync key was renamed or removed.
+| Area | Operations surface | New or completed keys (representative) |
+|------|-------------------|----------------------------------------|
+| Metathesis rules | `PhonologicalRuleOperations` | `"StrucChange"` (plain string on `PhMetathesisRule` only, #872) |
+| Ad hoc co-prohibitions | `MorphRuleOperations` | `"Adjacency"` (`int`, morph/ad hoc paths, #874) |
+| Phonological features | `PhonologicalFeatureOperations` | Gloss bracket metadata (#876): `"GlossAbbreviation"`, `"RightGlossSep"`, `"ShowInGloss"` |
+| Irregular inflection types | `VariantOperations.GetTypeSyncableProperties` | `"GlossPrepend"`, `"GlossAppend"` multistring dicts (#878); `"InflFeats"`, `"InflFeatsGuid"`, `"slots_rc"` (#880) |
+| Plain entry types | `VariantOperations.GetTypeSyncableProperties` | `"Name"`, `"Abbreviation"`, `"Description"`, `"ReverseAbbr"` multistring dicts (#882) |
+`flexicon.sync` `DiffEngine` / `MergeOperations` pick up these properties
+automatically when the underlying Operations classes expose them. Custom
+tools that hand-compare `GetSyncableProperties` dicts may see **new**
+differences on the first compare after upgrade even when project data did
+not change on disk.
+## Behaviour change: collection membership is HVO-based (#893, 4.14.0)
+Every find, test, insert, move and remove of an owning or reference collection
+member (`...OS` / `...OC` / `...RS` / `...RC`) now goes through
+`flexicon.code.Shared.collection_membership.Members`, reached from Operations
+classes as `self._Members(owner, "PropertyName")`. The suffix sets the
+collection kind; it is never inferred from the .NET type (pythonnet generic
+checks are unreliable).
+pythonnet can return different proxy objects for the same LCM object, so
+Python `x in collection` and `==` against collection members were unsafe.
+Membership is decided by **HVO** in one place.
+| Collection kind | Property suffix | Not found on `remove` | Duplicate on `add` |
+|-----------------|-------------------|------------------------|--------------------|
+| Owning sequence / collection | `...OS` / `...OC` | raises `FP_ParameterError` | n/a (sequence rules apply) |
+| Reference collection (set) | `...RC` | no-op | no-op (set semantics) |
+| Reference sequence (list) | `...RS` | no-op | allowed (duplicates legal) |
+`VariantOperations.Delete` is the one **caller-visible** behaviour fix: passing
+an `ILexEntryRef` that is not in its owning entry's `EntryRefsOS` used to return
+silently and delete nothing; it now raises `FP_ParameterError` before opening a
+transaction (API rule 5).
+## Behaviour change: variant ILexEntryRef sync exports owning-entry fields (#884 / #826, 4.14.0)
+`VariantOperations.GetSyncableProperties` / `ApplySyncableProperties` now
+round-trip reference-sequence membership and **owning-entry** lexicon fields on
+each `ILexEntryRef`, not only ref-level scalars (`RefType`, `HideMinorEntry`).
+| Payload area | Before 4.14.0 | 4.14.0 |
+|--------------|---------------|--------|
+| Reference sequences (#884) | Omitted from variant sync payloads | Ordered GUID lists: `show_complex_forms_in_rs`, `variant_entry_types_rs`, `component_lexemes_rs`, `complex_entry_types_rs`, `primary_lexemes_rs` |
+| Owning-entry surface form (#886 / #888) | Not on the variant dict | `LexemeForm` and `CitationForm` as `{ws_id: text}` multistring dicts (same shape as `LexEntryOperations`) |
+| Owning-entry prose fields (#1029–#1035) | Not exported | `Comment`, `Bibliography`, `LiteralMeaning`, `SummaryDefinition`, `Restrictions` as multistring dicts |
+| Owning-entry homograph (#1037) | Not exported | `HomographNumber` as `int` (including `0`) |
+| Owning-entry publication RCs (#1039) | Not exported | `DoNotPublishInRC` / `DoNotShowMainEntryInRC` as `frozenset` of publication GUID strings |
+| Owning-entry import residue (#1041) | Not exported | `ImportResidue` as `{ws_id: text}` |
+On **apply**, `VariantOperations` rebuilds each `*RS` list (warn-and-skip for
+GUIDs missing in the target project), then delegates the owner-entry keys to
+`LexEntryOperations.ApplySyncableProperties` on the typed owner entry with the
+same `ws_map` / `fill_gaps` you pass to the variant call.
+**Homograph on LexEntry merge vs variant:** sync merge still treats
+`LexEntry.HomographNumber` as `NOT_COPIED` when copying a bare entry (#941), so
+the target assigns its own homograph numbers. **Variant** payloads are the
+supported path to align the owning entry's homograph through merge (#1037); omit
+`HomographNumber` when you want the target entry's current number kept.
+## Behaviour change: sync payload shape for references, lexeme form, and single strings (#955 / #956 / #957, 4.14.0)
+Direct callers of `GetSyncableProperties` / `ApplySyncableProperties` (outside
+`MergeOperations.copy_properties`) now round-trip three field kinds that used to
+be wrong or silently dropped:
+| Area | Before 4.14.0 | 4.14.0 |
+|------|---------------|--------|
+| `*RA` keys whose value is a GUID string (#955) | Skipped silently in the base apply loop | Resolved in the target project and assigned (WARNING + skip on unsafe morph-type flip, missing GUID, wrong-type MSA, and similar guards) |
+| `LexEntry` payload key `LexemeForm` (#956) | Dropped (no matching ILexEntry attribute) | Applied to `LexemeFormOA.Form` with `ws_map` / `fill_gaps`; entry with no lexeme-form allomorph logs WARNING and skips |
+| Single `ITsString` fields on LexSense / LexEntry / Example (#957) | `Get` returned plain `str`; `Apply` forced default analysis WS | `Get` returns `{ws_id: text}`; `Apply` writes in that writing system (plain `str` still accepted as legacy) |
+Fields in the #957 shape change: LexSense `Source`, `ScientificName`, and
+`ImportResidue`; LexEntry `ImportResidue`; Example `Reference`. Not converted:
+writing-system-neutral index text such as `LexPronunciation.CVPattern` /
+`PhonMetathesisRule.StrucChange` (still plain `str`).
+`None` never clears a reference under #955; under `fill_gaps=True` an existing
+reference is kept when the payload omits or supplies `None`.
+## Behaviour change: wrapper assignment writes through to the LCM (#968, 4.14.0)
+`LCMObjectWrapper` (and subclasses such as `AdhocProhibition`) route property
+reads through `__getattr__`, but before 4.14.0 they had no `__setattr__`.
+Assigning a public LCM property on the wrapper created a **Python attribute on
+the wrapper** that shadowed the LCM member: later reads on **that wrapper**
+returned the new value while the LCM object was unchanged, so the write looked
+like it succeeded.
+From 4.14.0, assignment uses the same resolution order as reads (concrete type
+first, then base interface). LCM errors (read-only property, wrong value type)
+still propagate. A name that neither the wrapper class nor the wrapped LCM object
+has now raises `AttributeError` instead of silently setting wrapper state.
+| Situation | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| `wrapper.Adjacency = 2` on an ad hoc prohibition | Shadow on wrapper; LCM unchanged | `Adjacency` updated on the LCM object |
+| Fresh wrapper on same LCM object | May not see the shadowed value | Sees LCM truth |
+| `wrapper.TypoName = 1` (unknown public name) | Silent shadow on wrapper | `AttributeError` |
+| `wrapper._cache = {}` | On wrapper (unchanged) | On wrapper (unchanged) |
+Not breaking for correct code: scripts that used `lcm_object` or Operations
+setters already wrote the LCM. The change fixes misleading shadow assignment and
+surfaces typos.
+## Behaviour change: hierarchical import keeps source order and GUIDs (#972, #973, 4.14.0)
+`HierarchicalImporter` used to create sibling senses, subsenses and examples in
+**GUID string order** because `DependencyGraph.get_import_order` broke ties by
+sorting GUIDs (#972). Each `Create` appends to its owner's collection, so sense
+numbers in the target could disagree with the source even when the lexical data
+matched.
+The importer also minted **new GUIDs** for every object it created (#973). A
+second import pass could not find those rows under the source GUID and created
+duplicates. From 4.14.0, objects the importer creates for entries, senses,
+examples, parts of speech, semantic domains, allomorphs, pronunciations and
+etymologies keep their **source GUID**. Supported ``Create`` methods accept an
+optional ``guid=`` (default ``None``: a fresh GUID, unchanged for ordinary
+callers).
+| Three senses added in source order | Often renumbered in GUID order | Same sequence as the source graph |
+| Re-run hierarchical import on same GUIDs | Duplicate entries/senses/examples | Existing target objects found and skipped |
+| Script calls ``LexEntry.Create(..., guid=...)`` | Not supported | Optional; same contract as the importer |
+## Behaviour change: example translation rows keep untyped text (#986, 4.14.0)
+`ExampleOperations.ApplySyncableProperties` no longer drops a translation row
+because it has no type or because the type GUID from a source project is absent
+in the target (#986). Untyped rows stay untyped; nested translation types can be
+matched by ``TypeName`` / ``TypeAbbrev`` when the GUID does not map (#994). With
+``strict_translation_types=True``, an unresolvable type raises
+``FP_ParameterError`` instead of logging and skipping the row. Every row is
+checked in a planning pass **before** any write, so a rejected payload leaves the
+example and its existing translations unchanged.
+Before 4.14.0, missing or unknown types often meant the translation text never
+reached the LCM, with only a log warning.
+| Situation | Before 4.14.0 | 4.14.0 (default) |
+|-----------|---------------|------------------|
+| Row has translation text, no ``TypeRA`` | Often dropped | Applied as untyped |
+| ``TypeRA`` GUID missing in target | Often dropped | Matched by name/abbrev when possible, else untyped + warning |
+| Type cannot be resolved and ``strict_translation_types=True`` | Dropped with warning | ``FP_ParameterError``; no partial write |
+This is separate from **translation GUID retention** (#985) and **create-row Guid
+recovery** (#1008); it only governs whether the row text and ``TypeRA`` survive
+apply.
+## Behaviour change: `ExampleOperations.CompareTo` flags translation Guid-only drift (#995, 4.14.0)
+When two examples differ only in ``TranslationsOC`` **row GUIDs** (same translation
+text and ``TypeRA`` at each index), ``ExampleOperations.CompareTo`` still reports a
+difference but marks the property on ``CompareToDifferences.guid_only_keys`` (issue
+#995). The tuple is exposed alongside the normal ``differences`` mapping; iterating
+``for key, (old, new) in differences.items()`` is unchanged (#1007).
+Before 4.14.0, the same Guid-only drift either looked like a full content change or
+was harder to filter without reimplementing row-by-row comparison.
+| Same translation text/type, different row GUIDs | Actionable diff only via ad hoc comparison | ``is_diff=True``; ``"TranslationsOC" in differences.guid_only_keys`` |
+| Real text or type change on a row | Reported in ``differences`` | Unchanged — not listed in ``guid_only_keys`` |
+This is separate from **create-row Guid recovery** on apply (#1008): updates still match
+translations the example already owns by GUID (#985). When apply **regenerated**
+identities, use ``GetLastTranslationGuidReplacements`` / ``translation_guid_replacements``
+(#1012) on the next sync compare so explained Guid drift is dropped (#1082).
+## Added: `FP_FieldWorksNotFoundError` when FieldWorks is missing (4.14.0)
+flexicon 4.14.0 raises **`FP_FieldWorksNotFoundError`** (a subclass of
+`FP_ProjectError`) when FieldWorks cannot be located or the resolved directory
+is not a usable FLEx install. Typical causes:
+- No FieldWorks registry entry on the machine
+- `FLEXICON_FW_DIR` points at a missing or unreadable directory
+- The directory exists but does not contain required LCM assemblies
+  (for example `FieldWorks.exe` / expected DLLs)
+The exception carries:
+- **`.path`** — the directory flexicon tried
+- **`.source`** — how that path was chosen (`FLEXICON_FW_DIR`, registry, …)
+- A message with a short remediation hint (fix the env var, install FieldWorks, …)
+Before 4.14.0, the same failures surfaced as less specific `FP_ProjectError`
+text or opaque import errors during assembly load.
+| Bad / missing FLEx install path | Generic project or load failure | `FP_FieldWorksNotFoundError` with `.path` / `.source` |
+| Valid install, bad project file | `FP_FileNotFoundError` / other `FP_ProjectError` | Unchanged |
+## Behaviour change: `VariantOperations.Delete` rejects orphans (4.14.0)
+`VariantOperations.Delete(variant_or_hvo)` now verifies that the
+`ILexEntryRef` is still listed on its owning entry's `EntryRefsOS` before it
+opens a transaction. If the reference is missing from that sequence (stale
+handle, wrong entry, or a ref already removed), the call raises
+`FP_ParameterError` instead of returning with no effect.
+| Variant ref not in owner `EntryRefsOS` | Silent no-op (nothing deleted) | `FP_ParameterError` before any write |
+| Valid ref in `EntryRefsOS` | Removes the reference | Unchanged |
+This is a bug fix (API rule 5): the silent path looked successful while leaving
+orphaned or wrong references linked.
+## Behaviour change: `Phonemes.Create()` seeds the first code (4.14.0)
+`Phonemes.Create(representation)` now gives the new phoneme **one code** whose
+representation matches `representation`, as the FieldWorks UI does. A phoneme
+with no code is invisible to HermitCrab. `Phonemes.ImportCatalog()` creates
+phonemes through `Create()`, so catalog-imported phonemes carry that initial code
+as well.
+| Sequence | Before 4.14.0 | 4.14.0 |
+|----------|---------------|--------|
+| `Create("/p/")` only | Often no codes until `AddCode` | One code `"/p/"` |
+| `Create("/p/")` then `AddCode(phoneme, "/p/")` | Single code (idempotent habit) | **Duplicate** codes |
 
 ### Migration
 
@@ -1239,6 +1568,139 @@ assert "HomographNumber" in props  # owning LexEntry number for sync
 # LexEntry merge still never copies source homograph scalars (#941)
 merger.copy_properties(target_entry, source_props, LexEntryOperations, ...)
 # HomographNumber in source_props is skipped; target numbering unchanged
+# STILL VALID: tuple unpacking on CompareToDifferences (#1007)
+diff = example_ops.CompareTo(left, right_props)
+for name, (a, b) in diff.items():
+    print(name, a, "->", b)
+# NEW (4.14.0): skip cosmetic translation identity drift
+if "TranslationsOC" in diff.guid_only_keys:
+    actionable = {
+        k: v for k, v in diff.items() if k not in diff.guid_only_keys
+    }
+# BEFORE: hand-rolled translation row compare (misses type/GUID edge cases)
+def rows_match(a, b):
+    return [r.get("Translation") for r in a] == [r.get("Translation") for r in b]
+# AFTER (#1057): shared helper ignores per-row Guid only
+from flexicon.code.Shared.compare_to import translation_rows_equal_modulo_guid
+if translation_rows_equal_modulo_guid(src_rows, tgt_rows):
+    ...  # text/type match; Guid churn alone is not substantive
+# Gate custom sync on substantive drift (#1082)
+from flexicon.code.Shared.compare_to import compareto_has_substantive_differences
+diff = ops.CompareTo(target_obj, props)
+if not compareto_has_substantive_differences(diff):
+    return  # guid-only translation drift or empty diff
+# BEFORE (4.13.x mental model): apply always recreated translations
+props = source_ops.GetSyncableProperties(source_ex)  # no per-row Guid
+target_ops.ApplySyncableProperties(target_ex, props)
+# target translations get new Guids every sync pass
+# AFTER (4.14.0): export and honour Guid on each row
+props = source_ops.GetSyncableProperties(source_ex)
+for row in props.get("TranslationsOC") or []:
+    assert "Guid" in row  # stable identity for cross-project sync
+target_ops.ApplySyncableProperties(target_ex, props)
+# Same project: strip Guid before copy, or apply raises FP_ParameterError (#985)
+props = project.Examples.GetSyncableProperties(ex_a)
+for row in props.get("TranslationsOC") or []:
+    row.pop("Guid", None)
+project.Examples.ApplySyncableProperties(ex_b, props)
+# Legacy target rows: GUID-only drift until one successful re-sync
+diff = target_ops.CompareTo(target_ex, props)
+if diff and diff.get("guid_only_keys"):
+    # cosmetic drift only — see #995 / #1082
+    ...
+from flexicon.sync import SelectiveImport, SyncEngine
+# BEFORE (4.13.x mental model): import returned changes but no remap hand-off
+selector = SelectiveImport(source, target)
+result = selector.import_new_objects("LexEntry", created_after=backup_time)
+engine = SyncEngine(source, target)
+engine.compare("LexEntry")  # false translation Guid drift after import
+# AFTER (4.14.0): reuse the importer's engine (created by default)
+selector = SelectiveImport(source, target)
+result = selector.import_new_objects("LexEntry", created_after=backup_time)
+run_remaps = result.translation_guid_replacements  # dict for this import
+changes = selector.sync_engine.compare("LexEntry")
+# Share one engine across import and sync runs (#1046)
+engine = SyncEngine(source, target)
+selector = SelectiveImport(source, target, sync_engine=engine)
+selector.import_new_objects("LexExampleSentence", created_after=backup_time)
+engine.sync("LexExampleSentence")  # same cumulative translation_guid_replacements
+# BEFORE (4.13.x mental model): one "gloss string" per object per project
+changes = engine.compare("LexSense")  # false drift when defaults differ (pt vs en)
+# AFTER (4.14.0): per-WS compare; remap Ids when projects disagree on handles
+ws_map = {
+    str(source.AnalysisWritingSystem.Id): str(target.AnalysisWritingSystem.Id),
+    # ... other paired writing systems ...
+}
+changes = engine.compare("LexSense", ws_map=ws_map)
+engine.sync("LexSense", ws_map=ws_map)
+# Field-based matching (allomorph form keys) uses the same per-WS reads (#949)
+from flexicon.sync.match_strategies import FieldMatchStrategy
+strategy = FieldMatchStrategy(key_fields=["form"])
+engine.compare("MoStemAllomorph", match_strategy=strategy, ws_map=ws_map)
+from flexicon.sync import SyncEngine
+ws_map = {"en-GB": "en"}  # source Id -> target Id for this pair
+changes = engine.compare(
+    "Allomorph",
+    match_strategy=strategy,
+    ws_map=ws_map,
+)
+# Allomorphs with the same form text under mapped ws Ids align as UNCHANGED
+# instead of spurious NEW.
+# Optional: bake ws_map into the strategy instead of passing on compare
+strategy = FieldMatchStrategy(key_fields=["form"], ws_map={"en-GB": "en"})
+engine.compare("Allomorph", match_strategy=strategy)  # strategy map used
+# Map source writing-system Ids to target Ids for this project pair.
+ws_map = {"aaaa1111-en-GB": "bbbb2222-en"}
+    "LexEntry",
+    translation_guid_replacements=engine.translation_guid_replacements,
+result = engine.sync("LexEntry", ws_map=ws_map)
+# Pass the same ws_map on sync that you pass on compare; CompareTo-only
+# multistring drift keyed by unmapped ws Ids is no longer reported as MODIFIED.
+# BEFORE (4.13.x / pre-#1074): CompareTo reported MODIFIED when Gloss differed
+# only by ws Id (e.g. en-GB vs en) even when ws_map was set on compare.
+# AFTER (4.14.0): false MODIFIED from unmapped multistring keys is suppressed
+# when values match under ws_map.
+from flexicon.sync import SelectiveImport
+result = selector.import_new_objects("LexEntry", [str(entry_guid)])
+for change in result.changes:
+    if change.operation != "create":
+        continue
+    remaps = (change.details or {}).get("translation_guid_replacements")
+    if remaps:
+        log_object_remaps(change.object_guid, remaps)
+# Cumulative map (whole import) -- still read for compare hand-off:
+assert result.translation_guid_replacements is not None  # may be {}
+# BEFORE (4.13.x / pre-#1078): create changes had details=None even when
+# translation Guids were regenerated during the create.
+# AFTER (4.14.0): inspect change.details on each create row when building
+# audit logs or replaying explained translation Guid drift.
+from flexicon.sync import HierarchicalImporter, SyncEngine
+from flexicon.sync.dependency_resolver import DependencyConfig
+importer = HierarchicalImporter(source, target, sync_engine=engine)
+result = importer.import_with_dependencies(
+    [str(entry_guid)],
+    config=DependencyConfig(resolve_references=False),
+    validate_references=False,
+assert result.translation_guid_replacements
+assert engine.translation_guid_replacements
+diff = engine.compare(
+# BEFORE (unsafe assumption): apply, then merge on the same ops without reading remaps
+project.Examples.ApplySyncableProperties(example, payload)
+merger.update_object(target_ex, source_ex, source_ops, project.Examples)
+# Stale remaps from the apply were cleared — not forwarded (#1047)
+# AFTER: capture remaps you still need before merge, or let SyncEngine own the hand-off
+replacements = project.Examples.TakeLastTranslationGuidReplacements()
+merger.update_object(
+    target_ex,
+    source_ex,
+    source_ops,
+    project.Examples,
+    translation_guid_replacements=replacements or None,
+# Manual merge + private finalize is not a public contract (#1052 ratchet).
+# Use the importer entry points above, or SyncEngine.sync, instead.
+# Prefer engine/import paths that accumulate on MergeOperations / SyncEngine
+engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_replacements)
+# See sibling migration **#1114** for ws_map and shared sync_engine kwargs.
 ```
 
 ### Who Is Affected
@@ -1249,4 +1711,589 @@ sync variants without reading the owning-entry homograph field. Offline
 behaviour references: ``flexicon/sync/tests/test_merge_ops_apply_syncable.py``
 (homograph never copied on LexEntry apply) and
 ``tests/test_issue1096_lexentry_homograph_compare_offline.py`` (#1096 gate).
+Integrators that call ``CompareTo`` or walk property diffs outside
+``flexicon.sync`` and either break on Guid-only ``TranslationsOC`` churn or
+reimplemented row comparison against ``ExampleOperations`` internals.
+
+Offline behaviour proof: ``tests/operations/test_issue995_example_compareto_offline.py``,
+``tests/operations/test_issue1007_compareto_differences_contract.py``.
+Custom sync or merge scripts that call ``ExampleOperations.ApplySyncableProperties``
+directly, or that assumed translation rows were disposable on every apply.
+See **#1140** for malformed/clashing create-row Guids (**#1008**); **#1148**
+for filtering ``guid_only_keys`` on compare; **#1114** for engine-level
+``translation_guid_replacements``. Offline behaviour proof:
+`tests/operations/test_issue985_986_translations_offline.py`.
+Workflows that import new lexical material into a stable project, then run
+``compare()`` or ``sync()`` on the same pair in the same session without passing
+remap state. See sibling migration **#1114** for ``ws_map`` on import surfaces;
+**#1168** for per-create ``SyncChange.details``; **#1166** for hierarchical
+``sync_engine`` reach. Offline behaviour proof: `tests/operations/test_issue1060_selective_import_guid_offline.py`.
+Cross-project sync or import between FLEx projects whose default analysis
+writing systems differ, or whose stored ws Ids differ for the same language
+tags. See sibling migration **#1114** for where to pass ``ws_map`` on import
+paths; **#1172** / **#1066** for compare-level ``ws_map`` on custom
+`FieldMatchStrategy`; **#1074** for `CompareTo` diff filtering. Offline proof:
+`flexicon/sync/tests/test_diff_match_writing_systems_949.py`.
+Scripts that register `FieldMatchStrategy` for types without stable Guids and
+pass `ws_map` on compare after **#1064**, or that still set `ws_map` only on
+the strategy when they meant compare-level forwarding. See sibling migration
+**#1114** for general `ws_map` / `sync_engine` hand-off; **#1074** for
+CompareTo diff filtering. Offline proof:
+`flexicon/sync/tests/test_issue1066_field_match_ws_map_offline.py`,
+`tests/test_issue1066_field_match_ws_map_offline.py`.
+Callers who enabled `ws_map` on `SyncEngine` after **#1064** but still saw
+CompareTo-driven false modifications on multistrings or example translations.
+See sibling migration **#1114** for `ws_map` / `sync_engine` hand-off;
+**#1122** for merge `update_object` CompareTo gates (#1076/#1084/#1082), which
+are separate from diff-path **#1074**. Offline proof:
+`flexicon/sync/tests/test_diff_compareto_ws_map_1074.py`,
+`tests/test_issue1074_diff_compareto_ws_map_offline.py`.
+Scripts that iterate `SyncResult.changes` after selective or hierarchical
+import (or `SyncEngine.sync`) and assumed `details` was always empty on
+creates. See sibling migration **#1114** for `ws_map` and shared
+`sync_engine`; **#1166** / **#1046** for cumulative engine remap reach.
+Offline proof: `tests/test_issue1078_import_create_syncchange_guid_offline.py`.
+Scripts that import lexicon objects and run a separate compare/sync pass on the
+same project pair without threading translation Guid remaps through a shared
+`SyncEngine`. See sibling migration **#1114** for `ws_map` and
+`translation_guid_replacements` kwargs; **#1164** / **#1047** for stale ops
+remap discard when mixing direct `ApplySyncableProperties` with manual
+`MergeOperations.update_object`. Live proof:
+`tests/operations/test_issue1046_1047_translation_guid_live.py`;
+offline ratchet: `tests/operations/test_issue1052_translation_guid_hardening_offline.py`.
+Custom scripts that mix **direct** `ApplySyncableProperties` on examples with
+**manual** `MergeOperations.update_object` on the same project/thread, and
+expected ops-local remap dicts to survive into the merge without calling
+`TakeLastTranslationGuidReplacements()` first. Release context: `CHANGELOG`
+`[Unreleased]` **#1012** / **#1047** bullets; live regression
+`tests/operations/test_issue1046_1047_translation_guid_live.py`.
+# BEFORE (4.13.x): variant type sync dicts often omitted names/abbreviations
+type_props = project.Variants.GetTypeSyncableProperties(variant_type)
+# => {} or only partial fields
+# AFTER (4.14.0): expect multistring dicts when the FLEx object has text
+type_props = project.Variants.GetTypeSyncableProperties(variant_type)
+# => {"Name": {ws_id: "Minor Entry"}, "Abbreviation": {...}, ...}  (#882)
+# Custom equality / golden-file tests: allow superset or compare per-key
+source = source_ops.GetSyncableProperties(obj)
+target = target_ops.GetSyncableProperties(matched)
+extra = set(target) - set(source)
+# extra may include "StrucChange", "Adjacency", ... after upgrade (#826 slice)
+When constructing `ApplySyncableProperties` payloads manually, include the
+new keys only when you intend to copy that data; omitted keys are not
+cleared by apply (unchanged `BaseOperations` merge semantics).
+Integrators with stored sync snapshots, bespoke diff views, or tests that
+assert exact payload key sets for grammar rules, ad hoc prohibitions,
+phonological features, or variant / inflection **entry types**. Release note
+summary: `CHANGELOG` `[Unreleased]` bullet **#826 sync field surface**
+(sibling issue **#1104**).
+# BEFORE: proxy identity on a .NET owning collection
+if bad_ref in entry.EntryRefsOS:
+    entry.EntryRefsOS.Remove(bad_ref)   # can miss when proxies differ
+# AFTER: use Operations paths (preferred) or the same HVO rule internally
+project.Variants.Delete(bad_ref)        # raises if not in EntryRefsOS (4.14.0)
+# Extension / fork authors mirroring Operations collection writes:
+members = self._Members(sense, "ExamplesOS")
+member = members.require(example)           # validate outside the bracket
+with self._TransactionCM("Delete example"):
+    members.remove(member)                  # mutate inside the bracket
+Custom scripts that hand-roll `for x in coll: if int(x.Hvo) == ...` should
+switch to the public Operations reorder/delete APIs, or import `Members` with an
+explicit kind (`"OS"`, `"OC"`, `"RS"`, `"RC"`) and the same not-found table
+above.
+Integrators that manipulate `...OS` / `...OC` / `...RS` / `...RC` collections
+directly, tests that asserted `VariantOperations.Delete` was a silent no-op for
+a detached `ILexEntryRef`, and forks that duplicated per-method HVO loops
+instead of `_Members`.
+# BEFORE (4.13.x): hand-built variant payload = ref scalars only
+props = {"RefType": 0, "HideMinorEntry": 0}
+# AFTER (4.14.0): match GetSyncableProperties — RS lists + owner fields
+props = {
+    "RefType": 0,
+    "variant_entry_types_rs": [str(variant_type_guid)],
+    "component_lexemes_rs": [str(component_guid)],
+    "LexemeForm": {"en": "dog"},
+    "CitationForm": {"en": "dog"},
+    "HomographNumber": 1,
+}
+project.Variants.ApplySyncableProperties(variant_ref, props, ws_map=my_ws_map)
+# Reading a variant for GramTrans-style export
+variant = project.Variants.GetAll(entry)[0]
+payload = project.Variants.GetSyncableProperties(variant)
+# payload now includes owner-entry multistrings — do not strip them when
+# round-tripping unless you intend to leave those entry fields unchanged.
+# BEFORE (4.13.x): hand-built payload used a bare string for Source
+props = {"Source": "Smith 1990"}  # read shape depended on version; apply used analysis WS only
+# AFTER (4.14.0): match GetSyncableProperties — dict per writing system
+props = {"Source": {"en": "Smith 1990"}}
+entry_ops.ApplySyncableProperties(sense, props, ws_map=my_ws_map)
+# BEFORE: MorphTypeRA GUID in payload was ignored by base apply
+props = {"MorphTypeRA": str(morph_type_guid), "Form": {"en": "dog"}}
+allomorph_ops.ApplySyncableProperties(allomorph, props)  # MorphTypeRA unchanged
+# AFTER (4.14.0): resolve and assign (or WARNING + skip on refusal)
+allomorph_ops.ApplySyncableProperties(allomorph, props, ws_map=my_ws_map)
+# Lexeme form on entry sync (#956)
+props = {"LexemeForm": {"en": "dog"}}
+entry_ops.ApplySyncableProperties(entry, props, ws_map=my_ws_map)
+# Requires an existing LexemeFormOA on the entry; does not create one from props alone.
+# BEFORE (4.13.x): assignment on the wrapper did not persist to the LCM
+rule = phonRuleOps.GetAll()[0]
+rule.Adjacency = 2
+assert rule.Adjacency == 2          # True on the same wrapper instance
+assert rule.lcm_object.Adjacency != 2  # LCM unchanged — data loss
+# AFTER (4.14.0): use the wrapper or the LCM object; both see the same value
+rule.Adjacency = 2
+assert rule.lcm_object.Adjacency == 2
+assert phonRuleOps.GetAll()[0].Adjacency == 2  # new wrapper, same LCM
+# Prefer Operations methods when they exist; wrappers are for reads and
+# occasional direct LCM fields without a setter wrapper yet.
+prohibition.Disabled = True   # writes through (#968)
+# prohibition.disable = True  # 4.14.0: AttributeError (typo), not a silent shadow
+# BEFORE (4.13.x): assumed sense 1 in the target matched sense 1 in the source
+# after import — check by gloss, not index, when comparing projects.
+# AFTER (4.14.0): sibling order matches the source; still verify by stable keys.
+from flexicon.sync import HierarchicalImporter
+importer = HierarchicalImporter(source_project, target_project)
+result = importer.import_objects(entry_guids, "LexEntry")
+# Re-import is idempotent when target objects exist under the same GUIDs:
+result2 = importer.import_objects(entry_guids, "LexEntry")
+assert result2.num_skipped >= result.num_created
+# Mirror the importer when creating owned objects in your own script:
+entry = target.LexEntry.Create("lemma", guid=str(source_entry.Guid))
+sense = target.Senses.Create(entry.SensesOS[0], "gloss", guid=str(source_sense.Guid))
+# BEFORE (4.13.x): assumed missing types were skipped — no error, but text lost
+props = source_ops.GetSyncableProperties(source_ex)
+target_ops.ApplySyncableProperties(target_ex, props)
+# AFTER (4.14.0): untyped and resolvable rows apply; validate strict payloads first
+from flexicon import FP_ParameterError
+props = source_ops.GetSyncableProperties(source_ex)
+try:
+    target_ops.ApplySyncableProperties(
+        target_ex,
+        props,
+        strict_translation_types=True,
+    )
+except FP_ParameterError as e:
+    # Add the translation type to the target, or set TypeRA to None in the payload
+    raise
+# Cross-project sync: prefer leaving TypeRA None when the target has no matching type
+for row in props.get("TranslationsOC", ()):
+    if row.get("TypeRA") and not target_has_type(row["TypeRA"]):
+        if not row.get("TypeName") and not row.get("TypeAbbrev"):
+            row["TypeRA"] = None  # keep text without a type (#986)
+# BEFORE (4.13.x): any CompareTo difference triggers an update
+is_diff, differences = source_ops.CompareTo(source_ex, target_ex)
+if is_diff:
+    target_ops.ApplySyncableProperties(target_ex, source_ops.GetSyncableProperties(source_ex))
+# AFTER (4.14.0): skip updates when the only drift is cosmetic translation Guids
+is_diff, differences = source_ops.CompareTo(source_ex, target_ex)
+guid_only = getattr(differences, "guid_only_keys", ())
+if is_diff and not (
+    len(differences) == 1 and "TranslationsOC" in guid_only
+):
+        target_ex, source_ops.GetSyncableProperties(source_ex)
+# Sync stack: prefer engine compare + translation_guid_replacements over hand-rolled gates
+diff = engine.compare(
+    "LexEntry",
+    translation_guid_replacements=engine.translation_guid_replacements,
+# DiffEngine / merge update_object honour guid_only_keys when configured (#1082)
+Integrators that build or consume `ILexEntryRef` property dicts outside
+`MergeOperations.copy_properties`, GramTrans-style variant transfer scripts,
+and tests that assert on pre-4.14 variant sync shapes (ref scalars only).
+Integrators that build or consume sync property dicts by hand, GramTrans-style
+transfer scripts, or tests that assert on pre-4.14 payload shapes (bare `str`
+for single-string fields, or `*RA` / `LexemeForm` keys that appeared in
+`GetSyncableProperties` but did nothing on apply).
+Scripts that assigned LCM properties on wrapper instances returned from
+`GetAll()`, smart collections, or `cast_to_concrete()`-style helpers without
+going through `lcm_object` or an Operations setter, and any code that
+accidentally relied on shadow attributes masking LCM state.
+Workflows that run `HierarchicalImporter` more than once against the same target,
+tools that compared imported entries by sense index, and custom import scripts that
+need stable cross-project GUIDs without going through merge sync.
+Custom import or merge scripts that call ``ExampleOperations.ApplySyncableProperties``
+directly and relied on unknown translation types being skipped silently, and sync
+pipelines that must now add missing types or clear ``TypeRA`` when text should land
+without a label.
+Custom sync or diff scripts that call ``ExampleOperations.CompareTo`` directly and
+treat every reported difference as data to copy, especially after examples were
+synced once under 4.13.x (Guid-only drift until re-synced per CHANGELOG).
+# BEFORE (4.13.x): catch only the base project error
+from flexicon import FLExProject
+from flexicon import FP_ProjectError
+try:
+    project = FLExProject.Open(project_path)
+except FP_ProjectError as e:
+    raise SystemExit(f"Cannot open FLEx: {e}") from e
+# AFTER (4.14.0): distinguish "FW not installed / misconfigured" from project errors
+from flexicon import FLExProject, FP_ProjectError, FP_FieldWorksNotFoundError
+try:
+    project = FLExProject.Open(project_path)
+except FP_FieldWorksNotFoundError as e:
+    raise SystemExit(
+        f"FieldWorks install problem at {e.path!r} ({e.source}): {e}"
+    ) from e
+except FP_ProjectError as e:
+    raise SystemExit(f"Cannot open project: {e}") from e
+# HEADLESS / CI: set FLEXICON_FW_DIR only when you mean to override discovery
+import os
+os.environ["FLEXICON_FW_DIR"] = r"C:\Program Files\SIL\FieldWorks 9"
+# A typo here now raises FP_FieldWorksNotFoundError before any project I/O
+Existing `except FP_ProjectError` and broad `except Exception` handlers continue
+to catch `FP_FieldWorksNotFoundError` because it is a subclass.
+Scripts and FlexTools modules that open projects on machines where FieldWorks may
+be absent (CI agents, shared servers, mis-set `FLEXICON_FW_DIR`), and operators who
+want a single exception type to detect install/configuration problems versus
+per-project open failures.
+# BEFORE (4.13.x): assumed Delete was idempotent on stale refs
+stale_ref = ...  # handle from cache; entry no longer lists it
+project.Variants.Delete(stale_ref)   # appeared to succeed
+# AFTER (4.14.0): treat a refused delete as a caller bug or stale state
+from flexicon.code.FLExProject import FP_ParameterError
+    project.Variants.Delete(stale_ref)
+except FP_ParameterError as e:
+    log(e)   # re-fetch variants from project.Variants.GetAll(entry) if needed
+# OPTIONAL: guard before delete when membership is uncertain
+variants = list(project.Variants.GetAll(entry))
+if variant in variants:  # or compare HVO / Guid
+    project.Variants.Delete(variant)
+# BEFORE (4.13.x habit): Create then seed the primary code explicitly
+phoneme = project.Phonemes.Create("/p/")
+project.Phonemes.AddCode(phoneme, "/p/")   # looked harmless
+# AFTER (4.14.0): Create already seeds the primary code
+phoneme = project.Phonemes.Create("/p/")
+# project.Phonemes.GetCodes(phoneme) == ["/p/"]
+project.Phonemes.AddCode(phoneme, "[pʰ]")  # allophones only
+# ImportCatalog() paths inherit Create() behaviour — drop redundant AddCode
+# for the same string you passed to Create / catalog primary representation.
+Scripts that call `Variants.Delete` with handles cached across edits, or that
+interpret a successful return as proof the variant link was removed regardless
+of `EntryRefsOS` membership.
+Scripts and importers that call `Phonemes.Create()` (or `ImportCatalog()`) and
+still call `AddCode` with the same representation to “ensure” a primary code.
+## Behaviour change: example translation create rows recover unusable Guids (issue #1008, 4.14.0)
+`ExampleOperations.ApplySyncableProperties` remaps `TranslationsOC` on an
+example. For each row this example **already owns**, updates still match by
+payload `Guid` (#985). For rows that **create** a new `ICmTranslation`, an
+unusable `Guid` is no longer left to fail deep in the LCM or escape as
+`FP_ParameterError` on cross-example sync copies.
+| Situation on a create row | Before (4.13.x) | 4.14.0 |
+|---------------------------|-----------------|--------|
+| Malformed `Guid` string | Undefined failure | Warning logged; fresh LCM identity assigned (#1008) |
+| Duplicate `Guid` within the same payload | Undefined | Warning logged; fresh identity for the duplicate row |
+| `Guid` already used on another object in the project | Often `FP_ParameterError` or LCM refusal | Warning logged; fresh identity on the new row |
+| Update to an owned translation | Matched by `Guid` | Unchanged (#985) |
+Each payload `Guid` → assigned `Guid` pair from the apply is available from
+`GetLastTranslationGuidReplacements()` on the same thread (#1012). Sync and
+import paths accumulate these maps as `translation_guid_replacements` so later
+`DiffEngine` / `CompareTo` passes can treat explained Guid-only drift as
+unchanged.
+### Migration: stop assuming payload Guids survive create rows
+# BEFORE (4.13.x): cached payload Guid for a row copied from another example
+props = {"TranslationsOC": [{"Guid": foreign_guid, "Translation": {"en": "text"}}]}
+project.Example.ApplySyncableProperties(target_example, props)
+# Might raise or leave target inconsistent when foreign_guid is in use elsewhere.
+# AFTER (4.14.0): read remaps after apply when you persist or diff payloads
+project.Example.ApplySyncableProperties(target_example, props)
+remap = project.Example.GetLastTranslationGuidReplacements()
+if remap:
+    # e.g. foreign_guid.lower() -> newly_assigned_guid
+    ...
+Sync callers should use merger / `SyncResult` remap state after
+`create_object` or `copy_properties`, not only direct `ExampleOperations`
+reads (#1019, #1071).
+### Migration: merge and import pipelines
+# BEFORE: expected MODIFIED when only translation row Guids differed after a remint
+diff = engine.compare(source_ops, target_ops)
+# False positives when create-row Guids were regenerated on import.
+# AFTER (4.14.0): pass cumulative translation_guid_replacements on compare/sync
+    source_ops, target_ops, translation_guid_replacements=result.translation_guid_replacements
+See `CHANGELOG` `[Unreleased]` for thread-local remap reads (#1050) and
+`ws_map` / `sync_engine` wiring when you upgrade sync tooling beyond this
+apply-time contract.
+Scripts that copy example payloads between projects or examples and reuse
+translation `Guid` values, that catch `FP_ParameterError` around
+`ApplySyncableProperties` expecting clash failures, or that diff sync payloads
+without feeding prior Guid remap maps (#1012).
+## Behaviour change: object-or-HVO parameters use `_Resolve` (issue #922, 4.14.0)
+Operations methods that take an LCM object or HVO now resolve the argument through
+`BaseOperations._Resolve` instead of inline `project.Object` calls (#922). Callers
+may pass a live LCM object, a flexicon wrapper, an HVO (`int`), or a GUID
+(`str` or `System.Guid`). Subclasses match: a `PartOfSpeech` is accepted wherever a
+`CmPossibility` is expected.
+| Behaviour | Before (4.13.x) | After (4.14.0) |
+|-----------|-----------------|----------------|
+| Wrong Python type (e.g. a bare `str` name) | Often failed deep in the method with `AttributeError` | `FP_ParameterError` at the Operations boundary |
+| Wrong LCM class (e.g. `LexSense` where `LexEntry` is required) | Undefined: sometimes used, sometimes failed late | `FP_ParameterError` naming expected vs actual class |
+| GUID / HVO only in hand | Caller called `project.Object` first | May pass GUID or HVO directly where documented |
+| `ParagraphOperations.GetOwningText` / `DiscourseOperations.GetOwningText` on a `StText` not owned by `Text` | Returned the non-text owner (e.g. Scripture `ScrSection`) | Raises `FP_ParameterError` (bug fix; API rule 5) |
+`None` still raises `FP_NullParameterError` on parameters that document `None` as invalid.
+### Migration: pass GUIDs or HVOs directly
+# BEFORE (4.13.x): materialize before every Operations call
+entry_hvo = 12345
+entry = project.Object(entry_hvo)
+project.LexSense.Create(entry, gloss="stem")
+# AFTER (4.14.0): pass HVO or GUID where the method accepts entry_or_hvo
+project.LexSense.Create(entry_hvo, gloss="stem")
+project.LexSense.Create("{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}", gloss="stem")
+### Migration: catch `FP_ParameterError` for caller mistakes
+# BEFORE: broad except or AttributeError far from the call site
+    project.Text.SetGenre(text, bad_object)
+except AttributeError as e:
+    log(e)
+# AFTER: catch parameter errors at the boundary (#922)
+from flexicon.code.FLExProject import FP_ParameterError
+    project.Text.SetGenre(text, bad_object)
+except FP_ParameterError as e:
+    log(e)   # e.g. "Expected a CmPossibility; got a LexEntry."
+## Added: paragraph style operations (`StStyles`, #1045, 4.14.0)
+4.14.0 exposes **`FLExProject.StStyles`** (`StStyleOperations`) for user-created
+paragraph styles on `LangProject.StylesOC`. GramTrans and other transfer tools
+can enumerate styles by name, serialize scalar fields for cross-project compare,
+and copy a style (including **`Rules`**) without hand-rolling LCM factory calls
+(#1045).
+| Capability | API |
+|------------|-----|
+| Find / list | `StStyles.FindByName(name)`, `GetAll(user_created_only=True)` |
+| Compare / patch scalars | `GetSyncableProperties(style)`, `ApplySyncableProperties(style, props)` |
+| Full copy with formatting rules | `CopyFromStyle(source_style, name=..., guid=...)` |
+`GetSyncableProperties` emits scalar fields (`Name`, `Type`, `Context`, …) plus
+`BasedOnGuid` and `NextGuid`. `ApplySyncableProperties` resolves those GUIDs on
+the target project (warn-and-skip when a referenced style is missing). **`Rules`**
+(`ITsTextProps`) are not flattened in the property dict; use **`CopyFromStyle`**
+for a complete in-process duplicate including formatting rules.
+`CopyFromStyle` requires **`IStStyleFactory`** on the LCM build; otherwise it
+raises `FP_ParameterError`.
+## Behaviour change: translation Guid remap reads are thread-local (#1050, 4.14.0)
+When `ApplySyncableProperties` assigns fresh identities to new example
+translation rows (#1008, #1012), `ExampleOperations` records payload
+``Guid`` → assigned ``Guid`` mappings for sync callers. That bucket is
+**per-thread** on the operations instance (#1047, #1050):
+| Call | Same thread as the apply | Different thread |
+|------|--------------------------|------------------|
+| `GetLastTranslationGuidReplacements()` | Returns the remap dict (may be empty) | Always `{}` |
+| `TakeLastTranslationGuidReplacements()` | Returns and clears the dict | Always `{}` |
+`flexicon.sync` merge paths consume remaps with `TakeLast…` on the merge
+thread, so a direct `GetLast…` immediately after `MergeOperations.update_object`
+is often `{}` even when remaps were forwarded to `SyncResult`,
+`SyncChange.details`, or `SyncEngine.translation_guid_replacements` (#1019).
+Pass `translation_guid_replacements` into the next `compare()` / `sync()` call
+rather than re-reading per-instance ops getters.
+# BEFORE (4.13.x): walk StylesOC and no reviewed create/sync surface
+styles = list(project.lp.StylesOC)
+by_name = {s.Name: s for s in styles}
+src = by_name.get("MyUserStyle")
+# AFTER (4.14.0): StStyles for enumerate, sync, and copy (#1045)
+src = project.StStyles.FindByName("MyUserStyle")
+if src is not None:
+  props = project.StStyles.GetSyncableProperties(src)
+  existing = project.StStyles.FindByName(props["Name"])
+  if existing is None:
+    project.StStyles.CopyFromStyle(src, guid=props["Guid"])
+  else:
+    project.StStyles.ApplySyncableProperties(existing, props)
+# Property sync does not replace Rules; use CopyFromStyle for full transfer
+props = project.StStyles.GetSyncableProperties(source_style)
+# props omit flattened Rules — copying Rules requires:
+new_style = project.StStyles.CopyFromStyle(
+  source_style,
+  name="MyUserStyle",
+  guid=str(source_style.Guid),
+# WRONG (4.14.0): worker thread applies, main thread polls GetLast...
+import threading
+remap_holder = {}
+def apply_on_worker():
+    project.Example.ApplySyncableProperties(example, props)
+    remap_holder["map"] = project.Example.GetLastTranslationGuidReplacements()
+threading.Thread(target=apply_on_worker).start()
+threading.Thread(target=apply_on_worker).join()
+assert remap_holder["map"] == {}  # cross-thread read is always empty
+# RIGHT: read remaps on the thread that ran ApplySyncableProperties
+def apply_and_record():
+    project.Example.ApplySyncableProperties(example, props)
+    return project.Example.GetLastTranslationGuidReplacements()
+remap = apply_and_record()
+# WRONG: expect GetLast... after merge still shows remaps
+merger.update_object(target_ops, source_obj, source_ops, ...)
+print(target_ops.GetLastTranslationGuidReplacements())  # often {}
+# RIGHT: read from SyncEngine / SyncResult / compare kwargs (#1012, #1019)
+## Behaviour change: writing-system store vs active union (#997, 4.14.0)
+On live LCM, ``ServiceLocator.WritingSystems.AllWritingSystems`` is only the
+**active** vernacular/analysis union. The full LDML catalog lives on
+``WritingSystemManager.WritingSystems``. Before 4.14.0, ``ExistsInStore`` and
+tag/handle resolution could miss stored-but-inactive writing systems (for
+example an inactive ``fr.ldml`` tag), so Ensure/Create and sync export behaved
+as if those tags did not exist.
+| API | 4.13.x expectation | 4.14.0 |
+|-----|-------------------|--------|
+| ``ExistsInStore`` / ``_GetWSByTag`` | Often consulted only the active union | Reads the LDML store (mock-safe fallback when the manager exposes no iterable collection) |
+| ``GetAll()`` | Active writing systems | Unchanged (still active-only) |
+| ``GetAllInStore()`` | (not available) | Lists **every** tag in the LDML store |
+| ``GetSyncableProperties(..., include_stored_inactive=...)`` | Always active union only | Default ``False``; ``True`` exports multistring text in stored inactive writing systems for sync |
+| ``FLExProject.GetMultiStringDict(..., include_stored_inactive=...)`` | Active union only | Same opt-in as sync export |
+Capability ``sync-stored-writing-systems`` on ``flexicon.CAPABILITIES`` advertises
+the opt-in export path. Sync **apply** still targets active writing systems unless
+you remap with ``ws_map`` (see the 4.14.0 sync migration notes in sibling releases).
+### Migration: detect inactive stored tags
+import flexicon
+# BEFORE: only active tags — inactive store entries were invisible
+active = project.WritingSystems.GetAll()
+print(project.WritingSystems.ExistsInStore("fr.ldml"))  # often False while tag sat in store
+# AFTER: store-wide enumeration and lookup (#997)
+if project.WritingSystems.ExistsInStore("fr.ldml"):
+    for ws in project.WritingSystems.GetAllInStore():
+        if ws.Id == "fr.ldml":
+            ...
+### Migration: export inactive store text for sync
+# Default export — active union only (unchanged)
+props = entry_ops.GetSyncableProperties(entry)
+# Opt in when a field has alternatives only in stored inactive writing systems
+props = entry_ops.GetSyncableProperties(entry, include_stored_inactive=True)
+texts = project.GetMultiStringDict(sense.Gloss, include_stored_inactive=True)
+Integrations that passed opaque handles (GUID strings, HVO integers, wrappers) through
+custom helpers before calling Operations, or that caught generic exceptions expecting
+late failures when the wrong object type was supplied.
+Tools that transfer user-created paragraph styles between FLEx projects
+(for example GramTrans #311) and previously relied on raw `StylesOC` iteration
+or undocumented LCM factories.
+Integrators that call `ApplySyncableProperties` from a pool thread but read
+`GetLastTranslationGuidReplacements` on another thread, or that debug sync by
+polling per-instance ops getters after `flexicon.sync` merge instead of
+`translation_guid_replacements` on the engine or result.
+Scripts that called ``ExistsInStore`` or tag resolution assuming it reflected the
+full LDML store, or that sync between projects with text in **stored inactive**
+writing systems and never saw those alternatives in ``GetSyncableProperties``.
+## Behaviour change: lexeme-form import translation Guid bucket (4.14.0)
+`HierarchicalImporter` maps the source lexeme form onto the target entry's
+existing `LexemeFormOA` and copies properties with `MergeOperations.copy_properties`
+instead of calling `create_object` for that morph. Before 4.14.0 the per-object
+translation Guid remap bucket on `MergeOperations` was not reset on that path,
+so `GetLastUpdateTranslationGuidReplacements()` could report remaps from a
+**prior** object in the same import run even when the lexeme-form copy was a
+no-op (**#1080**).
+4.14.0 calls `MergeOperations.begin_per_object_translation_guid_capture`
+immediately before the lexeme-form `copy_properties` shortcut — the same
+prelude used by `create_object` and `update_object` (**#1071**). Create
+`SyncChange.details` from import now include translation-row Guid remaps when
+the lexeme-form path regenerates identities (**#1078**).
+### Migration: treat lexeme-form import like other merge apply paths
+# BEFORE (4.13.x): reading remaps right after lexeme-form copy could be stale
+importer.import_with_dependencies("LexEntry", guids)
+stale = merger.GetLastUpdateTranslationGuidReplacements()  # prior object's remaps
+# AFTER (4.14.0): bucket cleared per object; only remaps from this copy count
+# (HierarchicalImporter calls begin_per_object_translation_guid_capture for you)
+importer.import_with_dependencies("LexEntry", guids)
+remaps = merger.GetLastUpdateTranslationGuidReplacements()
+engine.compare(
+    translation_guid_replacements=importer.sync_engine.translation_guid_replacements,
+Custom importers that call `copy_properties` on a lexeme form without going
+through `HierarchicalImporter` must call
+`merge_ops.begin_per_object_translation_guid_capture(target_entry_ops)` before
+that copy if they forward `GetLastUpdateTranslationGuidReplacements()` to
+`SyncEngine.compare` or attach `translation_guid_replacements` to change
+details.
+Scripts that import entries with the hierarchical lexeme-form shortcut and
+consume per-object translation Guid remap metadata without resetting the
+`MergeOperations` bucket between objects.
+## New: C4 grammar `SpecGuid` on feature-structure sync (4.14.0)
+4.14.0 preserves **closed/complex feature-spec row identity** when grammar
+objects sync through `GetSyncableProperties` / `ApplySyncableProperties`:
+| Piece | Where | Behaviour |
+|-------|--------|-----------|
+| Export **#1068** | `NaturalClassOperations`, `PhonemeOperations` | Legacy flat-list `Features` entries may include ``SpecGuid`` (the ``IFsClosedValue`` / row GUID) alongside ``FeatureGuid`` / ``ValueGuid`` |
+| Apply **#998 / #1026** | `BaseOperations._ApplyFeatureStrucSpecMap` | Recursive C4 dicts and legacy flat lists honour optional ``SpecGuid``; when present, the target row is created or matched with that GUID via ``_CreateWithGuid`` |
+Omitting ``SpecGuid`` still works (LCM assigns fresh row identities). Stripping
+it on a custom transfer path drops stable closed-spec identity across projects.
+### Migration: keep `SpecGuid` in hand-edited payloads
+# BEFORE (4.13.x): exporter omitted row GUID; apply always minted new closed values
+features = [
+    {"FeatureGuid": feat_guid, "ValueGuid": val_guid},
+]
+# AFTER (4.14.0): round-trip the row GUID when your workflow copies sync JSON
+features = [
+    {
+        "FeatureGuid": feat_guid,
+        "ValueGuid": val_guid,
+        "SpecGuid": closed_row_guid,  # from GetSyncableProperties; do not discard
+    },
+]
+target_ops.ApplySyncableProperties(props, fill_gaps=False)
+GramTrans-style callers that filter unknown keys must **allowlist ``SpecGuid``**
+on feature rows and nested C4 value dicts. ``flexicon.sync`` merge paths pass
+properties through unchanged.
+Scripts that serialize phoneme or natural-class feature structures outside
+``flexicon.sync``, or that post-process ``GetSyncableProperties`` output before
+``ApplySyncableProperties``.
+## Behaviour change: `MergeOperations.update_object` CompareTo gates (4.14.0)
+Before 4.14.0, `MergeOperations.update_object` ran `copy_properties`
+whenever `CompareTo()` reported any drift. On cross-project sync that
+produced spurious writes and false "updated" counts when the only
+differences were:
+| Drift shape | Fixed in | Gate on `update_object` |
+|-------------|----------|-------------------------|
+| Multistring / example translation text differs only by writing-system Id | **#1076** | Re-filter CompareTo through `ws_map` before copying |
+| Example `TranslationsOC` differs only by per-row `Guid` explained by a prior remap | **#1084** | Honour `translation_guid_replacements` on the CompareTo payload |
+| CompareTo lists only keys in `guid_only_keys` (translation-row Guid identity) | **#1082** | Skip copy when no substantive properties remain |
+`SyncEngine.sync` forwards `ws_map` and `translation_guid_replacements` to
+both `compare()` and each `update_object` call, so apply matches diff when
+you use one engine for the pair (#1012).
+### Migration: use the same maps on sync that you use on compare
+# BEFORE (4.13.x): sync always copied when CompareTo saw ws Id mismatch
+engine.sync("LexEntry")  # wrote analysis text into wrong WS slot
+# AFTER (4.14.0): pass ws_map on sync (and compare) for the same pair
+ws_map = build_ws_map(source, target)
+engine.compare("LexEntry", ws_map=ws_map)
+engine.sync("LexEntry", ws_map=ws_map)
+# Round-trip: forward cumulative translation Guid remaps on both steps
+remaps = engine.translation_guid_replacements
+    "LexSense",
+    ws_map=ws_map,
+    translation_guid_replacements=remaps,
+engine.sync(
+    "LexSense",
+    ws_map=ws_map,
+    translation_guid_replacements=remaps,
+Direct `MergeOperations.update_object(...)` callers must pass the same
+keyword arguments when they rely on CompareTo short-circuiting.
+Scripts that call `MergeOperations.update_object` directly, or that
+observed unnecessary `copy_properties` runs / inflated update counts when
+syncing between projects with different writing-system Ids or regenerated
+example translation Guids. No API removal: omitting the keywords keeps the
+legacy "copy on any CompareTo drift" path except where `CompareTo` itself
+now reports `guid_only_keys` (#1082).
+## New: cross-project writing-system map and translation Guid remaps (4.14.0)
+4.14.0 adds optional **writing-system remapping** and **translation-row Guid remap
+hand-off** across the sync stack. These are additive keywords; omitting them keeps
+the pre-4.14.0 behaviour (match writing systems by Id, compare translation Guids
+literally).
+| Feature | Entry points | Purpose |
+|---------|----------------|---------|
+| `ws_map={source_ws_id: target_ws_id}` | `SyncEngine.compare` / `sync`, `SelectiveImport.import_new_objects` / `import_by_filter`, `HierarchicalImporter.import_with_dependencies` / `import_related`, `MergeOperations.create_object` / `update_object` / `copy_properties` | Steer copied multistring text and CompareTo diffs when source and target projects use different writing-system Ids for the same language (#929, #1064, #1074) |
+| `sync_engine=` | `HierarchicalImporter(...)`, `SelectiveImport(...)` | Share one `SyncEngine` so translation-row Guid remaps from import accumulate for a later `compare()` on the same pair (#1046, #1051, #1060) |
+| `translation_guid_replacements` | `SyncEngine.compare` / `sync`; `SyncResult` / create `SyncChange.details` | Treat translation-row Guid-only drift as explained after apply/import regenerated identities (#1012, #1019, #1071, #1078) |
+`HierarchicalImporter` still creates a dedicated `SyncEngine` when you do not pass
+one; read `importer.sync_engine.translation_guid_replacements` after import before
+calling `compare()`.
+### Migration: pass `ws_map` when Ids differ
+# BEFORE (4.13.x): Sena analysis "pt" vs Target "en" — false MODIFIED diffs
+diff = engine.compare("LexEntry")
+engine.sync("LexEntry")
+# AFTER (4.14.0): map source WS Ids to the target project's Ids
+ws_map = {"abcd1234": "efgh5678"}  # build from your projects' writing systems
+diff = engine.compare("LexEntry", ws_map=ws_map)
+importer = HierarchicalImporter(source, target)
+importer.import_with_dependencies("LexEntry", [str(entry.Guid)], ws_map=ws_map)
+Unmapped writing systems still match by Id. A missing target writing system logs a
+WARNING and skips that alternative, same as merge copy rules (#939).
+### Migration: hand off translation Guid remaps across import and compare
+importer = HierarchicalImporter(source, target)  # owns a dedicated SyncEngine
+result = importer.import_with_dependencies("LexEntry", [str(entry.Guid)])
+engine = importer.sync_engine
+# Next compare sees explained translation-row Guid churn from the import
+To run selective import and sync on one shared engine:
+selector = SelectiveImport(source, target, sync_engine=engine)
+selector.import_new_objects("LexEntry", guids)
+Scripts that sync or import between projects whose writing-system catalogs use
+different Ids, or that run `compare()` after import without forwarding
+`translation_guid_replacements` and therefore saw spurious MODIFIED rows for
+example translations.
 
