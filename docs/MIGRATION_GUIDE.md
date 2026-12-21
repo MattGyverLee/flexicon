@@ -1188,26 +1188,60 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 `SyncEngine`, `SelectiveImport` and `HierarchicalImporter` are updated;
 `FP_RuntimeError` is not a subclass of `RuntimeError`.
 
-## Behaviour Change: `HierarchicalImporter` creates owned objects under their owner (#926 / #932, 4.14.0)
+## Behaviour Change: `HierarchicalImporter` resolver maps and error policy (#933 / #934 / #927, 4.14.0)
 
 ### What Changed
 
+**#933 -- `DependencyResolver` maps.** Ownership and reference maps were
+checked against live LCM interfaces. A sense's `MorphoSyntaxAnalysisRA` is an
+entry-owned MSA, not a POS; with `resolve_references=True` the old map tried to
+import the MSA as a part of speech. The resolver now reads POS through the cast
+MSA (`PartOfSpeechRA`, or `FromPartOfSpeechRA` / `ToPartOfSpeechRA` on a
+derivational MSA) and does not put the MSA in the graph. Bogus or unreadable
+map entries were removed (`VariantEntryTypesRS`, `PhonEnvironmentsRC`,
+`VariantFormEntryBackRefs`). Each object is cast to its concrete interface
+before properties are read, because collection items and atomic references
+often return a base interface that hides derived members. A map entry whose
+suffix the ownership map cannot read (RS / RC where unsupported) raises
+`ValueError` at resolver construction instead of being silently skipped.
+Entry refs, entry-owned MSAs, pictures, extended notes and allomorph phone
+environments are deliberately not followed (no faithful create path).
+
+**#934 -- importer exceptions and dry runs.** `HierarchicalImporter` records
+only data errors per object (`IMPORT_DATA_ERRORS`: `FP_RuntimeError` except
+`FP_ReadOnlyError`, `ValueError`, and .NET exceptions from the LCM). Programming
+errors (`TypeError`, `AttributeError`, …) propagate. Unsupported types raise
+`FP_ParameterError` from `_get_operations` and stay per-object data errors. A
+dry run increments `SyncResult.num_would_create` (and `would_create()`) instead
+of counting would-be creates as `num_skipped`; `summary()` shows the counter
+only when non-zero. With **#954**, `MergeOperations` keeps typed failures so
+importers no longer depend on unwrapping `RuntimeError.__cause__`.
+
+**#927 -- `import_related` and diagnostics.** `import_related` accepts an
+optional `config` and honours `allow_cycles` and `validate_all` (shared
+planning with `import_with_dependencies`). Cycle breaking closes an open cycle
+list so the edge back to the start is considered. Log lines and
+`CircularDependencyError` messages use ASCII (`->`), not emoji.
+
+| Behaviour | Before 4.14.0 | 4.14.0 |
+|-----------|---------------|--------|
+| Sense MSA in resolver graph | Imported/cast as POS | POS read through MSA; MSA omitted |
+| Importer `except Exception` | Programming errors logged as import errors | Only `IMPORT_DATA_ERRORS` recorded |
+| Dry run counts | Objects to create counted as skipped | `num_would_create` / `would_create()` |
+| `import_related` cycles / validation | Ignored ad hoc | `config.allow_cycles`, `config.validate_all` |
+## Behaviour Change: `HierarchicalImporter` creates owned objects under their owner (#926 / #932, 4.14.0)
 `HierarchicalImporter` and `MergeOperations.create_object` no longer create
 senses, subsenses, examples, allomorphs, pronunciations and similar owned
 types with no owner. Each owned object is created under the target object
 built from its source owner in the dependency graph, using an explicit per-class
 `CREATE_STRATEGIES` table instead of guessing `Create()` arguments from
 `GetForm` / `GetName`.
-
-| Behaviour | Before 4.14.0 | 4.14.0 |
-|-----------|---------------|--------|
 | Owned object import | Often `Create()` with no parent; wrong guesses for many types | `parent_obj` required; recipe per Operations class |
 | Graph type lookup | `project.LexSense` (no such accessor) | Maps to `Senses`, `Allomorphs`, ... |
 | Root GUID fetch | Bare `ICmObject` hid `SensesOS` | `cast_to_concrete` before reading owned members |
 | Entry + senses | Blank extra sense; lexeme form duplicated as allomorph | `create_blank_sense=False`; lexeme maps to `LexemeFormOA` |
 | Empty required text | LCM error deep in `Create()` | `FP_ParameterError` naming the field before `Create()` |
 | `SyncEngine` / `SelectiveImport` owned create | Confusing LCM failure | Clear `FP_ParameterError` (no parent passed) |
-
 Unsupported types and morph types without a creation path still raise
 `FP_ParameterError`. Cross-project morph types continue to match by analysis-language
 name; only plain values cross projects.
@@ -1316,21 +1350,66 @@ about **where each alternative is written**.
 ### Migration
 
 ```python
+# BEFORE: dry-run "skipped" included objects that would be created
+result = importer.import_with_dependencies(entry_guid, dry_run=True)
+if result.num_skipped:
+    print("nothing to do")  # misleading — creations were in num_skipped
+
+# AFTER: inspect would-create separately
+result = importer.import_with_dependencies(entry_guid, dry_run=True)
+if result.would_create():
+    print(f"would create {result.num_would_create} object(s)")
+if result.num_errors:
+    print(result.get_errors())
+```
+
+```python
+# BEFORE: catching Exception swallowed importer bugs
+try:
+    importer.import_with_dependencies(entry_guid)
+except Exception as e:
+    log_import_failure(e)
+
+# AFTER: catch data errors; let programming errors surface (or handle explicitly)
+from flexicon.sync.dependency_resolver import is_import_data_error
+
+try:
+    importer.import_with_dependencies(entry_guid)
+except Exception as e:
+    if is_import_data_error(e):
+        log_import_failure(e)
+    raise
+```
+
+```python
+# AFTER (4.14.0): related import honours config flags
+from flexicon.sync import ImportConfig
+
+cfg = ImportConfig(allow_cycles=False, validate_all=True)
+result = importer.import_related(entry_guid, config=cfg)
+```
+
+Sense POS / domain relinking (#953) and default validation with
+`importing_guids` (#962) are documented in their own migration entries.
+Typed `MergeOperations` errors are **#954** (section above).
+
+### Who Is Affected
+
+Scripts driving `HierarchicalImporter` dry runs, log parsers expecting every
+failure in `SyncResult.errors`, and tools calling `import_related` without
+passing `ImportConfig`. Integrators who relied on broad `except Exception`
+around imports to mask `TypeError` / `AttributeError` in custom Operations
+wrappers.
 # BEFORE (4.13.x): importer could "succeed" but omit the owned tree
 importer = HierarchicalImporter(source, target)
 result = importer.import_with_dependencies(entry_guid)
 # entry in target with no senses — no error
-
 # AFTER (4.14.0): use HierarchicalImporter for owned trees; cast lookups are internal
 importer = HierarchicalImporter(source, target)
 result = importer.import_with_dependencies(entry_guid)
 assert result.num_created > 0  # senses/examples created under the target entry
-```
-
-```python
 # BEFORE: direct MergeOperations.create_object on a sense without parent_obj
 merger.create_object(target_sense_ops, source_sense, source_sense_ops)
-
 # AFTER: pass the target owner (or use HierarchicalImporter)
 merger.create_object(
     target_sense_ops,
@@ -1338,18 +1417,12 @@ merger.create_object(
     source_sense_ops,
     parent_obj=target_entry,
 )
-```
-
 Custom tools that called `create_object` on owned types from `SyncEngine` or
 `SelectiveImport` (no parent in those call paths) must route through
 `HierarchicalImporter`, supply `parent_obj`, or expect `FP_ParameterError`.
-
 Writing-system behaviour for create-time text is covered separately (#891,
 #939). Sense POS / domain relinking during import is **#953**; default
 validation with `importing_guids` is **#962**.
-
-### Who Is Affected
-
 Scripts using `HierarchicalImporter` for entry or sub-lexicon import, and any
 caller of `MergeOperations.create_object` on owned types without `parent_obj`.
 Integrators upgrading from 4.13.x who relied on partial imports with no error.
@@ -2417,14 +2490,12 @@ target_ops.ApplySyncableProperties(target_ex, props)
 # AFTER (4.14.0): untyped and resolvable rows apply; validate strict payloads first
 from flexicon import FP_ParameterError
 props = source_ops.GetSyncableProperties(source_ex)
-try:
     target_ops.ApplySyncableProperties(
         target_ex,
         props,
         strict_translation_types=True,
 except FP_ParameterError as e:
     # Add the translation type to the target, or set TypeRA to None in the payload
-    raise
 # Cross-project sync: prefer leaving TypeRA None when the target has no matching type
 for row in props.get("TranslationsOC", ()):
     if row.get("TypeRA") and not target_has_type(row["TypeRA"]):
@@ -2466,13 +2537,11 @@ synced once under 4.13.x (Guid-only drift until re-synced per CHANGELOG).
 # BEFORE (4.13.x): catch only the base project error
 from flexicon import FLExProject
 from flexicon import FP_ProjectError
-try:
     project = FLExProject.Open(project_path)
 except FP_ProjectError as e:
     raise SystemExit(f"Cannot open FLEx: {e}") from e
 # AFTER (4.14.0): distinguish "FW not installed / misconfigured" from project errors
 from flexicon import FLExProject, FP_ProjectError, FP_FieldWorksNotFoundError
-try:
     project = FLExProject.Open(project_path)
 except FP_FieldWorksNotFoundError as e:
     raise SystemExit(
