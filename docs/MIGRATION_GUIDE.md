@@ -1190,36 +1190,69 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: `MergeOperations.update_object` CompareTo gates (4.14.0)
+## New: C4 grammar `SpecGuid` on feature-structure sync (4.14.0)
 
 ### What Changed
 
+4.14.0 preserves **closed/complex feature-spec row identity** when grammar
+objects sync through `GetSyncableProperties` / `ApplySyncableProperties`:
+
+| Piece | Where | Behaviour |
+|-------|--------|-----------|
+| Export **#1068** | `NaturalClassOperations`, `PhonemeOperations` | Legacy flat-list `Features` entries may include ``SpecGuid`` (the ``IFsClosedValue`` / row GUID) alongside ``FeatureGuid`` / ``ValueGuid`` |
+| Apply **#998 / #1026** | `BaseOperations._ApplyFeatureStrucSpecMap` | Recursive C4 dicts and legacy flat lists honour optional ``SpecGuid``; when present, the target row is created or matched with that GUID via ``_CreateWithGuid`` |
+
+Omitting ``SpecGuid`` still works (LCM assigns fresh row identities). Stripping
+it on a custom transfer path drops stable closed-spec identity across projects.
+
+### Migration: keep `SpecGuid` in hand-edited payloads
+
+```python
+# BEFORE (4.13.x): exporter omitted row GUID; apply always minted new closed values
+features = [
+    {"FeatureGuid": feat_guid, "ValueGuid": val_guid},
+]
+
+# AFTER (4.14.0): round-trip the row GUID when your workflow copies sync JSON
+features = [
+    {
+        "FeatureGuid": feat_guid,
+        "ValueGuid": val_guid,
+        "SpecGuid": closed_row_guid,  # from GetSyncableProperties; do not discard
+    },
+]
+target_ops.ApplySyncableProperties(props, fill_gaps=False)
+```
+
+GramTrans-style callers that filter unknown keys must **allowlist ``SpecGuid``**
+on feature rows and nested C4 value dicts. ``flexicon.sync`` merge paths pass
+properties through unchanged.
+
+### Who Is Affected
+
+Scripts that serialize phoneme or natural-class feature structures outside
+``flexicon.sync``, or that post-process ``GetSyncableProperties`` output before
+``ApplySyncableProperties``.
+## Behaviour change: `MergeOperations.update_object` CompareTo gates (4.14.0)
 Before 4.14.0, `MergeOperations.update_object` ran `copy_properties`
 whenever `CompareTo()` reported any drift. On cross-project sync that
 produced spurious writes and false "updated" counts when the only
 differences were:
-
 | Drift shape | Fixed in | Gate on `update_object` |
 |-------------|----------|-------------------------|
 | Multistring / example translation text differs only by writing-system Id | **#1076** | Re-filter CompareTo through `ws_map` before copying |
 | Example `TranslationsOC` differs only by per-row `Guid` explained by a prior remap | **#1084** | Honour `translation_guid_replacements` on the CompareTo payload |
 | CompareTo lists only keys in `guid_only_keys` (translation-row Guid identity) | **#1082** | Skip copy when no substantive properties remain |
-
 `SyncEngine.sync` forwards `ws_map` and `translation_guid_replacements` to
 both `compare()` and each `update_object` call, so apply matches diff when
 you use one engine for the pair (#1012).
-
 ### Migration: use the same maps on sync that you use on compare
-
-```python
 # BEFORE (4.13.x): sync always copied when CompareTo saw ws Id mismatch
 engine.sync("LexEntry")  # wrote analysis text into wrong WS slot
-
 # AFTER (4.14.0): pass ws_map on sync (and compare) for the same pair
 ws_map = build_ws_map(source, target)
 engine.compare("LexEntry", ws_map=ws_map)
 engine.sync("LexEntry", ws_map=ws_map)
-
 # Round-trip: forward cumulative translation Guid remaps on both steps
 remaps = engine.translation_guid_replacements
 engine.compare(
@@ -1232,13 +1265,8 @@ engine.sync(
     ws_map=ws_map,
     translation_guid_replacements=remaps,
 )
-```
-
 Direct `MergeOperations.update_object(...)` callers must pass the same
 keyword arguments when they rely on CompareTo short-circuiting.
-
-### Who Is Affected
-
 Scripts that call `MergeOperations.update_object` directly, or that
 observed unnecessary `copy_properties` runs / inflated update counts when
 syncing between projects with different writing-system Ids or regenerated
