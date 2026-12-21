@@ -1190,29 +1190,44 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour change: wrapper assignment writes through to the LCM (#968, 4.14.0)
+## Behaviour change: sync payload shape for references, lexeme form, and single strings (#955 / #956 / #957, 4.14.0)
 
 ### What Changed
 
+Direct callers of `GetSyncableProperties` / `ApplySyncableProperties` (outside
+`MergeOperations.copy_properties`) now round-trip three field kinds that used to
+be wrong or silently dropped:
+
+| Area | Before 4.14.0 | 4.14.0 |
+|------|---------------|--------|
+| `*RA` keys whose value is a GUID string (#955) | Skipped silently in the base apply loop | Resolved in the target project and assigned (WARNING + skip on unsafe morph-type flip, missing GUID, wrong-type MSA, and similar guards) |
+| `LexEntry` payload key `LexemeForm` (#956) | Dropped (no matching ILexEntry attribute) | Applied to `LexemeFormOA.Form` with `ws_map` / `fill_gaps`; entry with no lexeme-form allomorph logs WARNING and skips |
+| Single `ITsString` fields on LexSense / LexEntry / Example (#957) | `Get` returned plain `str`; `Apply` forced default analysis WS | `Get` returns `{ws_id: text}`; `Apply` writes in that writing system (plain `str` still accepted as legacy) |
+
+Fields in the #957 shape change: LexSense `Source`, `ScientificName`, and
+`ImportResidue`; LexEntry `ImportResidue`; Example `Reference`. Not converted:
+writing-system-neutral index text such as `LexPronunciation.CVPattern` /
+`PhonMetathesisRule.StrucChange` (still plain `str`).
+
+`None` never clears a reference under #955; under `fill_gaps=True` an existing
+reference is kept when the payload omits or supplies `None`.
+## Behaviour change: wrapper assignment writes through to the LCM (#968, 4.14.0)
 `LCMObjectWrapper` (and subclasses such as `AdhocProhibition`) route property
 reads through `__getattr__`, but before 4.14.0 they had no `__setattr__`.
 Assigning a public LCM property on the wrapper created a **Python attribute on
 the wrapper** that shadowed the LCM member: later reads on **that wrapper**
 returned the new value while the LCM object was unchanged, so the write looked
 like it succeeded.
-
 From 4.14.0, assignment uses the same resolution order as reads (concrete type
 first, then base interface). LCM errors (read-only property, wrong value type)
 still propagate. A name that neither the wrapper class nor the wrapped LCM object
 has now raises `AttributeError` instead of silently setting wrapper state.
-
 | Situation | Before 4.14.0 | 4.14.0 |
 |-----------|---------------|--------|
 | `wrapper.Adjacency = 2` on an ad hoc prohibition | Shadow on wrapper; LCM unchanged | `Adjacency` updated on the LCM object |
 | Fresh wrapper on same LCM object | May not see the shadowed value | Sees LCM truth |
 | `wrapper.TypoName = 1` (unknown public name) | Silent shadow on wrapper | `AttributeError` |
 | `wrapper._cache = {}` | On wrapper (unchanged) | On wrapper (unchanged) |
-
 Not breaking for correct code: scripts that used `lcm_object` or Operations
 setters already wrote the LCM. The change fixes misleading shadow assignment and
 surfaces typos.
@@ -1305,19 +1320,37 @@ as well.
 ### Migration
 
 ```python
+# BEFORE (4.13.x): hand-built payload used a bare string for Source
+props = {"Source": "Smith 1990"}  # read shape depended on version; apply used analysis WS only
+
+# AFTER (4.14.0): match GetSyncableProperties — dict per writing system
+props = {"Source": {"en": "Smith 1990"}}
+entry_ops.ApplySyncableProperties(sense, props, ws_map=my_ws_map)
+```
+
+```python
+# BEFORE: MorphTypeRA GUID in payload was ignored by base apply
+props = {"MorphTypeRA": str(morph_type_guid), "Form": {"en": "dog"}}
+allomorph_ops.ApplySyncableProperties(allomorph, props)  # MorphTypeRA unchanged
+
+# AFTER (4.14.0): resolve and assign (or WARNING + skip on refusal)
+allomorph_ops.ApplySyncableProperties(allomorph, props, ws_map=my_ws_map)
+```
+
+```python
+# Lexeme form on entry sync (#956)
+props = {"LexemeForm": {"en": "dog"}}
+entry_ops.ApplySyncableProperties(entry, props, ws_map=my_ws_map)
+# Requires an existing LexemeFormOA on the entry; does not create one from props alone.
 # BEFORE (4.13.x): assignment on the wrapper did not persist to the LCM
 rule = phonRuleOps.GetAll()[0]
 rule.Adjacency = 2
 assert rule.Adjacency == 2          # True on the same wrapper instance
 assert rule.lcm_object.Adjacency != 2  # LCM unchanged — data loss
-
 # AFTER (4.14.0): use the wrapper or the LCM object; both see the same value
 rule.Adjacency = 2
 assert rule.lcm_object.Adjacency == 2
 assert phonRuleOps.GetAll()[0].Adjacency == 2  # new wrapper, same LCM
-```
-
-```python
 # Prefer Operations methods when they exist; wrappers are for reads and
 # occasional direct LCM fields without a setter wrapper yet.
 prohibition.Disabled = True   # writes through (#968)
@@ -1375,6 +1408,10 @@ diff = engine.compare(
 
 ### Who Is Affected
 
+Integrators that build or consume sync property dicts by hand, GramTrans-style
+transfer scripts, or tests that assert on pre-4.14 payload shapes (bare `str`
+for single-string fields, or `*RA` / `LexemeForm` keys that appeared in
+`GetSyncableProperties` but did nothing on apply).
 Scripts that assigned LCM properties on wrapper instances returned from
 `GetAll()`, smart collections, or `cast_to_concrete()`-style helpers without
 going through `lcm_object` or an Operations setter, and any code that
