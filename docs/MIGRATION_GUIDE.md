@@ -1190,25 +1190,40 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour Change: homograph numbers in merge and compare (issues #941, #1037, #1086, #1096)
+## Behaviour Change: translation Guid remap reads vs consumption (issue #1019, 4.14.0)
 
 ### What Changed
 
+**#1019** separates **reading** translation-row Guid remaps from **consuming**
+them on shared ``ExampleOperations``:
+
+| API | Behaviour |
+|-----|-----------|
+| ``GetLastTranslationGuidReplacements()`` | Returns a copy of remaps from the most recent ``ApplySyncableProperties`` on this thread; leaves the bucket intact. |
+| ``TakeLastTranslationGuidReplacements()`` | Returns the same map and **clears** the bucket so later applies cannot leak state (#1019). |
+| ``flexicon.sync`` merge paths | Call ``TakeLast…`` (or discard stale ops state at ``update_object`` start, **#1047**) and accumulate remaps on ``MergeOperations`` / ``SyncResult``. |
+
+After engine merge, a direct ``GetLast…`` on ``project.Examples`` is often
+``{}`` even when remaps were recorded during the merge, because the merger
+already took them.
+
+Thread-local storage (**#1050**, migration **#1134**) still applies: only the
+thread that ran ``ApplySyncableProperties`` has bucket state. Engine-level remap
+maps (**#1114**) are the durable source for the next ``compare()`` /
+``sync()`` pass.
+## Behaviour Change: homograph numbers in merge and compare (issues #941, #1037, #1086, #1096)
 Cross-project sync treats **homograph numbers** differently for **LexEntry**
 vs **Variant** (`ILexEntryRef`) payloads:
-
 | Surface | LexEntry merge | Variant merge |
 |---------|----------------|---------------|
 | ``HomographNumber`` in sync payload | Usually absent or ignored for apply | **#1037** exports the **owning entry** homograph on ``GetSyncableProperties`` |
 | ``MergeOperations`` apply (**#941**) | ``NOT_COPIED`` — target project keeps its own numbering | **#1086** applies homograph to the owner entry (``NOT_COPIED`` only skips LexEntry-style merges) |
 | CompareTo / diff gates (**#1096**) | Homograph-only drift is **non-actionable** (merge will not copy it) | Owning-entry homograph drift stays **actionable** |
-
 ``flexicon.sync`` uses ``compareto_has_merge_actionable_differences`` (in
 ``flexicon.code.Shared.compare_to``) alongside the **#1082** ``guid_only_keys``
 gate. Custom scripts that call ``CompareTo`` or walk diff payloads by hand
 should use the same helper instead of treating every differing key as a required
 update.
-
 See migration **#1122** for the general ``update_object`` CompareTo gate
 story; **#1120** documents the same homograph rules in ``API_ISSUES_CATEGORIZED``
 (**#941** section).
@@ -1545,26 +1560,44 @@ as well.
 ### Migration
 
 ```python
+# AFTER a direct ApplySyncableProperties (custom script, same thread):
+props = {...}
+project.Examples.ApplySyncableProperties(example, props)
+remap = project.Examples.GetLastTranslationGuidReplacements()
+if remap:
+    record_for_next_diff(remap)
+
+# OR consume explicitly so a later apply cannot see stale remaps:
+remap = project.Examples.TakeLastTranslationGuidReplacements()
+```
+
+```python
+# BEFORE (4.13.x mental model): poll GetLast after SyncEngine.merge
+result = engine.sync(...)
+remap = project.Examples.GetLastTranslationGuidReplacements()  # often {}
+
+# AFTER (4.14.0): read engine / merger aggregates
+result = engine.sync(...)
+cumulative = result.translation_guid_replacements
+per_update = merger.GetLastUpdateTranslationGuidReplacements()
+```
+
+```python
+# Custom MergeOperations.update_object wrapper: do not assume GetLast survives
+merger.update_object(target_ops, source_obj, source_ops, ...)
+# merger already called TakeLast on target_ops.Examples — read merger state.
 # BEFORE: homograph-only LexEntry drift looked like a required sync update
 diff = target_ops.CompareTo(target_entry, source_props)
 if diff:
     schedule_modified(target_entry)  # perpetual MODIFIED when only HomographNumber differs
-
 # AFTER (4.14.0): ignore NOT_COPIED keys unless you are on VariantOperations
 from flexicon.code.Shared.compare_to import compareto_has_merge_actionable_differences
-
 if compareto_has_merge_actionable_differences(diff, target_ops):
   schedule_modified(target_entry)
-```
-
-```python
 # Variant payloads carry owner homograph — merge apply must honour it (#1037 / #1086)
 props = variant_ops.GetSyncableProperties(variant_ref)
 assert "HomographNumber" in props  # owning LexEntry number for sync
 # flexicon.sync MergeOperations forwards this to the target owner entry on apply
-```
-
-```python
 # LexEntry merge still never copies source homograph scalars (#941)
 merger.copy_properties(target_entry, source_props, LexEntryOperations, ...)
 # HomographNumber in source_props is skipped; target numbering unchanged
@@ -1705,6 +1738,11 @@ engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_re
 
 ### Who Is Affected
 
+Scripts that call ``ExampleOperations.ApplySyncableProperties`` directly and
+then hand remaps to a custom diff engine, or that read ``GetLast…`` after
+``flexicon.sync`` merge/update paths. See **#1114** for ``translation_guid_replacements``
+on ``SyncEngine`` / importers; **#1134** for cross-thread ``GetLast…`` returning
+``{}``; offline behaviour: ``tests/operations/test_issue1019_translation_guid_stale_offline.py``.
 Integrators running custom merge or diff logic outside ``flexicon.sync`` who
 assumed ``HomographNumber`` in a CompareTo dict always implies a write, or who
 sync variants without reading the owning-entry homograph field. Offline
