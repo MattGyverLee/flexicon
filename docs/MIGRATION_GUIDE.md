@@ -1190,23 +1190,41 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour Change: example translations keep their GUID when synced (issue #985, 4.14.0)
+## Behaviour change: translation-row compare helpers for custom diffs (issue #1057, 4.14.0)
 
 ### What Changed
 
-**#985** makes example translation sync **GUID-stable**:
+**#995 / #1007** — `ExampleOperations.CompareTo` returns
+``CompareToDifferences``: a dict of ``{property: (left, right)}`` tuples so
+``for name, (a, b) in differences.items()`` stays safe. When ``TranslationsOC``
+differs only by per-row ``Guid`` strings (same gloss/type at each index), the
+property still appears in the dict but is also listed on
+``differences.guid_only_keys`` so sync callers can treat it as cosmetic drift.
 
+**#1057 / #1048** — That row-equality logic is public in
+``flexicon.code.Shared.compare_to``:
+
+| Helper | Use when |
+|--------|----------|
+| ``translation_rows_equal_modulo_guid(rows1, rows2)`` | Comparing two ``TranslationsOC`` payload lists before/after apply |
+| ``compareto_has_substantive_differences(differences)`` | Deciding whether a CompareTo payload has drift beyond ``guid_only_keys`` (#1082) |
+
+``flexicon.sync`` uses these helpers instead of private ``ExampleOperations``
+compare utilities. Custom merge or diff scripts should too.
+
+Migration siblings: **#1148** documents ``guid_only_keys`` on example compare;
+**#1122** documents merge ``update_object`` CompareTo gates.
+## Behaviour Change: example translations keep their GUID when synced (issue #985, 4.14.0)
+**#985** makes example translation sync **GUID-stable**:
 | Surface | 4.14.0 behaviour |
 |---------|------------------|
 | ``GetSyncableProperties`` | Each ``TranslationsOC`` row includes a ``Guid`` string. |
 | ``ApplySyncableProperties`` | Matches payload rows to translations the example already owns by ``Guid``: update in place, create missing rows (using the source ``Guid`` when valid), remove any translation not listed. |
 | Rows without ``Guid`` | Still accepted; a new identity is assigned on create (as before). |
 | ``Guid`` owned elsewhere | Raises ``FP_ParameterError`` before writing; the example is unchanged. |
-
 Before **#985**, apply cleared ``TranslationsOC`` and recreated every row under
 new Guids, so cross-project sync and round-trips produced perpetual
 ``TranslationsOC`` identity drift even when text was unchanged.
-
 Create-row Guid recovery (**#1008**, migration **#1140**) and
 ``CompareTo`` ``guid_only_keys`` (**#995**, migration **#1148**) are siblings;
 translation Guid remap plumbing (**#1012**, migration **#1114**) records when
@@ -1512,27 +1530,51 @@ as well.
 ### Migration
 
 ```python
+# STILL VALID: tuple unpacking on CompareToDifferences (#1007)
+diff = example_ops.CompareTo(left, right_props)
+for name, (a, b) in diff.items():
+    print(name, a, "->", b)
+
+# NEW (4.14.0): skip cosmetic translation identity drift
+if "TranslationsOC" in diff.guid_only_keys:
+    actionable = {
+        k: v for k, v in diff.items() if k not in diff.guid_only_keys
+    }
+```
+
+```python
+# BEFORE: hand-rolled translation row compare (misses type/GUID edge cases)
+def rows_match(a, b):
+    return [r.get("Translation") for r in a] == [r.get("Translation") for r in b]
+
+# AFTER (#1057): shared helper ignores per-row Guid only
+from flexicon.code.Shared.compare_to import translation_rows_equal_modulo_guid
+
+if translation_rows_equal_modulo_guid(src_rows, tgt_rows):
+    ...  # text/type match; Guid churn alone is not substantive
+```
+
+```python
+# Gate custom sync on substantive drift (#1082)
+from flexicon.code.Shared.compare_to import compareto_has_substantive_differences
+
+diff = ops.CompareTo(target_obj, props)
+if not compareto_has_substantive_differences(diff):
+    return  # guid-only translation drift or empty diff
 # BEFORE (4.13.x mental model): apply always recreated translations
 props = source_ops.GetSyncableProperties(source_ex)  # no per-row Guid
 target_ops.ApplySyncableProperties(target_ex, props)
 # target translations get new Guids every sync pass
-
 # AFTER (4.14.0): export and honour Guid on each row
 props = source_ops.GetSyncableProperties(source_ex)
 for row in props.get("TranslationsOC") or []:
     assert "Guid" in row  # stable identity for cross-project sync
 target_ops.ApplySyncableProperties(target_ex, props)
-```
-
-```python
 # Same project: strip Guid before copy, or apply raises FP_ParameterError (#985)
 props = project.Examples.GetSyncableProperties(ex_a)
 for row in props.get("TranslationsOC") or []:
     row.pop("Guid", None)
 project.Examples.ApplySyncableProperties(ex_b, props)
-```
-
-```python
 # Legacy target rows: GUID-only drift until one successful re-sync
 diff = target_ops.CompareTo(target_ex, props)
 if diff and diff.get("guid_only_keys"):
@@ -1635,6 +1677,12 @@ engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_re
 
 ### Who Is Affected
 
+Integrators that call ``CompareTo`` or walk property diffs outside
+``flexicon.sync`` and either break on Guid-only ``TranslationsOC`` churn or
+reimplemented row comparison against ``ExampleOperations`` internals.
+
+Offline behaviour proof: ``tests/operations/test_issue995_example_compareto_offline.py``,
+``tests/operations/test_issue1007_compareto_differences_contract.py``.
 Custom sync or merge scripts that call ``ExampleOperations.ApplySyncableProperties``
 directly, or that assumed translation rows were disposable on every apply.
 See **#1140** for malformed/clashing create-row Guids (**#1008**); **#1148**
