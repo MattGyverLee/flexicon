@@ -90,6 +90,8 @@ def test_withdrawal_message_content():
     assert "no media collection" in msg
     assert "audio writing-system alternative" in msg
     assert "SetExample(example, text, wsHandle)" in msg
+    assert "No dedicated audio methods ship in 4.14.0" in msg
+    assert "planned for 4.14.0" not in msg.lower()
     assert "No dedicated audio methods" in msg
     assert "ship in 4.14.0" in msg
     assert "removed in 5.0" in msg
