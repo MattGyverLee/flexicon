@@ -1190,10 +1190,35 @@ Scripts that call `MergeOperations` directly and catch `RuntimeError`.
 
 ---
 
-## Behaviour Change: FieldMatchStrategy honours compare `ws_map` (issue #1066, 4.14.0)
+## Behaviour Change: cross-project multistring compare (issues #949 / #976, 4.14.0)
 
 ### What Changed
 
+Before **#949**, sync diff fallback and `FieldMatchStrategy` called getters
+such as `GetForm(obj)` with **no writing-system argument**. Each side returned
+text in **that project's default** analysis writing system. When source
+default was `pt` and target default was `en`, the same underlying gloss could
+read as different strings and sync reported **MODIFIED** or failed to match
+objects that were actually aligned.
+
+**#976** (on `main` as the #949 read-side fix) compares multistring fields
+**per writing-system handle** via `MergeOperations._read_source_alternatives`,
+in both:
+
+- `DiffEngine._compare_objects` getter fallback (when `CompareTo()` is unavailable), and
+- `FieldMatchStrategy` key-field matching (`match_strategies.py`).
+
+Optional ``ws_map`` remaps source ws Ids to target Ids so the same logical
+language line compares even when handles differ between projects. **#1064** /
+**#1066** / **#1074** forward ``ws_map`` on engine compare and reconcile
+`CompareTo()` payloads; they do not replace the per-WS read semantics from
+#949.
+
+| Scenario | Before 4.14.0 (#949 unfixed) | After #949 / #976 |
+|----------|------------------------------|-------------------|
+| Same text, different default WS per project | Often **MODIFIED** / non-match | **UNCHANGED** when per-handle text agrees |
+| Same text, same tag, different ws **Id** handles | **MODIFIED** / non-match | Pass ``ws_map`` on compare/sync |
+## Behaviour Change: FieldMatchStrategy honours compare `ws_map` (issue #1066, 4.14.0)
 **#1064** added optional `ws_map` on `SyncEngine.compare` / `sync` and threaded
 it into `DiffEngine.compare`. Custom **field matching** (`FieldMatchStrategy`)
 compares configured key fields (often multistrings such as allomorph **form**)
@@ -1201,13 +1226,11 @@ using each project's writing-system handles. **#1066** forwards the
 compare-level `ws_map` into `FieldMatchStrategy` when the strategy instance
 does not already define `ws_map`, so objects match across projects whose
 writing-system Ids differ but text is the same.
-
 | Surface | Before #1066 | After #1066 |
 |---------|--------------|-------------|
 | `engine.compare(..., match_strategy=FieldMatchStrategy(...), ws_map=...)` | `ws_map` on compare did not reach field keys; false **NEW** when only ws Ids differed | Compare-level map applied to field matching |
 | `FieldMatchStrategy(..., ws_map={...})` | N/A | Explicit strategy map unchanged (wins over compare map) |
 | Registered / shared strategy instances | N/A | Not mutated; compare wraps a copy when needed |
-
 CompareTo `ws_map` reconciliation (**#1074**) and merge `update_object`
 CompareTo gates (**#1122**) are separate paths.
 ## Behaviour Change: CompareTo diff honours `ws_map` (issue #1074, 4.14.0)
@@ -1462,13 +1485,27 @@ as well.
 ### Migration
 
 ```python
-from flexicon.sync import SyncEngine
+# BEFORE (4.13.x mental model): one "gloss string" per object per project
+engine = SyncEngine(source, target)
+changes = engine.compare("LexSense")  # false drift when defaults differ (pt vs en)
+
+# AFTER (4.14.0): per-WS compare; remap Ids when projects disagree on handles
+ws_map = {
+    str(source.AnalysisWritingSystem.Id): str(target.AnalysisWritingSystem.Id),
+    # ... other paired writing systems ...
+}
+changes = engine.compare("LexSense", ws_map=ws_map)
+engine.sync("LexSense", ws_map=ws_map)
+```
+
+```python
+# Field-based matching (allomorph form keys) uses the same per-WS reads (#949)
 from flexicon.sync.match_strategies import FieldMatchStrategy
 
-ws_map = {"en-GB": "en"}  # source Id -> target Id for this pair
 strategy = FieldMatchStrategy(key_fields=["form"])
-
-engine = SyncEngine(source, target)
+engine.compare("MoStemAllomorph", match_strategy=strategy, ws_map=ws_map)
+from flexicon.sync import SyncEngine
+ws_map = {"en-GB": "en"}  # source Id -> target Id for this pair
 changes = engine.compare(
     "Allomorph",
     match_strategy=strategy,
@@ -1476,9 +1513,6 @@ changes = engine.compare(
 )
 # Allomorphs with the same form text under mapped ws Ids align as UNCHANGED
 # instead of spurious NEW.
-```
-
-```python
 # Optional: bake ws_map into the strategy instead of passing on compare
 strategy = FieldMatchStrategy(key_fields=["form"], ws_map={"en-GB": "en"})
 engine.compare("Allomorph", match_strategy=strategy)  # strategy map used
@@ -1539,6 +1573,12 @@ engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_re
 
 ### Who Is Affected
 
+Cross-project sync or import between FLEx projects whose default analysis
+writing systems differ, or whose stored ws Ids differ for the same language
+tags. See sibling migration **#1114** for where to pass ``ws_map`` on import
+paths; **#1172** / **#1066** for compare-level ``ws_map`` on custom
+`FieldMatchStrategy`; **#1074** for `CompareTo` diff filtering. Offline proof:
+`flexicon/sync/tests/test_diff_match_writing_systems_949.py`.
 Scripts that register `FieldMatchStrategy` for types without stable Guids and
 pass `ws_map` on compare after **#1064**, or that still set `ws_map` only on
 the strategy when they meant compare-level forwarding. See sibling migration
