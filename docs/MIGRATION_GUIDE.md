@@ -1245,4 +1245,45 @@ syncing between projects with different writing-system Ids or regenerated
 example translation Guids. No API removal: omitting the keywords keeps the
 legacy "copy on any CompareTo drift" path except where `CompareTo` itself
 now reports `guid_only_keys` (#1082).
+## New: cross-project writing-system map and translation Guid remaps (4.14.0)
+4.14.0 adds optional **writing-system remapping** and **translation-row Guid remap
+hand-off** across the sync stack. These are additive keywords; omitting them keeps
+the pre-4.14.0 behaviour (match writing systems by Id, compare translation Guids
+literally).
+| Feature | Entry points | Purpose |
+|---------|----------------|---------|
+| `ws_map={source_ws_id: target_ws_id}` | `SyncEngine.compare` / `sync`, `SelectiveImport.import_new_objects` / `import_by_filter`, `HierarchicalImporter.import_with_dependencies` / `import_related`, `MergeOperations.create_object` / `update_object` / `copy_properties` | Steer copied multistring text and CompareTo diffs when source and target projects use different writing-system Ids for the same language (#929, #1064, #1074) |
+| `sync_engine=` | `HierarchicalImporter(...)`, `SelectiveImport(...)` | Share one `SyncEngine` so translation-row Guid remaps from import accumulate for a later `compare()` on the same pair (#1046, #1051, #1060) |
+| `translation_guid_replacements` | `SyncEngine.compare` / `sync`; `SyncResult` / create `SyncChange.details` | Treat translation-row Guid-only drift as explained after apply/import regenerated identities (#1012, #1019, #1071, #1078) |
+`HierarchicalImporter` still creates a dedicated `SyncEngine` when you do not pass
+one; read `importer.sync_engine.translation_guid_replacements` after import before
+calling `compare()`.
+### Migration: pass `ws_map` when Ids differ
+# BEFORE (4.13.x): Sena analysis "pt" vs Target "en" — false MODIFIED diffs
+diff = engine.compare("LexEntry")
+engine.sync("LexEntry")
+# AFTER (4.14.0): map source WS Ids to the target project's Ids
+ws_map = {"abcd1234": "efgh5678"}  # build from your projects' writing systems
+diff = engine.compare("LexEntry", ws_map=ws_map)
+importer = HierarchicalImporter(source, target)
+importer.import_with_dependencies("LexEntry", [str(entry.Guid)], ws_map=ws_map)
+Unmapped writing systems still match by Id. A missing target writing system logs a
+WARNING and skips that alternative, same as merge copy rules (#939).
+### Migration: hand off translation Guid remaps across import and compare
+importer = HierarchicalImporter(source, target)  # owns a dedicated SyncEngine
+result = importer.import_with_dependencies("LexEntry", [str(entry.Guid)])
+engine = importer.sync_engine
+# Next compare sees explained translation-row Guid churn from the import
+diff = engine.compare(
+    "LexEntry",
+    translation_guid_replacements=engine.translation_guid_replacements,
+To run selective import and sync on one shared engine:
+engine = SyncEngine(source, target)
+selector = SelectiveImport(source, target, sync_engine=engine)
+selector.import_new_objects("LexEntry", guids)
+engine.sync("LexEntry", translation_guid_replacements=engine.translation_guid_replacements)
+Scripts that sync or import between projects whose writing-system catalogs use
+different Ids, or that run `compare()` after import without forwarding
+`translation_guid_replacements` and therefore saw spurious MODIFIED rows for
+example translations.
 
