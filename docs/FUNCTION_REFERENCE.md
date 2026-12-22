@@ -1259,6 +1259,12 @@ Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv 
 #### `project.MSA.SetStemMsaPos(sense, pos)`
 **Replaces:** `IMoStemMsa(ILexSense.MorphoSyntaxAnalysisRA).PartOfSpeechRA` assignment, after a type guard that rejects non-stem existing MSAs.
 
+#### `project.MSA.GetLongName(msa_or_hvo)`
+**Replaces:** `IMoMorphSynAnalysis.LongName` property access (with `***` normalized to `""`)
+
+#### `project.MSA.GetMSAType(msa_or_hvo)`
+**Replaces:** `IMoMorphSynAnalysis.ClassName` string comparison — returns `"stem"` / `"inflectional"` / `"derivational"` / `"unclassified"` for the four concrete MSA subtypes (unrecognized subtypes return the raw `ClassName`)
+
 ### PhonologicalRuleOperations (`project.PhonRules`)
 
 The Phase 13 entries (GetAll, Create, Delete, Find, Exists, GetName/SetName, GetDescription/SetDescription, GetStratum/SetStratum, GetDirection/SetDirection, SetLeftContext, SetRightContext) remain accurate. The Phase 5e additions below provide alpha-feature constraints and a high-level rule composer (`WireRule`), which is the preferred entry point for wiring rule inputs, outputs, and contexts.
