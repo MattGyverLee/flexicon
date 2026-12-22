@@ -691,6 +691,12 @@ Methods for managing entry allomorphs:
 #### `project.Allomorphs.SetMorphType(allomorph_or_hvo, morph_type)`
 **Replaces:** `IMoForm.MorphTypeRA` property assignment
 
+#### `project.Allomorphs.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** `IMoStemAllomorphFactory.Create()` or `IMoAffixAllomorphFactory.Create()` (chosen from source `ClassName`), `ILexEntry.AlternateFormsOS` insert/add, copying `Form`, `IsAbstract`, `MorphTypeRA`, and `PhoneEnvRC` from the source allomorph. New GUID is assigned by the factory. When the source is the lexeme form, the duplicate is attached as an alternate. `insert_after=True` uses HVO-aware placement in `AlternateFormsOS` (issue **#646**). `deep` is accepted for API uniformity with other Operations classes but has no effect (allomorphs own no nested objects). Raises `FP_ParameterError` for unrecognized allomorph types or when the source has no owning `ILexEntry`.
+
+#### `project.Allomorphs.RemoveOrphaned(entry=None, progress=None)`
+**Replaces:** Manual repair of `ILexEntry.AlternateFormsOS` (issue **#231** slice): removes alternates whose HVO matches `LexemeFormOA` (duplicate lexeme listing) and drops list slots where `IsValidObject` is false (stale handles after partial saves). Pass `entry` to limit the sweep to one entry; optional `progress(current, total)` fires once per entry scanned. Returns `RemoveOrphanedAlternatesResult` (`removed_count`, `kept_count`, `removed`, `by_entry`). Valid alternates that are not referenced in interlinear data are **not** removed here (broader unused-allomorph criteria from issue #231 remain out of scope).
+
 ### MediaOperations
 
 Methods for managing media files:
