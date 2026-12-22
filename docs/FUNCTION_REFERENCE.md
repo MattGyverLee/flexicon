@@ -242,6 +242,36 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 #### `project.LexEntry.SetImportResidue(entry_or_hvo, residue)`
 **Replaces:** `ILexEntry.ImportResidue` property assignment
 
+#### `project.LexEntry.GetBibliography(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.Bibliography.get_String()`, `ITsString.Text` (analysis WS default)
+
+#### `project.LexEntry.SetBibliography(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.Bibliography.set_String()`, `TsStringUtils.MakeString()`
+
+#### `project.LexEntry.GetComment(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.Comment.get_String()`, `ITsString.Text` (analysis WS default)
+
+#### `project.LexEntry.SetComment(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.Comment.set_String()`, `TsStringUtils.MakeString()`
+
+#### `project.LexEntry.GetLiteralMeaning(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.LiteralMeaning.get_String()`, `ITsString.Text` (analysis WS default; sync **#251** / variant **#1031**)
+
+#### `project.LexEntry.SetLiteralMeaning(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.LiteralMeaning.set_String()`, `TsStringUtils.MakeString()`
+
+#### `project.LexEntry.GetRestrictions(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.Restrictions.get_String()`, `ITsString.Text` (analysis WS default; sync **#251** / variant **#1035**)
+
+#### `project.LexEntry.SetRestrictions(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.Restrictions.set_String()`, `TsStringUtils.MakeString()`
+
+#### `project.LexEntry.GetSummaryDefinition(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.SummaryDefinition.get_String()`, `ITsString.Text` (analysis WS default; sync **#251** / variant **#1033**)
+
+#### `project.LexEntry.SetSummaryDefinition(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.SummaryDefinition.set_String()`, `TsStringUtils.MakeString()`
+
 ---
 
 ## Phase 3: Reversal Index Operations
