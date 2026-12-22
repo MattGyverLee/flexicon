@@ -1259,6 +1259,12 @@ Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv 
 #### `project.MSA.SetStemMsaPos(sense, pos)`
 **Replaces:** `IMoStemMsa(ILexSense.MorphoSyntaxAnalysisRA).PartOfSpeechRA` assignment, after a type guard that rejects non-stem existing MSAs.
 
+#### `project.MSA.GetInflectionClass(msa_or_hvo)`
+**Replaces:** `IMoStemMsa.InflectionClassRA` read. Returns `None` when unset or when the MSA is not a stem MSA (issue #573; stem path for inflection class after #830).
+
+#### `project.MSA.SetInflectionClass(msa_or_hvo, infl_class_or_hvo_or_None)`
+**Replaces:** `IMoStemMsa.InflectionClassRA` assignment or clear. Validates that the class belongs to the stem MSA's POS or its ancestor chain before mutating; raises `FP_ParameterError` on incompatible class or non-stem MSA (issue #573). Affix allomorph classes use `project.Allomorphs.AddInflectionClass` / `RemoveInflectionClass` instead (#830).
+
 ### PhonologicalRuleOperations (`project.PhonRules`)
 
 The Phase 13 entries (GetAll, Create, Delete, Find, Exists, GetName/SetName, GetDescription/SetDescription, GetStratum/SetStratum, GetDirection/SetDirection, SetLeftContext, SetRightContext) remain accurate. The Phase 5e additions below provide alpha-feature constraints and a high-level rule composer (`WireRule`), which is the preferred entry point for wiring rule inputs, outputs, and contexts.
