@@ -426,8 +426,25 @@ Methods for managing pictures on lexical senses including:
 #### `project.Senses.GetPartOfSpeech(sense_or_hvo)`
 **Replaces:** `ILexSense.MorphoSyntaxAnalysisRA.InterlinearAbbr`
 
-#### `project.Senses.SetPartOfSpeech(sense_or_hvo, pos)`
-**Replaces:** `IMoStemMsaFactory.Create()`, `IMoMorphSynAnalysis.PartOfSpeechRA` assignment, `ILexSense.MorphoSyntaxAnalysisRA` assignment
+#### `project.Senses.GetMSA(sense_or_hvo)`
+**Replaces:** `ILexSense.MorphoSyntaxAnalysisRA` read
+
+**Returns:** `IMoMorphSynAnalysis | None` — the sense's attached MSA, or `None` when unset (issue **#343**).
+
+#### `project.Senses.GetGrammaticalInfoText(sense_or_hvo)`
+**Replaces:** reading `MorphoSyntaxAnalysisRA.LongName` directly — delegates to `project.MSA.GetLongName` (issue **#575**)
+
+**Returns:** `str` — FLEx grammatical-info display text (e.g. `"Verb  Pl.3"`), or `""` when no MSA or unset long name.
+
+#### `project.Senses.GetPartOfSpeechObject(sense_or_hvo)`
+**Replaces:** POS-bearing MSA fields (`PartOfSpeechRA` on stem/infl/unclassified affix MSAs; `ToPartOfSpeechRA` on deriv affix MSAs)
+
+**Returns:** `IPartOfSpeech | None` — symmetric to `SetPartOfSpeech(pos=...)` for round-trips (issue **#232**).
+
+#### `project.Senses.SetPartOfSpeech(sense_or_hvo, pos, msa_kind='auto', from_pos=None, to_pos=None)`
+**Replaces:** `IMoStemMsaFactory.Create()`, affix MSA factories, and `ILexSense.MorphoSyntaxAnalysisRA` assignment
+
+**Notes:** `msa_kind` selects affix MSA subtype on fresh mint (`'infl'`, `'deriv'`, `'unclassified'`; `'auto'` preserves legacy behavior). For `msa_kind='deriv'`, `from_pos` / `to_pos` set `FromPartOfSpeechRA` / `ToPartOfSpeechRA` on a newly minted deriv MSA; omitted `to_pos` stays unset (issue **#91** Option D).
 
 #### `project.Senses.GetGrammaticalInfo(sense_or_hvo)`
 **Replaces:** `ILexSense.MorphoSyntaxAnalysisRA` property access
