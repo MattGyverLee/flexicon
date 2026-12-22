@@ -498,6 +498,39 @@ Methods for managing pictures on lexical senses including:
 #### `project.Senses.GetAnalysesCount(sense_or_hvo)`
 **Replaces:** `ReflectionHelper.GetProperty(sense, "SenseAnalysesCount")`
 
+#### `project.Senses.Find(gloss, wsHandle=None)`
+**Replaces:** Project-wide walk of every `ILexSense` (including subsenses) comparing
+`ILexSense.Gloss` in one writing system (defaults to analysis WS). Exact match after
+`normalize_match_key`; returns the first hit or `None`. Whitespace-only gloss returns
+`None`.
+
+#### `project.Senses.Duplicate(item_or_hvo, insert_after=True, deep=True)`
+**Replaces:** `ILexSenseFactory.Create()` plus property copy from the source sense and
+insertion into the owning `SensesOS` list. `insert_after=True` (default) uses HVO-aware
+placement adjacent to the source (issue **#646**); `insert_after=False` appends at the
+end of the parent's sense list. `deep=True` (default) also duplicates owned subsenses,
+examples, and pictures; `deep=False` copies scalar properties and references only. A new
+GUID is assigned by the factory.
+
+#### `project.Senses.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of a sense into a property dict (issue **#251**):
+multilingual gloss/definition/note fields as `{ws_id: text}`, morphosyntax and semantic
+domain references, status and sense-type GUIDs, example summaries, and
+`DoNotPublishInRC` as a frozenset of publication-type GUIDs (`DoNotShowMainEntryInRC` is
+omitted — absent on FieldWorks 9+, issue **#325**).
+
+#### `project.Senses.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync-engine import of a `GetSyncableProperties` dict onto a target
+`ILexSense` (issue **#251**). Resolves `SenseTypeRA` by GUID; rebuilds
+`DoNotPublishInRC` from a GUID frozenset (skipped entirely when `fill_gaps=True` because
+an empty set means "publish everywhere"). Other multistring fields flow through
+`BaseOperations.ApplySyncableProperties` with optional `ws_map`.
+
+#### `project.Senses.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two senses by diffing their
+`GetSyncableProperties` payloads (issue **#251**). **Returns:**
+`(is_different: bool, differences_dict)`.
+
 ---
 
 ## Phase 8: Pronunciations, Variants & Allomorphs
