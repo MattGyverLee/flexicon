@@ -384,6 +384,46 @@ Methods for managing morphological rules including:
 #### `project.Examples.GetGuid(example_or_hvo)`
 **Replaces:** `ILexExampleSentence.Guid` property access
 
+#### `project.Examples.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** `ILexExampleSentenceFactory.Create()` plus copy of the source example's
+`Example` multistring into a new `ILexExampleSentence` inserted on the owning sense's
+`ExamplesOS`. `insert_after=True` (default) uses HVO-aware placement adjacent to the
+source (issue **#552**); `insert_after=False` appends at the end of the sense's example
+list. `deep=True` also duplicates owned `TranslationsOC` rows (text and type, including
+untyped translations — issue **#989**); `deep=False` (default) copies the example
+multistring only. A new GUID is assigned by the factory. `Reference` is not copied.
+
+#### `project.Examples.Reorder(sense_or_hvo, example_list)`
+**Replaces:** `ILexSense.ExamplesOS.Clear()` followed by `ILexSense.ExamplesOS.Add()` in
+the order given. The list must contain every example currently owned by the sense (same
+membership); partial or foreign examples raise `FP_ParameterError`.
+
+#### `project.Examples.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of an example into a property dict (issue **#251**):
+`Example` and `LiteralTranslation` as `{ws_id: text}`, `Reference` as `{ws_id: text}` when
+present, and `TranslationsOC` as a list of dicts
+``{"Guid": str, "Translation": {ws: text}, "TypeRA": str or None}`` per owned
+`ICmTranslation`.
+
+#### `project.Examples.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False, strict_translation_types=False)`
+**Replaces:** Sync-engine import of a `GetSyncableProperties` dict onto a target
+`ILexExampleSentence` (issue **#251**). Multistring and `Reference` fields flow through
+`BaseOperations.ApplySyncableProperties` with optional `ws_map` and `fill_gaps`.
+`TranslationsOC` is reconciled by translation GUID: update in place, create missing rows
+(preserving source GUIDs when possible — issue **#985**), remove extras. Unresolved
+translation types follow name/abbrev fallback unless `strict_translation_types=True`
+(issues **#994** / **#991**). After apply, call
+`GetLastTranslationGuidReplacements()` for any translation GUIDs that were reassigned
+(issue **#1012**).
+
+#### `project.Examples.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two examples by diffing their
+`GetSyncableProperties` payloads (issue **#251**). **Returns:**
+`(is_different: bool, differences_dict)`. When `TranslationsOC` differs only by per-row
+GUIDs at the same index (cosmetic drift after rebuild sync), the property still appears in
+`differences` and is listed on `differences.guid_only_keys` for callers to filter
+(issue **#995**).
+
 ### PictureOperations
 
 *(Based on file pattern from codebase - not fully read)*
