@@ -691,6 +691,41 @@ Methods for managing entry allomorphs:
 #### `project.Allomorphs.SetMorphType(allomorph_or_hvo, morph_type)`
 **Replaces:** `IMoForm.MorphTypeRA` property assignment
 
+**Form audio:** `GetFormAudio` / `SetFormAudio` read and write the **audio writing-system** column of
+`Form` via `project.GetAudioPath` and `project.SetAudioPath`. Requires an audio WS in the project
+(for example `en-Zxxx-x-audio`; check with `project.IsAudioWritingSystem`). When `wsHandle` is
+omitted, the first audio WS in the project is used.
+
+#### `project.Allomorphs.GetFormAudio(allomorph_or_hvo, wsHandle=None)`
+**Replaces:** `project.GetAudioPath(allomorph.Form, wsHandle)` on an audio writing system  
+**Returns:** Internal LinkedFiles-relative path string, or empty when unset
+
+#### `project.Allomorphs.SetFormAudio(allomorph_or_hvo, file_path, wsHandle=None)`
+**Replaces:** `project.SetAudioPath(allomorph.Form, file_path, wsHandle)` (copies external files into LinkedFiles when needed)  
+**Raises:** `FP_ParameterError` when no audio WS exists or `wsHandle` is not an audio WS
+
+**Abstract forms:** `IsAbstract` marks a surface form as abstract (synced by `GetSyncableProperties` / `Duplicate`).
+
+#### `project.Allomorphs.GetIsAbstract(allomorph_or_hvo)`
+**Replaces:** `IMoForm.IsAbstract` property access
+
+#### `project.Allomorphs.SetIsAbstract(allomorph_or_hvo, value)`
+**Replaces:** `IMoForm.IsAbstract` property assignment
+
+**Phonological environments:** `PhoneEnvRC` holds `IPhEnvironment` objects on **concrete** stem and
+affix allomorph types only (`IMoStemAllomorph` / `IMoAffixAllomorph`); bare `IMoForm` interface views
+do not expose `PhoneEnvRC`. Add/remove cast to the concrete member before mutating the collection.
+
+#### `project.Allomorphs.GetPhoneEnv(allomorph_or_hvo)`
+**Replaces:** `list(allomorph.PhoneEnvRC)` on a concrete allomorph  
+**Returns:** List of `IPhEnvironment` objects (may be empty)
+
+#### `project.Allomorphs.AddPhoneEnv(allomorph_or_hvo, env_or_hvo)`
+**Replaces:** `allomorph.PhoneEnvRC.Add(env)` after resolving the environment reference
+
+#### `project.Allomorphs.RemovePhoneEnv(allomorph_or_hvo, env_or_hvo)`
+**Replaces:** `allomorph.PhoneEnvRC.Remove(env)` (collection membership helper; idempotent when absent)
+
 ### MediaOperations
 
 Methods for managing media files:
