@@ -1256,8 +1256,8 @@ Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv 
 #### `project.MSA.CreateUnclassifiedAffix(sense, pos)`
 **Replaces:** Same idiom with `IMoUnclassifiedAffixMsaFactory`, `MsaType = kUnclassified`.
 
-#### `project.MSA.SetStemMsaPos(sense, pos)`
-**Replaces:** `IMoStemMsa(ILexSense.MorphoSyntaxAnalysisRA).PartOfSpeechRA` assignment, after a type guard that rejects non-stem existing MSAs.
+#### `project.MSA.SetStemMsaPos(sense, pos, keep_inflection_class=True)`
+**Replaces:** `IMoStemMsa(ILexSense.MorphoSyntaxAnalysisRA).PartOfSpeechRA` assignment, after a type guard that rejects non-stem existing MSAs. When `keep_inflection_class=True` (the default), restores the stem MSA's prior `InflectionClassRA` after the POS write if it remains valid on the new POS or its parent chain (issue #573); if the old class is incompatible with the new POS, the class stays cleared and a warning is logged. Pass `False` to always drop the inflection class with the POS change.
 
 ### PhonologicalRuleOperations (`project.PhonRules`)
 
