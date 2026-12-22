@@ -691,6 +691,20 @@ Methods for managing entry allomorphs:
 #### `project.Allomorphs.SetMorphType(allomorph_or_hvo, morph_type)`
 **Replaces:** `IMoForm.MorphTypeRA` property assignment
 
+#### `project.Allomorphs.GetOwningEntry(allomorph_or_hvo)`
+**Replaces:** `IMoForm.OwnerOfClass(LexEntryTags.kClassId)` ownership climb  
+**Returns:** `ILexEntry` or `None` when no `ILexEntry` ancestor exists (never raises on orphans). Unlike `project.Pronunciations.GetOwningEntry`, which is a single `.Owner` hop, allomorphs may sit under intermediate owners in affix chains, so callers must not copy the pronunciation one-hop idiom here.
+
+**Required features (issue #581):** `MsEnvFeaturesOA` exists only on **`IMoAffixAllomorph`**. Stem allomorphs (`MoStemAllomorph`) have no such field; `GetRequiredFeatures` returns `None` and `SetRequiredFeatures` raises `FP_ParameterError`.
+
+#### `project.Allomorphs.GetRequiredFeatures(allomorph_or_hvo)`
+**Replaces:** `IMoAffixAllomorph.MsEnvFeaturesOA` read, converted to the public `MakeFeatStruc` spec shape (same round-trip contract as MSA #544 feature getters)  
+**Returns:** `dict | None` — `None` on stem allomorphs or when unset; `{}` when a structure is present but empty (issue **#581**)
+
+#### `project.Allomorphs.SetRequiredFeatures(allomorph_or_hvo, spec, struct_guid=None)`
+**Replaces:** `IMoAffixAllomorph.MsEnvFeaturesOA` assignment via `project.InflectionFeatures.MakeFeatStruc(...)`  
+**Accepts:** affix allomorph only; `spec` is the dict returned by `GetRequiredFeatures`; optional `struct_guid` preserves the top-level `IFsFeatStruc` identity on sync round-trips (issue **#581**)
+
 ### MediaOperations
 
 Methods for managing media files:
