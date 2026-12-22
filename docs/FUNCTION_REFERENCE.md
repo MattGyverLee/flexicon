@@ -691,6 +691,20 @@ Methods for managing entry allomorphs:
 #### `project.Allomorphs.SetMorphType(allomorph_or_hvo, morph_type)`
 **Replaces:** `IMoForm.MorphTypeRA` property assignment
 
+**Stem names (issue #580):** `StemNameRA` exists only on **`IMoStemAllomorph`**. `GetStemName`
+returns the `IMoStemName` object (not display text — use `project.POS.GetStemNameText` on that
+object). Affix allomorphs always yield `None` from `GetStemName`; `SetStemName` accepts stem
+allomorphs only and validates that the stem name belongs to the allomorph's POS or an ancestor
+in the POS hierarchy.
+
+#### `project.Allomorphs.GetStemName(allomorph_or_hvo)`
+**Replaces:** `IMoStemAllomorph.StemNameRA` property access  
+**Returns:** `IMoStemName` on stem allomorphs when set; `None` on affix allomorphs or when unset (issue **#580**)
+
+#### `project.Allomorphs.SetStemName(allomorph_or_hvo, stem_name_or_hvo_or_None)`
+**Replaces:** `IMoStemAllomorph.StemNameRA` assignment with POS-ownership validation, or `None` to clear  
+**Accepts:** `MoStemAllomorph` only; raises `FP_ParameterError` on affix forms or incompatible POS (issue **#580**)
+
 ### MediaOperations
 
 Methods for managing media files:
