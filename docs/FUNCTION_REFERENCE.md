@@ -691,6 +691,9 @@ Methods for managing entry allomorphs:
 #### `project.Allomorphs.SetMorphType(allomorph_or_hvo, morph_type)`
 **Replaces:** `IMoForm.MorphTypeRA` property assignment
 
+#### `project.Allomorphs.GetSyncableProperties(item, include_stored_inactive=False)` / `ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)` / `CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Sync-engine integration (issue #251). `GetSyncableProperties` exports `Form` as `{ws_id: text}` dicts, atomic `IsAbstract`, `MorphTypeRA` as a GUID string or `None`, and — **only on `MoAffixAllomorph`** — the `MsEnvFeatures` / `MsEnvFeaturesGuid` key-pair from `MsEnvFeaturesOA` via the shared feature-struc helpers (`MoStemAllomorph` emits neither key). `ApplySyncableProperties` rewires those affix feature-struc keys onto the target allomorph by GUID and delegates `Form` / `IsAbstract` / `MorphTypeRA` to the base loop. `CompareTo` diffs two allomorphs by comparing the two `GetSyncableProperties` snapshots (optional cross-project `ops1` / `ops2`).
+
 ### MediaOperations
 
 Methods for managing media files:
