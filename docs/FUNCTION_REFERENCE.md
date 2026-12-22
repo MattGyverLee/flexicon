@@ -691,6 +691,25 @@ Methods for managing entry allomorphs:
 #### `project.Allomorphs.SetMorphType(allomorph_or_hvo, morph_type)`
 **Replaces:** `IMoForm.MorphTypeRA` property assignment
 
+**Inflection classes (issue #830):** `InflectionClassesRC` exists only on **`IMoAffixForm`**
+(affix allomorphs and affix process). A stem allomorph (`MoStemAllomorph`) has no such field; set
+the class on the sense MSA with `project.MSA.SetInflectionClass(msa, infl_class)` (`InflectionClassRA`,
+atomic and per sense). On affix allomorphs, the methods below read/write `InflectionClassesRC`; on
+stems `GetInflectionClasses` returns `[]` and `AddInflectionClass` / `RemoveInflectionClass` raise
+`FP_ParameterError` (see `MIGRATION_GUIDE.md` #830).
+
+#### `project.Allomorphs.GetInflectionClasses(allomorph_or_hvo)`
+**Replaces:** `IMoAffixForm.InflectionClassesRC` iteration  
+**Returns:** list of inflection classes from `InflectionClassesRC` on affix forms; `[]` on stem allomorphs (issue **#830**)
+
+#### `project.Allomorphs.AddInflectionClass(allomorph_or_hvo, infl_class_or_hvo)`
+**Replaces:** `IMoAffixForm.InflectionClassesRC.Add()`  
+**Accepts:** affix allomorph or affix process only; idempotent by HVO (issue **#830**)
+
+#### `project.Allomorphs.RemoveInflectionClass(allomorph_or_hvo, infl_class_or_hvo)`
+**Replaces:** `IMoAffixForm.InflectionClassesRC.Remove()`  
+**Accepts:** affix allomorph or affix process only; no-op when absent (issue **#830**)
+
 ### MediaOperations
 
 Methods for managing media files:
