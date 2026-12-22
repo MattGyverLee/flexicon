@@ -1259,6 +1259,12 @@ Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv 
 #### `project.MSA.SetStemMsaPos(sense, pos)`
 **Replaces:** `IMoStemMsa(ILexSense.MorphoSyntaxAnalysisRA).PartOfSpeechRA` assignment, after a type guard that rejects non-stem existing MSAs.
 
+#### `project.MSA.GetOwningEntry(msa_or_hvo)`
+**Replaces:** `IMoMorphSynAnalysis.OwnerOfClass(ILexEntryTags.kClassId)` climb to the owning `ILexEntry` (same semantics as `project.Allomorphs.GetOwningEntry`, issue **#581**); accepts MSA object, HVO, or GUID string. **Returns:** `ILexEntry` or `None` when no entry ancestor exists.
+
+#### `project.MSA.ChangeAffixVariant(msa, target_kind)`
+**Replaces:** Manual affix-MSA kind conversion across `IMoInflAffMsa` / `IMoDerivAffMsa` / `IMoUnclassifiedAffixMsa` factories, copying transferable fields, repointing `ILexSense.MorphoSyntaxAnalysisRA` on the owning entry, and removing the old MSA from `MorphoSyntaxAnalysesOC` when unreferenced. `target_kind` is `"infl"` | `"deriv"` | `"unclassified"`; accepts a `MorphosyntaxAnalysis` wrapper from `GetAll()` (issue **#449**). **Returns:** the new MSA (or `msa` unchanged when kinds match). Does not scan `IWfiMorphBundle.MsaRA` — call `project.MSA.RemoveOrphaned` afterward when morph bundles may still reference the old MSA (issue **#206**).
+
 ### PhonologicalRuleOperations (`project.PhonRules`)
 
 The Phase 13 entries (GetAll, Create, Delete, Find, Exists, GetName/SetName, GetDescription/SetDescription, GetStratum/SetStratum, GetDirection/SetDirection, SetLeftContext, SetRightContext) remain accurate. The Phase 5e additions below provide alpha-feature constraints and a high-level rule composer (`WireRule`), which is the preferred entry point for wiring rule inputs, outputs, and contexts.
