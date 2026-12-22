@@ -1244,6 +1244,12 @@ Notebook record **media** (`GetMediaFiles`, `AddMediaFile`, `RemoveMediaFile`) u
 
 Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv / kInfl / kUnclassified) behind a common SandboxGenericMSA + attach-to-sense idiom, so callers don't have to wire ServiceLocator + factory + SandboxGenericMSA themselves.
 
+#### `project.MSA.GetAll(entry_or_hvo=None)`
+**Replaces:** `ILexEntry.MorphoSyntaxAnalysesOC` iteration, or a project sweep via `ILexEntryRepository` when `entry_or_hvo` is None. Returns an `MSACollection` of `MorphosyntaxAnalysis` wrappers so subtype differences stay behind `is_*` / `pos_*` properties instead of `ClassName` tests or pythonnet casts (items round-trip into other `MSAOperations` methods via internal unwrap, issue #449).
+
+#### `project.MSA.RemoveOrphaned(entry=None, progress=None)`
+**Replaces:** Manual orphan scan across every `ILexSense.MorphoSyntaxAnalysisRA` and project-wide `IWfiMorphBundle.MsaRA`, then `MorphoSyntaxAnalysesOC.Remove()` for MSAs referenced by neither. Returns structured `RemoveOrphanedResult` (issue #206). Optional `entry` limits which entries' `MorphoSyntaxAnalysesOC` are examined; morph-bundle retention is always checked project-wide.
+
 #### `project.MSA.CreateStem(sense, pos)`
 **Replaces:** `ILcmServiceLocator.GetService(IMoStemMsaFactory)`, `SandboxGenericMSA{ MsaType = kStem, MainPOS = pos }`, `IMoStemMsaFactory.Create(sense.Owner, sandbox)`, `ILexSense.MorphoSyntaxAnalysisRA` assignment.
 
