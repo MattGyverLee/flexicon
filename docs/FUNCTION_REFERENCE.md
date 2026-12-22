@@ -1259,6 +1259,18 @@ Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv 
 #### `project.MSA.SetStemMsaPos(sense, pos)`
 **Replaces:** `IMoStemMsa(ILexSense.MorphoSyntaxAnalysisRA).PartOfSpeechRA` assignment, after a type guard that rejects non-stem existing MSAs.
 
+#### `project.MSA.GetStemFeatures(sense_or_msa)`
+**Replaces:** a recursive `IMoStemMsa.MsFeaturesOA` / `IFsFeatStruc` walk. Returns a `{featureGuid: valueGuid | {...}}` spec in the shape `project.InflectionFeatures.MakeFeatStruc` accepts; `None` when the sense has no stem MSA or `MsFeaturesOA` is null; `{}` when present-but-empty (issue #544).
+
+#### `project.MSA.GetInflAffFeatures(sense_or_msa)`
+**Replaces:** `IMoInflAffMsa.InflFeatsOA` read as the same `MakeFeatStruc`-shaped GUID spec (#544).
+
+#### `project.MSA.GetDerivFromFeatures(sense_or_msa)` / `project.MSA.GetDerivToFeatures(sense_or_msa)`
+**Replaces:** `IMoDerivAffMsa.FromMsFeaturesOA` / `ToMsFeaturesOA` respectively — read-side pairs for `MakeFeatStruc(..., slot="From"|"To")` (#544).
+
+#### `project.MSA.GetFeatures(sense_or_msa, slot=None)`
+**Replaces:** per-class `MsFeaturesOA` / `InflFeatsOA` / `FromMsFeaturesOA` / `ToMsFeaturesOA` reads via `ClassName` dispatch (prefer when the MSA type is unknown). `slot` must be `"From"` or `"To"` for `MoDerivAffMsa`; raises `FP_ParameterError` if omitted or invalid. Returns `None` for `MoUnclassifiedAffixMsa` (no feature-struct property) (#544).
+
 ### PhonologicalRuleOperations (`project.PhonRules`)
 
 The Phase 13 entries (GetAll, Create, Delete, Find, Exists, GetName/SetName, GetDescription/SetDescription, GetStratum/SetStratum, GetDirection/SetDirection, SetLeftContext, SetRightContext) remain accurate. The Phase 5e additions below provide alpha-feature constraints and a high-level rule composer (`WireRule`), which is the preferred entry point for wiring rule inputs, outputs, and contexts.
