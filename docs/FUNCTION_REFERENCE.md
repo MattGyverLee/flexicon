@@ -399,8 +399,10 @@ Methods for managing pictures on lexical senses including:
 
 ### LexSenseOperations
 
-#### `project.Senses.GetAll(entry_or_hvo)`
-**Replaces:** `ILexEntry.SensesOS` iteration
+#### `project.Senses.GetAll(entry_or_hvo=None, recursive=True)`
+**Replaces:** Project-wide walk of `lexDB.Entries` when `entry_or_hvo` is omitted, otherwise
+`ILexEntry.SensesOS` / subsense recursion on one entry. `recursive=True` (default) yields every sense
+including subsenses depth-first; `recursive=False` yields only top-level senses per entry.
 
 #### `project.Senses.Create(entry_or_hvo, gloss, wsHandle=None)`
 **Replaces:** `ILexSenseFactory.Create()`, `TsStringUtils.MakeString()`, `ILexSense.Gloss.set_String()`, `ILexEntry.SensesOS.Add()`
@@ -422,6 +424,10 @@ Methods for managing pictures on lexical senses including:
 
 #### `project.Senses.SetDefinition(sense_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexSense.Definition.set_String()`
+
+#### `project.Senses.GetDefinitionOrGloss(sense_or_hvo, wsHandle=None)`
+**Replaces:** FLEx display pattern: `ILexSense.Definition.get_String()` when non-empty, otherwise
+`ILexSense.Gloss.get_String()` (analysis WS default)
 
 #### `project.Senses.GetPartOfSpeech(sense_or_hvo)`
 **Replaces:** `ILexSense.MorphoSyntaxAnalysisRA.InterlinearAbbr`
@@ -453,8 +459,9 @@ Methods for managing pictures on lexical senses including:
 #### `project.Senses.AddExample(sense_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexExampleSentenceFactory.Create()`, `TsStringUtils.MakeString()`, `ILexExampleSentence.Example.set_String()`, `ILexSense.ExamplesOS.Add()`
 
-#### `project.Senses.GetSubsenses(sense_or_hvo)`
-**Replaces:** `ILexSense.SensesOS` list conversion
+#### `project.Senses.GetSubsenses(sense_or_hvo, recursive=True)`
+**Replaces:** `ILexSense.SensesOS` list conversion; `recursive=True` (default) flattens nested subsenses
+depth-first
 
 #### `project.Senses.CreateSubsense(parent_sense_or_hvo, gloss, wsHandle=None)`
 **Replaces:** `ILexSenseFactory.Create()`, `TsStringUtils.MakeString()`, `ILexSense.Gloss.set_String()`, `ILexSense.SensesOS.Add()`
@@ -497,6 +504,86 @@ Methods for managing pictures on lexical senses including:
 
 #### `project.Senses.GetAnalysesCount(sense_or_hvo)`
 **Replaces:** `ReflectionHelper.GetProperty(sense, "SenseAnalysesCount")`
+
+#### `project.Senses.GetBibliography(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.Bibliography.get_String()`, `ITsString.Text` (analysis WS default)
+
+#### `project.Senses.SetBibliography(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.Bibliography.set_String()`
+
+#### `project.Senses.GetGeneralNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.GeneralNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetGeneralNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.GeneralNote.set_String()`
+
+#### `project.Senses.GetDiscourseNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.DiscourseNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetDiscourseNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.DiscourseNote.set_String()`
+
+#### `project.Senses.GetEncyclopedicInfo(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.EncyclopedicInfo.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetEncyclopedicInfo(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.EncyclopedicInfo.set_String()`
+
+#### `project.Senses.GetGrammarNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.GrammarNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetGrammarNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.GrammarNote.set_String()`
+
+#### `project.Senses.GetPhonologyNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.PhonologyNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetPhonologyNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.PhonologyNote.set_String()`
+
+#### `project.Senses.GetSemanticsNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.SemanticsNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetSemanticsNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.SemanticsNote.set_String()`
+
+#### `project.Senses.GetSocioLinguisticsNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.SocioLinguisticsNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetSocioLinguisticsNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.SocioLinguisticsNote.set_String()`
+
+#### `project.Senses.GetAnthroNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.AnthroNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetAnthroNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.AnthroNote.set_String()`
+
+#### `project.Senses.GetRestrictions(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.Restrictions.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetRestrictions(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.Restrictions.set_String()`
+
+#### `project.Senses.GetSource(sense_or_hvo)`
+**Replaces:** `ILexSense.Source` as a single `ITsString` (not per-WS `IMultiString`; issue **#43**)
+
+#### `project.Senses.SetSource(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.Source` assignment; `wsHandle` tags WS metadata on the lone run only (**#43**,
+analysis WS default)
+
+#### `project.Senses.GetScientificName(sense_or_hvo)`
+**Replaces:** `ILexSense.ScientificName` `ITsString` read (**#43**)
+
+#### `project.Senses.SetScientificName(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.ScientificName` assignment; defaults to **vernacular** WS when `wsHandle` omitted
+(issue **#41**); `wsHandle` tags metadata only (**#43**)
+
+#### `project.Senses.GetImportResidue(sense_or_hvo)`
+**Replaces:** `ILexSense.ImportResidue` `ITsString` read (**#43**)
+
+#### `project.Senses.SetImportResidue(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.ImportResidue` assignment; `wsHandle` tags metadata only (**#43**, analysis WS default)
 
 ---
 
