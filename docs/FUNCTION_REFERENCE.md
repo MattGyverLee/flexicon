@@ -242,6 +242,76 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 #### `project.LexEntry.SetImportResidue(entry_or_hvo, residue)`
 **Replaces:** `ILexEntry.ImportResidue` property assignment
 
+### LexReferenceOperations
+
+Methods for lexical relation types (`ILexRefType`) and cross-references (`ILexReference`) between
+entries and senses. The sync export uses **`owner_guid`** (owning `ILexRefType` GUID) and
+**`targets_rs`** (ordered target GUIDs from `TargetsRS`); **`ReferenceTypeRA` is not on
+`ILexReference`** — relation identity is via the owner type.
+
+#### `project.LexReferences.GetAllTypes()`
+**Replaces:** `ILexRefTypeRepository.AllInstances()` / `ObjectsIn(ILexRefTypeRepository)`
+
+#### `project.LexReferences.CreateType(name, mapping_type, reverse_name=None, wsHandle=None)`
+**Replaces:** `ILexRefTypeFactory.Create()`, name/reverse `IMultiString` assignment,
+`MappingType` on `ILexRefType`, `ILexDb.ReferencesOA.PossibilitiesOS.Add()`
+
+#### `project.LexReferences.DeleteType(ref_type_or_hvo)`
+**Replaces:** `ILexRefType` removal from `ReferencesOA` (HVO-safe)
+
+#### `project.LexReferences.FindType(name, wsHandle=None)`
+**Replaces:** Scan `GetAllTypes()` with normalized name match
+
+#### `project.LexReferences.GetTypeName(ref_type_or_hvo, wsHandle=None)` / `SetTypeName(ref_type_or_hvo, name, wsHandle=None)`
+**Replaces:** `ILexRefType.Name.get_String()` / `set_String()`
+
+#### `project.LexReferences.GetTypeReverseName(ref_type_or_hvo, wsHandle=None)` / `SetTypeReverseName(ref_type_or_hvo, name, wsHandle=None)`
+**Replaces:** `ILexRefType.ReverseName.get_String()` / `set_String()` (asymmetric types)
+
+#### `project.LexReferences.GetMappingType(ref_type_or_hvo)`
+**Replaces:** `ILexRefType.MappingType` (`Symmetric` / `Asymmetric` / `Tree` / `Sequence`)
+
+#### `project.LexReferences.GetAll(sense_or_entry=None)`
+**Replaces:** `ILexReference` census or membership on `ILexSense.ReferringObjects` /
+`ILexEntry.ReferringObjects` when scoped
+
+#### `project.LexReferences.Create(ref_type_or_name, targets)`
+**Replaces:** `ILexReferenceFactory.Create()`, `TargetsRS` population, attach under
+`ILexRefType`
+
+#### `project.LexReferences.Delete(lex_ref_or_hvo)`
+**Replaces:** `ILexReference` removal from owning type (HVO-safe)
+
+#### `project.LexReferences.GetTargets(lex_ref_or_hvo)`
+**Replaces:** `ILexReference.TargetsRS` iteration
+
+#### `project.LexReferences.AddTarget(lex_ref_or_hvo, sense_or_entry)` / `RemoveTarget(lex_ref_or_hvo, sense_or_entry)`
+**Replaces:** `TargetsRS.Add()` / `Remove()` with HVO membership
+
+#### `project.LexReferences.GetType(lex_ref_or_hvo)`
+**Replaces:** `ILexReference.Owner` cast to `ILexRefType`
+
+#### `project.LexReferences.GetReferencesOfType(ref_type_or_name)`
+**Replaces:** All `ILexReference` instances owned by a given `ILexRefType`
+
+#### `project.LexReferences.ShowComplexFormsIn(entry, complex_entry)`
+**Replaces:** Complex-form visibility wiring on lexical reference targets
+
+#### `project.LexReferences.GetComplexFormEntries(entry)`
+**Replaces:** Entries that list `entry` as a component in a complex-form relation
+
+#### `project.LexReferences.GetComponentEntries(complex_entry)`
+**Replaces:** Component entries referenced by a complex-form head
+
+#### `project.LexReferences.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync export for `Name` / `Comment` multistrings, `owner_guid`, `targets_rs`
+
+#### `project.LexReferences.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync import; `targets_rs` replaces full sequence; `owner_guid` mismatch warns (no re-parent in place)
+
+#### `project.LexReferences.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Cross-project diff of two lexical references; pairs with the sync trio
+
 ---
 
 ## Phase 3: Reversal Index Operations
@@ -1509,7 +1579,7 @@ The Phase 13 entries for `Find()`, `Exists()`, `SetLeftContext()`, and `SetRight
 
 ### Coverage by Phase:
 - **Phase 1:** Core Text & Lexicon Objects (3 classes, 40+ methods) ✓
-- **Phase 2:** Lexical Entry Operations (1 class, 22 methods) ✓
+- **Phase 2:** Lexical Entry Operations (2 classes, 35+ methods) ✓
 - **Phase 3:** Reversal Index Operations (1 class, 18 methods) ✓
 - **Phase 4:** Writing System Operations (1 class, 18 methods) ✓
 - **Phase 5:** Morphology Type & Rule Operations (1 class, methods noted) ✓
