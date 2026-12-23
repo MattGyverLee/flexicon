@@ -4813,9 +4813,14 @@ class FLExProject(object):
 
     def GetCustomFieldValue(self, senseOrEntryOrHvo, fieldID, languageTagOrHandle=None):
         """
-        Returns the field value for String, MultiString, Integer
-        and List (both single and multiple) fields.
+        Returns the field value for String, MultiString, Integer,
+        List (both single and multiple) fields, and OwningAtomic ``StText``
+        multiparagraph fields (issue #1371 / umbrella #1275).
         Raises `FP_ParameterError` for other field types.
+
+        For OwningAtomic ``StText`` fields the return value is a ``list`` of
+        paragraph plain texts (one string per paragraph). ``languageTagOrHandle``
+        is ignored for that shape.
 
         `languageTagOrHandle` only applies to MultiStrings; if `None` the
         best analysis or venacular string is returned.
@@ -4907,6 +4912,26 @@ class FLExProject(object):
                     ) from e
                 items.append(poss.ShortName)
             return items
+
+        elif fieldType == CellarPropertyType.OwningAtomic:
+            # Multiparagraph custom fields own an IStText (issue #1371).
+            owned = self.project.DomainDataByFlid.get_ObjectProp(hvo, fieldID)
+            if not owned:
+                return []
+            sttext = concrete(owned)
+            if not hasattr(sttext, "ParagraphsOS"):
+                raise FP_ParameterError(
+                    "GetCustomFieldValue: OwningAtomic field is not multiparagraph StText"
+                )
+            paragraphs = []
+            for para in sttext.ParagraphsOS:
+                para_obj = concrete(para)
+                contents = para_obj.Contents
+                if contents:
+                    paragraphs.append(ITsString(contents).Text or "")
+                else:
+                    paragraphs.append("")
+            return paragraphs
 
         raise FP_ParameterError("GetCustomFieldValue: field is not a supported type")
 
