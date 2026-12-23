@@ -595,6 +595,67 @@ Methods for managing wordform analyses in texts:
 #### `project.WfiAnalysis.Approve(analysis_or_hvo)`
 **Replaces:** `IWfiAnalysis` evaluation status update
 
+### WfiMorphBundleOperations
+
+Methods for morpheme bundles within a wordform analysis (interlinear morph breakdown):
+
+#### `project.WfiMorphBundles.GetAll(analysis_or_hvo)`
+**Replaces:** `IWfiAnalysis.MorphBundlesOS` iteration
+
+#### `project.WfiMorphBundles.Create(analysis_or_hvo, guid=None)`
+**Replaces:** `IWfiMorphBundleFactory.Create()`, `IWfiAnalysis.MorphBundlesOS.Add()`
+
+#### `project.WfiMorphBundles.Delete(bundle_or_hvo)`
+**Replaces:** `IWfiAnalysis.MorphBundlesOS.Remove()` (HVO-aware membership lookup)
+
+#### `project.WfiMorphBundles.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** `IWfiMorphBundleFactory.Create()` on the owning analysis's ordered `MorphBundlesOS`, copying form, sense/MSA/morph references, and inflection metadata. `deep` is ignored (bundles have no owned children). `insert_after` controls position in `MorphBundlesOS`.
+
+#### `project.WfiMorphBundles.Reorder(analysis_or_hvo, bundle_list)`
+**Replaces:** Reordering `MorphBundlesOS` to match a caller-supplied bundle sequence (issue **#698** HVO membership partition)
+
+#### `project.WfiMorphBundles.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of a bundle into a property dict (issue **#251**): `Form` multistring map; `SenseRA`, `MsaRA`, `MorphRA`, and effective `InflClassRA` (via linked MSA) as GUID strings. This class does not implement `ApplySyncableProperties`.
+
+#### `project.WfiMorphBundles.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two bundles by diffing their `GetSyncableProperties` payloads (issue **#251**). **Returns:** `(is_different: bool, differences_dict)`.
+
+#### `project.WfiMorphBundles.GetForm(bundle_or_hvo, wsHandle=None)`
+**Replaces:** `IWfiMorphBundle.Form.get_String()`, `ITsString.Text`
+
+#### `project.WfiMorphBundles.SetForm(bundle_or_hvo, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `IWfiMorphBundle.Form.set_String()`
+
+#### `project.WfiMorphBundles.GetGloss(bundle_or_hvo, wsHandle=None)`
+**Replaces:** Derived gloss text from linked `SenseRA` (bundle has no standalone gloss field)
+
+#### `project.WfiMorphBundles.SetGloss(bundle_or_hvo, text, wsHandle=None)`
+**Replaces:** Writing gloss text onto the linked sense's gloss multistring when a sense is set
+
+#### `project.WfiMorphBundles.GetSense(bundle_or_hvo)` / `SetSense(bundle_or_hvo, sense_or_hvo)`
+**Replaces:** `IWfiMorphBundle.SenseRA` reference access and assignment
+
+#### `project.WfiMorphBundles.GetMorphType(bundle_or_hvo)` / `SetMorphType(bundle_or_hvo, morph_type_or_hvo)`
+**Replaces:** `IWfiMorphBundle.MorphTypeRA` reference access and assignment
+
+#### `project.WfiMorphBundles.GetMorph(bundle_or_hvo)` / `SetMorph(bundle_or_hvo, morph_or_hvo)`
+**Replaces:** `IWfiMorphBundle.MorphRA` reference access and assignment
+
+#### `project.WfiMorphBundles.GetMSA(bundle_or_hvo)` / `SetMSA(bundle_or_hvo, msa_or_hvo)`
+**Replaces:** `IWfiMorphBundle.MsaRA` reference access and assignment
+
+#### `project.WfiMorphBundles.GetInflType(bundle_or_hvo)` / `SetInflType(bundle_or_hvo, infl_type_or_hvo)`
+**Replaces:** Inflection-type reference on the bundle's linked MSA where applicable
+
+#### `project.WfiMorphBundles.GetInflectionClass(bundle_or_hvo)` / `SetInflectionClass(bundle_or_hvo, infl_class_or_hvo)`
+**Replaces:** `IMoStemMsa.InflectionClassRA` on the linked MSA (issue **#259** read/write path; not a direct `IWfiMorphBundle` field)
+
+#### `project.WfiMorphBundles.GetOwningAnalysis(bundle_or_hvo)`
+**Replaces:** `IWfiMorphBundle.Owner` cast to `IWfiAnalysis`
+
+#### `project.WfiMorphBundles.GetGuid(bundle_or_hvo)`
+**Replaces:** `IWfiMorphBundle.Guid` property access
+
 ### FilterOperations
 
 Methods for managing record filters:

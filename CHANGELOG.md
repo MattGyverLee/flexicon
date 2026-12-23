@@ -13,6 +13,10 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Documentation
+
+- **#1345:** ``FUNCTION_REFERENCE.md`` Phase 9 adds a **WfiMorphBundleOperations** catalog (`project.WfiMorphBundles.*`, Reorder, Duplicate, sync pair).
+
 ### Fixed
 
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
