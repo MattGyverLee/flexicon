@@ -13,6 +13,11 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Documentation
+
+- **#1355:** ``FUNCTION_REFERENCE.md`` Phase 2 adds **LexReferenceOperations** (`project.LexReferences`)
+  catalog rows, including sync ``owner_guid`` / ``targets_rs`` (no ``ReferenceTypeRA`` on ``ILexReference``).
+
 ### Fixed
 
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
