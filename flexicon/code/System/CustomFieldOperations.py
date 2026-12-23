@@ -588,6 +588,7 @@ class CustomFieldOperations(BaseOperations):
             - Integer: int
             - ReferenceAtom: str (short name of referenced item)
             - ReferenceCollection: list of str
+            - OwningAtomic multiparagraph (StText): list of str (issue #1371)
 
         Raises:
             FP_NullParameterError: If obj or field_name is None
