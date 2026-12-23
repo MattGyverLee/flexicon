@@ -117,6 +117,85 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 **Replaces:** `IText.Abbreviation.get_String()`, `ITsString.Text`
 
 
+### ParagraphOperations
+
+Paragraph-level CRUD on `IText.ContentsOA.ParagraphsOS`. Segment children are edited through `project.Segments` (below).
+
+#### `project.Paragraphs.Create(text_or_hvo, content, wsHandle=None, guid=None)`
+**Replaces:** `IStTxtParaFactory.Create()`, `IStText.ParagraphsOS.Add()`, `TsStringUtils.MakeString()` on `IStTxtPara.Contents`. Leading/trailing whitespace in `content` is persisted verbatim; a value that is entirely whitespace raises `FP_ParameterError` (issue **#242**). Optional `guid` pins identity when reproducing from another project.
+
+#### `project.Paragraphs.Delete(paragraph_or_hvo)`
+**Replaces:** Typed `IStText` owner lookup and `ParagraphsOS.Remove()` by membership HVO (issue **#788**)
+
+#### `project.Paragraphs.InsertAt(text_or_hvo, index, content, wsHandle=None)`
+**Replaces:** `IStTxtParaFactory.Create()`, `IStText.ParagraphsOS.Insert(index, para)`, `Contents` assignment
+
+#### `project.Paragraphs.Duplicate(item_or_hvo, insert_after=True, deep=True)`
+**Replaces:** New `IStTxtPara` with copied `Contents`; when `deep=True` (default), segment text is recreated via `project.Segments.AppendSentence` on the duplicate (analyses are not copied). `insert_after` controls position on the owning text.
+
+#### `project.Paragraphs.GetAll(text_or_hvo)`
+**Replaces:** `IText.ContentsOA.ParagraphsOS` ordered enumeration
+
+#### `project.Paragraphs.GetText(paragraph_or_hvo, wsHandle=None)` / `SetText(...)`
+**Replaces:** `IStTxtPara.Contents.get_String()` / `set_String()` via `TsStringUtils.MakeString()`
+
+#### `project.Paragraphs.GetSegments(paragraph_or_hvo)` / `GetSegmentCount(...)`
+**Replaces:** `IStTxtPara.SegmentsOS` list / `.Count`
+
+#### `project.Paragraphs.GetOwningText(paragraph_or_hvo)`
+**Replaces:** `IStTxtPara.Owner` cast to `IText`
+
+#### `project.Paragraphs.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of paragraph `Contents` as `{ws_id: text}` (issue **#251**). Does not recurse into owned segments.
+
+#### `project.Paragraphs.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise diff of two paragraphs via their `GetSyncableProperties` payloads.
+
+
+### SegmentOperations
+
+Sentence and segment editing on `IStTxtPara.SegmentsOS` (wordform analyses remain on `project.WfiAnalysis`).
+
+#### `project.Segments.GetAll(paragraph_or_hvo)`
+**Replaces:** `IStTxtPara.SegmentsOS` ordered enumeration
+
+#### `project.Segments.AppendSentence(paragraph_or_hvo, text, wsHandle=None, guid=None)`
+**Replaces:** Extends `IStTxtPara.Contents`, then creates/links `ISegment` rows (auto sentence terminator when missing). Preferred entry point for adding a sentence segment.
+
+#### `project.Segments.Delete(segment_or_hvo)`
+**Replaces:** `IStTxtPara.SegmentsOS.Remove()` with paragraph membership checks
+
+#### `project.Segments.GetBaselineText(segment_or_hvo)` / `SetBaselineText(...)`
+**Replaces:** Read/write of computed `ISegment.BaselineText` (`ITsString`) against the owning paragraph contents
+
+#### `project.Segments.GetFreeTranslation(...)` / `SetFreeTranslation(...)` and literal pair
+**Replaces:** `ISegment.FreeTranslation` / `LiteralTranslation` `IMultiString` accessors
+
+#### `project.Segments.GetNotes(segment_or_hvo)`
+**Replaces:** `ISegment.NotesOS` enumeration (read path; no write helper in 4.14.0)
+
+#### `project.Segments.SplitSegment(segment_or_hvo, offset_within_segment)`
+**Replaces:** LCM segment boundary edit on `SegmentsOS` and paragraph `Contents`
+
+#### `project.Segments.MergeSegments(seg1_or_hvo, seg2_or_hvo, translation_policy="migrate")`
+**Replaces:** Adjacent segment merge with optional translation migration
+
+#### `project.Segments.ReparseParagraph(paragraph_or_hvo)`
+**Replaces:** FLEx reparse of all segments in a paragraph
+
+#### `project.Segments.GetOwningParagraph(segment_or_hvo)`
+**Replaces:** `ISegment.Owner` cast to `IStTxtPara`
+
+#### `project.Segments.ValidateSegments(paragraph_or_hvo)`
+**Replaces:** Consistency check of segment offsets against paragraph contents (returns `{valid, errors, warnings, segment_count}`)
+
+#### `project.Segments.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export (issue **#251**): `BaselineText`, `FreeTranslation`, `LiteralTranslation`, `IsLabel`, `BeginOffset`, `EndOffset`. Does not include child analyses.
+
+#### `project.Segments.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise diff of two segments via `GetSyncableProperties`.
+
+
 ### WordformOperations
 
 #### `project.Wordforms.GetAll()`

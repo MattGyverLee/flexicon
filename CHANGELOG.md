@@ -144,6 +144,11 @@ Targets 4.14.0.
 
 ### Added
 
+- **FUNCTION_REFERENCE Paragraph/Segment catalog (#1337).** Phase 1 documents
+  ``project.Paragraphs`` CRUD, ``Duplicate``, sync export/compare (issue **#251**),
+  verbatim-whitespace ``Create`` contract (**#242**), and ``project.Segments``
+  ``AppendSentence``, split/merge, translations, and sync helpers.
+
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
   ``GetSyncableProperties`` / ``ApplySyncableProperties`` for scalar fields
