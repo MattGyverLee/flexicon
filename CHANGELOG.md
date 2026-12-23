@@ -13,6 +13,12 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Added
+
+- **Segment note write API (#1278).** ``SegmentOperations.AddNote`` (alias
+  ``CreateNote``) appends an ``ICmBaseAnnotation`` to a segment's
+  ``NotesOS`` with optional GUID preservation for cross-project copy.
+
 ### Fixed
 
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /

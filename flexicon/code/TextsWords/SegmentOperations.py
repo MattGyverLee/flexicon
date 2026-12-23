@@ -16,7 +16,10 @@ import clr
 
 clr.AddReference("System")
 
+from System import DateTime
+
 from SIL.LCModel import (
+    ICmBaseAnnotationFactory,
     ISegmentFactory,
 )
 
@@ -496,7 +499,7 @@ class SegmentOperations(BaseOperations):
             Segment has 2 notes
 
         See Also:
-            GetAll, GetBaselineText, GetFreeTranslation
+            AddNote, CreateNote, GetAll, GetBaselineText, GetFreeTranslation
         """
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
@@ -506,6 +509,74 @@ class SegmentOperations(BaseOperations):
             notes = list(segment_obj.NotesOS)
             return notes
         return []
+
+    @OperationsMethod
+    def AddNote(self, segment_or_hvo, text, wsHandle=None, guid=None):
+        """
+        Create a note on a segment and append it to ``NotesOS``.
+
+        Segment notes are owned ``ICmBaseAnnotation`` objects in the
+        segment's ``NotesOS`` sequence (not LangProject ``AnnotationsOC``).
+
+        Args:
+            segment_or_hvo: The ISegment object or HVO.
+            text (str): Note text to store in the analysis writing system
+                (or ``wsHandle`` when supplied).
+            wsHandle: Optional writing system handle. Defaults to analysis WS.
+            guid (optional): GUID to assign to the new note, as a
+                ``System.Guid`` or string. Use when reproducing a note from
+                another project. None (the default) mints a fresh GUID.
+
+        Returns:
+            ICmBaseAnnotation: The newly created note object.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with writeEnabled=True.
+            FP_NullParameterError: If segment_or_hvo or text is None.
+            FP_ParameterError: If text is empty/whitespace-only or the segment
+                has no ``NotesOS`` collection.
+
+        Example:
+            >>> segment = segments[0]
+            >>> note = project.Segments.AddNote(segment, "Check speaker tag")
+            >>> assert note in project.Segments.GetNotes(segment)
+
+        See Also:
+            GetNotes, project.Notes.GetContent
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(segment_or_hvo, "segment_or_hvo")
+        self._ValidateParam(text, "text")
+
+        text_str = text if isinstance(text, str) else str(text)
+        if not text_str.strip():
+            raise FP_ParameterError("Note text cannot be empty")
+
+        segment_obj = self._Resolve(segment_or_hvo, "Segment")
+        if not hasattr(segment_obj, "NotesOS"):
+            raise FP_ParameterError(
+                "Segment has no NotesOS collection; AddNote cannot store a value"
+            )
+
+        ws = self.__WSHandle(wsHandle)
+
+        with self._TransactionCM("Add segment note"):
+            factory = self.project.project.ServiceLocator.GetService(
+                ICmBaseAnnotationFactory
+            )
+            note = self._CreateWithGuid(factory, guid=guid, kind="segment note")
+            segment_obj.NotesOS.Add(note)
+
+            mkstr = TsStringUtils.MakeString(text_str, ws)
+            note.Comment.set_String(ws, mkstr)
+            note.DateCreated = DateTime.Now
+
+        return note
+
+    @OperationsMethod
+    def CreateNote(self, segment_or_hvo, text, wsHandle=None, guid=None):
+        """Alias for :meth:`AddNote` (issue #1278)."""
+        return self.AddNote(segment_or_hvo, text, wsHandle=wsHandle, guid=guid)
 
     # ========== WRITE METHODS ==========
 
