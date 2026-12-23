@@ -13,6 +13,10 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Documentation
+
+- **#1347:** ``FUNCTION_REFERENCE.md`` Phase 9 expands **FilterOperations** (`project.Filters.*`, dict-based filters, ApplyFilter, import/export, Duplicate, sync pair).
+
 ### Fixed
 
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
