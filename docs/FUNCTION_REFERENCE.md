@@ -595,6 +595,61 @@ Methods for managing wordform analyses in texts:
 #### `project.WfiAnalysis.Approve(analysis_or_hvo)`
 **Replaces:** `IWfiAnalysis` evaluation status update
 
+### WfiGlossOperations
+
+Methods for managing analysis glosses (meanings) in interlinear text:
+
+#### `project.WfiGlosses.GetAll(analysis_or_hvo)`
+**Replaces:** `IWfiAnalysis.MeaningsOC` iteration
+
+#### `project.WfiGlosses.Create(analysis_or_hvo, form, wsHandle=None, guid=None)`
+**Replaces:** `IWfiGlossFactory.Create()`, `IWfiAnalysis.MeaningsOC.Add()`, `TsStringUtils.MakeString()` on `Form`
+
+#### `project.WfiGlosses.Delete(gloss_or_hvo)`
+**Replaces:** `IWfiAnalysis.MeaningsOC.Remove()` (HVO-aware membership lookup)
+
+#### `project.WfiGlosses.Duplicate(item_or_hvo, insert_after=False, deep=False)`
+**Replaces:** `IWfiGlossFactory.Create()` on the owning analysis's `MeaningsOC`, copying all `Form` writing-system strings from the source. `deep` is ignored (glosses have no owned children). `insert_after` is accepted for API uniformity but ignored — `MeaningsOC` is not positionally ordered.
+
+#### `project.WfiGlosses.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of a gloss into a property dict (issue **#251**): `Form` as a `{ws_id: text}` multistring map. This class does not implement `ApplySyncableProperties`.
+
+#### `project.WfiGlosses.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two glosses by diffing their `GetSyncableProperties` payloads (issue **#251**). **Returns:** `(is_different: bool, differences_dict)`.
+
+#### `project.WfiGlosses.GetForm(gloss_or_hvo, wsHandle=None)`
+**Replaces:** `IWfiGloss.Form.get_String()`, `ITsString.Text`
+
+#### `project.WfiGlosses.SetForm(gloss_or_hvo, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `IWfiGloss.Form.set_String()`
+
+#### `project.WfiGlosses.GetAllForms(gloss_or_hvo)`
+**Replaces:** `IWfiGloss.Form` multistring iteration into a `{ws_id: text}` dict
+
+#### `project.WfiGlosses.GetBestForm(gloss_or_hvo)`
+**Replaces:** Best-analysis writing system selection on `Form` text
+
+#### `project.WfiGlosses.ClearForm(gloss_or_hvo, wsHandle=None)`
+**Replaces:** Clearing one writing system's `Form` string on the gloss
+
+#### `project.WfiGlosses.GetOwningAnalysis(gloss_or_hvo)`
+**Replaces:** `IWfiGloss.Owner` cast to `IWfiAnalysis`
+
+#### `project.WfiGlosses.GetGuid(gloss_or_hvo)`
+**Replaces:** `IWfiGloss.Guid` property access
+
+#### `project.WfiGlosses.Find(analysis_or_hvo, form, wsHandle=None)`
+**Replaces:** Linear search of `MeaningsOC` comparing `Form` text
+
+#### `project.WfiGlosses.Exists(analysis_or_hvo, form, wsHandle=None)`
+**Replaces:** `Find` boolean wrapper over `MeaningsOC`
+
+#### `project.WfiGlosses.GetCount(analysis_or_hvo)`
+**Replaces:** `IWfiAnalysis.MeaningsOC.Count`
+
+#### `project.WfiGlosses.CopyGloss(gloss_or_hvo, target_analysis_or_hvo)`
+**Replaces:** `IWfiGlossFactory.Create()`, target `MeaningsOC.Add()`, copying every populated `Form` writing system from the source gloss
+
 ### FilterOperations
 
 Methods for managing record filters:
