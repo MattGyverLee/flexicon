@@ -616,22 +616,49 @@ Methods for managing record filters:
 
 ### DiscourseOperations
 
-Methods for discourse chart analysis:
+Methods for **constituent and discourse charts** linked to a text's StText contents (`project.Discourse`). Charts are owned project-level in `LangProject.DiscourseDataOA.ChartsOC` and linked via `BasedOnRA` to the text's `ContentsOA` (StText). Only **constituent** charts can be created through this API (`chart_type="constituent"`); discourse (`DsChart`) charts are read/update only.
 
-#### `project.Discourse.GetAllCharts()`
-**Replaces:** `IDsConstChartRepository.AllInstances()` or chart collection iteration
+#### `project.Discourse.GetAllCharts(text_or_hvo)`
+**Replaces:** Scanning `DiscourseDataOA.ChartsOC` and filtering where `DsConstChart.BasedOnRA` / `DsChart.BasedOnRA` matches the text's StText HVO (not a global repository walk)
 
-#### `project.Discourse.CreateChart(name, text)`
-**Replaces:** `IDsConstChartFactory.Create()`, chart template setup
+#### `project.Discourse.CreateChart(text_or_hvo, name, chart_type="constituent")`
+**Replaces:** `IDsConstChartFactory.Create()`, `DiscourseDataOA.ChartsOC.Add()`, `BasedOnRA` assignment, `Name.set_String()`
 
 #### `project.Discourse.DeleteChart(chart_or_hvo)`
-**Replaces:** Chart repository removal
+**Replaces:** Removing the chart from `DiscourseDataOA.ChartsOC` (project-level ownership; not `IText` deletion)
 
-#### `project.Discourse.GetRows(chart_or_hvo)`
-**Replaces:** `IConstChart.RowsOS` iteration
+#### `project.Discourse.GetChartName(chart_or_hvo, wsHandle=None)` / `SetChartName(chart_or_hvo, name, wsHandle=None)`
+**Replaces:** `IDsConstChart.Name.get_String()` / `TsStringUtils.MakeString()`, `Name.set_String()`
 
-#### `project.Discourse.AddRow(chart_or_hvo)`
-**Replaces:** `IConstChartRowFactory.Create()`, `IConstChart.RowsOS.Add()`
+#### `project.Discourse.GetChartType(chart_or_hvo)`
+**Replaces:** Class inspection (`DsConstChart` → `"constituent"`, `DsChart` → `"discourse"`)
+
+#### `project.Discourse.GetRows(chart_or_hvo)` / `GetRowCount(chart_or_hvo)`
+**Replaces:** `IConstChart.RowsOS` list / `.Count`
+
+#### `project.Discourse.AddRow(chart_or_hvo)` / `project.Discourse.DeleteRow(row_or_hvo)`
+**Replaces:** `IConstChartRowFactory.Create()`, `RowsOS.Add()` / HVO-keyed `RowsOS.Remove()` (issue **#792**)
+
+#### `project.Discourse.GetCells(row_or_hvo)`
+**Replaces:** `IConstChartRow.CellsOS` with concrete casting for all cell-part subtypes (issue **#270**)
+
+#### `project.Discourse.GetCellContent(cell, wsHandle=None)` / `SetCellContent(cell, content, wsHandle=None)`
+**Replaces:** Reading/writing cell label, comment, or word-group baseline text on chart cells
+
+#### `project.Discourse.GetOwningText(chart_or_hvo)`
+**Replaces:** Navigation `BasedOnRA` (StText) → owning `IText` (issue **#515**)
+
+#### `project.Discourse.GetGuid(chart_or_hvo)`
+**Replaces:** `IDsConstChart.Guid` / chart object GUID property
+
+#### `project.Discourse.Duplicate(item_or_hvo, insert_after=False, deep=True)`
+**Replaces:** Copying a chart with a new GUID and name; optional shallow row shells when `deep=True` (cell/word-group content is not fully duplicated). `insert_after` is accepted for API uniformity but ignored (`ChartsOC` is unordered).
+
+#### `project.Discourse.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of chart `Name` multistring (issue **#251**). Does not include owned row/cell sequences.
+
+#### `project.Discourse.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two charts via `GetSyncableProperties` (issue **#251**). This class does not implement `ApplySyncableProperties`. **Returns:** `(is_different: bool, differences_dict)`.
 
 ---
 
