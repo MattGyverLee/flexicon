@@ -597,22 +597,58 @@ Methods for managing wordform analyses in texts:
 
 ### FilterOperations
 
-Methods for managing record filters:
+Methods for **saved JSON filters** stored on the project (`project.Filters`). Each filter is a **dict** (`guid`, `name`, `filter_type`, `criteria`, …), not an LCM `ICmFilter` object. Use `FilterTypes` (`LexEntry`, `Wordform`, `Text`, `Sense`, `Allomorph`, `Custom`) for `filter_type`.
 
 #### `project.Filters.GetAll()`
-**Replaces:** `ICmFilterRepository.AllInstances()` iteration
+**Replaces:** Iteration over the project's saved filter map (settings-backed dict, not LCM repository types)
 
-#### `project.Filters.Create(name, app_type)`
-**Replaces:** `ICmFilterFactory.Create()`, filter configuration
+#### `project.Filters.Create(name, filter_type, criteria)`
+**Replaces:** Allocating a new filter dict, assigning a GUID, and persisting to project settings
 
-#### `project.Filters.Delete(filter_or_hvo)`
-**Replaces:** Repository-based filter removal
+#### `project.Filters.Delete(filter_obj)`
+**Replaces:** Removing a filter dict from the saved filter map by GUID
 
-#### `project.Filters.GetName(filter_or_hvo, wsHandle=None)`
-**Replaces:** `ICmFilter.Name.get_String()`, `ITsString.Text`
+#### `project.Filters.Find(name)` / `Exists(name)`
+**Replaces:** Linear scan of saved filters by normalized name
 
-#### `project.Filters.SetName(filter_or_hvo, name, wsHandle=None)`
-**Replaces:** `TsStringUtils.MakeString()`, `ICmFilter.Name.set_String()`
+#### `project.Filters.GetName(filter_obj)` / `SetName(filter_obj, name)`
+**Replaces:** `name` field read/write on the filter dict
+
+#### `project.Filters.GetCriteria(filter_obj)` / `SetCriteria(filter_obj, criteria)`
+**Replaces:** `criteria` dict read/write (JSON-serializable matching rules per `filter_type`)
+
+#### `project.Filters.GetFilterType(filter_obj)`
+**Replaces:** `filter_type` field read
+
+#### `project.Filters.GetGuid(filter_obj)`
+**Replaces:** `guid` field read
+
+#### `project.Filters.GetDateCreated(filter_obj)` / `GetDateModified(filter_obj)`
+**Replaces:** Timestamp metadata on the filter dict
+
+#### `project.Filters.ApplyFilter(filter_obj, object_collection)`
+**Replaces:** Python-side evaluation of `criteria` against each object in `object_collection` (type should match `filter_type`)
+
+#### `project.Filters.GetMatchCount(filter_obj, object_collection=None)`
+**Replaces:** `len(ApplyFilter(...))` or project-wide count when `object_collection` is omitted
+
+#### `project.Filters.GetFiltersByType(filter_type)`
+**Replaces:** Filtering saved filters where `filter_type` matches
+
+#### `project.Filters.ExportFilter(filter_obj, file_path)`
+**Replaces:** JSON file export of filter name, type, and criteria
+
+#### `project.Filters.ImportFilter(file_path, rename_if_exists=False)`
+**Replaces:** JSON file import creating a new saved filter (assigns a new GUID)
+
+#### `project.Filters.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** Copying a filter dict with a new GUID and a derived unique name. `insert_after` and `deep` are accepted for API uniformity but ignored (filters are GUID-keyed dicts).
+
+#### `project.Filters.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of `name`, `filter_type`, and `criteria` from a filter dict (issue **#251**). This class does not implement `ApplySyncableProperties` (filters are not LCM-owned objects).
+
+#### `project.Filters.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two filter dicts via `GetSyncableProperties` (issue **#251**). **Returns:** `(is_different: bool, differences_dict)`.
 
 ### DiscourseOperations
 
