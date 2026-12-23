@@ -557,7 +557,7 @@ LinkedFiles file through `MediaFileRA`. See `docs/MIGRATION_GUIDE.md`
 
 ### VariantOperations
 
-*(Methods for managing variant forms and relationships - file not fully read)*
+See **Phase 10: Variant Forms & Discourse** for the `project.Variants` catalog.
 
 ### AllomorphOperations
 
@@ -639,28 +639,86 @@ Methods for discourse chart analysis:
 
 ### VariantOperations
 
-Methods for managing lexical entry variants:
+Methods for lexical **variant** references (`ILexEntryRef` with `RefType = 0`). Surface form
+is stored on the **owning** `ILexEntry` lexeme, not on the ref object.
 
-#### `project.Variants.GetAll(entry_or_hvo)`
-**Replaces:** `ILexEntry.VariantEntryTypesOS` or variant reference iteration
+#### `project.Variants.GetAllTypes()`
+**Replaces:** `LexDbOA.VariantEntryTypesOA.PossibilitiesOS` iteration (`concrete()` cast — issue **#270**)
 
-#### `project.Variants.Create(entry_or_hvo, variant_form, variant_type)`
-**Replaces:** `ILexEntryFactory.Create()`, `ILexEntryRef.VariantEntryTypesRS.Add()`, variant linkage setup
+#### `project.Variants.FindType(name)`
+**Replaces:** Case-insensitive match on variant type `Name` multistrings
+
+#### `project.Variants.GetTypeName(variant_type, wsHandle=None)`
+**Replaces:** `ILexEntryType.Name.get_String()`, `ITsString.Text`
+
+#### `project.Variants.GetTypeDescription(variant_type, wsHandle=None)`
+**Replaces:** `ILexEntryType.Description.get_String()`, `ITsString.Text`
+
+#### `project.Variants.GetTypeSyncableProperties(entry_type_or_hvo)`
+**Replaces:** Sync export for `LexEntryType` multistrings (**#882** / **#826**) or
+`LexEntryInflType` gloss brackets, `InflFeats` / `InflFeatsGuid`, and `slots_rc` (**#878** / **#880**)
+
+#### `project.Variants.ApplyTypeSyncableProperties(entry_type_or_hvo, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync import of a `GetTypeSyncableProperties` dict onto a variant/complex entry type
+
+#### `project.Variants.GetAll(entry_or_hvo=None)`
+**Replaces:** With an entry: `ILexEntry.EntryRefsOS` filtered to variant refs (`RefType = 0`).
+With `entry_or_hvo=None`, all variant refs in the project.
+
+#### `project.Variants.Create(entry_or_hvo, variant_form, variant_type, wsHandle=None)`
+**Replaces:** `ILexEntryRefFactory.Create()`, `ILexEntry.EntryRefsOS.Add()` **before** touching
+`VariantEntryTypesRS` (issue **#165**), `RefType = 0`, type RS add, and optional lexeme-form
+alignment on the owning entry.
 
 #### `project.Variants.Delete(variant_or_hvo)`
-**Replaces:** Variant entry deletion and reference cleanup
+**Replaces:** HVO-safe `ILexEntry.EntryRefsOS.Remove()` (issue **#768**); raises when the ref is
+not in its owner's collection (no silent no-op).
 
-#### `project.Variants.GetVariantType(variant_or_hvo)`
-**Replaces:** `ILexEntryRef.VariantEntryTypesRS` access
+#### `project.Variants.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** `ILexEntryRefFactory.Create()` plus copy of RS fields (`VariantEntryTypesRS`,
+`ComponentLexemesRS`, `ShowComplexFormsInRS`, complex/primary lexeme RS when present). `insert_after`
+uses HVO-aware placement on `EntryRefsOS` (issue **#597**). `deep` is ignored (variants own no
+child objects).
 
-#### `project.Variants.SetVariantType(variant_or_hvo, variant_type)`
-**Replaces:** `ILexEntryRef.VariantEntryTypesRS` modification
+#### `project.Variants.GetType(variant_or_hvo)`
+**Replaces:** First member of `ILexEntryRef.VariantEntryTypesRS`
 
-#### `project.Variants.GetComponentEntries(variant_or_hvo)`
-**Replaces:** `ILexEntryRef.ComponentLexemesRS` list conversion
+#### `project.Variants.SetType(variant_or_hvo, variant_type)`
+**Replaces:** `ILexEntryRef.VariantEntryTypesRS` replacement
 
-#### `project.Variants.AddComponentEntry(variant_or_hvo, entry)`
+#### `project.Variants.GetForm(variant_or_hvo, wsHandle=None)`
+**Replaces:** Owning entry `ILexEntry.LexemeFormOA.Form.get_String()` (issue **#270** owner cast)
+
+#### `project.Variants.SetForm(variant_or_hvo, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()` on the owning entry lexeme form multistring
+
+#### `project.Variants.GetComponentLexemes(variant_or_hvo)`
+**Replaces:** `ILexEntryRef.ComponentLexemesRS` list conversion (`ILexEntry` targets)
+
+#### `project.Variants.AddComponentLexeme(variant_or_hvo, entry_or_hvo)`
 **Replaces:** `ILexEntryRef.ComponentLexemesRS.Add()`
+
+#### `project.Variants.RemoveComponentLexeme(variant_or_hvo, entry_or_hvo)`
+**Replaces:** HVO-safe `ILexEntryRef.ComponentLexemesRS.Remove()`
+
+#### `project.Variants.GetOwningEntry(variant_or_hvo)`
+**Replaces:** Typed owner climb from `ILexEntryRef` to `ILexEntry` (`None` when absent)
+
+#### `project.Variants.GetVariantCount(entry_or_hvo)`
+**Replaces:** Count of variant-type refs on `ILexEntry.EntryRefsOS`
+
+#### `project.Variants.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export (issue **#251**): ref scalars and ordered RS GUID lists (**#884**),
+plus owning-entry multistrings and RC fields delegated from the variant ref payload (issues **#886**–**#1041**,
+issue **#826** — `LexemeForm`, `CitationForm`, owner notes, homograph, publication RC, `ImportResidue`).
+
+#### `project.Variants.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync import onto `ILexEntryRef` and the typed owning `ILexEntry` via
+`LexEntryOperations.ApplySyncableProperties` for owner keys (**#826**).
+
+#### `project.Variants.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise diff of `GetSyncableProperties` payloads (issue **#251**). **Returns:**
+`(is_different: bool, differences_dict)`.
 
 ---
 
