@@ -571,29 +571,46 @@ LinkedFiles file through `MediaFileRA`. See `docs/MIGRATION_GUIDE.md`
 
 Methods for managing wordform analyses in texts:
 
-#### `project.WfiAnalysis.GetAll(wordform_or_hvo)`
+#### `project.WfiAnalyses.GetAll(wordform_or_hvo)`
 **Replaces:** `IWfiWordform.AnalysesOC` iteration
 
-#### `project.WfiAnalysis.Create(wordform_or_hvo)`
+#### `project.WfiAnalyses.Create(wordform_or_hvo)`
 **Replaces:** `IWfiAnalysisFactory.Create()`, `IWfiWordform.AnalysesOC.Add()`
 
-#### `project.WfiAnalysis.Delete(analysis_or_hvo)`
+#### `project.WfiAnalyses.Delete(analysis_or_hvo)`
 **Replaces:** `IWfiWordform.AnalysesOC.Remove()`
 
-#### `project.WfiAnalysis.GetMorphBundles(analysis_or_hvo)`
+#### `project.WfiAnalyses.GetMorphBundles(analysis_or_hvo)`
 **Replaces:** `IWfiAnalysis.MorphBundlesOS` list conversion
 
-#### `project.WfiAnalysis.AddMorphBundle(analysis_or_hvo)`
+#### `project.WfiAnalyses.AddMorphBundle(analysis_or_hvo)`
 **Replaces:** `IWfiMorphBundleFactory.Create()`, `IWfiAnalysis.MorphBundlesOS.Add()`
 
-#### `project.WfiAnalysis.GetCategory(analysis_or_hvo)`
+#### `project.WfiAnalyses.GetCategory(analysis_or_hvo)`
 **Replaces:** `IWfiAnalysis.CategoryRA` property access
 
-#### `project.WfiAnalysis.SetCategory(analysis_or_hvo, category)`
+#### `project.WfiAnalyses.SetCategory(analysis_or_hvo, category)`
 **Replaces:** `IWfiAnalysis.CategoryRA` property assignment
 
-#### `project.WfiAnalysis.Approve(analysis_or_hvo)`
-**Replaces:** `IWfiAnalysis` evaluation status update
+#### `project.WfiAnalyses.ApproveAnalysis(analysis_or_hvo)`
+**Replaces:** `IWfiAnalysis` human evaluation / approval status update
+
+#### `project.WfiAnalyses.Duplicate(item_or_hvo, insert_after=False, deep=False)`
+**Replaces:** `IWfiAnalysisFactory.Create()` on the owning wordform's `AnalysesOC`,
+copying `CategoryRA` from the source. `deep=True` also duplicates owned glosses
+(`MeaningsOC`) and morph bundles (`MorphBundlesOS`); `deep=False` copies reference
+fields only. Evaluation / approval metadata is not copied. `insert_after` is
+accepted for API uniformity but ignored — `AnalysesOC` is not positionally ordered.
+
+#### `project.WfiAnalyses.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of an analysis into a property dict (issue **#251**):
+`CategoryRA` as a POS GUID string when set. Owned gloss and morph-bundle collections
+are excluded (child sync). This class does not implement `ApplySyncableProperties`.
+
+#### `project.WfiAnalyses.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two analyses by diffing their
+`GetSyncableProperties` payloads (issue **#251**). **Returns:**
+`(is_different: bool, differences_dict)` for any differing `CategoryRA` GUIDs.
 
 ### FilterOperations
 
