@@ -13,6 +13,13 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Documentation
+
+- **#1360:** ``FUNCTION_REFERENCE.md`` Phase 11 adds **ConfidenceOperations**
+  (`project.Confidence`) catalog rows, including notebook-only
+  ``GetAnalysesWithConfidence`` and the intentional ``GetGlossesWithConfidence``
+  ``FP_ParameterError``.
+
 ### Fixed
 
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /

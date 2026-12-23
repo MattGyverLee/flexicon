@@ -796,6 +796,49 @@ Methods for managing analyst agents:
 #### `project.Agents.CreateParserAgent(name, version, wsHandle=None)`
 **Replaces:** `Create()` + `SetVersion()` combined operation
 
+### ConfidenceOperations
+
+Methods for managing notebook confidence levels (`ICmPossibility` under
+`ILangProject.ConfidenceLevelsOA`). Interlinear wordform glosses do not use this
+list; set per-record confidence via `DataNotebook.GetConfidence` /
+`DataNotebook.SetConfidence` (`IRnGenericRec.ConfidenceRA`).
+
+#### `project.Confidence.GetAll()`
+**Replaces:** `ILangProject.ConfidenceLevelsOA.PossibilitiesOS` iteration
+
+#### `project.Confidence.Create(name, wsHandle=None)`
+**Replaces:** `ICmPossibilityFactory.Create()`, `ConfidenceLevelsOA.PossibilitiesOS.Add()`
+
+#### `project.Confidence.Delete(level_or_hvo)` / `Duplicate(level_or_hvo, ...)`
+**Replaces:** `PossibilitiesOS.Remove()` / duplicate-and-insert on `ConfidenceLevelsOA`
+
+#### `project.Confidence.Find(name, wsHandle=None)` / `Exists(name)`
+**Replaces:** Name scan on confidence levels list
+
+#### `project.Confidence.GetName(level_or_hvo, wsHandle=None)` / `SetName(...)`
+**Replaces:** `ICmPossibility.Name.get_String()` / `set_String()`
+
+#### `project.Confidence.GetDescription(level_or_hvo, wsHandle=None)` / `SetDescription(...)`
+**Replaces:** `ICmPossibility.Description.get_String()` / `set_String()`
+
+#### `project.Confidence.GetGuid(level_or_hvo)` / `CompareTo(item1, item2)`
+**Replaces:** `ICmPossibility.Guid` / name-order comparison
+
+#### `project.Confidence.GetAnalysesWithConfidence(level_or_hvo)`
+**Replaces:** Scan `DataNotebook.GetAll()` for `IRnGenericRec.ConfidenceRA` HVO match
+(notebook records only; name retained for historical callers)
+
+#### `project.Confidence.GetGlossesWithConfidence(level_or_hvo)`
+**Replaces:** N/A -- always raises `FP_ParameterError` because `IWfiGloss` has no
+`ConfidenceRA` in LCM
+
+#### `project.Confidence.GetDefault()`
+**Replaces:** Convention: first item in `ConfidenceLevelsOA` when configured
+
+#### `project.Confidence.GetSyncableProperties(item_or_hvo, include_stored_inactive=False)`
+**Replaces:** Sync export (`Guid`, multilingual `Name` / `Description`) from
+`PossibilityItemOperations`
+
 ---
 
 ## Phase 12: Translation Types, Semantic Domains & Possibility Lists
@@ -1518,7 +1561,7 @@ The Phase 13 entries for `Find()`, `Exists()`, `SetLeftContext()`, and `SetRight
 - **Phase 8:** Pronunciations, Variants & Allomorphs (3 classes, 25+ methods) ✓
 - **Phase 9:** WfiAnalysis, Filters & Discourse (3 classes, 15+ methods) ✓
 - **Phase 10:** Variant Forms & Discourse (1 class, 7+ methods) ✓
-- **Phase 11:** Allomorphs, Media, Persons & Agents (4 classes, 35+ methods) ✓
+- **Phase 11:** Allomorphs, Media, Persons & Agents (5 classes, 40+ methods) ✓
 - **Phase 12:** Translation Types, Semantic Domains & Possibility Lists (3 classes, 20+ methods) ✓
 - **Phase 13:** Checks, Overlays, Settings & Phonological Rules (4 classes, 60+ methods) ✓
 - **Phase 14:** Data Notebook Operations (1 class, 42 methods) ✓
