@@ -167,6 +167,31 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 #### `project.Wordforms.ApproveSpelling(wordform_or_hvo)`
 **Replaces:** `IWfiWordform.SpellingStatus = SpellingStatusStates.CORRECT`
 
+#### `project.Wordforms.Duplicate(item_or_hvo, deep=False, *, insert_after=True)`
+**Replaces:** `IWfiWordformFactory.Create()` plus copy of the source wordform's `Form`
+multistring and `SpellingStatus`. A new GUID is assigned by the factory. `deep=True`
+also deep-copies owned `AnalysesOC` (including meanings and morph bundles with their RA
+links); `deep=False` (default) copies wordform-level fields only. `OccurrencesRS` are never
+copied. `insert_after` is accepted for API uniformity across Operations classes but
+ignored — wordforms are not in a positionally ordered owning sequence.
+
+#### `project.Wordforms.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of a wordform into a property dict (issue **#251**):
+`Form` as `{ws_id: text}` and `SpellingStatus` as an integer (`0` undecided, `1`
+incorrect, `2` correct). Owned `AnalysesOC` children are excluded (handled outside
+property-level sync).
+
+#### `project.Wordforms.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync-engine import of a `GetSyncableProperties` dict onto a target
+`IWfiWordform` (issue **#251**) via `BaseOperations.ApplySyncableProperties` for
+`Form` multistring rewrites (`ws_map`, `fill_gaps`) and `SpellingStatus` assignment.
+
+#### `project.Wordforms.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two wordforms by diffing their
+`GetSyncableProperties` payloads (issue **#251**). **Returns:**
+`(is_different: bool, differences_dict)` mapping property names to `(value1, value2)`
+tuples for any differing `Form` or `SpellingStatus`.
+
 ---
 
 ## Phase 2: Lexical Entry Operations
