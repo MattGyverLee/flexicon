@@ -13,6 +13,12 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Documentation
+
+- **#1362:** ``FUNCTION_REFERENCE.md`` Phase 11 adds **LocationOperations**
+  (`project.Location`) catalog rows for the geographic location hierarchy, geo
+  search helpers, ``Duplicate``, and the #251 sync export/compare pair.
+
 ### Fixed
 
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
