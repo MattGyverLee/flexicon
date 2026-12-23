@@ -144,6 +144,12 @@ Targets 4.14.0.
 
 ### Added
 
+- **FUNCTION_REFERENCE TextOperations catalog (#1335).** Phase 1 documents
+  ``project.Texts.Find``, title/source/genre helpers, ``Duplicate``,
+  translation-status flags, and the sync trio (``GetSyncableProperties`` /
+  ``ApplySyncableProperties`` / ``CompareTo``, incl. ``media_uris`` and
+  ``IText.Source`` -- issues **#251**, **#325**, **#826**).
+
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
   ``GetSyncableProperties`` / ``ApplySyncableProperties`` for scalar fields
