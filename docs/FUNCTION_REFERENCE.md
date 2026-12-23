@@ -796,6 +796,69 @@ Methods for managing analyst agents:
 #### `project.Agents.CreateParserAgent(name, version, wsHandle=None)`
 **Replaces:** `Create()` + `SetVersion()` combined operation
 
+### LocationOperations
+
+Methods for managing geographic locations (`ICmLocation` under
+`ILangProject.LocationsOA`). Access via `project.Location` (singular).
+
+#### `project.Location.GetAll(recursive=True)`
+**Replaces:** `LocationsOA.PossibilitiesOS` iteration; nested regions use
+`UnpackNestedPossibilityList` when `recursive=True`
+
+#### `project.Location.Create(name, wsHandle=None, alias=None, parent=None)`
+**Replaces:** `ICmLocationFactory.Create()`, `PossibilitiesOS.Add()` or
+`parent.SubPossibilitiesOS.Add()`, `Name` / `Abbreviation` multistrings,
+`DateCreated`
+
+#### `project.Location.CreateSublocation(parent_location_or_hvo, name, wsHandle=None, alias=None)`
+**Replaces:** `Create(..., parent=parent)` convenience wrapper
+
+#### `project.Location.Delete(location_or_hvo)`
+**Replaces:** Remove from `SubPossibilitiesOS` or top-level `PossibilitiesOS`
+
+#### `project.Location.Find(name, wsHandle=None)` / `Exists(name)`
+**Replaces:** Name scan over `GetAll()` results
+
+#### `project.Location.GetName(location_or_hvo, wsHandle=None)` / `SetName(...)`
+**Replaces:** `ICmLocation.Name.get_String()` / `set_String()`
+
+#### `project.Location.GetAlias(location_or_hvo, wsHandle=None)` / `SetAlias(...)`
+**Replaces:** `ICmLocation.Abbreviation.get_String()` / `set_String()`
+
+#### `project.Location.GetDescription(location_or_hvo, wsHandle=None)` / `SetDescription(...)`
+**Replaces:** `ICmLocation.Description.get_String()` / `set_String()` when present
+
+#### `project.Location.GetCoordinates(location_or_hvo)` / `SetCoordinates(location_or_hvo, latitude, longitude)`
+**Replaces:** Intended lat/long on `ICmLocation`; today `GetCoordinates` returns `None` and
+`SetCoordinates` raises because LCM has no coordinate fields (issue **#453**)
+
+#### `project.Location.GetElevation(location_or_hvo)` / `SetElevation(location_or_hvo, elevation)`
+**Replaces:** Intended elevation metadata; today read returns `None` and write raises (issue **#453**)
+
+#### `project.Location.GetRegion(location_or_hvo)` / `SetRegion(location_or_hvo, parent_location_or_hvo)`
+**Replaces:** Parent climb / `SubPossibilitiesOS` membership for hierarchical regions
+
+#### `project.Location.GetSublocations(location_or_hvo, recursive=True)`
+**Replaces:** `ICmLocation.SubPossibilitiesOS` (flat or nested unpack)
+
+#### `project.Location.FindByCoordinates(latitude, longitude, radius_km=10)`
+**Replaces:** Scan locations comparing haversine distance to stored coordinates
+
+#### `project.Location.GetNearby(location_or_hvo, radius_km=50)`
+**Replaces:** Coordinate search anchored on one location's lat/long
+
+#### `project.Location.Duplicate(location_or_hvo, insert_after=True, deep=True)`
+**Replaces:** Clone location (optional deep copy of `SubPossibilitiesOS` tree) with new GUID
+
+#### `project.Location.GetSyncableProperties(item, include_stored_inactive=False)` /
+`CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Sync export/compare for `Name`, `Abbreviation`, `Description`,
+coordinates, and elevation (issue **#251**; no `ApplySyncableProperties` on this class)
+
+#### `project.Location.GetGuid(location_or_hvo)` /
+`GetDateCreated(location_or_hvo)` / `GetDateModified(location_or_hvo)`
+**Replaces:** `ICmLocation.Guid`, `DateCreated`, `DateModified`
+
 ---
 
 ## Phase 12: Translation Types, Semantic Domains & Possibility Lists
