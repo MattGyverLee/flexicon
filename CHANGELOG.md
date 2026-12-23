@@ -144,6 +144,11 @@ Targets 4.14.0.
 
 ### Added
 
+- **Text markup tag operations (issue #1279).** ``TextOperations.GetTags``,
+  ``GetTagDescriptor`` / ``GetTagDescriptors``, and ``AddTag`` (alias
+  ``CreateTag``) on ``IStText.TagsOC`` via ``ITextTagFactory.CreateOnText``
+  and optional GUID-preserving create.
+
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
   ``GetSyncableProperties`` / ``ApplySyncableProperties`` for scalar fields
