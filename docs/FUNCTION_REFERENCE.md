@@ -317,15 +317,86 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 
 ### MorphRuleOperations
 
-*(Based on file pattern from codebase - not fully read)*
+Compound rules, inflectional affix templates, and ad hoc co-prohibitions on
+`project.MorphRules`. Enumeration helpers yield **`CompoundRule`** / **`AffixTemplate`**
+wrappers (issue **#449**); pass wrappers back into these methods or use `.lcm_object`
+for raw pythonnet casts. Ad hoc prohibitions use distinct LCM types
+(`MoAdhocProhibGr`, `MoMorphAdhocProhib`, `MoAlloAdhocProhib`; issues **#923**, **#935**).
 
-Methods for managing morphological rules including:
-- Create/Delete rules
-- Get/Set rule properties
-- Manage rule environments
-- Handle rule stratum assignments
+#### `project.MorphRules.GetAll()`
+**Replaces:** Walk `MoMorphData.CompoundRulesOS` and every POS `AffixTemplatesOS`
+**Yields:** `CompoundRule` then `AffixTemplate` wrappers (not ad hoc prohibitions)
 
-**Note:** Detailed method signatures require reading MorphRuleOperations.py file.
+#### `project.MorphRules.GetAllCompoundRules()`
+**Replaces:** `MoMorphData.CompoundRulesOS` iteration
+**Returns:** `CompoundRuleCollection` (`MoEndoCompound` / `MoExoCompound` wrappers)
+
+#### `project.MorphRules.GetAllAffixTemplates()`
+**Replaces:** Full POS hierarchy walk collecting each `AffixTemplatesOS`
+**Returns:** `AffixTemplateCollection`
+
+#### `project.MorphRules.GetAllAffixTemplatesForPOS(pos_or_hvo)`
+**Replaces:** `IPartOfSpeech.AffixTemplatesOS` for one POS (non-recursive)
+
+#### `project.MorphRules.GetAllAdhocCoProhibitions()`
+**Replaces:** `MoMorphData.AdhocCoProhibitionsOC` list conversion
+
+#### `project.MorphRules.CreateCompoundRule(name, endocentric=True, description=None)`
+**Replaces:** `IMoEndoCompoundFactory` / `IMoExoCompoundFactory`, `CompoundRulesOS.Add()`
+`endocentric=True` creates `MoEndoCompound`; `False` creates `MoExoCompound`
+
+#### `project.MorphRules.CreateAffixTemplate(pos_or_hvo, name, description=None)`
+**Replaces:** `IMoInflAffixTemplateFactory.Create()`, `IPartOfSpeech.AffixTemplatesOS.Add()`
+
+#### `project.MorphRules.CreateAdhocProhibition(kind, items=None, adjacency=None, disabled=None, name=None, description=None)`
+**Replaces:** `IMoAdhocProhibGrFactory` / `IMoMorphAdhocProhibFactory` / `IMoAlloAdhocProhibFactory`,
+`AdhocCoProhibitionsOC.Add()` (issue **#935**). `kind` is `Grammatical` / `Morpheme` / `Allomorph`
+(or the LCM class name). `items` lists morpheme analyses (`IMoMorphSynAnalysis`) or allomorph forms
+(`IMoForm`) for Morpheme/Allomorph kinds; `name` / `description` apply to Grammatical only.
+
+#### `project.MorphRules.AddSlotToTemplate(template, slot, side, index=None)`
+**Replaces:** `IMoInflAffixTemplate` `PrefixSlotsRS` / `SuffixSlotsRS` / `ProcliticSlotsRS` /
+`EncliticSlotsRS` `.Add()` or `.Insert(index, slot)` (also documented under `POSOperations`)
+
+#### `project.MorphRules.MoveAffixTemplate(pos_or_hvo, template_or_hvo, new_index)`
+**Replaces:** Reorder one template within `IPartOfSpeech.AffixTemplatesOS`
+
+#### `project.MorphRules.ReorderAffixTemplates(pos_or_hvo, ordered_templates)`
+**Replaces:** Apply a full permutation of the POS `AffixTemplatesOS` list
+
+#### `project.MorphRules.Delete(rule_or_hvo)`
+**Replaces:** Owner collection `.Remove()` for compound rules, affix templates, or ad hoc
+prohibitions (class-aware; issues **#923**)
+
+#### `project.MorphRules.GetName(rule_or_hvo, wsHandle=None)` / `SetName(...)`
+**Replaces:** `Name` `IMultiUnicode` / `IMultiString` get/set via `TsStringUtils`
+
+#### `project.MorphRules.GetDescription(rule_or_hvo, wsHandle=None)` / `SetDescription(...)`
+**Replaces:** `Description` multilingual get/set
+
+#### `project.MorphRules.GetStratum(rule_or_hvo)` / `SetStratum(rule_or_hvo, stratum)`
+**Replaces:** `StratumRA` reference access
+
+#### `project.MorphRules.IsDisabled(rule_or_hvo)` / `SetDisabled(rule_or_hvo, disabled)`
+**Replaces:** `Disabled` boolean property
+
+#### `project.MorphRules.Duplicate(item_or_hvo, insert_after=True, deep=True)`
+**Replaces:** Factory create plus property copy for `MoEndoCompound`, `MoExoCompound`, or
+`MoInflAffixTemplate`; HVO-aware `insert_after` placement (issues **#646**, **#537**).
+`deep=True` (default) copies affix-template slot reference sequences (`PrefixSlotsRS`, etc.).
+
+#### `project.MorphRules.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync export dict for rules/templates (issue **#251**): multilingual `Name` /
+`Description`, `Disabled` / `HeadLast` / `Final`, `StratumGuid`, and `Adjacency` on ad hoc
+prohibitions (issue **#874**).
+
+#### `project.MorphRules.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync import of a `GetSyncableProperties` payload (issue **#251**); delegates to
+`BaseOperations.ApplySyncableProperties`.
+
+#### `project.MorphRules.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise diff of `GetSyncableProperties` outputs (issue **#251**). **Returns:**
+`(is_different: bool, differences_dict)`.
 
 ---
 
