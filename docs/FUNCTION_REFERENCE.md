@@ -242,6 +242,69 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 #### `project.LexEntry.SetImportResidue(entry_or_hvo, residue)`
 **Replaces:** `ILexEntry.ImportResidue` property assignment
 
+### EtymologyOperations
+
+Methods for etymology records on lexical entries (`ILexEtymology` on `ILexEntry.EtymologyOS`).
+The sync export key **`Source`** maps to **`LanguageNotes`** (`IMultiString`); `ILexEtymology` has
+no `Source` field (issue **#325** / **#826**).
+
+#### `project.Etymology.GetAll(entry_or_hvo=None)`
+**Replaces:** `ILexEntry.EtymologyOS` iteration when `entry_or_hvo` is set; with `None`, all
+etymologies in the project via entry census.
+
+#### `project.Etymology.Create(entry_or_hvo, source=None, form=None, gloss=None, ws=None, guid=None)`
+**Replaces:** `ILexEtymologyFactory.Create()`, optional multistring population on
+`Form` / `Gloss` / `LanguageNotes` (source text), `ILexEntry.EtymologyOS.Add()`
+
+#### `project.Etymology.Delete(etymology_or_hvo)`
+**Replaces:** `ILexEntry.EtymologyOS.Remove()` (HVO-safe membership)
+
+#### `project.Etymology.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** `ILexEtymologyFactory.Create()` plus field copy; HVO-aware insert on `EtymologyOS`
+(issue **#597** placement). `deep` is ignored.
+
+#### `project.Etymology.Reorder(entry_or_hvo, etymology_list)`
+**Replaces:** `ILexEntry.EtymologyOS.Clear()`, `ILexEntry.EtymologyOS.Add()` in sequence
+
+#### `project.Etymology.GetSource(etymology_or_hvo, ws=None)` / `SetSource(etymology_or_hvo, text, ws=None)`
+**Replaces:** `ILexEtymology.LanguageNotes.get_String()` / `set_String()` (`ITsString.Text`)
+
+#### `project.Etymology.GetForm(etymology_or_hvo, ws=None)` / `SetForm(etymology_or_hvo, text, ws=None)`
+**Replaces:** `ILexEtymology.Form.get_String()` / `set_String()`
+
+#### `project.Etymology.GetGloss(etymology_or_hvo, ws=None)` / `SetGloss(etymology_or_hvo, text, ws=None)`
+**Replaces:** `ILexEtymology.Gloss.get_String()` / `set_String()`
+
+#### `project.Etymology.GetComment(etymology_or_hvo, ws=None)` / `SetComment(etymology_or_hvo, text, ws=None)`
+**Replaces:** `ILexEtymology.Comment.get_String()` / `set_String()`
+
+#### `project.Etymology.GetBibliography(etymology_or_hvo)` / `SetBibliography(etymology_or_hvo, bibliography_text)`
+**Replaces:** `ILexEtymology.Bibliography` (`ITsString` scalar)
+
+#### `project.Etymology.GetLanguages(etymology_or_hvo)` / `SetLanguages(etymology_or_hvo, languages)`
+**Replaces:** `LexEtymology.LanguageRS` ordered list (concrete-impl cast)
+
+#### `project.Etymology.GetLanguage(etymology_or_hvo)` / `SetLanguage(etymology_or_hvo, language)`
+**Replaces:** Primary `LanguageRA` on the concrete etymology implementation
+
+#### `project.Etymology.GetOwningEntry(etymology_or_hvo)`
+**Replaces:** `ILexEtymology.Owner` property access
+
+#### `project.Etymology.GetGuid(etymology_or_hvo)`
+**Replaces:** `ILexEtymology.Guid` property access
+
+#### `project.Etymology.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync export for multistrings (`Form`, `Gloss`, **`Source`** via `LanguageNotes`,
+`Comment`, `Bibliography`, `Note`, `PrecComment`) and ordered `language_rs` GUID list
+(`LanguageRS` on concrete type)
+
+#### `project.Etymology.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync import of a `GetSyncableProperties` dict, including `Source` → `LanguageNotes`
+and whole-sequence `language_rs` replacement
+
+#### `project.Etymology.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Cross-project diff of two etymologies; pairs with the sync trio
+
 ---
 
 ## Phase 3: Reversal Index Operations
@@ -1509,7 +1572,7 @@ The Phase 13 entries for `Find()`, `Exists()`, `SetLeftContext()`, and `SetRight
 
 ### Coverage by Phase:
 - **Phase 1:** Core Text & Lexicon Objects (3 classes, 40+ methods) ✓
-- **Phase 2:** Lexical Entry Operations (1 class, 22 methods) ✓
+- **Phase 2:** Lexical Entry Operations (2 classes, 30+ methods) ✓
 - **Phase 3:** Reversal Index Operations (1 class, 18 methods) ✓
 - **Phase 4:** Writing System Operations (1 class, 18 methods) ✓
 - **Phase 5:** Morphology Type & Rule Operations (1 class, methods noted) ✓

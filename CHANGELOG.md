@@ -13,6 +13,11 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Documentation
+
+- **#1353:** ``FUNCTION_REFERENCE.md`` Phase 2 adds **EtymologyOperations** (`project.Etymology`)
+  catalog rows, including the **Source** → ``LanguageNotes`` sync mapping (#325 / #826).
+
 ### Fixed
 
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
