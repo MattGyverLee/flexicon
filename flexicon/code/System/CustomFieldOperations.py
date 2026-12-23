@@ -517,6 +517,58 @@ class CustomFieldOperations(BaseOperations):
             raise FP_ParameterError("Invalid field ID")
 
     @OperationsMethod
+    def GetFieldShape(self, field_id):
+        """
+        Return schema metadata for a custom field (issue #1369 / umbrella #1274).
+
+        Consumers that replicate custom-field definitions across projects need
+        the destination class and list root in addition to the display label
+        returned by ``GetAllFields``.
+
+        Args:
+            field_id (int): The field ID (flid)
+
+        Returns:
+            dict: Keys ``fieldType`` (``CellarPropertyType``), ``writingSystem``
+            (LCM WS selector from ``GetFieldWs``), ``listRootClassId``,
+            ``destinationClassId``, and ``destinationClassName``. List-root and
+            destination-class ids are ``0`` when not applicable.
+
+        Raises:
+            FP_NullParameterError: If field_id is None
+            FP_ParameterError: If field_id is invalid
+
+        Example:
+            >>> flid = project.CustomFields.FindField("LexSense", "Region")
+            >>> if flid:
+            ...     shape = project.CustomFields.GetFieldShape(flid)
+            ...     print(shape["destinationClassName"])
+
+        See Also:
+            GetAllFields, GetFieldType, IsListType
+        """
+        self._ValidateParam(field_id, "field_id")
+
+        mdc = IFwMetaDataCacheManaged(self.project.project.MetaDataCacheAccessor)
+
+        try:
+            field_type = CellarPropertyType(mdc.GetFieldType(field_id))
+            ws_selector = mdc.GetFieldWs(field_id)
+            list_root = int(mdc.GetFieldListRoot(field_id))
+            destination_class_id = int(mdc.GetDstClsId(field_id))
+            destination_class_name = mdc.GetDstClsName(field_id) or ""
+        except (AttributeError, KeyError, ValueError, System.Exception):
+            raise FP_ParameterError("Invalid field ID")
+
+        return {
+            "fieldType": field_type,
+            "writingSystem": ws_selector,
+            "listRootClassId": list_root,
+            "destinationClassId": destination_class_id,
+            "destinationClassName": destination_class_name,
+        }
+
+    @OperationsMethod
     def SetFieldName(self, field_id, name):
         """
         Set/rename the label of a custom field.
