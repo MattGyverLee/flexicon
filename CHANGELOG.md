@@ -13,6 +13,10 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Documentation
+
+- **#1351:** ``FUNCTION_REFERENCE.md`` Phase 8 replaces the **AllomorphOperations** stub with a pointer to the Phase 11 ``project.Allomorphs`` catalog.
+
 ### Fixed
 
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /

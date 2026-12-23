@@ -561,7 +561,7 @@ LinkedFiles file through `MediaFileRA`. See `docs/MIGRATION_GUIDE.md`
 
 ### AllomorphOperations
 
-*(Methods for managing allomorphs of entries - file not fully read)*
+See **Phase 11: Allomorphs, Media, Persons & Agents** for the `project.Allomorphs` catalog.
 
 ---
 
