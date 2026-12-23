@@ -247,9 +247,83 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 ## Phase 3: Reversal Index Operations
 
 > **REMOVED in v3.0**: The bundled `project.Reversal` API has been removed.
-> Use the modular APIs instead:
-> - `project.ReversalIndexes` - for index-level operations
-> - `project.ReversalEntries` - for entry-level operations
+> Use `project.ReversalIndexes` (index-level) and `project.ReversalEntries`
+> (entry-level) instead.
+
+Reversal indexes are tied to **analysis** writing systems only
+(`Create` rejects vernacular WS -- issue **#605**). Each index stores its
+`WritingSystem` as the canonical language **tag** (e.g. `en`), not a handle
+(issue **#619**).
+
+### ReversalIndexOperations
+
+#### `project.ReversalIndexes.GetAll()`
+**Replaces:** `IReversalIndexRepository` enumeration via `ObjectsIn`
+
+#### `project.ReversalIndexes.Create(name, writing_system, guid=None)`
+**Replaces:** `IReversalIndexFactory.Create()`, `ILexDb.ReversalIndexesOC.Add()`,
+`IReversalIndex.Name` / `WritingSystem` assignment; optional `guid=` for
+cross-project identity (dedup by writing system still applies)
+
+#### `project.ReversalIndexes.Delete(index_or_hvo)`
+**Replaces:** `IReversalIndex.Delete()` (cascades to entries in the index)
+
+#### `project.ReversalIndexes.Find(name)`
+**Replaces:** Scan `ReversalIndexesOC` for matching default-WS `Name` multistring
+
+#### `project.ReversalIndexes.FindByWritingSystem(ws)`
+**Replaces:** Match `IReversalIndex.WritingSystem` tag to the resolved WS
+
+#### `project.ReversalIndexes.GetName(index_or_hvo, wsHandle=None)`
+**Replaces:** `IReversalIndex.Name.get_String()`, `ITsString.Text`
+
+#### `project.ReversalIndexes.SetName(index_or_hvo, name, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `IReversalIndex.Name.set_String()`
+
+#### `project.ReversalIndexes.GetWritingSystem(index_or_hvo)`
+**Replaces:** `IReversalIndex.WritingSystem` (language tag string)
+
+#### `project.ReversalIndexes.GetEntries(index_or_hvo)`
+**Replaces:** `IReversalIndex.EntriesOC` iteration (top-level entries only)
+
+#### `project.ReversalIndexes.ExportToLIFT(index_or_hvo, path)`
+**Replaces:** LIFT export pipeline for the index and its entries
+
+### ReversalIndexEntryOperations
+
+#### `project.ReversalEntries.GetAll(index_or_hvo)`
+**Replaces:** `IReversalIndex.EntriesOC` iteration for one index
+
+#### `project.ReversalEntries.Create(index_or_hvo, form, sense=None, wsHandle=None, guid=None)`
+**Replaces:** `IReversalIndexEntryFactory.Create()`, `EntriesOC.Add()`,
+`ReversalForm` multistring; optional `SensesRS.Add()` when `sense` is provided
+
+#### `project.ReversalEntries.Delete(entry_or_hvo)`
+**Replaces:** `IReversalIndexEntry.Delete()`
+
+#### `project.ReversalEntries.Find(index_or_hvo, form, wsHandle=None)`
+**Replaces:** Case-insensitive scan of entries in the index for `ReversalForm` text
+
+#### `project.ReversalEntries.FindByHvo(hvo)`
+**Replaces:** Direct repository / object lookup by HVO
+
+#### `project.ReversalEntries.GetForm(entry_or_hvo, wsHandle=None)`
+**Replaces:** `IReversalIndexEntry.ReversalForm.get_String()`, `ITsString.Text`
+
+#### `project.ReversalEntries.SetForm(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `IReversalIndexEntry.ReversalForm.set_String()`
+
+#### `project.ReversalEntries.GetSenses(entry_or_hvo)`
+**Replaces:** `IReversalIndexEntry.SensesRS` list conversion
+
+#### `project.ReversalEntries.AddSense(entry_or_hvo, sense)`
+**Replaces:** `IReversalIndexEntry.SensesRS.Add()`
+
+#### `project.ReversalEntries.RemoveSense(entry_or_hvo, sense)`
+**Replaces:** HVO-safe `IReversalIndexEntry.SensesRS.Remove()` (issue **#716**)
+
+#### `project.ReversalEntries.GetSubentries(entry_or_hvo)`
+**Replaces:** `IReversalIndexEntry.SubentriesOS` list conversion
 
 ---
 
