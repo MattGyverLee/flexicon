@@ -796,6 +796,61 @@ Methods for managing analyst agents:
 #### `project.Agents.CreateParserAgent(name, version, wsHandle=None)`
 **Replaces:** `Create()` + `SetVersion()` combined operation
 
+### NoteOperations
+
+Methods for notebook and object discussion notes (`ICmBaseAnnotation`).
+Access via `project.Notes` (plural).
+
+#### `project.Notes.GetAll(owner_object)`
+**Replaces:** Scan `ICmBaseAnnotationRepository` matching `BeginObjectRA` or
+`Owner` on the annotatable object (entry, sense, text, paragraph, ...)
+
+#### `project.Notes.Create(owner_object, content, wsHandle=None)`
+**Replaces:** `ICmBaseAnnotationFactory.Create()`, add to owner
+`AnnotationsOC` when present else `LangProject.AnnotationsOC`, set
+`Comment` multistring and `BeginObjectRA`, `DateCreated`
+
+#### `project.Notes.Delete(note)`
+**Replaces:** Remove from owning `AnnotationsOC` / `ResponsesOS` (HVO-safe
+membership); cascades to threaded replies
+
+#### `project.Notes.Duplicate(note_or_hvo, insert_after=True, deep=True)`
+**Replaces:** Clone note (optional deep copy of reply tree) with new GUID;
+`insert_after` applies on ordered `ResponsesOS` owners (issue **#834**)
+
+#### `project.Notes.GetContent(note, wsHandle=None)` / `SetContent(note, text, wsHandle=None)`
+**Replaces:** `ICmBaseAnnotation.Comment.get_String()` / `set_String()`
+
+#### `project.Notes.GetNoteType(note)` / `SetNoteType(note, note_type)`
+**Replaces:** `AnnotationTypeRA` lookup / assignment by name
+
+#### `project.Notes.GetDateCreated(note)` / `GetDateModified(note)`
+**Replaces:** `ICmBaseAnnotation.DateCreated` / `DateModified`
+
+#### `project.Notes.GetAuthor(note)` / `SetAuthor(note, author)`
+**Replaces:** `SourceRA` → `ICmAgent` resolution and assignment
+
+#### `project.Notes.GetReplies(note)`
+**Replaces:** Direct replies via `BeginObjectRA` threading or
+`IScrScriptureNote.ResponsesOS` for Scripture notes
+
+#### `project.Notes.AddReply(parent_note, content, wsHandle=None)`
+**Replaces:** Factory create + attach under parent (`ResponsesOS` for
+`IScrScriptureNote`, else `LangProject.AnnotationsOC` with
+`BeginObjectRA` on parent)
+
+#### `project.Notes.GetOwner(note)`
+**Replaces:** Resolve annotated object from `BeginObjectRA` / owner link
+
+#### `project.Notes.GetGuid(note_or_hvo)`
+**Replaces:** `ICmBaseAnnotation.Guid`
+
+#### `project.Notes.GetSyncableProperties(item, include_stored_inactive=False)` /
+`project.Notes.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Sync export/compare for `Comment`, `SourceRA` (agent GUID),
+`AnnotationTypeRA`, `BeginObjectRA` (issue **#251**; no
+`ApplySyncableProperties` on this class)
+
 ---
 
 ## Phase 12: Translation Types, Semantic Domains & Possibility Lists
