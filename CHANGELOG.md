@@ -13,6 +13,10 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Documentation
+
+- **#1357:** ``FUNCTION_REFERENCE.md`` Phase 12 adds **PublicationOperations** (`project.Publications`).
+
 ### Fixed
 
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /

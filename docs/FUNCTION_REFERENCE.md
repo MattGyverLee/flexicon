@@ -800,6 +800,71 @@ Methods for managing analyst agents:
 
 ## Phase 12: Translation Types, Semantic Domains & Possibility Lists
 
+### PublicationOperations
+
+Methods for dictionary and text publishing layouts (`ICmPossibility` on
+`ILexDb.PublicationTypesOA`). Inherits possibility-item CRUD, name/description accessors,
+``GetSyncableProperties`` (``Name`` / ``Description`` / ``Guid``), and ``CompareTo`` from
+``PossibilityItemOperations``.
+
+#### `project.Publications.GetAll(recursive=True)`
+**Replaces:** ``PublicationTypesOA.PossibilitiesOS`` iteration; when ``recursive`` is True,
+depth-first walk via ``SubPossibilitiesOS``
+
+#### `project.Publications.Create(name, wsHandle=None)`
+**Replaces:** ``ICmPossibilityFactory.Create()``, ``Name.set_String()``, ``PublicationTypesOA.PossibilitiesOS.Add()``
+
+#### `project.Publications.Delete(publication_or_hvo)`
+**Replaces:** ``PublicationTypesOA.PossibilitiesOS.Remove()`` (HVO-safe membership)
+
+#### `project.Publications.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** ``ICmPossibilityFactory.Create()`` plus field copy; optional deep clone of sub-publications
+
+#### `project.Publications.Find(name, wsHandle=None)` / `project.Publications.Exists(name, wsHandle=None)`
+**Replaces:** Publication search by best-analysis name (optional single-WS restriction)
+
+#### `project.Publications.GetName(publication_or_hvo, wsHandle=None)` / `SetName(publication_or_hvo, name, wsHandle=None)`
+**Replaces:** ``ICmPossibility.Name.get_String()`` / ``set_String()``
+
+#### `project.Publications.GetDescription(publication_or_hvo, wsHandle=None)` / `SetDescription(publication_or_hvo, description, wsHandle=None)`
+**Replaces:** ``ICmPossibility.Description.get_String()`` / ``set_String()``
+
+#### `project.Publications.GetGuid(publication_or_hvo)`
+**Replaces:** ``ICmPossibility.Guid``
+
+#### `project.Publications.GetPageLayout(publication_or_hvo, wsHandle=None)` / `SetPageLayout(publication_or_hvo, layout, wsHandle=None)`
+**Replaces:** ``ICmPossibility.Abbreviation.get_String()`` / ``set_String()`` (layout description stored in Abbreviation)
+
+#### `project.Publications.GetIsDefault(publication_or_hvo)` / `SetIsDefault(publication_or_hvo, is_default)`
+**Replaces:** Default = first item in ``PublicationTypesOA.PossibilitiesOS``; ``SetIsDefault`` reorders via list ``MoveTo``
+
+#### `project.Publications.GetPageHeight(publication_or_hvo)` / `SetPageHeight(publication_or_hvo, height)`
+**Replaces:** ``ICmPossibility.SortKey2`` encoded as inches × 1000
+
+#### `project.Publications.GetPageWidth(publication_or_hvo)` / `SetPageWidth(publication_or_hvo, width)`
+**Replaces:** ``ICmPossibility.SortKey`` encoded as inches × 1000
+
+#### `project.Publications.GetDivisions(publication_or_hvo)`
+**Replaces:** ``SubPossibilitiesOS`` on the publication (division sub-possibilities)
+
+#### `project.Publications.AddDivision(publication_or_hvo, division_name, wsHandle=None)`
+**Replaces:** ``ICmPossibilityFactory.Create()``, ``SubPossibilitiesOS.Add()``
+
+#### `project.Publications.GetHeaderFooter(publication_or_hvo, wsHandle=None)`
+**Replaces:** ``ICmPossibility.Comment.get_String()`` (header/footer configuration text)
+
+#### `project.Publications.GetIsLandscape(publication_or_hvo)`
+**Replaces:** ``ICmPossibility.IsLandscape`` when present (read-only)
+
+#### `project.Publications.GetSubPublications(publication_or_hvo, recursive=True)` / `GetParent(publication_or_hvo)`
+**Replaces:** ``SubPossibilitiesOS`` walk or parent link via ``Owner``
+
+#### `project.Publications.GetDateCreated(publication_or_hvo)` / `GetDateModified(publication_or_hvo)`
+**Replaces:** ``ICmPossibility.DateCreated`` / ``DateModified``
+
+#### `project.Publications.GetSyncableProperties(item_or_hvo, include_stored_inactive=False)` / `CompareTo(item1_or_hvo, item2_or_hvo)`
+**Replaces:** Possibility-item sync export (``Name`` / ``Description`` multistrings + ``Guid``) and name-order compare
+
 ### TranslationTypeOperations
 
 Methods for managing translation type classifications:
