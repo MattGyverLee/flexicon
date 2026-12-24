@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1419 AnthropologyOperations typing stub.** ``AnthropologyOperations.pyi`` now mirrors the runtime
+  anthropology API instead of advertising nonexistent ``GetGUID``, and documents abbreviation,
+  OCM code, category, hierarchy, text and researcher links, catalog import, sync, duplicate,
+  and ``GetGuid`` helpers callers use.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
