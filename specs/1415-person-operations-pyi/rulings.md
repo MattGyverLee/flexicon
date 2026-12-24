@@ -1,0 +1,26 @@
+# Issue #1415 -- lex-lead ruling
+
+## Classification
+
+- **Kind:** typing / static-analysis bug (phantom API on `.pyi`)
+- **Priority:** P2 (workaround: read `PersonOperations.py`; no runtime failure)
+- **Live LCM:** N/A -- stub-only; no Operations write path touched
+
+## Diagnosis
+
+`PersonOperations.pyi` was generated from an obsolete generic template. It
+advertises `GetGUID` and a catch-all `__getattr__`, but the runtime class
+exposes `GetGuid` and dozens of person-specific helpers (contact fields,
+positions, residences, languages, sync `CompareTo`, duplicate, etc.).
+
+## Resolution
+
+- Replace the stub with explicit signatures for every public method on
+  `PersonOperations.py`.
+- Add an offline AST ratchet so `.py` and `.pyi` public method sets stay
+  aligned and `GetGUID` cannot return.
+
+## Verification
+
+- Offline: `python -m pytest tests/test_issue1415_person_operations_pyi_ratchet.py -m "not requires_live_project" -q`
+- Live: N/A per lex-lead ruling (typing-only)
