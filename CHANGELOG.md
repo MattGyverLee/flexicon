@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1403 AgentOperations typing stub.** ``AgentOperations.pyi`` now mirrors
+  the runtime agent API instead of advertising nonexistent ``GetGUID`` and
+  omitting parser/human helpers such as ``FindByType`` and
+  ``GetHumanAgents``.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
