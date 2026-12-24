@@ -149,6 +149,11 @@ Targets 4.14.0.
   ``GetBySource`` so consumers can read source owner GUID, field name, and
   ordered member GUIDs without census or raw repository access.
 
+- **VirtualOrdering sync props (#1377; umbrella #1276).** ``VirtualOrderingOperations``
+  adds ``GetSyncableProperties`` / ``ApplySyncableProperties`` for ``Field`` and
+  ordered ``MemberGuids`` (``ItemsRS``) so cross-project transfer can restore custom
+  sequence without raw LCM.
+
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
   ``GetSyncableProperties`` / ``ApplySyncableProperties`` for scalar fields

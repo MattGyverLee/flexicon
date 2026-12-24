@@ -2,8 +2,8 @@
 #   VirtualOrderingOperations.py
 #
 #   Class: VirtualOrderingOperations
-#          Read operations for LCM VirtualOrdering objects (custom manual
-#          sequence overrides on virtual reference-sequence fields).
+#          Read and sync operations for LCM VirtualOrdering objects (custom
+#          manual sequence overrides on virtual reference-sequence fields).
 #
 #   Platform: Python.NET
 #             FieldWorks Version 9+
@@ -23,7 +23,7 @@ from ..exceptions import FP_NullParameterError, FP_ParameterError
 
 class VirtualOrderingOperations(BaseOperations):
     """
-    Operations for reading VirtualOrdering objects in a FLEx project.
+    Operations for reading and syncing VirtualOrdering objects in a FLEx project.
 
     Virtual orderings capture user-defined sequence overrides for virtual
     reference-sequence fields (for example complex-form back-reference
@@ -151,3 +151,86 @@ class VirtualOrderingOperations(BaseOperations):
             if self._same_object(vo.SourceRA, source):
                 matches.append(vo)
         return matches
+
+    @OperationsMethod
+    def GetSyncableProperties(self, virtual_ordering, include_stored_inactive=False):
+        """
+        Export syncable properties for cross-project transfer (issue #1377).
+
+        Args:
+            virtual_ordering (IVirtualOrdering): Virtual ordering object.
+            include_stored_inactive: Unused; signature matches other operations.
+
+        Returns:
+            dict: ``Field`` (str) and ``MemberGuids`` (ordered GUID strings).
+        """
+        desc = self.GetDescriptor(virtual_ordering)
+        return {
+            "Field": desc["field"],
+            "MemberGuids": list(desc["member_guids"]),
+        }
+
+    @OperationsMethod
+    def ApplySyncableProperties(
+        self, virtual_ordering, props, ws_map=None, fill_gaps=False
+    ):
+        """
+        Apply ``GetSyncableProperties`` output onto a target virtual ordering.
+
+        Replaces ``ItemsRS`` from ``MemberGuids``, resolving each GUID in the
+        target project. Missing GUIDs are skipped with a ``[WARN]`` log entry.
+
+        Args:
+            virtual_ordering (IVirtualOrdering): Target virtual ordering.
+            props (dict): Property bag from ``GetSyncableProperties``.
+            ws_map: Unused (no multilingual fields on virtual orderings).
+            fill_gaps: Unused; accepted for API parity with other operations.
+        """
+        self._EnsureWriteEnabled()
+
+        if virtual_ordering is None:
+            raise FP_NullParameterError("virtual_ordering")
+        if not isinstance(props, dict):
+            raise FP_ParameterError(
+                f"ApplySyncableProperties: props must be a dict, got "
+                f"{type(props).__name__}"
+            )
+        if not hasattr(virtual_ordering, "ItemsRS"):
+            raise FP_ParameterError(
+                "virtual_ordering must expose ItemsRS for ApplySyncableProperties"
+            )
+
+        member_guids = props.get("MemberGuids")
+        if member_guids is None:
+            return
+        if not isinstance(member_guids, list):
+            raise FP_ParameterError(
+                "ApplySyncableProperties: MemberGuids must be a list when present"
+            )
+
+        rs = virtual_ordering.ItemsRS
+        incoming = [str(guid) for guid in member_guids if guid is not None]
+        try:
+            current = [self._guid_str(member) for member in rs]
+        except Exception:
+            current = []
+
+        if current == incoming:
+            return
+
+        resolved = []
+        for guid_str in incoming:
+            try:
+                resolved.append(self._Resolve(guid_str, "CmObject"))
+            except Exception as exc:
+                logger.warning(
+                    "[WARN] ApplySyncableProperties: ItemsRS GUID %s not found "
+                    "in target project -- skipped (%s)",
+                    guid_str,
+                    exc,
+                )
+
+        with self._TransactionCM("Apply VirtualOrdering ItemsRS"):
+            rs.Clear()
+            for obj in resolved:
+                rs.Add(obj)
