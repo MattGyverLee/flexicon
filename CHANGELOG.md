@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1399 AnnotationDefOperations typing stub.** ``AnnotationDefOperations.pyi``
+  now mirrors the runtime API instead of advertising nonexistent ``GetGUID``
+  and omitting annotation-definition helpers such as ``FindByType`` and
+  ``GetUserCreatableTypes``.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
