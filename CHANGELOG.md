@@ -144,6 +144,10 @@ Targets 4.14.0.
 
 ### Added
 
+- **Custom field multiparagraph write (#1375 / umbrella #1275).**
+  ``CustomFields.SetValue`` and ``LexiconSetFieldMultiparagraphStText`` accept
+  a ``list`` of paragraph plain texts for OwningAtomic ``StText`` custom fields.
+
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
   ``GetSyncableProperties`` / ``ApplySyncableProperties`` for scalar fields

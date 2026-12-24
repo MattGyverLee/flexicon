@@ -682,6 +682,8 @@ class CustomFieldOperations(BaseOperations):
             - For list fields (Reference types), use list-specific methods
             - Integer fields accept int values
             - String/MultiString fields accept str values
+            - OwningAtomic multiparagraph (StText) fields accept list of str
+              (issue #1375 / umbrella #1275)
             - Overwrites existing value
 
         See Also:
@@ -719,9 +721,22 @@ class CustomFieldOperations(BaseOperations):
                 ws_handle = self._GetWSHandle(ws)
             self.project.LexiconSetFieldText(obj, field_id, value, ws_handle)
 
+        elif field_type == CellarPropertyType.OwningAtomic:
+            if not isinstance(value, list):
+                raise FP_ParameterError(
+                    "Value must be a list of strings for multiparagraph (StText) fields"
+                )
+            ws_handle = None
+            if ws is not None:
+                ws_handle = self._GetWSHandle(ws)
+            self.project.LexiconSetFieldMultiparagraphStText(
+                obj, field_id, value, ws_handle
+            )
+
         else:
             raise FP_ParameterError(
-                "SetValue only supports String, MultiString, and Integer fields. "
+                "SetValue only supports String, MultiString, Integer, and "
+                "multiparagraph StText fields. "
                 "For list fields, use AddListValue or SetListFieldSingle/Multiple."
             )
 
