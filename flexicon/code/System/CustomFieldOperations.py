@@ -770,6 +770,8 @@ class CustomFieldOperations(BaseOperations):
             - Sets field to empty/null value
             - For integer fields, sets to 0
             - For list fields, removes all references
+            - For multiparagraph ``StText`` (OwningAtomic) fields, clears all
+              paragraphs (issue #1385; same effect as ``SetValue(..., [])``)
 
         See Also:
             SetValue, GetValue
@@ -790,6 +792,15 @@ class CustomFieldOperations(BaseOperations):
         # Get field type to determine how to clear
         mdc = IFwMetaDataCacheManaged(self.project.project.MetaDataCacheAccessor)
         field_type = CellarPropertyType(mdc.GetFieldType(field_id))
+
+        if field_type == CellarPropertyType.OwningAtomic:
+            ws_handle = None
+            if ws is not None:
+                ws_handle = self._GetWSHandle(ws)
+            self.project.LexiconSetFieldMultiparagraphStText(
+                obj, field_id, [], ws_handle
+            )
+            return
 
         with self._TransactionCM(f"Clear custom field '{field_name}'"):
             # Handle multi-string fields with specific writing system

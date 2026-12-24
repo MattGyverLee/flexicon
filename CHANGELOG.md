@@ -15,6 +15,11 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **Custom field multiparagraph clear (#1385 / umbrella #1275).**
+  ``CustomFields.ClearValue`` on OwningAtomic ``StText`` fields no longer
+  raises via ``LexiconClearField``; it clears paragraphs through
+  ``LexiconSetFieldMultiparagraphStText`` (same as ``SetValue`` with an
+  empty list).
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
