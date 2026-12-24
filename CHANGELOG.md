@@ -15,6 +15,11 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **`WritingSystemOperations.pyi` phantom name lookup (#1395).** The stub no
+  longer advertises nonexistent ``Find`` / ``GetName`` / ``SetName`` /
+  ``GetGUID``; it lists tag-based ``Create`` / ``Ensure`` / ``Exists`` /
+  ``ExistsInStore``, enumeration helpers, and display/font/default-WS
+  methods on the runtime class.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
