@@ -144,6 +144,28 @@ Targets 4.14.0.
 
 ### Added
 
+- **VirtualOrdering read surface (#1373; umbrella #1276).** ``FLExProject.VirtualOrdering``
+  enumerates ``IVirtualOrdering`` objects and exposes ``GetDescriptor`` /
+  ``GetBySource`` so consumers can read source owner GUID, field name, and
+  ordered member GUIDs without census or raw repository access.
+
+- **VirtualOrdering sync props (#1377; umbrella #1276).** ``VirtualOrderingOperations``
+  adds ``GetSyncableProperties`` / ``ApplySyncableProperties`` for ``Field`` and
+  ordered ``MemberGuids`` (``ItemsRS``) so cross-project transfer can restore custom
+  sequence without raw LCM.
+
+- **VirtualOrdering create (#1379; umbrella #1276).** ``VirtualOrderingOperations.Create``
+  uses ``IVirtualOrderingFactory`` to add a new manual-order row with ``SourceRA`` and
+  ``Field`` set, rejecting duplicates for the same source and field name.
+
+- **VirtualOrdering delete (#1381; umbrella #1276).** ``VirtualOrderingOperations.Delete``
+  removes a manual-order row via ``ICmObject.Delete()`` after validating repository
+  membership by HVO.
+
+- **VirtualOrdering lookup by field (#1383; umbrella #1276).** ``VirtualOrderingOperations.GetByField``
+  returns the single manual-order row for a ``(source, field)`` pair (or ``None``),
+  matching the uniqueness rule enforced by ``Create``.
+
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
   ``GetSyncableProperties`` / ``ApplySyncableProperties`` for scalar fields
