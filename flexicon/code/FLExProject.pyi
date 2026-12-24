@@ -62,6 +62,7 @@ from .Scripture.ScrSectionOperations import ScrSectionOperations
 from .Scripture.ScrTxtParaOperations import ScrTxtParaOperations
 from .Scripture.ScrAnnotationsOperations import ScrAnnotationsOperations
 from .Parser.ParserOperations import ParserOperations
+from .Shared.VirtualOrderingOperations import VirtualOrderingOperations
 
 # Exception classes
 class FP_ProjectError(Exception):
@@ -142,6 +143,8 @@ class FLExProject:
     def Pronunciations(self) -> PronunciationOperations: ...
     @property
     def Variants(self) -> VariantOperations: ...
+    @property
+    def VirtualOrdering(self) -> VirtualOrderingOperations: ...
     @property
     def Etymology(self) -> EtymologyOperations: ...
 

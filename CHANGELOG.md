@@ -166,6 +166,10 @@ Targets 4.14.0.
   returns the single manual-order row for a ``(source, field)`` pair (or ``None``),
   matching the uniqueness rule enforced by ``Create``.
 
+- **VirtualOrdering stub typing (#1387; umbrella #1276).** ``FLExProject.pyi``
+  types ``FLExProject.VirtualOrdering`` as ``VirtualOrderingOperations`` so
+  accessors resolve in static analysis and docstring tooling.
+
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
   ``GetSyncableProperties`` / ``ApplySyncableProperties`` for scalar fields
