@@ -4910,6 +4910,73 @@ class FLExProject(object):
 
         raise FP_ParameterError("GetCustomFieldValue: field is not a supported type")
 
+    def LexiconSetFieldMultiparagraphStText(
+        self, senseOrEntryOrHvo, fieldID, paragraphs, languageTagOrHandle=None
+    ):
+        """
+        Set an OwningAtomic multiparagraph ``StText`` custom field (issue #1375).
+
+        ``paragraphs`` is a sequence of plain-text paragraph strings. An empty
+        sequence clears all paragraphs on the owned ``StText`` (creating it when
+        absent). ``languageTagOrHandle`` selects the writing system for new
+        paragraph contents (defaults to the default analysis WS).
+        """
+        if not self.writeEnabled:
+            raise FP_ReadOnlyError()
+
+        if paragraphs is None:
+            raise FP_NullParameterError("paragraphs")
+
+        if not isinstance(paragraphs, (list, tuple)):
+            raise FP_ParameterError(
+                "LexiconSetFieldMultiparagraphStText: paragraphs must be a list of strings"
+            )
+        for item in paragraphs:
+            if not isinstance(item, str):
+                raise FP_ParameterError(
+                    "LexiconSetFieldMultiparagraphStText: each paragraph must be a string"
+                )
+
+        hvo = self.__ValidatedHvo(senseOrEntryOrHvo, fieldID)
+
+        mdc = IFwMetaDataCacheManaged(self.project.MetaDataCacheAccessor)
+        field_type = CellarPropertyType(mdc.GetFieldType(fieldID))
+        if field_type != CellarPropertyType.OwningAtomic:
+            raise FP_ParameterError(
+                "LexiconSetFieldMultiparagraphStText: field is not OwningAtomic type"
+            )
+
+        from SIL.LCModel import IStTextFactory, IStTxtParaFactory
+
+        ws_handle = self.__WSHandleAnalysis(languageTagOrHandle)
+
+        with self._TransactionCM("Set multiparagraph custom field"):
+            owned = self.project.DomainDataByFlid.get_ObjectProp(hvo, fieldID)
+            if owned:
+                sttext = concrete(owned)
+                if not hasattr(sttext, "ParagraphsOS"):
+                    raise FP_ParameterError(
+                        "LexiconSetFieldMultiparagraphStText: OwningAtomic field "
+                        "is not multiparagraph StText"
+                    )
+            else:
+                text_factory = self.project.ServiceLocator.GetService(IStTextFactory)
+                sttext = text_factory.Create()
+                try:
+                    self.project.DomainDataByFlid.SetObjProp(hvo, fieldID, sttext.Hvo)
+                except LcmInvalidFieldException:
+                    raise FP_ReadOnlyError()
+
+            while sttext.ParagraphsOS.Count > 0:
+                sttext.ParagraphsOS.RemoveAt(0)
+
+            if paragraphs:
+                para_factory = self.project.ServiceLocator.GetService(IStTxtParaFactory)
+                for line in paragraphs:
+                    new_para = para_factory.Create()
+                    sttext.ParagraphsOS.Add(new_para)
+                    new_para.Contents = TsStringUtils.MakeString(line, ws_handle)
+
     def LexiconFieldIsStringType(self, fieldID):
         """
         Returns `True` if the given field is a simple string type suitable
