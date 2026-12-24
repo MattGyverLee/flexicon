@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1409 TranslationTypeOperations typing stub.** ``TranslationTypeOperations.pyi`` now mirrors
+  the runtime translation-type API instead of advertising nonexistent ``GetGUID`` and
+  omitting abbreviation, analysis writing-system, predefined-type, and default helpers such as
+  ``GetFreeTranslationType`` and ``FindByWS``.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
