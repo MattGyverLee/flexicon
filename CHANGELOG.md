@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **`ProjectSettingsOperations.pyi` phantom CRUD names (#1391).** The stub no
+  longer advertises nonexistent ``Find`` / ``Create`` / ``Delete`` (and related
+  generic names); it lists the project-settings getters and setters on the
+  runtime class.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
