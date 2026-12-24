@@ -15,6 +15,11 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **`CheckOperations.pyi` phantom CRUD names (#1393).** The stub no longer
+  advertises nonexistent ``Find`` / ``Create`` / ``Delete`` / ``Exists`` /
+  ``GetGUID``; it lists ``FindCheckType``, ``CreateCheckType``,
+  ``DeleteCheckType``, run/status helpers, and ``GetGuid`` on the runtime
+  class.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
