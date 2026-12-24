@@ -154,6 +154,10 @@ Targets 4.14.0.
   ordered ``MemberGuids`` (``ItemsRS``) so cross-project transfer can restore custom
   sequence without raw LCM.
 
+- **VirtualOrdering create (#1379; umbrella #1276).** ``VirtualOrderingOperations.Create``
+  uses ``IVirtualOrderingFactory`` to add a new manual-order row with ``SourceRA`` and
+  ``Field`` set, rejecting duplicates for the same source and field name.
+
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
   ``GetSyncableProperties`` / ``ApplySyncableProperties`` for scalar fields

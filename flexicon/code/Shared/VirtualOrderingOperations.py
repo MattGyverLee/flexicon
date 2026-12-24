@@ -15,7 +15,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-from SIL.LCModel import IVirtualOrderingRepository
+from SIL.LCModel import IVirtualOrderingFactory, IVirtualOrderingRepository
 
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from ..exceptions import FP_NullParameterError, FP_ParameterError
@@ -151,6 +151,59 @@ class VirtualOrderingOperations(BaseOperations):
             if self._same_object(vo.SourceRA, source):
                 matches.append(vo)
         return matches
+
+    @OperationsMethod
+    def Create(self, source, field, guid=None):
+        """
+        Create a new VirtualOrdering for a source object and virtual field name.
+
+        ``IVirtualOrdering`` is an unowned LCM class; FLEx inserts these rows
+        when a user overrides alphabetical sort on subentries or complex-form
+        back-reference lists. Transfer workflows create the row on the target,
+        then call ``ApplySyncableProperties`` to populate ``ItemsRS``.
+
+        Args:
+            source: Owner object (``ICmObject``) for ``SourceRA``.
+            field (str): Virtual or real field name (for example
+                ``VisibleComplexFormBackRefs`` or ``Subentries``).
+            guid: Optional GUID for the new ordering when reproducing from another
+                project.
+
+        Returns:
+            IVirtualOrdering: The newly created virtual ordering.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not write-enabled.
+            FP_NullParameterError: If ``source`` or ``field`` is None.
+            FP_ParameterError: If ``field`` is empty or an ordering already exists
+                for the same ``source`` and ``field``.
+        """
+        self._EnsureWriteEnabled()
+        if source is None:
+            raise FP_NullParameterError("source")
+        if field is None:
+            raise FP_NullParameterError("field")
+        if not str(field).strip():
+            raise FP_ParameterError("field cannot be empty")
+
+        source_obj = self._Resolve(source, "CmObject")
+        field_name = str(field).strip()
+
+        for existing in self.GetBySource(source_obj):
+            if getattr(existing, "Field", None) == field_name:
+                raise FP_ParameterError(
+                    f"VirtualOrdering already exists for field '{field_name}' "
+                    f"on the given source"
+                )
+
+        factory = self.project.project.ServiceLocator.GetService(
+            IVirtualOrderingFactory
+        )
+        with self._TransactionCM("Create VirtualOrdering"):
+            vo = self._CreateWithGuid(factory, guid, "IVirtualOrdering")
+            vo.SourceRA = source_obj
+            vo.Field = field_name
+            return vo
 
     @OperationsMethod
     def GetSyncableProperties(self, virtual_ordering, include_stored_inactive=False):

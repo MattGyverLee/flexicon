@@ -2701,10 +2701,10 @@ class FLExProject(object):
     @property
     def VirtualOrdering(self):
         """
-        Access to virtual ordering read operations.
+        Access to virtual ordering operations (read, create, sync).
 
         Returns:
-            VirtualOrderingOperations: enumerate and describe manual sequence
+            VirtualOrderingOperations: enumerate, create, and sync manual sequence
             overrides on virtual reference-sequence fields.
 
         Example:
