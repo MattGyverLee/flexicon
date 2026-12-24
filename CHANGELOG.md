@@ -15,6 +15,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1397 EnvironmentOperations typing stub.** ``EnvironmentOperations.pyi`` now
+  mirrors the runtime API (notation and context helpers) instead of advertising
+  nonexistent ``Find``, ``Exists``, and ``GetGUID`` name/GUID lookups.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
