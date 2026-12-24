@@ -17,7 +17,7 @@ N/A (typing-only ratchet; no `tests/live_status.json` session)
 
 ## Post-state
 
-- `.pyi` public method name set equals runtime class (32 methods).
+- `.pyi` public method name set equals runtime class (33 methods).
 - Phantom name `GetGUID` absent from stub.
 
 ## Result
