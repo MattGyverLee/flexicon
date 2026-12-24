@@ -15,6 +15,11 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **Custom field multiparagraph clear (#1385 / umbrella #1275).**
+  ``CustomFields.ClearValue`` on OwningAtomic ``StText`` fields no longer
+  raises via ``LexiconClearField``; it clears paragraphs through
+  ``LexiconSetFieldMultiparagraphStText`` (same as ``SetValue`` with an
+  empty list).
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
@@ -143,6 +148,10 @@ Targets 4.14.0.
   projects (not only the property-diff fallback path).
 
 ### Added
+
+- **Custom field multiparagraph write (#1375 / umbrella #1275).**
+  ``CustomFields.SetValue`` and ``LexiconSetFieldMultiparagraphStText`` accept
+  a ``list`` of paragraph plain texts for OwningAtomic ``StText`` custom fields.
 
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
