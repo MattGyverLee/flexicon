@@ -162,6 +162,10 @@ Targets 4.14.0.
   removes a manual-order row via ``ICmObject.Delete()`` after validating repository
   membership by HVO.
 
+- **VirtualOrdering lookup by field (#1383; umbrella #1276).** ``VirtualOrderingOperations.GetByField``
+  returns the single manual-order row for a ``(source, field)`` pair (or ``None``),
+  matching the uniqueness rule enforced by ``Create``.
+
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
   ``GetSyncableProperties`` / ``ApplySyncableProperties`` for scalar fields
