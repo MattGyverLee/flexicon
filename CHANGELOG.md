@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1417 LocationOperations typing stub.** ``LocationOperations.pyi`` now mirrors the runtime
+  locations API instead of advertising nonexistent ``GetGUID``, and documents alias,
+  coordinates, elevation, region hierarchy, sublocations, geo lookup, metadata, sync,
+  and ``GetGuid`` helpers callers use.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
