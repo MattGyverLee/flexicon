@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1413 NoteOperations typing stub.** ``NoteOperations.pyi`` now mirrors the runtime
+  discussion-note API instead of advertising nonexistent ``GetGUID`` and generic
+  ``Find``/``Exists``/``GetName``/``SetName`` helpers, and documents content,
+  threading, metadata, sync, and ``GetGuid`` helpers callers use.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
