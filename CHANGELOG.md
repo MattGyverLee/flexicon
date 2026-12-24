@@ -15,6 +15,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1405 `ConfidenceOperations.pyi`.** Stub now lists confidence query helpers
+  (`GetAnalysesWithConfidence`, `GetGlossesWithConfidence`, `GetDefault`) and no
+  longer advertises the phantom `GetGUID` name.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
