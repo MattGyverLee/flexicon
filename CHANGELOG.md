@@ -15,6 +15,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1441 `WfiGlossOperations.pyi`.** Stub now lists gloss form, find/exists,
+  duplicate/copy, and sync/compare APIs and no longer advertises phantom
+  `GetName`/`SetName`/`GetGUID` / `__getattr__`.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
