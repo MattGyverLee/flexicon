@@ -15,6 +15,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1437 `SegmentOperations.pyi`.** Stub now lists the segment analysis,
+  translation, merge/split, and sync/compare surface and no longer advertises
+  phantom `Find`/`GetName`/`SetName`/`GetGUID` / `__getattr__`.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
