@@ -528,7 +528,7 @@ class PhonemeOperations(BaseOperations):
             /p/
 
         See Also:
-            GetRepresentation, SetRepresentation
+            GetRepresentation, SetRepresentation, GetGuid
         """
         self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
 
@@ -537,6 +537,42 @@ class PhonemeOperations(BaseOperations):
 
         name = normalize_text(ITsString(phoneme.Name.get_String(wsHandle)).Text)
         return name or ""
+
+    @OperationsMethod
+    def GetGuid(self, phoneme_or_hvo):
+        """
+        Get the GUID of a phoneme.
+
+        Args:
+            phoneme_or_hvo: The IPhPhoneme object or HVO.
+
+        Returns:
+            System.Guid: The phoneme's globally unique identifier.
+
+        Raises:
+            FP_NullParameterError: If phoneme_or_hvo is None.
+
+        Example:
+            >>> phoneme = project.Phonemes.Find("/p/")
+            >>> guid = project.Phonemes.GetGuid(phoneme)
+            >>> print(f"Phoneme GUID: {guid}")
+            Phoneme GUID: 12345678-1234-1234-1234-123456789abc
+
+            >>> dup = project.Phonemes.Duplicate(phoneme)
+            >>> print(project.Phonemes.GetGuid(dup) != guid)
+            True
+
+        Notes:
+            - GUIDs are persistent across project versions
+            - Duplicated phonemes receive a new GUID from the LCM factory
+
+        See Also:
+            Duplicate, GetRepresentation
+        """
+        self._ValidateParam(phoneme_or_hvo, "phoneme_or_hvo")
+
+        phoneme = self._Resolve(phoneme_or_hvo, "PhPhoneme")
+        return phoneme.Guid
 
     @OperationsMethod
     def GetRepresentation(self, phoneme_or_hvo, wsHandle=None):
