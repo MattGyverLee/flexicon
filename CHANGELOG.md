@@ -15,6 +15,11 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1423 DiscourseOperations typing stub.** ``DiscourseOperations.pyi`` now
+  mirrors the runtime chart API (``GetAllCharts``, ``CreateChart``, ``GetGuid``,
+  row/cell helpers) instead of advertising nonexistent generic CRUD and
+  ``GetGUID`` lookups.
+
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
