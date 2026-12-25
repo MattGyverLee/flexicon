@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1421 DataNotebookOperations typing stub.** ``DataNotebookOperations.pyi``
+  now mirrors the runtime notebook API (title helpers and ``GetGuid``) instead
+  of advertising nonexistent ``GetName``, ``SetName``, and ``GetGUID`` lookups.
+
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
