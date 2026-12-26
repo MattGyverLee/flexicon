@@ -15,6 +15,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **`StratumOperations.pyi` added (#1475).** The grammar stratum Operations
+  class now has a hand-written stub matching the runtime public API so IDEs and
+  static analyzers see enumerate/create/delete, accessors, and sync helpers.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
