@@ -15,6 +15,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1447 `WordformOperations.pyi`.** Stub now lists form/spelling, analyses,
+  occurrences, parser counts, approval, sync/compare, and typed `Duplicate`;
+  removes phantom `GetName` / `SetName` / `GetGUID` and catch-all `__getattr__`.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
