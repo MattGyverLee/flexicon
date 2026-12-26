@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **`LexSenseOperations.pyi` runtime API alignment (#1455).** The stub no
+  longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Exists` or the
+  non-runtime `AddSubsense` name; it now declares the full lexical-sense
+  surface including `GetGuid` and `CreateSubsense`.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
