@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **`LocalizedListsOperations.pyi` added (#1481).** The localized-lists
+  Operations class now has a hand-written stub matching the runtime import APIs
+  so IDEs and static analyzers see ``Import`` and
+  ``ImportForAllAnalysisWritingSystems`` return types.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
