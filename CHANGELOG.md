@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1485 `ReversalIndexEntryOperations.pyi`.** Hand-written stub for
+  reversal-entry operations on ``FLExProject.ReversalEntries`` (CRUD, form
+  get/set, sense links, subentries).
+
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
