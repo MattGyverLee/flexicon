@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **`SemanticDomainOperations.pyi` runtime API alignment (#1467).** The stub no
+  longer advertises phantom `GetGUID` or a catch-all `__getattr__`; it now
+  declares the full semantic-domain hierarchy, catalog, property, and sync
+  surface.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
