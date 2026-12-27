@@ -152,6 +152,10 @@ Targets 4.14.0.
   translation-status flags, and the sync trio (``GetSyncableProperties`` /
   ``ApplySyncableProperties`` / ``CompareTo``, incl. ``media_uris`` and
   ``IText.Source`` -- issues **#251**, **#325**, **#826**).
+- **FUNCTION_REFERENCE Paragraph/Segment catalog (#1337).** Phase 1 documents
+  ``project.Paragraphs`` CRUD, ``Duplicate``, sync export/compare (issue **#251**),
+  verbatim-whitespace ``Create`` contract (**#242**), and ``project.Segments``
+  ``AppendSentence``, split/merge, translations, and sync helpers.
 
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
