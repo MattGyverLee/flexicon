@@ -1348,6 +1348,11 @@ Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv 
 
 #### `project.MSA.GetFeatures(sense_or_msa, slot=None)`
 **Replaces:** per-class `MsFeaturesOA` / `InflFeatsOA` / `FromMsFeaturesOA` / `ToMsFeaturesOA` reads via `ClassName` dispatch (prefer when the MSA type is unknown). `slot` must be `"From"` or `"To"` for `MoDerivAffMsa`; raises `FP_ParameterError` if omitted or invalid. Returns `None` for `MoUnclassifiedAffixMsa` (no feature-struct property) (#544).
+#### `project.MSA.GetOwningEntry(msa_or_hvo)`
+**Replaces:** `IMoMorphSynAnalysis.OwnerOfClass(ILexEntryTags.kClassId)` climb to the owning `ILexEntry` (same semantics as `project.Allomorphs.GetOwningEntry`, issue **#581**); accepts MSA object, HVO, or GUID string. **Returns:** `ILexEntry` or `None` when no entry ancestor exists.
+
+#### `project.MSA.ChangeAffixVariant(msa, target_kind)`
+**Replaces:** Manual affix-MSA kind conversion across `IMoInflAffMsa` / `IMoDerivAffMsa` / `IMoUnclassifiedAffixMsa` factories, copying transferable fields, repointing `ILexSense.MorphoSyntaxAnalysisRA` on the owning entry, and removing the old MSA from `MorphoSyntaxAnalysesOC` when unreferenced. `target_kind` is `"infl"` | `"deriv"` | `"unclassified"`; accepts a `MorphosyntaxAnalysis` wrapper from `GetAll()` (issue **#449**). **Returns:** the new MSA (or `msa` unchanged when kinds match). Does not scan `IWfiMorphBundle.MsaRA` — call `project.MSA.RemoveOrphaned` afterward when morph bundles may still reference the old MSA (issue **#206**).
 
 ### PhonologicalRuleOperations (`project.PhonRules`)
 
