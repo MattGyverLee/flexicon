@@ -580,6 +580,44 @@ class NaturalClassOperations(BaseOperations):
         return abbr or ""
 
     @OperationsMethod
+    def SetAbbreviation(self, nc_or_hvo, abbr, wsHandle=None):
+        """
+        Set the abbreviation of a natural class.
+
+        Args:
+            nc_or_hvo: The IPhNaturalClass object or HVO.
+            abbr (str): The new abbreviation.
+            wsHandle: Optional writing system handle. Defaults to analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If nc_or_hvo or abbr is None.
+            FP_ParameterError: If abbr is empty.
+
+        Example:
+            >>> nc = project.NaturalClasses.Create("Voiceless Stops", "VLS")
+            >>> project.NaturalClasses.SetAbbreviation(nc, "ST")
+
+        See Also:
+            GetAbbreviation, SetName
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(nc_or_hvo, "nc_or_hvo")
+        self._ValidateParam(abbr, "abbr")
+
+        if not abbr or not abbr.strip():
+            raise FP_ParameterError("Abbreviation cannot be empty")
+
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(abbr, wsHandle)
+
+        with self._TransactionCM(f"Set natural class abbreviation '{abbr}'"):
+            nc.Abbreviation.set_String(wsHandle, mkstr)
+
+    @OperationsMethod
     def GetPhonemes(self, nc_or_hvo):
         """
         Get all phonemes in a natural class.

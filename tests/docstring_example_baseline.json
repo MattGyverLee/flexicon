@@ -229,7 +229,6 @@
     "unknown-method|FLExProject.WfiAnalyses|project.Wordforms.FindOrCreate does not exist on WordformOperations",
     "unknown-method|FLExProject.Wordforms|project.Wordforms.FindOrCreate does not exist on WordformOperations",
     "unknown-method|FLExProject.Wordforms|project.Wordforms.SetApprovedAnalysis does not exist on WordformOperations",
-    "unknown-method|NaturalClassOperations.Duplicate|ncOps.SetAbbreviation does not exist on NaturalClassOperations",
     "unknown-method|PhonemeOperations.Duplicate|phonemeOps.GetGuid does not exist on PhonemeOperations"
   ]
 }

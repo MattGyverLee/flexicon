@@ -121,6 +121,9 @@ Targets 4.14.0.
 - **#1425 `FilterOperations.pyi`.** Stub now matches the standalone filter API
   (criteria, import/export, `GetGuid`, and related methods) and no longer
   subclasses `BaseOperations` or advertises phantom `GetGUID` / `__getattr__`.
+- **#1427 NaturalClassOperations.SetAbbreviation.** Docstrings and examples
+  referenced ``SetAbbreviation`` but the method was missing; added the write
+  helper and aligned ``NaturalClassOperations.pyi`` with the runtime API.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
