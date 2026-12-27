@@ -176,8 +176,8 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 #### `project.LexEntry.GetAll()`
 **Replaces:** `ILexEntryRepository.AllInstances()` or `ObjectsIn(ILexEntryRepository)`
 
-#### `project.LexEntry.Create(lexeme_form, morph_type_name="stem", wsHandle=None)`
-**Replaces:** `ILexEntryFactory.Create()`, `IMoStemAllomorphFactory.Create()`, `TsStringUtils.MakeString()`, `IMoForm.Form.set_String()`, `IMoForm.MorphTypeRA` assignment, `ILexEntry.LexemeFormOA` assignment, `ILexDb.EntriesOC.Add()`
+#### `project.LexEntry.Create(lexeme_form, morph_type_name=None, wsHandle=None, create_blank_sense=True, guid=None)`
+**Replaces:** `ILexEntryFactory.Create()`, stem or affix allomorph factory `Create()` (morph type selects `IMoStemAllomorphFactory` vs `IMoAffixAllomorphFactory`), `TsStringUtils.MakeString()`, `IMoForm.Form.set_String()`, `IMoForm.MorphTypeRA` assignment, `ILexEntry.LexemeFormOA` assignment, optional `ILexSenseFactory.Create()` + `SensesOS.Add()` when `create_blank_sense=True` (default, FLEx GUI parity, issue **#545**). Optional `guid=` keeps importer entry identity (issue **#973**); mints a new GUID when omitted or when LCM rejects a duplicate.
 
 #### `project.LexEntry.Delete(entry_or_hvo)`
 **Replaces:** `ILexDb.EntriesOC.Remove()`
@@ -241,6 +241,18 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 
 #### `project.LexEntry.SetImportResidue(entry_or_hvo, residue)`
 **Replaces:** `ILexEntry.ImportResidue` property assignment
+
+#### `project.LexEntry.Duplicate(item_or_hvo, deep=True, *, insert_after=True)`
+**Replaces:** `ILexEntryFactory.Create()` plus property copy from the source entry. `deep=True` (default) recursively duplicates owned senses, alternate forms, pronunciations, and etymologies; `deep=False` copies the entry shell (lexeme form, citation form, morph type) only. Entry references (variants, complex forms) are not copied. `insert_after` is accepted for API uniformity with other `Duplicate` methods but is ignored — lexicon entries are sorted alphabetically by FLEx (issue **#646**). A new entry GUID is assigned by the factory.
+
+#### `project.LexEntry.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of an entry into a property dict (issue **#251**): `LexemeForm` via the lexeme-form allomorph's `Form`, multilingual `CitationForm` / `Comment` / `Bibliography` / `LiteralMeaning` / `SummaryDefinition` / `Restrictions` as `{ws_id: text}`, scalar `HomographNumber`, `DoNotPublishInRC` and `DoNotShowMainEntryInRC` as frozensets of publication-type GUIDs (issue **#545**), and `ImportResidue` as `{ws_id: text}` (issue **#957**).
+
+#### `project.LexEntry.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync-engine import of a `GetSyncableProperties` dict onto a target `ILexEntry` (issue **#251**). Writes `LexemeForm` to `LexemeFormOA.Form` when an allomorph already exists (issue **#956**); rebuilds `DoNotPublishInRC` / `DoNotShowMainEntryInRC` from GUID frozensets (skipped entirely when `fill_gaps=True` because an empty set means "publish everywhere"). Other multistring fields flow through `BaseOperations.ApplySyncableProperties` with optional `ws_map`.
+
+#### `project.LexEntry.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two entries by diffing their `GetSyncableProperties` payloads (issue **#251**). **Returns:** `(is_different: bool, differences_dict)`.
 
 ---
 
