@@ -110,6 +110,10 @@ Targets 4.14.0.
   anthropology API instead of advertising nonexistent ``GetGUID``, and documents abbreviation,
   OCM code, category, hierarchy, text and researcher links, catalog import, sync, duplicate,
   and ``GetGuid`` helpers callers use.
+- **#1421 DataNotebookOperations typing stub.** ``DataNotebookOperations.pyi``
+  now mirrors the runtime notebook API (title helpers and ``GetGuid``) instead
+  of advertising nonexistent ``GetName``, ``SetName``, and ``GetGUID`` lookups.
+
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
