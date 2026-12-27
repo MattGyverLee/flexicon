@@ -200,6 +200,9 @@ Targets 4.14.0.
   list-root class id, and destination class id/name via the metadata cache so
   consumers can read schema shape without raw ``IFwMetaDataCacheManaged``
   calls.
+- **Custom field multiparagraph read (#1371 / umbrella #1275).**
+  ``GetCustomFieldValue`` / ``CustomFields.GetValue`` return a ``list`` of
+  paragraph plain texts for OwningAtomic ``StText`` custom fields.
 
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
