@@ -271,6 +271,10 @@ Targets 4.14.0.
   `ReversalIndexOperations` / `ReversalIndexEntryOperations` classes;
   removes phantom `Reversal` and the nonexistent `ReversalOperations`
   import.
+- **#1517 `FLExProject.pyi` import paths.** Types `Allomorphs`,
+  `Media`, and `Filters` using `Lexicon.AllomorphOperations` and
+  `Shared.MediaOperations` / `Shared.FilterOperations`, matching runtime
+  lazy imports (fixes phantom `Grammar` / `TextsWords` stub imports).
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis

@@ -15,7 +15,7 @@ from .Grammar.POSOperations import POSOperations
 from .Grammar.PhonemeOperations import PhonemeOperations
 from .Grammar.NaturalClassOperations import NaturalClassOperations
 from .Grammar.EnvironmentOperations import EnvironmentOperations
-from .Grammar.AllomorphOperations import AllomorphOperations
+from .Lexicon.AllomorphOperations import AllomorphOperations
 from .Grammar.MorphRuleOperations import MorphRuleOperations
 from .Grammar.InflectionFeatureOperations import InflectionFeatureOperations
 from .Grammar.GramCatOperations import GramCatOperations
@@ -37,9 +37,9 @@ from .TextsWords.WordformOperations import WordformOperations
 from .TextsWords.WfiAnalysisOperations import WfiAnalysisOperations
 from .TextsWords.WfiGlossOperations import WfiGlossOperations
 from .TextsWords.WfiMorphBundleOperations import WfiMorphBundleOperations
-from .TextsWords.MediaOperations import MediaOperations
+from .Shared.MediaOperations import MediaOperations
 from .TextsWords.DiscourseOperations import DiscourseOperations
-from .TextsWords.FilterOperations import FilterOperations
+from .Shared.FilterOperations import FilterOperations
 from .Notebook.NoteOperations import NoteOperations
 from .Notebook.PersonOperations import PersonOperations
 from .Notebook.LocationOperations import LocationOperations
