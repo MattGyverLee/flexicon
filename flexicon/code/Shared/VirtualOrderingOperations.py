@@ -153,6 +153,35 @@ class VirtualOrderingOperations(BaseOperations):
         return matches
 
     @OperationsMethod
+    def GetByField(self, source, field):
+        """
+        Return the virtual ordering for ``source`` and ``field``, if any.
+
+        Args:
+            source: Owner object (``ICmObject``) for ``SourceRA``.
+            field (str): Virtual or real field name (for example ``Subentries``).
+
+        Returns:
+            IVirtualOrdering or None: The matching row, or ``None`` when absent.
+
+        Raises:
+            FP_NullParameterError: If ``source`` or ``field`` is None.
+            FP_ParameterError: If ``field`` is empty or whitespace-only.
+        """
+        if source is None:
+            raise FP_NullParameterError("source")
+        if field is None:
+            raise FP_NullParameterError("field")
+        field_name = str(field).strip()
+        if not field_name:
+            raise FP_ParameterError("field cannot be empty")
+
+        for vo in self.GetBySource(source):
+            if getattr(vo, "Field", None) == field_name:
+                return vo
+        return None
+
+    @OperationsMethod
     def Create(self, source, field, guid=None):
         """
         Create a new VirtualOrdering for a source object and virtual field name.
@@ -189,12 +218,11 @@ class VirtualOrderingOperations(BaseOperations):
         source_obj = self._Resolve(source, "CmObject")
         field_name = str(field).strip()
 
-        for existing in self.GetBySource(source_obj):
-            if getattr(existing, "Field", None) == field_name:
-                raise FP_ParameterError(
-                    f"VirtualOrdering already exists for field '{field_name}' "
-                    f"on the given source"
-                )
+        if self.GetByField(source_obj, field_name) is not None:
+            raise FP_ParameterError(
+                f"VirtualOrdering already exists for field '{field_name}' "
+                f"on the given source"
+            )
 
         factory = self.project.project.ServiceLocator.GetService(
             IVirtualOrderingFactory
