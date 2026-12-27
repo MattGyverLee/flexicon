@@ -43,6 +43,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1526 `VirtualOrderingOperations.pyi`.** Hand-written stub for the
+  VirtualOrdering read/create/delete and sync pair; completes parity with the
+  runtime class added under umbrella #1276 (#1387 accessor-only slice).
 - **#1523 `FLExProject.pyi` write-path lifecycle.** Declare `Transaction`,
   `SaveChanges`, undo/abort/refresh helpers, and LCM cache accessors; remove
   the nonexistent `CloseProject(save=)` keyword; align `OpenProject` with
