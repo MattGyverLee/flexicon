@@ -1087,7 +1087,7 @@ See **Phase 10: Variant Forms & Discourse** for the `project.Variants` catalog.
 
 ### AllomorphOperations
 
-*(Methods for managing allomorphs of entries - file not fully read)*
+See **Phase 11: Allomorphs, Media, Persons & Agents** for the `project.Allomorphs` catalog.
 
 ---
 

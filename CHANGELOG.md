@@ -19,6 +19,7 @@ Targets 4.14.0.
 - **#1345:** ``FUNCTION_REFERENCE.md`` Phase 9 adds a **WfiMorphBundleOperations** catalog (`project.WfiMorphBundles.*`, Reorder, Duplicate, sync pair).
 - **#1347:** ``FUNCTION_REFERENCE.md`` Phase 9 expands **FilterOperations** (`project.Filters.*`, dict-based filters, ApplyFilter, import/export, Duplicate, sync pair).
 - **#1349:** ``FUNCTION_REFERENCE.md`` Phase 9 expands **DiscourseOperations** (`project.Discourse.*`, chart ownership via `BasedOnRA`, row/cell APIs, `Duplicate`, sync pair).
+- **#1351:** ``FUNCTION_REFERENCE.md`` Phase 8 replaces the **AllomorphOperations** stub with a pointer to the Phase 11 ``project.Allomorphs`` catalog.
 
 ### Fixed
 
