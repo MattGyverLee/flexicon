@@ -62,3 +62,26 @@ class TextOperations(BaseOperations[Any]):
     def GetAbbreviation(self, text_or_hvo: Any, wsHandle: Any = None) -> str: ...
     def GetIsTranslated(self, text_or_hvo: Any) -> bool: ...
     def SetIsTranslated(self, text_or_hvo: Any, value: bool) -> None: ...
+    def GetTags(self, text_or_hvo: Any) -> List[Any]: ...
+    def GetTagDescriptor(self, tag_or_hvo: Any) -> Dict[str, Any]: ...
+    def GetTagDescriptors(self, text_or_hvo: Any) -> List[Dict[str, Any]]: ...
+    def AddTag(
+        self,
+        text_or_hvo: Any,
+        tag_poss: Any,
+        begin_segment: Any,
+        begin_analysis_index: int,
+        end_segment: Any = None,
+        end_analysis_index: Optional[int] = None,
+        guid: Any = None,
+    ) -> Any: ...
+    def CreateTag(
+        self,
+        text_or_hvo: Any,
+        tag_poss: Any,
+        begin_segment: Any,
+        begin_analysis_index: int,
+        end_segment: Any = None,
+        end_analysis_index: Optional[int] = None,
+        guid: Any = None,
+    ) -> Any: ...

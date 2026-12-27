@@ -10,6 +10,8 @@ from ..BaseOperations import BaseOperations
 class OverlayOperations(BaseOperations[Any]):
     """Discourse chart overlay and layer management operations."""
 
+    # list[ICmOverlay] (ILangProject.OverlaysOC); LCM objects are typed Any
+    # so the stub does not require SIL.LCModel.
     def GetAll(self) -> List[Any]: ...
     def Create(
         self,

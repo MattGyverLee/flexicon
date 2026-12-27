@@ -76,3 +76,9 @@ class SegmentOperations(BaseOperations[Any]):
         ops1: Optional["SegmentOperations"] = None,
         ops2: Optional["SegmentOperations"] = None,
     ) -> Any: ...
+    def AddNote(
+        self, segment_or_hvo: Any, text: str, wsHandle: Any = None, guid: Any = None
+    ) -> Any: ...
+    def CreateNote(
+        self, segment_or_hvo: Any, text: str, wsHandle: Any = None, guid: Any = None
+    ) -> Any: ...

@@ -4,7 +4,7 @@
 #   Type stubs for CustomFieldOperations
 #
 
-from typing import Any, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 from ..BaseOperations import BaseOperations
 
 class CustomFieldOperations(BaseOperations[Any]):
@@ -57,6 +57,7 @@ class CustomFieldOperations(BaseOperations[Any]):
     def IsMultiString(self, field_id: int) -> bool: ...
     def IsListType(self, field_id: int) -> bool: ...
     def IsStringType(self, field_id: int) -> bool: ...
+    def GetFieldShape(self, field_id: int) -> Dict[str, Any]: ...
 
     # BaseOperations CRUD parity (not supported for schema rows)
     def Duplicate(
