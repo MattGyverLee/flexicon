@@ -762,6 +762,8 @@ in the POS hierarchy.
 #### `project.Allomorphs.SetRequiredFeatures(allomorph_or_hvo, spec, struct_guid=None)`
 **Replaces:** `IMoAffixAllomorph.MsEnvFeaturesOA` assignment via `project.InflectionFeatures.MakeFeatStruc(...)`  
 **Accepts:** affix allomorph only; `spec` is the dict returned by `GetRequiredFeatures`; optional `struct_guid` preserves the top-level `IFsFeatStruc` identity on sync round-trips (issue **#581**)
+#### `project.Allomorphs.GetSyncableProperties(item, include_stored_inactive=False)` / `ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)` / `CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Sync-engine integration (issue #251). `GetSyncableProperties` exports `Form` as `{ws_id: text}` dicts, atomic `IsAbstract`, `MorphTypeRA` as a GUID string or `None`, and — **only on `MoAffixAllomorph`** — the `MsEnvFeatures` / `MsEnvFeaturesGuid` key-pair from `MsEnvFeaturesOA` via the shared feature-struc helpers (`MoStemAllomorph` emits neither key). `ApplySyncableProperties` rewires those affix feature-struc keys onto the target allomorph by GUID and delegates `Form` / `IsAbstract` / `MorphTypeRA` to the base loop. `CompareTo` diffs two allomorphs by comparing the two `GetSyncableProperties` snapshots (optional cross-project `ops1` / `ops2`).
 
 ### MediaOperations
 
