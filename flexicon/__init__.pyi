@@ -307,6 +307,9 @@ from .code.Discourse.ConstChartMovedTextOperations import (
 from .code.Scripture.ScrBookOperations import (
     ScrBookOperations,
 )
+from .code.Scripture.ScrDraftOperations import (
+    ScrDraftOperations,
+)
 
 # Parser Operations
 from .code.Parser.ParserOperations import (
@@ -407,6 +410,7 @@ __all__ = [
     "ReversalIndexEntryOperations",
     "ReversalIndexOperations",
     "ScrBookOperations",
+    "ScrDraftOperations",
     "Seg",
     "SegmentOperations",
     "SemanticDomainOperations",

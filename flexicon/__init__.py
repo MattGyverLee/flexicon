@@ -414,6 +414,9 @@ from .code.Discourse.ConstChartMovedTextOperations import (
 from .code.Scripture.ScrBookOperations import (
     ScrBookOperations,
 )
+from .code.Scripture.ScrDraftOperations import (
+    ScrDraftOperations,
+)
 
 # Parser Operations -- READ-ONLY access to the FieldWorks morphological
 # parser. Importing this module never touches ParserCore.dll: the component
@@ -537,6 +540,7 @@ __all__ = [
     "ReversalIndexEntryOperations",
     "ReversalIndexOperations",
     "ScrBookOperations",
+    "ScrDraftOperations",
     "Seg",
     "SegmentOperations",
     "SemanticDomainOperations",

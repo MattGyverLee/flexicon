@@ -37,6 +37,8 @@ Targets 4.14.0.
   and sync export/compare.
 ### Added
 
+- **#1534 `ScrDraftOperations` top-level export.** `from flexicon import ScrDraftOperations`
+  works like other #257 operations exports (`project.ScrDrafts` runtime unchanged).
 - **#1532 `ScrBookOperations` top-level export.** `from flexicon import ScrBookOperations`
   works like other #257 operations exports (`project.ScrBooks` runtime unchanged).
 - **Segment note write API (#1278).** ``SegmentOperations.AddNote`` (alias
