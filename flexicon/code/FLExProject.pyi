@@ -20,7 +20,10 @@ from .Grammar.MorphRuleOperations import MorphRuleOperations
 from .Grammar.InflectionFeatureOperations import InflectionFeatureOperations
 from .Grammar.GramCatOperations import GramCatOperations
 from .Grammar.PhonologicalRuleOperations import PhonologicalRuleOperations
+from .Grammar.PhonFeatureOperations import PhonFeatureOperations
+from .Grammar.StratumOperations import StratumOperations
 from .Lexicon.LexEntryOperations import LexEntryOperations
+from .Lexicon.MSAOperations import MSAOperations
 from .Lexicon.LexSenseOperations import LexSenseOperations
 from .Lexicon.ExampleOperations import ExampleOperations
 from .Lexicon.LexReferenceOperations import LexReferenceOperations
@@ -45,12 +48,14 @@ from .Notebook.LocationOperations import LocationOperations
 from .Notebook.AnthropologyOperations import AnthropologyOperations
 from .Notebook.DataNotebookOperations import DataNotebookOperations
 from .Lists.PossibilityListOperations import PossibilityListOperations
+from .Lists.LocalizedListsOperations import LocalizedListsOperations
 from .Lists.PublicationOperations import PublicationOperations
 from .Lists.TranslationTypeOperations import TranslationTypeOperations
 from .Lists.OverlayOperations import OverlayOperations
 from .Lists.ConfidenceOperations import ConfidenceOperations
 from .Lists.AgentOperations import AgentOperations
 from .System.WritingSystemOperations import WritingSystemOperations
+from .System.StStyleOperations import StStyleOperations
 from .System.CustomFieldOperations import CustomFieldOperations
 from .System.ProjectSettingsOperations import ProjectSettingsOperations
 from .System.AnnotationDefOperations import AnnotationDefOperations
@@ -61,6 +66,13 @@ from .Scripture.ScrNoteOperations import ScrNoteOperations
 from .Scripture.ScrSectionOperations import ScrSectionOperations
 from .Scripture.ScrTxtParaOperations import ScrTxtParaOperations
 from .Scripture.ScrAnnotationsOperations import ScrAnnotationsOperations
+from .Discourse.ConstChartOperations import ConstChartOperations
+from .Discourse.ConstChartRowOperations import ConstChartRowOperations
+from .Discourse.ConstChartWordGroupOperations import ConstChartWordGroupOperations
+from .Discourse.ConstChartMovedTextOperations import ConstChartMovedTextOperations
+from .Discourse.ConstChartMarkerOperations import ConstChartMarkerOperations
+from .Discourse.ConstChartCellTagOperations import ConstChartCellTagOperations
+from .Discourse.ConstChartClauseMarkerOperations import ConstChartClauseMarkerOperations
 from .Parser.ParserOperations import ParserOperations
 
 # Exception classes
@@ -117,15 +129,23 @@ class FLExProject:
     @property
     def InflectionFeatures(self) -> InflectionFeatureOperations: ...
     @property
+    def Features(self) -> InflectionFeatureOperations: ...
+    @property
     def GramCat(self) -> GramCatOperations: ...  # deprecated POSOperations subclass; Create() raises (#276)
     @property
     def PhonRules(self) -> PhonologicalRuleOperations: ...
+    @property
+    def PhonFeatures(self) -> PhonFeatureOperations: ...
+    @property
+    def Strata(self) -> StratumOperations: ...
 
     # Lexicon operations
     @property
     def LexEntry(self) -> LexEntryOperations: ...
     @property
     def Senses(self) -> LexSenseOperations: ...
+    @property
+    def MSA(self) -> MSAOperations: ...
     @property
     def Examples(self) -> ExampleOperations: ...
     @property
@@ -183,6 +203,8 @@ class FLExProject:
     @property
     def PossibilityLists(self) -> PossibilityListOperations: ...
     @property
+    def LocalizedLists(self) -> LocalizedListsOperations: ...
+    @property
     def Publications(self) -> PublicationOperations: ...
     @property
     def TranslationTypes(self) -> TranslationTypeOperations: ...
@@ -196,6 +218,8 @@ class FLExProject:
     # System operations
     @property
     def WritingSystems(self) -> WritingSystemOperations: ...
+    @property
+    def StStyles(self) -> StStyleOperations: ...
     @property
     def CustomFields(self) -> CustomFieldOperations: ...
     @property
@@ -216,6 +240,22 @@ class FLExProject:
     def ScrTxtParas(self) -> ScrTxtParaOperations: ...
     @property
     def ScrAnnotations(self) -> ScrAnnotationsOperations: ...
+
+    # Discourse / constituent chart operations
+    @property
+    def ConstCharts(self) -> ConstChartOperations: ...
+    @property
+    def ConstChartRows(self) -> ConstChartRowOperations: ...
+    @property
+    def ConstChartWordGroups(self) -> ConstChartWordGroupOperations: ...
+    @property
+    def ConstChartMovedText(self) -> ConstChartMovedTextOperations: ...
+    @property
+    def ConstChartMarkers(self) -> ConstChartMarkerOperations: ...
+    @property
+    def ConstChartCellTags(self) -> ConstChartCellTagOperations: ...
+    @property
+    def ConstChartClauseMarkers(self) -> ConstChartClauseMarkerOperations: ...
 
     # Parser operations (read-only)
     @property
