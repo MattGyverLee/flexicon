@@ -106,8 +106,13 @@ class FP_WritingSystemError(FP_RuntimeError):
 
 
 class FP_NullParameterError(FP_RuntimeError):
-    def __init__(self):
-        super().__init__("Null parameter.")
+    def __init__(self, parameter=None):
+        # Callers may name the offending parameter (VirtualOrdering and
+        # CustomFields surfaces do); older call sites pass nothing.
+        if parameter:
+            super().__init__("Null parameter: %s." % parameter)
+        else:
+            super().__init__("Null parameter.")
 
 
 class FP_ParameterError(FP_RuntimeError):
