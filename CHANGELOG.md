@@ -35,6 +35,11 @@ Targets 4.14.0.
 - **#1364:** ``FUNCTION_REFERENCE.md`` Phase 11 adds **NoteOperations**
   (`project.Notes`) catalog rows for owner-scoped notes, threaded replies,
   and sync export/compare.
+### Added
+
+- **Segment note write API (#1278).** ``SegmentOperations.AddNote`` (alias
+  ``CreateNote``) appends an ``ICmBaseAnnotation`` to a segment's
+  ``NotesOS`` with optional GUID preservation for cross-project copy.
 
 ### Fixed
 
