@@ -37,6 +37,8 @@ Targets 4.14.0.
   and sync export/compare.
 ### Added
 
+- **#1536 `ScrSectionOperations` top-level export.** `from flexicon import ScrSectionOperations`
+  works like other #257 operations exports (`project.ScrSections` runtime unchanged).
 - **#1534 `ScrDraftOperations` top-level export.** `from flexicon import ScrDraftOperations`
   works like other #257 operations exports (`project.ScrDrafts` runtime unchanged).
 - **#1532 `ScrBookOperations` top-level export.** `from flexicon import ScrBookOperations`
