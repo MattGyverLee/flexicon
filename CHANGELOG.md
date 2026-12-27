@@ -161,6 +161,10 @@ Targets 4.14.0.
 - **#1451 `PhonologicalRuleOperations.pyi`.** Stub now matches all 31 public
   rule APIs (including ``WireRule``, constraints, description/stratum/direction,
   and sync/compare); removes phantom ``GetGUID`` and catch-all ``__getattr__``.
+- **`ExampleOperations.pyi` runtime API alignment (#1453).** The stub no
+  longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Find`/`Exists`
+  helpers or a catch-all `__getattr__`; it now declares the real example,
+  translation, media, and sync surface including `GetGuid`.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
