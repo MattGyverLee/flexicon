@@ -2699,6 +2699,29 @@ class FLExProject(object):
         return self._variant_ops
 
     @property
+    def VirtualOrdering(self):
+        """
+        Access to virtual ordering operations (read, create, sync).
+
+        Returns:
+            VirtualOrderingOperations: enumerate, create, and sync manual sequence
+            overrides on virtual reference-sequence fields.
+
+        Example:
+            >>> project = FLExProject()
+            >>> project.OpenProject("MyProject")
+            >>> entry = project.LexEntry.Find("run")
+            >>> for vo in project.VirtualOrdering.GetBySource(entry):
+            ...     desc = project.VirtualOrdering.GetDescriptor(vo)
+            ...     print(desc["field"], len(desc["member_guids"]))
+        """
+        if "_virtual_ordering_ops" not in self.__dict__:
+            from .Shared.VirtualOrderingOperations import VirtualOrderingOperations
+
+            self._virtual_ordering_ops = VirtualOrderingOperations(self)
+        return self._virtual_ordering_ops
+
+    @property
     def Etymology(self):
         """
         Access to etymology operations.
@@ -4813,9 +4836,14 @@ class FLExProject(object):
 
     def GetCustomFieldValue(self, senseOrEntryOrHvo, fieldID, languageTagOrHandle=None):
         """
-        Returns the field value for String, MultiString, Integer
-        and List (both single and multiple) fields.
+        Returns the field value for String, MultiString, Integer,
+        List (both single and multiple) fields, and OwningAtomic ``StText``
+        multiparagraph fields (issue #1371 / umbrella #1275).
         Raises `FP_ParameterError` for other field types.
+
+        For OwningAtomic ``StText`` fields the return value is a ``list`` of
+        paragraph plain texts (one string per paragraph). ``languageTagOrHandle``
+        is ignored for that shape.
 
         `languageTagOrHandle` only applies to MultiStrings; if `None` the
         best analysis or venacular string is returned.
@@ -4908,7 +4936,94 @@ class FLExProject(object):
                 items.append(poss.ShortName)
             return items
 
+        elif fieldType == CellarPropertyType.OwningAtomic:
+            # Multiparagraph custom fields own an IStText (issue #1371).
+            owned = self.project.DomainDataByFlid.get_ObjectProp(hvo, fieldID)
+            if not owned:
+                return []
+            sttext = concrete(owned)
+            if not hasattr(sttext, "ParagraphsOS"):
+                raise FP_ParameterError(
+                    "GetCustomFieldValue: OwningAtomic field is not multiparagraph StText"
+                )
+            paragraphs = []
+            for para in sttext.ParagraphsOS:
+                para_obj = concrete(para)
+                contents = para_obj.Contents
+                if contents:
+                    paragraphs.append(ITsString(contents).Text or "")
+                else:
+                    paragraphs.append("")
+            return paragraphs
+
         raise FP_ParameterError("GetCustomFieldValue: field is not a supported type")
+
+    def LexiconSetFieldMultiparagraphStText(
+        self, senseOrEntryOrHvo, fieldID, paragraphs, languageTagOrHandle=None
+    ):
+        """
+        Set an OwningAtomic multiparagraph ``StText`` custom field (issue #1375).
+
+        ``paragraphs`` is a sequence of plain-text paragraph strings. An empty
+        sequence clears all paragraphs on the owned ``StText`` (creating it when
+        absent). ``languageTagOrHandle`` selects the writing system for new
+        paragraph contents (defaults to the default analysis WS).
+        """
+        if not self.writeEnabled:
+            raise FP_ReadOnlyError()
+
+        if paragraphs is None:
+            raise FP_NullParameterError("paragraphs")
+
+        if not isinstance(paragraphs, (list, tuple)):
+            raise FP_ParameterError(
+                "LexiconSetFieldMultiparagraphStText: paragraphs must be a list of strings"
+            )
+        for item in paragraphs:
+            if not isinstance(item, str):
+                raise FP_ParameterError(
+                    "LexiconSetFieldMultiparagraphStText: each paragraph must be a string"
+                )
+
+        hvo = self.__ValidatedHvo(senseOrEntryOrHvo, fieldID)
+
+        mdc = IFwMetaDataCacheManaged(self.project.MetaDataCacheAccessor)
+        field_type = CellarPropertyType(mdc.GetFieldType(fieldID))
+        if field_type != CellarPropertyType.OwningAtomic:
+            raise FP_ParameterError(
+                "LexiconSetFieldMultiparagraphStText: field is not OwningAtomic type"
+            )
+
+        from SIL.LCModel import IStTextFactory, IStTxtParaFactory
+
+        ws_handle = self.__WSHandleAnalysis(languageTagOrHandle)
+
+        with self._TransactionCM("Set multiparagraph custom field"):
+            owned = self.project.DomainDataByFlid.get_ObjectProp(hvo, fieldID)
+            if owned:
+                sttext = concrete(owned)
+                if not hasattr(sttext, "ParagraphsOS"):
+                    raise FP_ParameterError(
+                        "LexiconSetFieldMultiparagraphStText: OwningAtomic field "
+                        "is not multiparagraph StText"
+                    )
+            else:
+                text_factory = self.project.ServiceLocator.GetService(IStTextFactory)
+                sttext = text_factory.Create()
+                try:
+                    self.project.DomainDataByFlid.SetObjProp(hvo, fieldID, sttext.Hvo)
+                except LcmInvalidFieldException:
+                    raise FP_ReadOnlyError()
+
+            while sttext.ParagraphsOS.Count > 0:
+                sttext.ParagraphsOS.RemoveAt(0)
+
+            if paragraphs:
+                para_factory = self.project.ServiceLocator.GetService(IStTxtParaFactory)
+                for line in paragraphs:
+                    new_para = para_factory.Create()
+                    sttext.ParagraphsOS.Add(new_para)
+                    new_para.Contents = TsStringUtils.MakeString(line, ws_handle)
 
     def LexiconFieldIsStringType(self, fieldID):
         """

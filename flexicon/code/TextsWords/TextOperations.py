@@ -17,7 +17,9 @@ from SIL.LCModel import (
     IStTextFactory,
     IStTxtParaFactory,
     ITextRepository,
+    ITextTagFactory,
 )
+from SIL.LCModel.DomainServices import AnalysisOccurrence
 
 from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
@@ -1357,3 +1359,236 @@ class TextOperations(BaseOperations):
         text_obj = self._Resolve(text_or_hvo, "Text")
         with self._TransactionCM("Set text is-translated flag"):
             text_obj.IsTranslated = value
+
+    # --- Text markup tags (IStText.TagsOC / ITextTag; issue #1279) ---
+
+    def _StTextTagsHost(self, text_or_hvo, *, required=False):
+        """Return the text's owned StText when it exposes ``TagsOC``."""
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
+        sttext = text_obj.ContentsOA if text_obj.ContentsOA else None
+        if sttext is None:
+            if required:
+                raise FP_ParameterError("Text has no StText contents")
+            return None
+        if not hasattr(sttext, "TagsOC"):
+            if required:
+                raise FP_ParameterError(
+                    "Text StText has no TagsOC collection; text markup tags are unavailable"
+                )
+            return None
+        return sttext
+
+    @staticmethod
+    def _ValidateAnalysisIndex(segment_obj, index, label):
+        if index is None:
+            raise FP_ParameterError(f"{label} analysis index is required")
+        try:
+            idx = int(index)
+        except (TypeError, ValueError):
+            raise FP_ParameterError(f"{label} analysis index must be an integer")
+        if idx < 0:
+            raise FP_ParameterError(f"{label} analysis index cannot be negative")
+        if segment_obj is not None and hasattr(segment_obj, "AnalysesRS"):
+            if idx >= segment_obj.AnalysesRS.Count:
+                raise FP_ParameterError(
+                    f"{label} analysis index {idx} is out of range for the segment"
+                )
+        return idx
+
+    @OperationsMethod
+    def GetTags(self, text_or_hvo):
+        """
+        Get all text-markup tags on a text's StText contents.
+
+        Tags are stored on ``IStText.TagsOC`` (``ITextTag`` objects referencing
+        a ``CmPossibility`` tag type and a begin/end analysis range).
+
+        Args:
+            text_or_hvo: Either an ``IText`` object or its HVO.
+
+        Returns:
+            list: ``ITextTag`` objects in owner order, or an empty list when
+                the text has no contents or no tag collection.
+
+        Example:
+            >>> text = project.Texts.Find("Story")
+            >>> for tag in project.Texts.GetTags(text):
+            ...     info = project.Texts.GetTagDescriptor(tag)
+            ...     print(info["tag_guid"], info["begin_analysis_index"])
+
+        See Also:
+            GetTagDescriptor, GetTagDescriptors, AddTag, GetContents
+        """
+        sttext = self._StTextTagsHost(text_or_hvo, required=False)
+        if sttext is None:
+            return []
+        return list(sttext.TagsOC)
+
+    @OperationsMethod
+    def GetTagDescriptor(self, tag_or_hvo):
+        """
+        Serialize one text-markup tag for transfer tooling.
+
+        Args:
+            tag_or_hvo: An ``ITextTag`` object or its HVO.
+
+        Returns:
+            dict: Keys ``guid``, ``tag_hvo``, ``tag_guid`` (when set),
+                ``begin_segment_hvo``, ``begin_analysis_index``,
+                ``end_segment_hvo``, ``end_analysis_index``.
+
+        Example:
+            >>> tag = project.Texts.GetTags(text)[0]
+            >>> project.Texts.GetTagDescriptor(tag)["begin_analysis_index"]
+            0
+        """
+        self._ValidateParam(tag_or_hvo, "tag_or_hvo")
+        tag = self._Resolve(tag_or_hvo, "TextTag")
+        descriptor = {
+            "guid": str(tag.Guid),
+            "begin_analysis_index": int(tag.BeginAnalysisIndex),
+            "end_analysis_index": int(tag.EndAnalysisIndex),
+        }
+        if tag.BeginSegmentRA is not None:
+            descriptor["begin_segment_hvo"] = int(tag.BeginSegmentRA.Hvo)
+        if tag.EndSegmentRA is not None:
+            descriptor["end_segment_hvo"] = int(tag.EndSegmentRA.Hvo)
+        if tag.TagRA is not None:
+            descriptor["tag_hvo"] = int(tag.TagRA.Hvo)
+            descriptor["tag_guid"] = str(tag.TagRA.Guid)
+        return descriptor
+
+    @OperationsMethod
+    def GetTagDescriptors(self, text_or_hvo):
+        """
+        Get serializable descriptors for every markup tag on a text.
+
+        Args:
+            text_or_hvo: Either an ``IText`` object or its HVO.
+
+        Returns:
+            list[dict]: One :meth:`GetTagDescriptor` dict per tag.
+
+        Example:
+            >>> descriptors = project.Texts.GetTagDescriptors(text)
+            >>> len(descriptors) == len(project.Texts.GetTags(text))
+            True
+        """
+        return [self.GetTagDescriptor(tag) for tag in self.GetTags(text_or_hvo)]
+
+    @OperationsMethod
+    def AddTag(
+        self,
+        text_or_hvo,
+        tag_poss,
+        begin_segment,
+        begin_analysis_index,
+        end_segment=None,
+        end_analysis_index=None,
+        guid=None,
+    ):
+        """
+        Create a text-markup tag on a text's StText ``TagsOC``.
+
+        Uses ``ITextTagFactory.CreateOnText`` when ``guid`` is omitted; when a
+        GUID must be preserved, creates via ``_CreateWithGuid`` and assigns the
+        analysis range and ``TagRA`` explicitly (issue #1279).
+
+        Args:
+            text_or_hvo: Either an ``IText`` object or its HVO.
+            tag_poss: ``ICmPossibility`` tag type from the project's text-markup
+                tag list (``LangProject.TextMarkupTagsOA``).
+            begin_segment: ``ISegment`` (or HVO) for the tag's begin point.
+            begin_analysis_index (int): Zero-based analysis index within
+                ``begin_segment``.
+            end_segment: Optional end segment; defaults to ``begin_segment``.
+            end_analysis_index (int, optional): End analysis index; defaults to
+                ``begin_analysis_index``.
+            guid (optional): GUID to assign to the new tag when reproducing
+                from another project.
+
+        Returns:
+            ITextTag: The newly created tag.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not write-enabled.
+            FP_NullParameterError: If a required parameter is None.
+            FP_ParameterError: If the text has no StText contents, indices are
+                invalid, or ``AnalysisOccurrence`` validation fails.
+
+        Example:
+            >>> segment = list(project.Segments.GetAll(para))[0]
+            >>> poss = list(lp.TextMarkupTagsOA.PossibilitiesOS)[0]
+            >>> tag = project.Texts.AddTag(text, poss, segment, 0, segment, 0)
+            >>> tag in project.Texts.GetTags(text)
+            True
+
+        See Also:
+            GetTags, GetTagDescriptor, CreateTag
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        self._ValidateParam(tag_poss, "tag_poss")
+        self._ValidateParam(begin_segment, "begin_segment")
+
+        beg_seg = self._Resolve(begin_segment, "Segment")
+        end_seg = self._Resolve(
+            end_segment if end_segment is not None else begin_segment, "Segment"
+        )
+        poss = self._Resolve(tag_poss, "CmPossibility")
+
+        beg_idx = self._ValidateAnalysisIndex(
+            beg_seg, begin_analysis_index, "Begin"
+        )
+        end_idx = self._ValidateAnalysisIndex(
+            end_seg,
+            end_analysis_index if end_analysis_index is not None else begin_analysis_index,
+            "End",
+        )
+
+        beg_point = AnalysisOccurrence(beg_seg, beg_idx)
+        end_point = AnalysisOccurrence(end_seg, end_idx)
+        if not beg_point.IsValid or not end_point.IsValid:
+            raise FP_ParameterError(
+                "Invalid analysis range for text tag (segment/index not valid)"
+            )
+
+        factory = self.project.project.ServiceLocator.GetService(ITextTagFactory)
+
+        with self._TransactionCM("Add text markup tag"):
+            if guid is None:
+                tag = factory.CreateOnText(beg_point, end_point, poss)
+            else:
+                sttext = self._StTextTagsHost(text_or_hvo, required=True)
+                tag = self._CreateWithGuid(factory, guid=guid, kind="text tag")
+                sttext.TagsOC.Add(tag)
+                tag.BeginSegmentRA = beg_seg
+                tag.BeginAnalysisIndex = beg_idx
+                tag.EndSegmentRA = end_seg
+                tag.EndAnalysisIndex = end_idx
+                tag.TagRA = poss
+
+        return tag
+
+    @OperationsMethod
+    def CreateTag(
+        self,
+        text_or_hvo,
+        tag_poss,
+        begin_segment,
+        begin_analysis_index,
+        end_segment=None,
+        end_analysis_index=None,
+        guid=None,
+    ):
+        """Alias for :meth:`AddTag` (issue #1279)."""
+        return self.AddTag(
+            text_or_hvo,
+            tag_poss,
+            begin_segment,
+            begin_analysis_index,
+            end_segment=end_segment,
+            end_analysis_index=end_analysis_index,
+            guid=guid,
+        )

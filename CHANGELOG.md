@@ -13,8 +13,275 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Documentation
+
+- **#1343:** ``FUNCTION_REFERENCE.md`` Phase 9 adds a **WfiGlossOperations** catalog (`project.WfiGlosses.*`, Duplicate, sync pair).
+- **#1345:** ``FUNCTION_REFERENCE.md`` Phase 9 adds a **WfiMorphBundleOperations** catalog (`project.WfiMorphBundles.*`, Reorder, Duplicate, sync pair).
+- **#1347:** ``FUNCTION_REFERENCE.md`` Phase 9 expands **FilterOperations** (`project.Filters.*`, dict-based filters, ApplyFilter, import/export, Duplicate, sync pair).
+- **#1349:** ``FUNCTION_REFERENCE.md`` Phase 9 expands **DiscourseOperations** (`project.Discourse.*`, chart ownership via `BasedOnRA`, row/cell APIs, `Duplicate`, sync pair).
+- **#1351:** ``FUNCTION_REFERENCE.md`` Phase 8 replaces the **AllomorphOperations** stub with a pointer to the Phase 11 ``project.Allomorphs`` catalog.
+- **#1353:** ``FUNCTION_REFERENCE.md`` Phase 2 adds **EtymologyOperations** (`project.Etymology`)
+  catalog rows, including the **Source** → ``LanguageNotes`` sync mapping (#325 / #826).
+- **#1355:** ``FUNCTION_REFERENCE.md`` Phase 2 adds **LexReferenceOperations** (`project.LexReferences`)
+  catalog rows, including sync ``owner_guid`` / ``targets_rs`` (no ``ReferenceTypeRA`` on ``ILexReference``).
+- **#1357:** ``FUNCTION_REFERENCE.md`` Phase 12 adds **PublicationOperations** (`project.Publications`).
+- **#1360:** ``FUNCTION_REFERENCE.md`` Phase 11 adds **ConfidenceOperations**
+  (`project.Confidence`) catalog rows, including notebook-only
+  ``GetAnalysesWithConfidence`` and the intentional ``GetGlossesWithConfidence``
+  ``FP_ParameterError``.
+- **#1362:** ``FUNCTION_REFERENCE.md`` Phase 11 adds **LocationOperations**
+  (`project.Location`) catalog rows for the geographic location hierarchy, geo
+  search helpers, ``Duplicate``, and the #251 sync export/compare pair.
+- **#1364:** ``FUNCTION_REFERENCE.md`` Phase 11 adds **NoteOperations**
+  (`project.Notes`) catalog rows for owner-scoped notes, threaded replies,
+  and sync export/compare.
+### Added
+
+- **Segment note write API (#1278).** ``SegmentOperations.AddNote`` (alias
+  ``CreateNote``) appends an ``ICmBaseAnnotation`` to a segment's
+  ``NotesOS`` with optional GUID preservation for cross-project copy.
+
 ### Fixed
 
+- **Custom field multiparagraph clear (#1385 / umbrella #1275).**
+  ``CustomFields.ClearValue`` on OwningAtomic ``StText`` fields no longer
+  raises via ``LexiconClearField``; it clears paragraphs through
+  ``LexiconSetFieldMultiparagraphStText`` (same as ``SetValue`` with an
+  empty list).
+- **`CustomFieldOperations.pyi` phantom CRUD names (#1389).** The stub no
+  longer advertises nonexistent ``Find`` / ``Create`` / ``Delete``; it lists
+  ``FindField``, ``CreateField``, ``DeleteField``, and the value/list helpers
+  on the runtime class.
+- **`ProjectSettingsOperations.pyi` phantom CRUD names (#1391).** The stub no
+  longer advertises nonexistent ``Find`` / ``Create`` / ``Delete`` (and related
+  generic names); it lists the project-settings getters and setters on the
+  runtime class.
+- **`CheckOperations.pyi` phantom CRUD names (#1393).** The stub no longer
+  advertises nonexistent ``Find`` / ``Create`` / ``Delete`` / ``Exists`` /
+  ``GetGUID``; it lists ``FindCheckType``, ``CreateCheckType``,
+  ``DeleteCheckType``, run/status helpers, and ``GetGuid`` on the runtime
+  class.
+- **`WritingSystemOperations.pyi` phantom name lookup (#1395).** The stub no
+  longer advertises nonexistent ``Find`` / ``GetName`` / ``SetName`` /
+  ``GetGUID``; it lists tag-based ``Create`` / ``Ensure`` / ``Exists`` /
+  ``ExistsInStore``, enumeration helpers, and display/font/default-WS
+  methods on the runtime class.
+- **#1397 EnvironmentOperations typing stub.** ``EnvironmentOperations.pyi`` now
+  mirrors the runtime API (notation and context helpers) instead of advertising
+  nonexistent ``Find``, ``Exists``, and ``GetGUID`` name/GUID lookups.
+- **#1399 AnnotationDefOperations typing stub.** ``AnnotationDefOperations.pyi``
+  now mirrors the runtime API instead of advertising nonexistent ``GetGUID``
+  and omitting annotation-definition helpers such as ``FindByType`` and
+  ``GetUserCreatableTypes``.
+- **`OverlayOperations.pyi` phantom GetGUID (#1401).** The stub now lists
+  ``GetGuid`` and the runtime overlay helpers (visibility, elements, chart
+  lookup, sync snapshot) instead of the misspelled ``GetGUID`` and a minimal
+  generic CRUD surface.
+- **#1403 AgentOperations typing stub.** ``AgentOperations.pyi`` now mirrors
+  the runtime agent API instead of advertising nonexistent ``GetGUID`` and
+  omitting parser/human helpers such as ``FindByType`` and
+  ``GetHumanAgents``.
+- **#1405 `ConfidenceOperations.pyi`.** Stub now lists confidence query helpers
+  (`GetAnalysesWithConfidence`, `GetGlossesWithConfidence`, `GetDefault`) and no
+  longer advertises the phantom `GetGUID` name.
+- **#1407 PublicationOperations typing stub.** ``PublicationOperations.pyi`` now mirrors
+  the runtime publication API instead of advertising nonexistent ``GetGUID`` and
+  omitting layout, default, and division helpers such as ``GetPageLayout`` and
+  ``AddDivision``.
+- **#1409 TranslationTypeOperations typing stub.** ``TranslationTypeOperations.pyi`` now mirrors
+  the runtime translation-type API instead of advertising nonexistent ``GetGUID`` and
+  omitting abbreviation, analysis writing-system, predefined-type, and default helpers such as
+  ``GetFreeTranslationType`` and ``FindByWS``.
+- **#1411 PossibilityListOperations typing stub.** ``PossibilityListOperations.pyi`` now mirrors
+  the runtime list/item API instead of advertising nonexistent ``GetGUID`` and generic
+  ``Find``/``Create``/``Delete`` helpers, and documents hierarchy and GUID helpers such as
+  ``GetAllLists``, ``FindList``, and ``GetItemGuid``.
+- **#1413 NoteOperations typing stub.** ``NoteOperations.pyi`` now mirrors the runtime
+  discussion-note API instead of advertising nonexistent ``GetGUID`` and generic
+  ``Find``/``Exists``/``GetName``/``SetName`` helpers, and documents content,
+  threading, metadata, sync, and ``GetGuid`` helpers callers use.
+- **#1415 PersonOperations typing stub.** ``PersonOperations.pyi`` now mirrors the runtime
+  people API instead of advertising nonexistent ``GetGUID``, and documents contact,
+  position, residence, language, metadata, sync, and ``GetGuid`` helpers callers use.
+- **#1417 LocationOperations typing stub.** ``LocationOperations.pyi`` now mirrors the runtime
+  locations API instead of advertising nonexistent ``GetGUID``, and documents alias,
+  coordinates, elevation, region hierarchy, sublocations, geo lookup, metadata, sync,
+- **#1419 AnthropologyOperations typing stub.** ``AnthropologyOperations.pyi`` now mirrors the runtime
+  anthropology API instead of advertising nonexistent ``GetGUID``, and documents abbreviation,
+  OCM code, category, hierarchy, text and researcher links, catalog import, sync, duplicate,
+  and ``GetGuid`` helpers callers use.
+- **#1421 DataNotebookOperations typing stub.** ``DataNotebookOperations.pyi``
+  now mirrors the runtime notebook API (title helpers and ``GetGuid``) instead
+  of advertising nonexistent ``GetName``, ``SetName``, and ``GetGUID`` lookups.
+- **#1423 DiscourseOperations typing stub.** ``DiscourseOperations.pyi`` now
+  mirrors the runtime chart API (``GetAllCharts``, ``CreateChart``, ``GetGuid``,
+  row/cell helpers) instead of advertising nonexistent generic CRUD and
+  ``GetGUID`` lookups.
+
+- **#1425 `FilterOperations.pyi`.** Stub now matches the standalone filter API
+  (criteria, import/export, `GetGuid`, and related methods) and no longer
+  subclasses `BaseOperations` or advertises phantom `GetGUID` / `__getattr__`.
+- **#1427 NaturalClassOperations.SetAbbreviation.** Docstrings and examples
+  referenced ``SetAbbreviation`` but the method was missing; added the write
+  helper and aligned ``NaturalClassOperations.pyi`` with the runtime API.
+- **#1429 PhonemeOperations.GetGuid.** Duplicate docstrings referenced
+  ``GetGuid`` but the method was missing; add the read helper and align
+  ``PhonemeOperations.pyi`` with the runtime public surface.
+- **#1431 MorphRuleOperations typing stub.** ``MorphRuleOperations.pyi`` now mirrors the
+  runtime morph-rule API instead of advertising nonexistent generic ``Find``/``Exists``/
+  ``Create``/``GetGUID`` helpers, and documents compound rules, affix templates, ad hoc
+  prohibitions, metadata accessors, duplicate, and sync helpers callers use.
+- **#1433 `TextOperations.pyi`.** Stub now lists the full text operations
+  surface (title, genre, paragraphs, media, sync/compare) and no longer
+  advertises phantom `GetGUID` / `__getattr__`.
+- **#1435 `ParagraphOperations.pyi`.** Stub now lists the paragraph text,
+  segment, insert, and sync/compare surface and no longer advertises phantom
+  `Find`/`Exists`/`GetName`/`SetName`/`GetGUID` / `__getattr__`.
+- **#1437 `SegmentOperations.pyi`.** Stub now lists the segment analysis,
+  translation, merge/split, and sync/compare surface and no longer advertises
+  phantom `Find`/`GetName`/`SetName`/`GetGUID` / `__getattr__`.
+- **#1439 `MediaOperations.pyi`.** Stub now lists the media catalog, path,
+  label, owner, and sync/compare surface and no longer advertises phantom
+- **#1441 `WfiGlossOperations.pyi`.** Stub now lists gloss form, find/exists,
+  duplicate/copy, and sync/compare APIs and no longer advertises phantom
+  `GetName`/`SetName`/`GetGUID` / `__getattr__`.
+- **#1443 `WfiMorphBundleOperations.pyi`.** Stub now lists morph-bundle form/gloss,
+  MSA/morph/sense links, reordering, sync/compare, and `GetGuid`; removes phantom
+  `GetName` / `SetName` / `GetGUID` and catch-all `__getattr__`.
+- **#1445 `WfiAnalysisOperations.pyi`.** Stub now lists approval, gloss/morph,
+  category, evaluation, sync/compare, and `GetGuid`; removes phantom
+  `GetName` / `SetName` / `GetGUID`, generic `Find`, and catch-all `__getattr__`.
+- **#1447 `WordformOperations.pyi`.** Stub now lists form/spelling, analyses,
+  occurrences, parser counts, approval, sync/compare, and typed `Duplicate`;
+  removes phantom `GetName` / `SetName` / `GetGUID` and catch-all `__getattr__`.
+- **#1449 `InflectionFeatureOperations.pyi`.** Stub now lists inflection-class,
+  feature-system, structure-type, exception-feature, and sync/compare APIs;
+  removes phantom `GetName` / `SetName` / `GetGUID`, generic `*args` CRUD, and
+  catch-all `__getattr__`.
+- **#1451 `PhonologicalRuleOperations.pyi`.** Stub now matches all 31 public
+  rule APIs (including ``WireRule``, constraints, description/stratum/direction,
+  and sync/compare); removes phantom ``GetGUID`` and catch-all ``__getattr__``.
+- **`ExampleOperations.pyi` runtime API alignment (#1453).** The stub no
+  longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Find`/`Exists`
+  helpers or a catch-all `__getattr__`; it now declares the real example,
+  translation, media, and sync surface including `GetGuid`.
+- **`LexSenseOperations.pyi` runtime API alignment (#1455).** The stub no
+  longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Exists` or the
+  non-runtime `AddSubsense` name; it now declares the full lexical-sense
+  surface including `GetGuid` and `CreateSubsense`.
+- **`PronunciationOperations.pyi` runtime API alignment (#1457).** The stub no
+  longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Find`/`Exists`
+  helpers or a catch-all `__getattr__`; it now declares the pronunciation
+  form, media, reorder, and sync surface including `GetGuid`.
+- **`VariantOperations.pyi` runtime API alignment (#1459).** The stub no
+  longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Find`/`Exists`
+  helpers or a catch-all `__getattr__`; it now declares the variant-type,
+  form, component-lexeme, duplicate, and sync surface.
+- **`EtymologyOperations.pyi` runtime API alignment (#1461).** The stub no
+  longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Find`/`Exists`
+  helpers or a catch-all `__getattr__`; it now declares the real etymology,
+  multilingual field, sync, and `GetGuid` surface.
+- **`AllomorphOperations.pyi` runtime API alignment (#1463).** The stub no
+  longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Find`/`Exists`
+  helpers or a catch-all `__getattr__`; it now declares the real allomorph,
+  sync, media, and affix-feature surface.
+- **`LexReferenceOperations.pyi` runtime API alignment (#1465).** The stub no
+  longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Find`/`Exists`
+  helpers or a catch-all `__getattr__`; it now declares the reference-type,
+  target, complex-form, and sync surface.
+- **`SemanticDomainOperations.pyi` runtime API alignment (#1467).** The stub no
+  longer advertises phantom `GetGUID` or a catch-all `__getattr__`; it now
+  declares the full semantic-domain hierarchy, catalog, property, and sync
+  surface.
+- **`POSOperations.pyi` runtime API alignment (#1469).** The stub no longer
+  advertises phantom `GetGUID` or stale subcategory method names; it now
+  declares affix slots, catalog metadata, feature-structure helpers, and sync
+  APIs matching `POSOperations.py`.
+- **`NaturalClassOperations.pyi` runtime API alignment (#1471).** The stub no longer
+  advertises phantom `GetGUID` or a catch-all `__getattr__`; it now declares
+  phoneme membership, feature-based classes, abbreviation access, and sync/compare
+  APIs matching `NaturalClassOperations.py`.
+- **`LexEntryOperations.pyi` runtime API alignment (#1473).** The stub no longer
+  advertises phantom `GetGUID`, `GetName`/`SetName`, or template allomorph/variant
+  helpers; it now declares complex-form, publication-exclusion, homograph, sync,
+  and merge APIs matching `LexEntryOperations.py`.
+- **`StratumOperations.pyi` added (#1475).** The grammar stratum Operations
+  class now has a hand-written stub matching the runtime public API so IDEs and
+  static analyzers see enumerate/create/delete, accessors, and sync helpers.
+- **#1477 `StStyleOperations.pyi`.** Hand-written stub for paragraph-style
+  operations (`GetAll`, `FindByName`, sync helpers, `CopyFromStyle`) without
+  phantom BaseOperations members.
+- **#1479 `PhonFeatureOperations.pyi`.** Hand-written stub for phonological-feature
+  operations on ``FLExProject.PhonFeatures`` (catalog helpers, values,
+  ``MakeFeatStruc``, sync surface) without phantom BaseOperations members.
+- **`LocalizedListsOperations.pyi` added (#1481).** The localized-lists
+  Operations class now has a hand-written stub matching the runtime import APIs
+  so IDEs and static analyzers see ``Import`` and
+  ``ImportForAllAnalysisWritingSystems`` return types.
+- **#1483 `ReversalIndexOperations.pyi`.** Hand-written stub for reversal-index
+  operations on ``FLExProject.ReversalIndexes`` (CRUD, WS lookup, entries,
+  LIFT export placeholder) without phantom BaseOperations members.
+- **#1485 `ReversalIndexEntryOperations.pyi`.** Hand-written stub for
+  reversal-entry operations on ``FLExProject.ReversalEntries`` (CRUD, form
+  get/set, sense links, subentries).
+
+- **#1487 `ConstChartOperations.pyi`.** Hand-written stub for constituent-chart
+  operations (`GetAll`, `Create`, `Find`, row/template helpers) without phantom
+  BaseOperations members.
+- **#1489 `ConstChartRowOperations.pyi`.** Hand-written stub for constituent-chart
+  row operations (`Create`, label/notes accessors, `GetWordGroups`, `MoveTo`) without
+  phantom BaseOperations members.
+- **#1491 `ConstChartCellTagOperations.pyi`.** Hand-written stub for per-cell
+  constituent chart tag operations (`Create`, `Find`, `GetMarker`, `SetMarker`,
+  `GetColumn`) without phantom BaseOperations members.
+- **#1493 `ConstChartMarkerOperations.pyi`.** Hand-written stub for project-wide
+  chart marker vocabulary operations (`Create`, `Find`, `GetAll`, `GetName`,
+  `SetName`, `GetDescription`, `SetDescription`) without phantom BaseOperations
+  members.
+- **#1495 `ConstChartClauseMarkerOperations.pyi`.** Hand-written stub for
+  constituent-chart clause markers (`Create`, `Find`, `GetAll`, `GetWordGroup`,
+  dependent-clause helpers) without phantom BaseOperations members.
+- **#1497 `ConstChartWordGroupOperations.pyi`.** Hand-written stub for constituent
+  chart word group operations (`Create`, `Delete`, `Find`, `GetAll`, segment and column
+  accessors) without phantom BaseOperations members.
+- **#1499 `ConstChartMovedTextOperations.pyi`.** Hand-written stub for constituent-chart
+  moved-text markers (`Create`, `Find`, `GetAll`, preposed flag accessors, `GetWordGroup`)
+- **#1501 `ScrBookOperations.pyi`.** Hand-written stub for Scripture books
+  (`GetAll`, `Create`, `Find`, `FindByName`, title accessors, `GetSections`)
+- **#1503 `ScrDraftOperations.pyi`.** Hand-written stub for Scripture drafts
+  (`GetAll`, `Create`, `Delete`, `Find`, description accessors, `GetBooks`)
+  without phantom BaseOperations members.
+- **#1505 `ScrNoteOperations.pyi`.** Hand-written stub for Scripture notes
+  (`GetAll`, `Create`, `Delete`, `Find`, text accessors, `GetType`, `Resolve`,
+  `IsResolved`) without phantom BaseOperations members.
+- **#1507 `ScrSectionOperations.pyi`.** Hand-written stub for Scripture
+  sections (`GetAll`, `Create`, `Delete`, `Find`, `GetHeading`, `SetHeading`,
+  `GetContent`, `MoveTo`) without phantom BaseOperations members.
+- **#1509 `ScrTxtParaOperations.pyi`.** Hand-written stub for Scripture text
+  paragraphs (`Create`, `Delete`, `Find`, `GetAll`, text/style accessors)
+  without phantom BaseOperations members.
+- **#1511 `ScrAnnotationsOperations.pyi`.** Hand-written stub for Scripture book
+  annotations (`Create`, `Delete`, `GetForBook`, `GetNotes`) without phantom
+  BaseOperations members.
+- **#1513 `BaseOperations.pyi`.** Stub lists only the runtime
+  `BaseOperations` surface (reordering and sync/compare helpers), without
+  phantom generic CRUD or `GetGUID`.
+- **#1515 `FLExProject.pyi` reversal accessors.** Types
+  `ReversalIndexes` / `ReversalEntries` as the real
+  `ReversalIndexOperations` / `ReversalIndexEntryOperations` classes;
+  removes phantom `Reversal` and the nonexistent `ReversalOperations`
+  import.
+- **#1517 `FLExProject.pyi` import paths.** Types `Allomorphs`,
+  `Media`, and `Filters` using `Lexicon.AllomorphOperations` and
+  `Shared.MediaOperations` / `Shared.FilterOperations`, matching runtime
+  lazy imports (fixes phantom `Grammar` / `TextsWords` stub imports).
+- **#1519 `FLExProject.pyi` lazy accessors.** Stub now declares `PhonFeatures`,
+  `Strata`, `Features`, `MSA`, `LocalizedLists`, `StStyles`, and constituent-chart
+  accessors (`ConstCharts` … `ConstChartClauseMarkers`) with the same
+  `*Operations` return types as runtime lazy imports.
+- **#1521 typing.** ``FLExProject.pyi`` now declares default vernacular/analysis
+  writing-system properties and ``GetDefault*WS*`` helpers (int handles and
+  tag/name tuples) matching the runtime ``FLExProject`` API.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
@@ -143,6 +410,66 @@ Targets 4.14.0.
   projects (not only the property-diff fallback path).
 
 ### Added
+
+- **FUNCTION_REFERENCE reversal catalog (#1333).** Phase 3 documents
+  ``project.ReversalIndexes`` and ``project.ReversalEntries`` (analysis-WS
+  guard **#605**, WS tag storage **#619**, HVO-safe sense unlink **#716**).
+- **FUNCTION_REFERENCE TextOperations catalog (#1335).** Phase 1 documents
+  ``project.Texts.Find``, title/source/genre helpers, ``Duplicate``,
+  translation-status flags, and the sync trio (``GetSyncableProperties`` /
+  ``ApplySyncableProperties`` / ``CompareTo``, incl. ``media_uris`` and
+  ``IText.Source`` -- issues **#251**, **#325**, **#826**).
+- **FUNCTION_REFERENCE Paragraph/Segment catalog (#1337).** Phase 1 documents
+  ``project.Paragraphs`` CRUD, ``Duplicate``, sync export/compare (issue **#251**),
+  verbatim-whitespace ``Create`` contract (**#242**), and ``project.Segments``
+  ``AppendSentence``, split/merge, translations, and sync helpers.
+- **Paragraph blank-content opt-in (issue #1280).** ``ParagraphOperations.Create``
+  accepts ``allow_blank=True`` to create empty or whitespace-only paragraphs
+  with content preserved verbatim; the default guard against accidental empty
+  content is unchanged.
+- **Reversal subentry create (#1277).** ``ReversalIndexEntryOperations.CreateSubentry``
+  creates a reversal entry under a parent entry's ``SubentriesOS`` with the
+  same form, sense-link, and optional ``guid`` behaviour as top-level ``Create``.
+- **Text markup tag operations (issue #1279).** ``TextOperations.GetTags``,
+  ``GetTagDescriptor`` / ``GetTagDescriptors``, and ``AddTag`` (alias
+  ``CreateTag``) on ``IStText.TagsOC`` via ``ITextTagFactory.CreateOnText``
+  and optional GUID-preserving create.
+- **Custom field shape metadata (#1369; umbrella #1274).**
+  ``CustomFieldOperations.GetFieldShape`` returns writing-system selector,
+  list-root class id, and destination class id/name via the metadata cache so
+  consumers can read schema shape without raw ``IFwMetaDataCacheManaged``
+  calls.
+- **Custom field multiparagraph read (#1371 / umbrella #1275).**
+  ``GetCustomFieldValue`` / ``CustomFields.GetValue`` return a ``list`` of
+  paragraph plain texts for OwningAtomic ``StText`` custom fields.
+- **VirtualOrdering read surface (#1373; umbrella #1276).** ``FLExProject.VirtualOrdering``
+  enumerates ``IVirtualOrdering`` objects and exposes ``GetDescriptor`` /
+  ``GetBySource`` so consumers can read source owner GUID, field name, and
+  ordered member GUIDs without census or raw repository access.
+- **Custom field multiparagraph write (#1375 / umbrella #1275).**
+  ``CustomFields.SetValue`` and ``LexiconSetFieldMultiparagraphStText`` accept
+  a ``list`` of paragraph plain texts for OwningAtomic ``StText`` custom fields.
+
+- **VirtualOrdering sync props (#1377; umbrella #1276).** ``VirtualOrderingOperations``
+  adds ``GetSyncableProperties`` / ``ApplySyncableProperties`` for ``Field`` and
+  ordered ``MemberGuids`` (``ItemsRS``) so cross-project transfer can restore custom
+  sequence without raw LCM.
+
+- **VirtualOrdering create (#1379; umbrella #1276).** ``VirtualOrderingOperations.Create``
+  uses ``IVirtualOrderingFactory`` to add a new manual-order row with ``SourceRA`` and
+  ``Field`` set, rejecting duplicates for the same source and field name.
+
+- **VirtualOrdering delete (#1381; umbrella #1276).** ``VirtualOrderingOperations.Delete``
+  removes a manual-order row via ``ICmObject.Delete()`` after validating repository
+  membership by HVO.
+
+- **VirtualOrdering lookup by field (#1383; umbrella #1276).** ``VirtualOrderingOperations.GetByField``
+  returns the single manual-order row for a ``(source, field)`` pair (or ``None``),
+  matching the uniqueness rule enforced by ``Create``.
+
+- **VirtualOrdering stub typing (#1387; umbrella #1276).** ``FLExProject.pyi``
+  types ``FLExProject.VirtualOrdering`` as ``VirtualOrderingOperations`` so
+  accessors resolve in static analysis and docstring tooling.
 
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
