@@ -253,6 +253,35 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 
 #### `project.LexEntry.CompareTo(item1, item2, ops1=None, ops2=None)`
 **Replaces:** Pairwise comparison of two entries by diffing their `GetSyncableProperties` payloads (issue **#251**). **Returns:** `(is_different: bool, differences_dict)`.
+#### `project.LexEntry.GetBibliography(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.Bibliography.get_String()`, `ITsString.Text` (analysis WS default)
+
+#### `project.LexEntry.SetBibliography(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.Bibliography.set_String()`, `TsStringUtils.MakeString()`
+
+#### `project.LexEntry.GetComment(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.Comment.get_String()`, `ITsString.Text` (analysis WS default)
+
+#### `project.LexEntry.SetComment(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.Comment.set_String()`, `TsStringUtils.MakeString()`
+
+#### `project.LexEntry.GetLiteralMeaning(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.LiteralMeaning.get_String()`, `ITsString.Text` (analysis WS default; sync **#251** / variant **#1031**)
+
+#### `project.LexEntry.SetLiteralMeaning(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.LiteralMeaning.set_String()`, `TsStringUtils.MakeString()`
+
+#### `project.LexEntry.GetRestrictions(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.Restrictions.get_String()`, `ITsString.Text` (analysis WS default; sync **#251** / variant **#1035**)
+
+#### `project.LexEntry.SetRestrictions(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.Restrictions.set_String()`, `TsStringUtils.MakeString()`
+
+#### `project.LexEntry.GetSummaryDefinition(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.SummaryDefinition.get_String()`, `ITsString.Text` (analysis WS default; sync **#251** / variant **#1033**)
+
+#### `project.LexEntry.SetSummaryDefinition(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.SummaryDefinition.set_String()`, `TsStringUtils.MakeString()`
 
 ---
 
