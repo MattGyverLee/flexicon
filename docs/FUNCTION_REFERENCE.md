@@ -74,8 +74,8 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 
 ### TextOperations
 
-#### `project.Texts.Create(name, genre=None)`
-**Replaces:** `ITextFactory.Create()`, `IStTextFactory.Create()`, `ILangProject.TextsOC.Add()`, `IText.Name.set_String()`, `IText.ContentsOA` assignment
+#### `project.Texts.Create(name, genre=None, guid=None, contents_guid=None)`
+**Replaces:** `ITextFactory.Create()`, `IStTextFactory.Create()`, `IText.Name.set_String()`, `IText.ContentsOA` assignment. Optional `guid` / `contents_guid` pin identities when reproducing a text from another project (issue **#317** / unowned `IText` repository model -- no `TextsOC.Add`).
 
 #### `project.Texts.Delete(text_or_hvo)`
 **Replaces:** `ILangProject.TextsOC.Remove()`
@@ -115,6 +115,120 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 
 #### `project.Texts.GetAbbreviation(text_or_hvo, wsHandle=None)`
 **Replaces:** `IText.Abbreviation.get_String()`, `ITsString.Text`
+
+#### `project.Texts.Find(title, wsHandle=None)`
+**Replaces:** Iteration through `ITextRepository` with `IText.Name.get_String(wsHandle)` exact match (default analysis WS when `wsHandle` omitted)
+
+#### `project.Texts.GetTitle(text_or_hvo, wsHandle=None)`
+**Replaces:** Same field as `GetName` -- `IText.Name.get_String()`, `ITsString.Text` (user-facing title spelling)
+
+#### `project.Texts.SetTitle(text_or_hvo, title, wsHandle=None)`
+**Replaces:** Same field as `SetName` -- `TsStringUtils.MakeString()`, `IText.Name.set_String()`
+
+#### `project.Texts.GetSource(text_or_hvo, wsHandle=None)`
+**Replaces:** `IText.Source.get_String()`, `ITsString.Text` (`IText.Source` is an `IMultiString`; issue **#826**)
+
+#### `project.Texts.SetSource(text_or_hvo, source, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `IText.Source.set_String()`
+
+#### `project.Texts.GetGenres(text_or_hvo)`
+**Replaces:** `IText.GenresRC` list conversion (every assigned genre; `GetGenre` returns only the first)
+
+#### `project.Texts.GetIsTranslated(text_or_hvo)`
+**Replaces:** `IText.IsTranslated` property access
+
+#### `project.Texts.SetIsTranslated(text_or_hvo, value)`
+**Replaces:** `IText.IsTranslated` property assignment
+
+#### `project.Texts.Duplicate(item_or_hvo, deep=True, insert_after=True)`
+**Replaces:** `ITextFactory.Create()` plus copy of multistrings (`Abbreviation`, `Description`, `Source`) and, when `deep=True` (default), shallow copy of each owned `IStTxtPara.Contents` onto the new text's `ContentsOA.ParagraphsOS`. `deep=False` copies metadata only. Name gains a ` (copy)` suffix with numeric dedup via `Exists`. `insert_after` is ignored (texts have no ordered insert slot). Media files are not duplicated.
+
+#### `project.Texts.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of a text (issue **#251**): `Name` / `Description` / `Source` as `{ws_id: text}`, `DateCreated` / `DateModified` strings, `GenresRC` as genre GUID list, and `media_uris` as `[{uri, file_guid}]` from concrete `MediaFilesOA.MediaURIsOC` (issue **#325** / **#828** `ICmMedia` typing on related media helpers). Does not recurse into paragraph children.
+
+#### `project.Texts.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync-engine import of a `GetSyncableProperties` dict (issue **#251**). Multistrings flow through `BaseOperations.ApplySyncableProperties`. `media_uris` reconciles by URI string (add missing `ICmMediaURI` rows; does not delete extras). `GenresRC` / date fields are not applied here.
+
+#### `project.Texts.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise diff of two texts by comparing their `GetSyncableProperties` payloads (sync / merge tooling).
+
+### ParagraphOperations
+
+Paragraph-level CRUD on `IText.ContentsOA.ParagraphsOS`. Segment children are edited through `project.Segments` (below).
+
+#### `project.Paragraphs.Create(text_or_hvo, content, wsHandle=None, guid=None)`
+**Replaces:** `IStTxtParaFactory.Create()`, `IStText.ParagraphsOS.Add()`, `TsStringUtils.MakeString()` on `IStTxtPara.Contents`. Leading/trailing whitespace in `content` is persisted verbatim; a value that is entirely whitespace raises `FP_ParameterError` (issue **#242**). Optional `guid` pins identity when reproducing from another project.
+
+#### `project.Paragraphs.Delete(paragraph_or_hvo)`
+**Replaces:** Typed `IStText` owner lookup and `ParagraphsOS.Remove()` by membership HVO (issue **#788**)
+
+#### `project.Paragraphs.InsertAt(text_or_hvo, index, content, wsHandle=None)`
+**Replaces:** `IStTxtParaFactory.Create()`, `IStText.ParagraphsOS.Insert(index, para)`, `Contents` assignment
+
+#### `project.Paragraphs.Duplicate(item_or_hvo, insert_after=True, deep=True)`
+**Replaces:** New `IStTxtPara` with copied `Contents`; when `deep=True` (default), segment text is recreated via `project.Segments.AppendSentence` on the duplicate (analyses are not copied). `insert_after` controls position on the owning text.
+
+#### `project.Paragraphs.GetAll(text_or_hvo)`
+**Replaces:** `IText.ContentsOA.ParagraphsOS` ordered enumeration
+
+#### `project.Paragraphs.GetText(paragraph_or_hvo, wsHandle=None)` / `SetText(...)`
+**Replaces:** `IStTxtPara.Contents.get_String()` / `set_String()` via `TsStringUtils.MakeString()`
+
+#### `project.Paragraphs.GetSegments(paragraph_or_hvo)` / `GetSegmentCount(...)`
+**Replaces:** `IStTxtPara.SegmentsOS` list / `.Count`
+
+#### `project.Paragraphs.GetOwningText(paragraph_or_hvo)`
+**Replaces:** `IStTxtPara.Owner` cast to `IText`
+
+#### `project.Paragraphs.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of paragraph `Contents` as `{ws_id: text}` (issue **#251**). Does not recurse into owned segments.
+
+#### `project.Paragraphs.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise diff of two paragraphs via their `GetSyncableProperties` payloads.
+
+
+### SegmentOperations
+
+Sentence and segment editing on `IStTxtPara.SegmentsOS` (wordform analyses remain on `project.WfiAnalysis`).
+
+#### `project.Segments.GetAll(paragraph_or_hvo)`
+**Replaces:** `IStTxtPara.SegmentsOS` ordered enumeration
+
+#### `project.Segments.AppendSentence(paragraph_or_hvo, text, wsHandle=None, guid=None)`
+**Replaces:** Extends `IStTxtPara.Contents`, then creates/links `ISegment` rows (auto sentence terminator when missing). Preferred entry point for adding a sentence segment.
+
+#### `project.Segments.Delete(segment_or_hvo)`
+**Replaces:** `IStTxtPara.SegmentsOS.Remove()` with paragraph membership checks
+
+#### `project.Segments.GetBaselineText(segment_or_hvo)` / `SetBaselineText(...)`
+**Replaces:** Read/write of computed `ISegment.BaselineText` (`ITsString`) against the owning paragraph contents
+
+#### `project.Segments.GetFreeTranslation(...)` / `SetFreeTranslation(...)` and literal pair
+**Replaces:** `ISegment.FreeTranslation` / `LiteralTranslation` `IMultiString` accessors
+
+#### `project.Segments.GetNotes(segment_or_hvo)`
+**Replaces:** `ISegment.NotesOS` enumeration (read path; no write helper in 4.14.0)
+
+#### `project.Segments.SplitSegment(segment_or_hvo, offset_within_segment)`
+**Replaces:** LCM segment boundary edit on `SegmentsOS` and paragraph `Contents`
+
+#### `project.Segments.MergeSegments(seg1_or_hvo, seg2_or_hvo, translation_policy="migrate")`
+**Replaces:** Adjacent segment merge with optional translation migration
+
+#### `project.Segments.ReparseParagraph(paragraph_or_hvo)`
+**Replaces:** FLEx reparse of all segments in a paragraph
+
+#### `project.Segments.GetOwningParagraph(segment_or_hvo)`
+**Replaces:** `ISegment.Owner` cast to `IStTxtPara`
+
+#### `project.Segments.ValidateSegments(paragraph_or_hvo)`
+**Replaces:** Consistency check of segment offsets against paragraph contents (returns `{valid, errors, warnings, segment_count}`)
+
+#### `project.Segments.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export (issue **#251**): `BaselineText`, `FreeTranslation`, `LiteralTranslation`, `IsLabel`, `BeginOffset`, `EndOffset`. Does not include child analyses.
+
+#### `project.Segments.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise diff of two segments via `GetSyncableProperties`.
 
 
 ### WordformOperations
@@ -167,6 +281,31 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 #### `project.Wordforms.ApproveSpelling(wordform_or_hvo)`
 **Replaces:** `IWfiWordform.SpellingStatus = SpellingStatusStates.CORRECT`
 
+#### `project.Wordforms.Duplicate(item_or_hvo, deep=False, *, insert_after=True)`
+**Replaces:** `IWfiWordformFactory.Create()` plus copy of the source wordform's `Form`
+multistring and `SpellingStatus`. A new GUID is assigned by the factory. `deep=True`
+also deep-copies owned `AnalysesOC` (including meanings and morph bundles with their RA
+links); `deep=False` (default) copies wordform-level fields only. `OccurrencesRS` are never
+copied. `insert_after` is accepted for API uniformity across Operations classes but
+ignored — wordforms are not in a positionally ordered owning sequence.
+
+#### `project.Wordforms.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of a wordform into a property dict (issue **#251**):
+`Form` as `{ws_id: text}` and `SpellingStatus` as an integer (`0` undecided, `1`
+incorrect, `2` correct). Owned `AnalysesOC` children are excluded (handled outside
+property-level sync).
+
+#### `project.Wordforms.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync-engine import of a `GetSyncableProperties` dict onto a target
+`IWfiWordform` (issue **#251**) via `BaseOperations.ApplySyncableProperties` for
+`Form` multistring rewrites (`ws_map`, `fill_gaps`) and `SpellingStatus` assignment.
+
+#### `project.Wordforms.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two wordforms by diffing their
+`GetSyncableProperties` payloads (issue **#251**). **Returns:**
+`(is_different: bool, differences_dict)` mapping property names to `(value1, value2)`
+tuples for any differing `Form` or `SpellingStatus`.
+
 ---
 
 ## Phase 2: Lexical Entry Operations
@@ -176,8 +315,8 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 #### `project.LexEntry.GetAll()`
 **Replaces:** `ILexEntryRepository.AllInstances()` or `ObjectsIn(ILexEntryRepository)`
 
-#### `project.LexEntry.Create(lexeme_form, morph_type_name="stem", wsHandle=None)`
-**Replaces:** `ILexEntryFactory.Create()`, `IMoStemAllomorphFactory.Create()`, `TsStringUtils.MakeString()`, `IMoForm.Form.set_String()`, `IMoForm.MorphTypeRA` assignment, `ILexEntry.LexemeFormOA` assignment, `ILexDb.EntriesOC.Add()`
+#### `project.LexEntry.Create(lexeme_form, morph_type_name=None, wsHandle=None, create_blank_sense=True, guid=None)`
+**Replaces:** `ILexEntryFactory.Create()`, stem or affix allomorph factory `Create()` (morph type selects `IMoStemAllomorphFactory` vs `IMoAffixAllomorphFactory`), `TsStringUtils.MakeString()`, `IMoForm.Form.set_String()`, `IMoForm.MorphTypeRA` assignment, `ILexEntry.LexemeFormOA` assignment, optional `ILexSenseFactory.Create()` + `SensesOS.Add()` when `create_blank_sense=True` (default, FLEx GUI parity, issue **#545**). Optional `guid=` keeps importer entry identity (issue **#973**); mints a new GUID when omitted or when LCM rejects a duplicate.
 
 #### `project.LexEntry.Delete(entry_or_hvo)`
 **Replaces:** `ILexDb.EntriesOC.Remove()`
@@ -242,14 +381,260 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 #### `project.LexEntry.SetImportResidue(entry_or_hvo, residue)`
 **Replaces:** `ILexEntry.ImportResidue` property assignment
 
+#### `project.LexEntry.Duplicate(item_or_hvo, deep=True, *, insert_after=True)`
+**Replaces:** `ILexEntryFactory.Create()` plus property copy from the source entry. `deep=True` (default) recursively duplicates owned senses, alternate forms, pronunciations, and etymologies; `deep=False` copies the entry shell (lexeme form, citation form, morph type) only. Entry references (variants, complex forms) are not copied. `insert_after` is accepted for API uniformity with other `Duplicate` methods but is ignored — lexicon entries are sorted alphabetically by FLEx (issue **#646**). A new entry GUID is assigned by the factory.
+
+#### `project.LexEntry.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of an entry into a property dict (issue **#251**): `LexemeForm` via the lexeme-form allomorph's `Form`, multilingual `CitationForm` / `Comment` / `Bibliography` / `LiteralMeaning` / `SummaryDefinition` / `Restrictions` as `{ws_id: text}`, scalar `HomographNumber`, `DoNotPublishInRC` and `DoNotShowMainEntryInRC` as frozensets of publication-type GUIDs (issue **#545**), and `ImportResidue` as `{ws_id: text}` (issue **#957**).
+
+#### `project.LexEntry.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync-engine import of a `GetSyncableProperties` dict onto a target `ILexEntry` (issue **#251**). Writes `LexemeForm` to `LexemeFormOA.Form` when an allomorph already exists (issue **#956**); rebuilds `DoNotPublishInRC` / `DoNotShowMainEntryInRC` from GUID frozensets (skipped entirely when `fill_gaps=True` because an empty set means "publish everywhere"). Other multistring fields flow through `BaseOperations.ApplySyncableProperties` with optional `ws_map`.
+
+#### `project.LexEntry.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two entries by diffing their `GetSyncableProperties` payloads (issue **#251**). **Returns:** `(is_different: bool, differences_dict)`.
+#### `project.LexEntry.GetBibliography(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.Bibliography.get_String()`, `ITsString.Text` (analysis WS default)
+
+#### `project.LexEntry.SetBibliography(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.Bibliography.set_String()`, `TsStringUtils.MakeString()`
+
+#### `project.LexEntry.GetComment(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.Comment.get_String()`, `ITsString.Text` (analysis WS default)
+
+#### `project.LexEntry.SetComment(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.Comment.set_String()`, `TsStringUtils.MakeString()`
+
+#### `project.LexEntry.GetLiteralMeaning(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.LiteralMeaning.get_String()`, `ITsString.Text` (analysis WS default; sync **#251** / variant **#1031**)
+
+#### `project.LexEntry.SetLiteralMeaning(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.LiteralMeaning.set_String()`, `TsStringUtils.MakeString()`
+
+#### `project.LexEntry.GetRestrictions(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.Restrictions.get_String()`, `ITsString.Text` (analysis WS default; sync **#251** / variant **#1035**)
+
+#### `project.LexEntry.SetRestrictions(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.Restrictions.set_String()`, `TsStringUtils.MakeString()`
+
+#### `project.LexEntry.GetSummaryDefinition(entry_or_hvo, wsHandle=None)`
+**Replaces:** `ILexEntry.SummaryDefinition.get_String()`, `ITsString.Text` (analysis WS default; sync **#251** / variant **#1033**)
+
+#### `project.LexEntry.SetSummaryDefinition(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexEntry.SummaryDefinition.set_String()`, `TsStringUtils.MakeString()`
+### EtymologyOperations
+
+Methods for etymology records on lexical entries (`ILexEtymology` on `ILexEntry.EtymologyOS`).
+The sync export key **`Source`** maps to **`LanguageNotes`** (`IMultiString`); `ILexEtymology` has
+no `Source` field (issue **#325** / **#826**).
+
+#### `project.Etymology.GetAll(entry_or_hvo=None)`
+**Replaces:** `ILexEntry.EtymologyOS` iteration when `entry_or_hvo` is set; with `None`, all
+etymologies in the project via entry census.
+
+#### `project.Etymology.Create(entry_or_hvo, source=None, form=None, gloss=None, ws=None, guid=None)`
+**Replaces:** `ILexEtymologyFactory.Create()`, optional multistring population on
+`Form` / `Gloss` / `LanguageNotes` (source text), `ILexEntry.EtymologyOS.Add()`
+
+#### `project.Etymology.Delete(etymology_or_hvo)`
+**Replaces:** `ILexEntry.EtymologyOS.Remove()` (HVO-safe membership)
+
+#### `project.Etymology.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** `ILexEtymologyFactory.Create()` plus field copy; HVO-aware insert on `EtymologyOS`
+(issue **#597** placement). `deep` is ignored.
+
+#### `project.Etymology.Reorder(entry_or_hvo, etymology_list)`
+**Replaces:** `ILexEntry.EtymologyOS.Clear()`, `ILexEntry.EtymologyOS.Add()` in sequence
+
+#### `project.Etymology.GetSource(etymology_or_hvo, ws=None)` / `SetSource(etymology_or_hvo, text, ws=None)`
+**Replaces:** `ILexEtymology.LanguageNotes.get_String()` / `set_String()` (`ITsString.Text`)
+
+#### `project.Etymology.GetForm(etymology_or_hvo, ws=None)` / `SetForm(etymology_or_hvo, text, ws=None)`
+**Replaces:** `ILexEtymology.Form.get_String()` / `set_String()`
+
+#### `project.Etymology.GetGloss(etymology_or_hvo, ws=None)` / `SetGloss(etymology_or_hvo, text, ws=None)`
+**Replaces:** `ILexEtymology.Gloss.get_String()` / `set_String()`
+
+#### `project.Etymology.GetComment(etymology_or_hvo, ws=None)` / `SetComment(etymology_or_hvo, text, ws=None)`
+**Replaces:** `ILexEtymology.Comment.get_String()` / `set_String()`
+
+#### `project.Etymology.GetBibliography(etymology_or_hvo)` / `SetBibliography(etymology_or_hvo, bibliography_text)`
+**Replaces:** `ILexEtymology.Bibliography` (`ITsString` scalar)
+
+#### `project.Etymology.GetLanguages(etymology_or_hvo)` / `SetLanguages(etymology_or_hvo, languages)`
+**Replaces:** `LexEtymology.LanguageRS` ordered list (concrete-impl cast)
+
+#### `project.Etymology.GetLanguage(etymology_or_hvo)` / `SetLanguage(etymology_or_hvo, language)`
+**Replaces:** Primary `LanguageRA` on the concrete etymology implementation
+
+#### `project.Etymology.GetOwningEntry(etymology_or_hvo)`
+**Replaces:** `ILexEtymology.Owner` property access
+
+#### `project.Etymology.GetGuid(etymology_or_hvo)`
+**Replaces:** `ILexEtymology.Guid` property access
+
+#### `project.Etymology.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync export for multistrings (`Form`, `Gloss`, **`Source`** via `LanguageNotes`,
+`Comment`, `Bibliography`, `Note`, `PrecComment`) and ordered `language_rs` GUID list
+(`LanguageRS` on concrete type)
+
+#### `project.Etymology.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync import of a `GetSyncableProperties` dict, including `Source` → `LanguageNotes`
+and whole-sequence `language_rs` replacement
+
+#### `project.Etymology.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Cross-project diff of two etymologies; pairs with the sync trio
+### LexReferenceOperations
+
+Methods for lexical relation types (`ILexRefType`) and cross-references (`ILexReference`) between
+entries and senses. The sync export uses **`owner_guid`** (owning `ILexRefType` GUID) and
+**`targets_rs`** (ordered target GUIDs from `TargetsRS`); **`ReferenceTypeRA` is not on
+`ILexReference`** — relation identity is via the owner type.
+
+#### `project.LexReferences.GetAllTypes()`
+**Replaces:** `ILexRefTypeRepository.AllInstances()` / `ObjectsIn(ILexRefTypeRepository)`
+
+#### `project.LexReferences.CreateType(name, mapping_type, reverse_name=None, wsHandle=None)`
+**Replaces:** `ILexRefTypeFactory.Create()`, name/reverse `IMultiString` assignment,
+`MappingType` on `ILexRefType`, `ILexDb.ReferencesOA.PossibilitiesOS.Add()`
+
+#### `project.LexReferences.DeleteType(ref_type_or_hvo)`
+**Replaces:** `ILexRefType` removal from `ReferencesOA` (HVO-safe)
+
+#### `project.LexReferences.FindType(name, wsHandle=None)`
+**Replaces:** Scan `GetAllTypes()` with normalized name match
+
+#### `project.LexReferences.GetTypeName(ref_type_or_hvo, wsHandle=None)` / `SetTypeName(ref_type_or_hvo, name, wsHandle=None)`
+**Replaces:** `ILexRefType.Name.get_String()` / `set_String()`
+
+#### `project.LexReferences.GetTypeReverseName(ref_type_or_hvo, wsHandle=None)` / `SetTypeReverseName(ref_type_or_hvo, name, wsHandle=None)`
+**Replaces:** `ILexRefType.ReverseName.get_String()` / `set_String()` (asymmetric types)
+
+#### `project.LexReferences.GetMappingType(ref_type_or_hvo)`
+**Replaces:** `ILexRefType.MappingType` (`Symmetric` / `Asymmetric` / `Tree` / `Sequence`)
+
+#### `project.LexReferences.GetAll(sense_or_entry=None)`
+**Replaces:** `ILexReference` census or membership on `ILexSense.ReferringObjects` /
+`ILexEntry.ReferringObjects` when scoped
+
+#### `project.LexReferences.Create(ref_type_or_name, targets)`
+**Replaces:** `ILexReferenceFactory.Create()`, `TargetsRS` population, attach under
+`ILexRefType`
+
+#### `project.LexReferences.Delete(lex_ref_or_hvo)`
+**Replaces:** `ILexReference` removal from owning type (HVO-safe)
+
+#### `project.LexReferences.GetTargets(lex_ref_or_hvo)`
+**Replaces:** `ILexReference.TargetsRS` iteration
+
+#### `project.LexReferences.AddTarget(lex_ref_or_hvo, sense_or_entry)` / `RemoveTarget(lex_ref_or_hvo, sense_or_entry)`
+**Replaces:** `TargetsRS.Add()` / `Remove()` with HVO membership
+
+#### `project.LexReferences.GetType(lex_ref_or_hvo)`
+**Replaces:** `ILexReference.Owner` cast to `ILexRefType`
+
+#### `project.LexReferences.GetReferencesOfType(ref_type_or_name)`
+**Replaces:** All `ILexReference` instances owned by a given `ILexRefType`
+
+#### `project.LexReferences.ShowComplexFormsIn(entry, complex_entry)`
+**Replaces:** Complex-form visibility wiring on lexical reference targets
+
+#### `project.LexReferences.GetComplexFormEntries(entry)`
+**Replaces:** Entries that list `entry` as a component in a complex-form relation
+
+#### `project.LexReferences.GetComponentEntries(complex_entry)`
+**Replaces:** Component entries referenced by a complex-form head
+
+#### `project.LexReferences.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync export for `Name` / `Comment` multistrings, `owner_guid`, `targets_rs`
+
+#### `project.LexReferences.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync import; `targets_rs` replaces full sequence; `owner_guid` mismatch warns (no re-parent in place)
+
+#### `project.LexReferences.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Cross-project diff of two lexical references; pairs with the sync trio
+
 ---
 
 ## Phase 3: Reversal Index Operations
 
 > **REMOVED in v3.0**: The bundled `project.Reversal` API has been removed.
-> Use the modular APIs instead:
-> - `project.ReversalIndexes` - for index-level operations
-> - `project.ReversalEntries` - for entry-level operations
+> Use `project.ReversalIndexes` (index-level) and `project.ReversalEntries`
+> (entry-level) instead.
+
+Reversal indexes are tied to **analysis** writing systems only
+(`Create` rejects vernacular WS -- issue **#605**). Each index stores its
+`WritingSystem` as the canonical language **tag** (e.g. `en`), not a handle
+(issue **#619**).
+
+### ReversalIndexOperations
+
+#### `project.ReversalIndexes.GetAll()`
+**Replaces:** `IReversalIndexRepository` enumeration via `ObjectsIn`
+
+#### `project.ReversalIndexes.Create(name, writing_system, guid=None)`
+**Replaces:** `IReversalIndexFactory.Create()`, `ILexDb.ReversalIndexesOC.Add()`,
+`IReversalIndex.Name` / `WritingSystem` assignment; optional `guid=` for
+cross-project identity (dedup by writing system still applies)
+
+#### `project.ReversalIndexes.Delete(index_or_hvo)`
+**Replaces:** `IReversalIndex.Delete()` (cascades to entries in the index)
+
+#### `project.ReversalIndexes.Find(name)`
+**Replaces:** Scan `ReversalIndexesOC` for matching default-WS `Name` multistring
+
+#### `project.ReversalIndexes.FindByWritingSystem(ws)`
+**Replaces:** Match `IReversalIndex.WritingSystem` tag to the resolved WS
+
+#### `project.ReversalIndexes.GetName(index_or_hvo, wsHandle=None)`
+**Replaces:** `IReversalIndex.Name.get_String()`, `ITsString.Text`
+
+#### `project.ReversalIndexes.SetName(index_or_hvo, name, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `IReversalIndex.Name.set_String()`
+
+#### `project.ReversalIndexes.GetWritingSystem(index_or_hvo)`
+**Replaces:** `IReversalIndex.WritingSystem` (language tag string)
+
+#### `project.ReversalIndexes.GetEntries(index_or_hvo)`
+**Replaces:** `IReversalIndex.EntriesOC` iteration (top-level entries only)
+
+#### `project.ReversalIndexes.ExportToLIFT(index_or_hvo, path)`
+**Replaces:** LIFT export pipeline for the index and its entries
+
+### ReversalIndexEntryOperations
+
+#### `project.ReversalEntries.GetAll(index_or_hvo)`
+**Replaces:** `IReversalIndex.EntriesOC` iteration for one index
+
+#### `project.ReversalEntries.Create(index_or_hvo, form, sense=None, wsHandle=None, guid=None)`
+**Replaces:** `IReversalIndexEntryFactory.Create()`, `EntriesOC.Add()`,
+`ReversalForm` multistring; optional `SensesRS.Add()` when `sense` is provided
+
+#### `project.ReversalEntries.Delete(entry_or_hvo)`
+**Replaces:** `IReversalIndexEntry.Delete()`
+
+#### `project.ReversalEntries.Find(index_or_hvo, form, wsHandle=None)`
+**Replaces:** Case-insensitive scan of entries in the index for `ReversalForm` text
+
+#### `project.ReversalEntries.FindByHvo(hvo)`
+**Replaces:** Direct repository / object lookup by HVO
+
+#### `project.ReversalEntries.GetForm(entry_or_hvo, wsHandle=None)`
+**Replaces:** `IReversalIndexEntry.ReversalForm.get_String()`, `ITsString.Text`
+
+#### `project.ReversalEntries.SetForm(entry_or_hvo, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `IReversalIndexEntry.ReversalForm.set_String()`
+
+#### `project.ReversalEntries.GetSenses(entry_or_hvo)`
+**Replaces:** `IReversalIndexEntry.SensesRS` list conversion
+
+#### `project.ReversalEntries.AddSense(entry_or_hvo, sense)`
+**Replaces:** `IReversalIndexEntry.SensesRS.Add()`
+
+#### `project.ReversalEntries.RemoveSense(entry_or_hvo, sense)`
+**Replaces:** HVO-safe `IReversalIndexEntry.SensesRS.Remove()` (issue **#716**)
+
+#### `project.ReversalEntries.GetSubentries(entry_or_hvo)`
+**Replaces:** `IReversalIndexEntry.SubentriesOS` list conversion
 
 ---
 
@@ -317,15 +702,86 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 
 ### MorphRuleOperations
 
-*(Based on file pattern from codebase - not fully read)*
+Compound rules, inflectional affix templates, and ad hoc co-prohibitions on
+`project.MorphRules`. Enumeration helpers yield **`CompoundRule`** / **`AffixTemplate`**
+wrappers (issue **#449**); pass wrappers back into these methods or use `.lcm_object`
+for raw pythonnet casts. Ad hoc prohibitions use distinct LCM types
+(`MoAdhocProhibGr`, `MoMorphAdhocProhib`, `MoAlloAdhocProhib`; issues **#923**, **#935**).
 
-Methods for managing morphological rules including:
-- Create/Delete rules
-- Get/Set rule properties
-- Manage rule environments
-- Handle rule stratum assignments
+#### `project.MorphRules.GetAll()`
+**Replaces:** Walk `MoMorphData.CompoundRulesOS` and every POS `AffixTemplatesOS`
+**Yields:** `CompoundRule` then `AffixTemplate` wrappers (not ad hoc prohibitions)
 
-**Note:** Detailed method signatures require reading MorphRuleOperations.py file.
+#### `project.MorphRules.GetAllCompoundRules()`
+**Replaces:** `MoMorphData.CompoundRulesOS` iteration
+**Returns:** `CompoundRuleCollection` (`MoEndoCompound` / `MoExoCompound` wrappers)
+
+#### `project.MorphRules.GetAllAffixTemplates()`
+**Replaces:** Full POS hierarchy walk collecting each `AffixTemplatesOS`
+**Returns:** `AffixTemplateCollection`
+
+#### `project.MorphRules.GetAllAffixTemplatesForPOS(pos_or_hvo)`
+**Replaces:** `IPartOfSpeech.AffixTemplatesOS` for one POS (non-recursive)
+
+#### `project.MorphRules.GetAllAdhocCoProhibitions()`
+**Replaces:** `MoMorphData.AdhocCoProhibitionsOC` list conversion
+
+#### `project.MorphRules.CreateCompoundRule(name, endocentric=True, description=None)`
+**Replaces:** `IMoEndoCompoundFactory` / `IMoExoCompoundFactory`, `CompoundRulesOS.Add()`
+`endocentric=True` creates `MoEndoCompound`; `False` creates `MoExoCompound`
+
+#### `project.MorphRules.CreateAffixTemplate(pos_or_hvo, name, description=None)`
+**Replaces:** `IMoInflAffixTemplateFactory.Create()`, `IPartOfSpeech.AffixTemplatesOS.Add()`
+
+#### `project.MorphRules.CreateAdhocProhibition(kind, items=None, adjacency=None, disabled=None, name=None, description=None)`
+**Replaces:** `IMoAdhocProhibGrFactory` / `IMoMorphAdhocProhibFactory` / `IMoAlloAdhocProhibFactory`,
+`AdhocCoProhibitionsOC.Add()` (issue **#935**). `kind` is `Grammatical` / `Morpheme` / `Allomorph`
+(or the LCM class name). `items` lists morpheme analyses (`IMoMorphSynAnalysis`) or allomorph forms
+(`IMoForm`) for Morpheme/Allomorph kinds; `name` / `description` apply to Grammatical only.
+
+#### `project.MorphRules.AddSlotToTemplate(template, slot, side, index=None)`
+**Replaces:** `IMoInflAffixTemplate` `PrefixSlotsRS` / `SuffixSlotsRS` / `ProcliticSlotsRS` /
+`EncliticSlotsRS` `.Add()` or `.Insert(index, slot)` (also documented under `POSOperations`)
+
+#### `project.MorphRules.MoveAffixTemplate(pos_or_hvo, template_or_hvo, new_index)`
+**Replaces:** Reorder one template within `IPartOfSpeech.AffixTemplatesOS`
+
+#### `project.MorphRules.ReorderAffixTemplates(pos_or_hvo, ordered_templates)`
+**Replaces:** Apply a full permutation of the POS `AffixTemplatesOS` list
+
+#### `project.MorphRules.Delete(rule_or_hvo)`
+**Replaces:** Owner collection `.Remove()` for compound rules, affix templates, or ad hoc
+prohibitions (class-aware; issues **#923**)
+
+#### `project.MorphRules.GetName(rule_or_hvo, wsHandle=None)` / `SetName(...)`
+**Replaces:** `Name` `IMultiUnicode` / `IMultiString` get/set via `TsStringUtils`
+
+#### `project.MorphRules.GetDescription(rule_or_hvo, wsHandle=None)` / `SetDescription(...)`
+**Replaces:** `Description` multilingual get/set
+
+#### `project.MorphRules.GetStratum(rule_or_hvo)` / `SetStratum(rule_or_hvo, stratum)`
+**Replaces:** `StratumRA` reference access
+
+#### `project.MorphRules.IsDisabled(rule_or_hvo)` / `SetDisabled(rule_or_hvo, disabled)`
+**Replaces:** `Disabled` boolean property
+
+#### `project.MorphRules.Duplicate(item_or_hvo, insert_after=True, deep=True)`
+**Replaces:** Factory create plus property copy for `MoEndoCompound`, `MoExoCompound`, or
+`MoInflAffixTemplate`; HVO-aware `insert_after` placement (issues **#646**, **#537**).
+`deep=True` (default) copies affix-template slot reference sequences (`PrefixSlotsRS`, etc.).
+
+#### `project.MorphRules.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync export dict for rules/templates (issue **#251**): multilingual `Name` /
+`Description`, `Disabled` / `HeadLast` / `Final`, `StratumGuid`, and `Adjacency` on ad hoc
+prohibitions (issue **#874**).
+
+#### `project.MorphRules.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync import of a `GetSyncableProperties` payload (issue **#251**); delegates to
+`BaseOperations.ApplySyncableProperties`.
+
+#### `project.MorphRules.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise diff of `GetSyncableProperties` outputs (issue **#251**). **Returns:**
+`(is_different: bool, differences_dict)`.
 
 ---
 
@@ -384,14 +840,52 @@ Methods for managing morphological rules including:
 #### `project.Examples.GetGuid(example_or_hvo)`
 **Replaces:** `ILexExampleSentence.Guid` property access
 
+### Picture operations (on `LexSenseOperations`)
+#### `project.Examples.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** `ILexExampleSentenceFactory.Create()` plus copy of the source example's
+`Example` multistring into a new `ILexExampleSentence` inserted on the owning sense's
+`ExamplesOS`. `insert_after=True` (default) uses HVO-aware placement adjacent to the
+source (issue **#552**); `insert_after=False` appends at the end of the sense's example
+list. `deep=True` also duplicates owned `TranslationsOC` rows (text and type, including
+untyped translations — issue **#989**); `deep=False` (default) copies the example
+multistring only. A new GUID is assigned by the factory. `Reference` is not copied.
+
+#### `project.Examples.Reorder(sense_or_hvo, example_list)`
+**Replaces:** `ILexSense.ExamplesOS.Clear()` followed by `ILexSense.ExamplesOS.Add()` in
+the order given. The list must contain every example currently owned by the sense (same
+membership); partial or foreign examples raise `FP_ParameterError`.
+
+#### `project.Examples.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of an example into a property dict (issue **#251**):
+`Example` and `LiteralTranslation` as `{ws_id: text}`, `Reference` as `{ws_id: text}` when
+present, and `TranslationsOC` as a list of dicts
+``{"Guid": str, "Translation": {ws: text}, "TypeRA": str or None}`` per owned
+`ICmTranslation`.
+
+#### `project.Examples.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False, strict_translation_types=False)`
+**Replaces:** Sync-engine import of a `GetSyncableProperties` dict onto a target
+`ILexExampleSentence` (issue **#251**). Multistring and `Reference` fields flow through
+`BaseOperations.ApplySyncableProperties` with optional `ws_map` and `fill_gaps`.
+`TranslationsOC` is reconciled by translation GUID: update in place, create missing rows
+(preserving source GUIDs when possible — issue **#985**), remove extras. Unresolved
+translation types follow name/abbrev fallback unless `strict_translation_types=True`
+(issues **#994** / **#991**). After apply, call
+`GetLastTranslationGuidReplacements()` for any translation GUIDs that were reassigned
+(issue **#1012**).
+
+#### `project.Examples.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two examples by diffing their
+`GetSyncableProperties` payloads (issue **#251**). **Returns:**
+`(is_different: bool, differences_dict)`. When `TranslationsOC` differs only by per-row
+GUIDs at the same index (cosmetic drift after rebuild sync), the property still appears in
+`differences` and is listed on `differences.guid_only_keys` for callers to filter
+(issue **#995**).
+
 ### PictureOperations
 
-*(Based on file pattern from codebase - not fully read)*
-
-Methods for managing pictures on lexical senses including:
-- Add/Remove pictures
-- Get/Set captions
-- Manage picture files
+Sense pictures are managed via `project.Senses` (`LexSenseOperations`), not a
+separate `PictureOperations` class. See Phase 7 **LexSenseOperations** for
+`GetPictures` through `RenamePicture`.
 
 ---
 
@@ -399,8 +893,10 @@ Methods for managing pictures on lexical senses including:
 
 ### LexSenseOperations
 
-#### `project.Senses.GetAll(entry_or_hvo)`
-**Replaces:** `ILexEntry.SensesOS` iteration
+#### `project.Senses.GetAll(entry_or_hvo=None, recursive=True)`
+**Replaces:** Project-wide walk of `lexDB.Entries` when `entry_or_hvo` is omitted, otherwise
+`ILexEntry.SensesOS` / subsense recursion on one entry. `recursive=True` (default) yields every sense
+including subsenses depth-first; `recursive=False` yields only top-level senses per entry.
 
 #### `project.Senses.Create(entry_or_hvo, gloss, wsHandle=None)`
 **Replaces:** `ILexSenseFactory.Create()`, `TsStringUtils.MakeString()`, `ILexSense.Gloss.set_String()`, `ILexEntry.SensesOS.Add()`
@@ -423,11 +919,32 @@ Methods for managing pictures on lexical senses including:
 #### `project.Senses.SetDefinition(sense_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexSense.Definition.set_String()`
 
+#### `project.Senses.GetDefinitionOrGloss(sense_or_hvo, wsHandle=None)`
+**Replaces:** FLEx display pattern: `ILexSense.Definition.get_String()` when non-empty, otherwise
+`ILexSense.Gloss.get_String()` (analysis WS default)
+
 #### `project.Senses.GetPartOfSpeech(sense_or_hvo)`
 **Replaces:** `ILexSense.MorphoSyntaxAnalysisRA.InterlinearAbbr`
 
-#### `project.Senses.SetPartOfSpeech(sense_or_hvo, pos)`
-**Replaces:** `IMoStemMsaFactory.Create()`, `IMoMorphSynAnalysis.PartOfSpeechRA` assignment, `ILexSense.MorphoSyntaxAnalysisRA` assignment
+#### `project.Senses.GetMSA(sense_or_hvo)`
+**Replaces:** `ILexSense.MorphoSyntaxAnalysisRA` read
+
+**Returns:** `IMoMorphSynAnalysis | None` — the sense's attached MSA, or `None` when unset (issue **#343**).
+
+#### `project.Senses.GetGrammaticalInfoText(sense_or_hvo)`
+**Replaces:** reading `MorphoSyntaxAnalysisRA.LongName` directly — delegates to `project.MSA.GetLongName` (issue **#575**)
+
+**Returns:** `str` — FLEx grammatical-info display text (e.g. `"Verb  Pl.3"`), or `""` when no MSA or unset long name.
+
+#### `project.Senses.GetPartOfSpeechObject(sense_or_hvo)`
+**Replaces:** POS-bearing MSA fields (`PartOfSpeechRA` on stem/infl/unclassified affix MSAs; `ToPartOfSpeechRA` on deriv affix MSAs)
+
+**Returns:** `IPartOfSpeech | None` — symmetric to `SetPartOfSpeech(pos=...)` for round-trips (issue **#232**).
+
+#### `project.Senses.SetPartOfSpeech(sense_or_hvo, pos, msa_kind='auto', from_pos=None, to_pos=None)`
+**Replaces:** `IMoStemMsaFactory.Create()`, affix MSA factories, and `ILexSense.MorphoSyntaxAnalysisRA` assignment
+
+**Notes:** `msa_kind` selects affix MSA subtype on fresh mint (`'infl'`, `'deriv'`, `'unclassified'`; `'auto'` preserves legacy behavior). For `msa_kind='deriv'`, `from_pos` / `to_pos` set `FromPartOfSpeechRA` / `ToPartOfSpeechRA` on a newly minted deriv MSA; omitted `to_pos` stays unset (issue **#91** Option D).
 
 #### `project.Senses.GetGrammaticalInfo(sense_or_hvo)`
 **Replaces:** `ILexSense.MorphoSyntaxAnalysisRA` property access
@@ -453,8 +970,9 @@ Methods for managing pictures on lexical senses including:
 #### `project.Senses.AddExample(sense_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexExampleSentenceFactory.Create()`, `TsStringUtils.MakeString()`, `ILexExampleSentence.Example.set_String()`, `ILexSense.ExamplesOS.Add()`
 
-#### `project.Senses.GetSubsenses(sense_or_hvo)`
-**Replaces:** `ILexSense.SensesOS` list conversion
+#### `project.Senses.GetSubsenses(sense_or_hvo, recursive=True)`
+**Replaces:** `ILexSense.SensesOS` list conversion; `recursive=True` (default) flattens nested subsenses
+depth-first
 
 #### `project.Senses.CreateSubsense(parent_sense_or_hvo, gloss, wsHandle=None)`
 **Replaces:** `ILexSenseFactory.Create()`, `TsStringUtils.MakeString()`, `ILexSense.Gloss.set_String()`, `ILexSense.SensesOS.Add()`
@@ -486,6 +1004,33 @@ Methods for managing pictures on lexical senses including:
 #### `project.Senses.GetPictureCount(sense_or_hvo)`
 **Replaces:** `ILexSense.PicturesOS.Count`
 
+Sense **picture** CRUD uses `ICmPicture` on `PicturesOS`; membership checks use
+HVO identity (issues **#688** / **#690**) because `PicturesOS` can yield bare
+interface views that break reference equality.
+
+#### `project.Senses.AddPicture(sense_or_hvo, image_path, caption=None, wsHandle=None)`
+**Replaces:** `MediaOperations.CopyToProject()` (`internal_subdir="Pictures"`),
+`ICmPictureFactory.Create()`, `ILexSense.PicturesOS.Add()`, `ICmPicture.PictureFileRA`,
+optional `Caption` via `TsStringUtils.MakeString()`
+
+#### `project.Senses.RemovePicture(sense_or_hvo, picture, delete_file=False)`
+**Replaces:** `ILexSense.PicturesOS.Remove()`; optional physical unlink via
+`Media.GetExternalPath` when `delete_file=True`
+
+#### `project.Senses.MovePicture(picture, from_sense_or_hvo, to_sense_or_hvo)`
+**Replaces:** remove from source `PicturesOS`, `PicturesOS.Add()` on target sense
+(same `ICmPicture` instance / GUID)
+
+#### `project.Senses.GetCaption(picture, wsHandle=None)`
+**Replaces:** `ICmPicture.Caption.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetCaption(picture, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `ICmPicture.Caption.set_String()`
+
+#### `project.Senses.RenamePicture(picture, new_filename)`
+**Replaces:** `MediaOperations.RenameMediaFile()` on `PictureFileRA` (stays under
+LinkedFiles/Pictures)
+
 #### `project.Senses.GetGuid(sense_or_hvo)`
 **Replaces:** `ILexSense.Guid` property access
 
@@ -497,6 +1042,118 @@ Methods for managing pictures on lexical senses including:
 
 #### `project.Senses.GetAnalysesCount(sense_or_hvo)`
 **Replaces:** `ReflectionHelper.GetProperty(sense, "SenseAnalysesCount")`
+
+#### `project.Senses.Find(gloss, wsHandle=None)`
+**Replaces:** Project-wide walk of every `ILexSense` (including subsenses) comparing
+`ILexSense.Gloss` in one writing system (defaults to analysis WS). Exact match after
+`normalize_match_key`; returns the first hit or `None`. Whitespace-only gloss returns
+`None`.
+
+#### `project.Senses.Duplicate(item_or_hvo, insert_after=True, deep=True)`
+**Replaces:** `ILexSenseFactory.Create()` plus property copy from the source sense and
+insertion into the owning `SensesOS` list. `insert_after=True` (default) uses HVO-aware
+placement adjacent to the source (issue **#646**); `insert_after=False` appends at the
+end of the parent's sense list. `deep=True` (default) also duplicates owned subsenses,
+examples, and pictures; `deep=False` copies scalar properties and references only. A new
+GUID is assigned by the factory.
+
+#### `project.Senses.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of a sense into a property dict (issue **#251**):
+multilingual gloss/definition/note fields as `{ws_id: text}`, morphosyntax and semantic
+domain references, status and sense-type GUIDs, example summaries, and
+`DoNotPublishInRC` as a frozenset of publication-type GUIDs (`DoNotShowMainEntryInRC` is
+omitted — absent on FieldWorks 9+, issue **#325**).
+
+#### `project.Senses.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync-engine import of a `GetSyncableProperties` dict onto a target
+`ILexSense` (issue **#251**). Resolves `SenseTypeRA` by GUID; rebuilds
+`DoNotPublishInRC` from a GUID frozenset (skipped entirely when `fill_gaps=True` because
+an empty set means "publish everywhere"). Other multistring fields flow through
+`BaseOperations.ApplySyncableProperties` with optional `ws_map`.
+
+#### `project.Senses.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two senses by diffing their
+`GetSyncableProperties` payloads (issue **#251**). **Returns:**
+`(is_different: bool, differences_dict)`.
+#### `project.Senses.GetBibliography(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.Bibliography.get_String()`, `ITsString.Text` (analysis WS default)
+
+#### `project.Senses.SetBibliography(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.Bibliography.set_String()`
+
+#### `project.Senses.GetGeneralNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.GeneralNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetGeneralNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.GeneralNote.set_String()`
+
+#### `project.Senses.GetDiscourseNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.DiscourseNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetDiscourseNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.DiscourseNote.set_String()`
+
+#### `project.Senses.GetEncyclopedicInfo(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.EncyclopedicInfo.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetEncyclopedicInfo(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.EncyclopedicInfo.set_String()`
+
+#### `project.Senses.GetGrammarNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.GrammarNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetGrammarNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.GrammarNote.set_String()`
+
+#### `project.Senses.GetPhonologyNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.PhonologyNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetPhonologyNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.PhonologyNote.set_String()`
+
+#### `project.Senses.GetSemanticsNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.SemanticsNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetSemanticsNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.SemanticsNote.set_String()`
+
+#### `project.Senses.GetSocioLinguisticsNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.SocioLinguisticsNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetSocioLinguisticsNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.SocioLinguisticsNote.set_String()`
+
+#### `project.Senses.GetAnthroNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.AnthroNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetAnthroNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.AnthroNote.set_String()`
+
+#### `project.Senses.GetRestrictions(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.Restrictions.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetRestrictions(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.Restrictions.set_String()`
+
+#### `project.Senses.GetSource(sense_or_hvo)`
+**Replaces:** `ILexSense.Source` as a single `ITsString` (not per-WS `IMultiString`; issue **#43**)
+
+#### `project.Senses.SetSource(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.Source` assignment; `wsHandle` tags WS metadata on the lone run only (**#43**,
+analysis WS default)
+
+#### `project.Senses.GetScientificName(sense_or_hvo)`
+**Replaces:** `ILexSense.ScientificName` `ITsString` read (**#43**)
+
+#### `project.Senses.SetScientificName(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.ScientificName` assignment; defaults to **vernacular** WS when `wsHandle` omitted
+(issue **#41**); `wsHandle` tags metadata only (**#43**)
+
+#### `project.Senses.GetImportResidue(sense_or_hvo)`
+**Replaces:** `ILexSense.ImportResidue` `ITsString` read (**#43**)
+
+#### `project.Senses.SetImportResidue(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexSense.ImportResidue` assignment; `wsHandle` tags metadata only (**#43**, analysis WS default)
 
 ---
 
@@ -557,11 +1214,11 @@ LinkedFiles file through `MediaFileRA`. See `docs/MIGRATION_GUIDE.md`
 
 ### VariantOperations
 
-*(Methods for managing variant forms and relationships - file not fully read)*
+See **Phase 10: Variant Forms & Discourse** for the `project.Variants` catalog.
 
 ### AllomorphOperations
 
-*(Methods for managing allomorphs of entries - file not fully read)*
+See **Phase 11: Allomorphs, Media, Persons & Agents** for the `project.Allomorphs` catalog.
 
 ---
 
@@ -571,67 +1228,290 @@ LinkedFiles file through `MediaFileRA`. See `docs/MIGRATION_GUIDE.md`
 
 Methods for managing wordform analyses in texts:
 
-#### `project.WfiAnalysis.GetAll(wordform_or_hvo)`
+#### `project.WfiAnalyses.GetAll(wordform_or_hvo)`
 **Replaces:** `IWfiWordform.AnalysesOC` iteration
 
-#### `project.WfiAnalysis.Create(wordform_or_hvo)`
+#### `project.WfiAnalyses.Create(wordform_or_hvo)`
 **Replaces:** `IWfiAnalysisFactory.Create()`, `IWfiWordform.AnalysesOC.Add()`
 
-#### `project.WfiAnalysis.Delete(analysis_or_hvo)`
+#### `project.WfiAnalyses.Delete(analysis_or_hvo)`
 **Replaces:** `IWfiWordform.AnalysesOC.Remove()`
 
-#### `project.WfiAnalysis.GetMorphBundles(analysis_or_hvo)`
+#### `project.WfiAnalyses.GetMorphBundles(analysis_or_hvo)`
 **Replaces:** `IWfiAnalysis.MorphBundlesOS` list conversion
 
-#### `project.WfiAnalysis.AddMorphBundle(analysis_or_hvo)`
+#### `project.WfiAnalyses.AddMorphBundle(analysis_or_hvo)`
 **Replaces:** `IWfiMorphBundleFactory.Create()`, `IWfiAnalysis.MorphBundlesOS.Add()`
 
-#### `project.WfiAnalysis.GetCategory(analysis_or_hvo)`
+#### `project.WfiAnalyses.GetCategory(analysis_or_hvo)`
 **Replaces:** `IWfiAnalysis.CategoryRA` property access
 
-#### `project.WfiAnalysis.SetCategory(analysis_or_hvo, category)`
+#### `project.WfiAnalyses.SetCategory(analysis_or_hvo, category)`
 **Replaces:** `IWfiAnalysis.CategoryRA` property assignment
 
-#### `project.WfiAnalysis.Approve(analysis_or_hvo)`
-**Replaces:** `IWfiAnalysis` evaluation status update
+#### `project.WfiAnalyses.ApproveAnalysis(analysis_or_hvo)`
+**Replaces:** `IWfiAnalysis` human evaluation / approval status update
+
+#### `project.WfiAnalyses.Duplicate(item_or_hvo, insert_after=False, deep=False)`
+**Replaces:** `IWfiAnalysisFactory.Create()` on the owning wordform's `AnalysesOC`,
+copying `CategoryRA` from the source. `deep=True` also duplicates owned glosses
+(`MeaningsOC`) and morph bundles (`MorphBundlesOS`); `deep=False` copies reference
+fields only. Evaluation / approval metadata is not copied. `insert_after` is
+accepted for API uniformity but ignored — `AnalysesOC` is not positionally ordered.
+
+#### `project.WfiAnalyses.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of an analysis into a property dict (issue **#251**):
+`CategoryRA` as a POS GUID string when set. Owned gloss and morph-bundle collections
+are excluded (child sync). This class does not implement `ApplySyncableProperties`.
+
+#### `project.WfiAnalyses.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two analyses by diffing their
+`GetSyncableProperties` payloads (issue **#251**). **Returns:**
+`(is_different: bool, differences_dict)` for any differing `CategoryRA` GUIDs.
+
+### WfiGlossOperations
+
+Methods for managing analysis glosses (meanings) in interlinear text:
+
+#### `project.WfiGlosses.GetAll(analysis_or_hvo)`
+**Replaces:** `IWfiAnalysis.MeaningsOC` iteration
+
+#### `project.WfiGlosses.Create(analysis_or_hvo, form, wsHandle=None, guid=None)`
+**Replaces:** `IWfiGlossFactory.Create()`, `IWfiAnalysis.MeaningsOC.Add()`, `TsStringUtils.MakeString()` on `Form`
+
+#### `project.WfiGlosses.Delete(gloss_or_hvo)`
+**Replaces:** `IWfiAnalysis.MeaningsOC.Remove()` (HVO-aware membership lookup)
+
+#### `project.WfiGlosses.Duplicate(item_or_hvo, insert_after=False, deep=False)`
+**Replaces:** `IWfiGlossFactory.Create()` on the owning analysis's `MeaningsOC`, copying all `Form` writing-system strings from the source. `deep` is ignored (glosses have no owned children). `insert_after` is accepted for API uniformity but ignored — `MeaningsOC` is not positionally ordered.
+
+#### `project.WfiGlosses.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of a gloss into a property dict (issue **#251**): `Form` as a `{ws_id: text}` multistring map. This class does not implement `ApplySyncableProperties`.
+
+#### `project.WfiGlosses.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two glosses by diffing their `GetSyncableProperties` payloads (issue **#251**). **Returns:** `(is_different: bool, differences_dict)`.
+
+#### `project.WfiGlosses.GetForm(gloss_or_hvo, wsHandle=None)`
+**Replaces:** `IWfiGloss.Form.get_String()`, `ITsString.Text`
+
+#### `project.WfiGlosses.SetForm(gloss_or_hvo, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `IWfiGloss.Form.set_String()`
+
+#### `project.WfiGlosses.GetAllForms(gloss_or_hvo)`
+**Replaces:** `IWfiGloss.Form` multistring iteration into a `{ws_id: text}` dict
+
+#### `project.WfiGlosses.GetBestForm(gloss_or_hvo)`
+**Replaces:** Best-analysis writing system selection on `Form` text
+
+#### `project.WfiGlosses.ClearForm(gloss_or_hvo, wsHandle=None)`
+**Replaces:** Clearing one writing system's `Form` string on the gloss
+
+#### `project.WfiGlosses.GetOwningAnalysis(gloss_or_hvo)`
+**Replaces:** `IWfiGloss.Owner` cast to `IWfiAnalysis`
+
+#### `project.WfiGlosses.GetGuid(gloss_or_hvo)`
+**Replaces:** `IWfiGloss.Guid` property access
+
+#### `project.WfiGlosses.Find(analysis_or_hvo, form, wsHandle=None)`
+**Replaces:** Linear search of `MeaningsOC` comparing `Form` text
+
+#### `project.WfiGlosses.Exists(analysis_or_hvo, form, wsHandle=None)`
+**Replaces:** `Find` boolean wrapper over `MeaningsOC`
+
+#### `project.WfiGlosses.GetCount(analysis_or_hvo)`
+**Replaces:** `IWfiAnalysis.MeaningsOC.Count`
+
+#### `project.WfiGlosses.CopyGloss(gloss_or_hvo, target_analysis_or_hvo)`
+**Replaces:** `IWfiGlossFactory.Create()`, target `MeaningsOC.Add()`, copying every populated `Form` writing system from the source gloss
+
+### WfiMorphBundleOperations
+
+Methods for morpheme bundles within a wordform analysis (interlinear morph breakdown):
+
+#### `project.WfiMorphBundles.GetAll(analysis_or_hvo)`
+**Replaces:** `IWfiAnalysis.MorphBundlesOS` iteration
+
+#### `project.WfiMorphBundles.Create(analysis_or_hvo, guid=None)`
+**Replaces:** `IWfiMorphBundleFactory.Create()`, `IWfiAnalysis.MorphBundlesOS.Add()`
+
+#### `project.WfiMorphBundles.Delete(bundle_or_hvo)`
+**Replaces:** `IWfiAnalysis.MorphBundlesOS.Remove()` (HVO-aware membership lookup)
+
+#### `project.WfiMorphBundles.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** `IWfiMorphBundleFactory.Create()` on the owning analysis's ordered `MorphBundlesOS`, copying form, sense/MSA/morph references, and inflection metadata. `deep` is ignored (bundles have no owned children). `insert_after` controls position in `MorphBundlesOS`.
+
+#### `project.WfiMorphBundles.Reorder(analysis_or_hvo, bundle_list)`
+**Replaces:** Reordering `MorphBundlesOS` to match a caller-supplied bundle sequence (issue **#698** HVO membership partition)
+
+#### `project.WfiMorphBundles.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of a bundle into a property dict (issue **#251**): `Form` multistring map; `SenseRA`, `MsaRA`, `MorphRA`, and effective `InflClassRA` (via linked MSA) as GUID strings. This class does not implement `ApplySyncableProperties`.
+
+#### `project.WfiMorphBundles.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two bundles by diffing their `GetSyncableProperties` payloads (issue **#251**). **Returns:** `(is_different: bool, differences_dict)`.
+
+#### `project.WfiMorphBundles.GetForm(bundle_or_hvo, wsHandle=None)`
+**Replaces:** `IWfiMorphBundle.Form.get_String()`, `ITsString.Text`
+
+#### `project.WfiMorphBundles.SetForm(bundle_or_hvo, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `IWfiMorphBundle.Form.set_String()`
+
+#### `project.WfiMorphBundles.GetGloss(bundle_or_hvo, wsHandle=None)`
+**Replaces:** Derived gloss text from linked `SenseRA` (bundle has no standalone gloss field)
+
+#### `project.WfiMorphBundles.SetGloss(bundle_or_hvo, text, wsHandle=None)`
+**Replaces:** Writing gloss text onto the linked sense's gloss multistring when a sense is set
+
+#### `project.WfiMorphBundles.GetSense(bundle_or_hvo)` / `SetSense(bundle_or_hvo, sense_or_hvo)`
+**Replaces:** `IWfiMorphBundle.SenseRA` reference access and assignment
+
+#### `project.WfiMorphBundles.GetMorphType(bundle_or_hvo)` / `SetMorphType(bundle_or_hvo, morph_type_or_hvo)`
+**Replaces:** `IWfiMorphBundle.MorphTypeRA` reference access and assignment
+
+#### `project.WfiMorphBundles.GetMorph(bundle_or_hvo)` / `SetMorph(bundle_or_hvo, morph_or_hvo)`
+**Replaces:** `IWfiMorphBundle.MorphRA` reference access and assignment
+
+#### `project.WfiMorphBundles.GetMSA(bundle_or_hvo)` / `SetMSA(bundle_or_hvo, msa_or_hvo)`
+**Replaces:** `IWfiMorphBundle.MsaRA` reference access and assignment
+
+#### `project.WfiMorphBundles.GetInflType(bundle_or_hvo)` / `SetInflType(bundle_or_hvo, infl_type_or_hvo)`
+**Replaces:** Inflection-type reference on the bundle's linked MSA where applicable
+
+#### `project.WfiMorphBundles.GetInflectionClass(bundle_or_hvo)` / `SetInflectionClass(bundle_or_hvo, infl_class_or_hvo)`
+**Replaces:** `IMoStemMsa.InflectionClassRA` on the linked MSA (issue **#259** read/write path; not a direct `IWfiMorphBundle` field)
+
+#### `project.WfiMorphBundles.GetOwningAnalysis(bundle_or_hvo)`
+**Replaces:** `IWfiMorphBundle.Owner` cast to `IWfiAnalysis`
+
+#### `project.WfiMorphBundles.GetGuid(bundle_or_hvo)`
+**Replaces:** `IWfiMorphBundle.Guid` property access
 
 ### FilterOperations
 
-Methods for managing record filters:
+Methods for **saved JSON filters** stored on the project (`project.Filters`). Each filter is a **dict** (`guid`, `name`, `filter_type`, `criteria`, …), not an LCM `ICmFilter` object. Use `FilterTypes` (`LexEntry`, `Wordform`, `Text`, `Sense`, `Allomorph`, `Custom`) for `filter_type`.
 
 #### `project.Filters.GetAll()`
-**Replaces:** `ICmFilterRepository.AllInstances()` iteration
+**Replaces:** Iteration over the project's saved filter map (settings-backed dict, not LCM repository types)
 
-#### `project.Filters.Create(name, app_type)`
-**Replaces:** `ICmFilterFactory.Create()`, filter configuration
+#### `project.Filters.Create(name, filter_type, criteria)`
+**Replaces:** Allocating a new filter dict, assigning a GUID, and persisting to project settings
 
-#### `project.Filters.Delete(filter_or_hvo)`
-**Replaces:** Repository-based filter removal
+#### `project.Filters.Delete(filter_obj)`
+**Replaces:** Removing a filter dict from the saved filter map by GUID
 
-#### `project.Filters.GetName(filter_or_hvo, wsHandle=None)`
-**Replaces:** `ICmFilter.Name.get_String()`, `ITsString.Text`
+#### `project.Filters.Find(name)` / `Exists(name)`
+**Replaces:** Linear scan of saved filters by normalized name
 
-#### `project.Filters.SetName(filter_or_hvo, name, wsHandle=None)`
-**Replaces:** `TsStringUtils.MakeString()`, `ICmFilter.Name.set_String()`
+#### `project.Filters.GetName(filter_obj)` / `SetName(filter_obj, name)`
+**Replaces:** `name` field read/write on the filter dict
+
+#### `project.Filters.GetCriteria(filter_obj)` / `SetCriteria(filter_obj, criteria)`
+**Replaces:** `criteria` dict read/write (JSON-serializable matching rules per `filter_type`)
+
+#### `project.Filters.GetFilterType(filter_obj)`
+**Replaces:** `filter_type` field read
+
+#### `project.Filters.GetGuid(filter_obj)`
+**Replaces:** `guid` field read
+
+#### `project.Filters.GetDateCreated(filter_obj)` / `GetDateModified(filter_obj)`
+**Replaces:** Timestamp metadata on the filter dict
+
+#### `project.Filters.ApplyFilter(filter_obj, object_collection)`
+**Replaces:** Python-side evaluation of `criteria` against each object in `object_collection` (type should match `filter_type`)
+
+#### `project.Filters.GetMatchCount(filter_obj, object_collection=None)`
+**Replaces:** `len(ApplyFilter(...))` or project-wide count when `object_collection` is omitted
+
+#### `project.Filters.GetFiltersByType(filter_type)`
+**Replaces:** Filtering saved filters where `filter_type` matches
+
+#### `project.Filters.ExportFilter(filter_obj, file_path)`
+**Replaces:** JSON file export of filter name, type, and criteria
+
+#### `project.Filters.ImportFilter(file_path, rename_if_exists=False)`
+**Replaces:** JSON file import creating a new saved filter (assigns a new GUID)
+
+#### `project.Filters.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** Copying a filter dict with a new GUID and a derived unique name. `insert_after` and `deep` are accepted for API uniformity but ignored (filters are GUID-keyed dicts).
+
+#### `project.Filters.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of `name`, `filter_type`, and `criteria` from a filter dict (issue **#251**). This class does not implement `ApplySyncableProperties` (filters are not LCM-owned objects).
+
+#### `project.Filters.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two filter dicts via `GetSyncableProperties` (issue **#251**). **Returns:** `(is_different: bool, differences_dict)`.
 
 ### DiscourseOperations
 
-Methods for discourse chart analysis:
+Methods for **constituent and discourse charts** linked to a text's StText contents (`project.Discourse`). Charts are owned project-level in `LangProject.DiscourseDataOA.ChartsOC` and linked via `BasedOnRA` to the text's `ContentsOA` (StText). Only **constituent** charts can be created through this API (`chart_type="constituent"`); discourse (`DsChart`) charts are read/update only.
 
-#### `project.Discourse.GetAllCharts()`
-**Replaces:** `IDsConstChartRepository.AllInstances()` or chart collection iteration
+#### `project.Discourse.GetAllCharts(text_or_hvo)`
+**Replaces:** Scanning `DiscourseDataOA.ChartsOC` and filtering where `DsConstChart.BasedOnRA` / `DsChart.BasedOnRA` matches the text's StText HVO (not a global repository walk)
 
-#### `project.Discourse.CreateChart(name, text)`
-**Replaces:** `IDsConstChartFactory.Create()`, chart template setup
+#### `project.Discourse.CreateChart(text_or_hvo, name, chart_type="constituent")`
+**Replaces:** `IDsConstChartFactory.Create()`, `DiscourseDataOA.ChartsOC.Add()`, `BasedOnRA` assignment, `Name.set_String()`
 
 #### `project.Discourse.DeleteChart(chart_or_hvo)`
-**Replaces:** Chart repository removal
+**Replaces:** Removing the chart from `DiscourseDataOA.ChartsOC` (project-level ownership; not `IText` deletion)
 
-#### `project.Discourse.GetRows(chart_or_hvo)`
-**Replaces:** `IConstChart.RowsOS` iteration
+#### `project.Discourse.GetChartName(chart_or_hvo, wsHandle=None)` / `SetChartName(chart_or_hvo, name, wsHandle=None)`
+**Replaces:** `IDsConstChart.Name.get_String()` / `TsStringUtils.MakeString()`, `Name.set_String()`
 
-#### `project.Discourse.AddRow(chart_or_hvo)`
-**Replaces:** `IConstChartRowFactory.Create()`, `IConstChart.RowsOS.Add()`
+#### `project.Discourse.GetChartType(chart_or_hvo)`
+**Replaces:** Class inspection (`DsConstChart` → `"constituent"`, `DsChart` → `"discourse"`)
+
+#### `project.Discourse.GetRows(chart_or_hvo)` / `GetRowCount(chart_or_hvo)`
+**Replaces:** `IConstChart.RowsOS` list / `.Count`
+
+#### `project.Discourse.AddRow(chart_or_hvo)` / `project.Discourse.DeleteRow(row_or_hvo)`
+**Replaces:** `IConstChartRowFactory.Create()`, `RowsOS.Add()` / HVO-keyed `RowsOS.Remove()` (issue **#792**)
+
+#### `project.Discourse.GetCells(row_or_hvo)`
+**Replaces:** `IConstChartRow.CellsOS` with concrete casting for all cell-part subtypes (issue **#270**)
+
+#### `project.Discourse.GetCellContent(cell, wsHandle=None)` / `SetCellContent(cell, content, wsHandle=None)`
+**Replaces:** Reading/writing cell label, comment, or word-group baseline text on chart cells
+
+#### `project.Discourse.GetOwningText(chart_or_hvo)`
+**Replaces:** Navigation `BasedOnRA` (StText) → owning `IText` (issue **#515**)
+
+#### `project.Discourse.GetGuid(chart_or_hvo)`
+**Replaces:** `IDsConstChart.Guid` / chart object GUID property
+
+#### `project.Discourse.Duplicate(item_or_hvo, insert_after=False, deep=True)`
+**Replaces:** Copying a chart with a new GUID and name; optional shallow row shells when `deep=True` (cell/word-group content is not fully duplicated). `insert_after` is accepted for API uniformity but ignored (`ChartsOC` is unordered).
+
+#### `project.Discourse.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of chart `Name` multistring (issue **#251**). Does not include owned row/cell sequences.
+
+#### `project.Discourse.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise comparison of two charts via `GetSyncableProperties` (issue **#251**). This class does not implement `ApplySyncableProperties`. **Returns:** `(is_different: bool, differences_dict)`.
+
+### ConstChartClauseMarkerOperations
+
+Methods for constituent-chart clause markers (`project.ConstChartClauseMarkers`):
+
+**Dependent clauses (issue #832):** `DependentClausesRS` holds **`IConstChartRow`** objects, not
+clause markers. `AddDependentClause` / `InsertDependentClause` accept a chart row (or HVO); passing
+another marker raises `FP_ParameterError`. These methods write only the reference sequence — they do
+**not** set `ClauseType` or the `StartDependentClauseGroup` / `EndDependentClauseGroup` flags on the
+row. There is no Operations helper for those fields in 4.14.0; set them through raw LCM as FieldWorks
+would (see `MIGRATION_GUIDE.md` #832). flexicon logs `[WARN]` on a `Normal` row but does not block.
+
+#### `project.ConstChartClauseMarkers.GetDependentClauses(marker_or_hvo)`
+**Replaces:** `IConstChartClauseMarker.DependentClausesRS` iteration  
+**Returns:** list of **`IConstChartRow`** (empty when none; issue **#832**)
+
+#### `project.ConstChartClauseMarkers.AddDependentClause(marker_or_hvo, row_or_hvo)`
+**Replaces:** `IConstChartClauseMarker.DependentClausesRS.Add(IConstChartRow)`  
+**Accepts:** **`IConstChartRow`** or HVO (issue **#832**)
+
+#### `project.ConstChartClauseMarkers.InsertDependentClause(marker_or_hvo, index, row_or_hvo)`
+**Replaces:** ordered insert on `DependentClausesRS`  
+**Accepts:** **`IConstChartRow`** or HVO at `index` (issue **#832**)
+
+#### `project.ConstChartClauseMarkers.RemoveDependentClause(marker_or_hvo, row_or_hvo)`
+**Replaces:** `IConstChartClauseMarker.DependentClausesRS.Remove`  
+**Accepts:** **`IConstChartRow`**, its HVO, or a matching row reference (issue **#832**)
 
 ---
 
@@ -639,28 +1519,86 @@ Methods for discourse chart analysis:
 
 ### VariantOperations
 
-Methods for managing lexical entry variants:
+Methods for lexical **variant** references (`ILexEntryRef` with `RefType = 0`). Surface form
+is stored on the **owning** `ILexEntry` lexeme, not on the ref object.
 
-#### `project.Variants.GetAll(entry_or_hvo)`
-**Replaces:** `ILexEntry.VariantEntryTypesOS` or variant reference iteration
+#### `project.Variants.GetAllTypes()`
+**Replaces:** `LexDbOA.VariantEntryTypesOA.PossibilitiesOS` iteration (`concrete()` cast — issue **#270**)
 
-#### `project.Variants.Create(entry_or_hvo, variant_form, variant_type)`
-**Replaces:** `ILexEntryFactory.Create()`, `ILexEntryRef.VariantEntryTypesRS.Add()`, variant linkage setup
+#### `project.Variants.FindType(name)`
+**Replaces:** Case-insensitive match on variant type `Name` multistrings
+
+#### `project.Variants.GetTypeName(variant_type, wsHandle=None)`
+**Replaces:** `ILexEntryType.Name.get_String()`, `ITsString.Text`
+
+#### `project.Variants.GetTypeDescription(variant_type, wsHandle=None)`
+**Replaces:** `ILexEntryType.Description.get_String()`, `ITsString.Text`
+
+#### `project.Variants.GetTypeSyncableProperties(entry_type_or_hvo)`
+**Replaces:** Sync export for `LexEntryType` multistrings (**#882** / **#826**) or
+`LexEntryInflType` gloss brackets, `InflFeats` / `InflFeatsGuid`, and `slots_rc` (**#878** / **#880**)
+
+#### `project.Variants.ApplyTypeSyncableProperties(entry_type_or_hvo, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync import of a `GetTypeSyncableProperties` dict onto a variant/complex entry type
+
+#### `project.Variants.GetAll(entry_or_hvo=None)`
+**Replaces:** With an entry: `ILexEntry.EntryRefsOS` filtered to variant refs (`RefType = 0`).
+With `entry_or_hvo=None`, all variant refs in the project.
+
+#### `project.Variants.Create(entry_or_hvo, variant_form, variant_type, wsHandle=None)`
+**Replaces:** `ILexEntryRefFactory.Create()`, `ILexEntry.EntryRefsOS.Add()` **before** touching
+`VariantEntryTypesRS` (issue **#165**), `RefType = 0`, type RS add, and optional lexeme-form
+alignment on the owning entry.
 
 #### `project.Variants.Delete(variant_or_hvo)`
-**Replaces:** Variant entry deletion and reference cleanup
+**Replaces:** HVO-safe `ILexEntry.EntryRefsOS.Remove()` (issue **#768**); raises when the ref is
+not in its owner's collection (no silent no-op).
 
-#### `project.Variants.GetVariantType(variant_or_hvo)`
-**Replaces:** `ILexEntryRef.VariantEntryTypesRS` access
+#### `project.Variants.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** `ILexEntryRefFactory.Create()` plus copy of RS fields (`VariantEntryTypesRS`,
+`ComponentLexemesRS`, `ShowComplexFormsInRS`, complex/primary lexeme RS when present). `insert_after`
+uses HVO-aware placement on `EntryRefsOS` (issue **#597**). `deep` is ignored (variants own no
+child objects).
 
-#### `project.Variants.SetVariantType(variant_or_hvo, variant_type)`
-**Replaces:** `ILexEntryRef.VariantEntryTypesRS` modification
+#### `project.Variants.GetType(variant_or_hvo)`
+**Replaces:** First member of `ILexEntryRef.VariantEntryTypesRS`
 
-#### `project.Variants.GetComponentEntries(variant_or_hvo)`
-**Replaces:** `ILexEntryRef.ComponentLexemesRS` list conversion
+#### `project.Variants.SetType(variant_or_hvo, variant_type)`
+**Replaces:** `ILexEntryRef.VariantEntryTypesRS` replacement
 
-#### `project.Variants.AddComponentEntry(variant_or_hvo, entry)`
+#### `project.Variants.GetForm(variant_or_hvo, wsHandle=None)`
+**Replaces:** Owning entry `ILexEntry.LexemeFormOA.Form.get_String()` (issue **#270** owner cast)
+
+#### `project.Variants.SetForm(variant_or_hvo, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()` on the owning entry lexeme form multistring
+
+#### `project.Variants.GetComponentLexemes(variant_or_hvo)`
+**Replaces:** `ILexEntryRef.ComponentLexemesRS` list conversion (`ILexEntry` targets)
+
+#### `project.Variants.AddComponentLexeme(variant_or_hvo, entry_or_hvo)`
 **Replaces:** `ILexEntryRef.ComponentLexemesRS.Add()`
+
+#### `project.Variants.RemoveComponentLexeme(variant_or_hvo, entry_or_hvo)`
+**Replaces:** HVO-safe `ILexEntryRef.ComponentLexemesRS.Remove()`
+
+#### `project.Variants.GetOwningEntry(variant_or_hvo)`
+**Replaces:** Typed owner climb from `ILexEntryRef` to `ILexEntry` (`None` when absent)
+
+#### `project.Variants.GetVariantCount(entry_or_hvo)`
+**Replaces:** Count of variant-type refs on `ILexEntry.EntryRefsOS`
+
+#### `project.Variants.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export (issue **#251**): ref scalars and ordered RS GUID lists (**#884**),
+plus owning-entry multistrings and RC fields delegated from the variant ref payload (issues **#886**–**#1041**,
+issue **#826** — `LexemeForm`, `CitationForm`, owner notes, homograph, publication RC, `ImportResidue`).
+
+#### `project.Variants.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync import onto `ILexEntryRef` and the typed owning `ILexEntry` via
+`LexEntryOperations.ApplySyncableProperties` for owner keys (**#826**).
+
+#### `project.Variants.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise diff of `GetSyncableProperties` payloads (issue **#251**). **Returns:**
+`(is_different: bool, differences_dict)`.
 
 ---
 
@@ -690,6 +1628,92 @@ Methods for managing entry allomorphs:
 
 #### `project.Allomorphs.SetMorphType(allomorph_or_hvo, morph_type)`
 **Replaces:** `IMoForm.MorphTypeRA` property assignment
+
+**Inflection classes (issue #830):** `InflectionClassesRC` exists only on **`IMoAffixForm`**
+(affix allomorphs and affix process). A stem allomorph (`MoStemAllomorph`) has no such field; set
+the class on the sense MSA with `project.MSA.SetInflectionClass(msa, infl_class)` (`InflectionClassRA`,
+atomic and per sense). On affix allomorphs, the methods below read/write `InflectionClassesRC`; on
+stems `GetInflectionClasses` returns `[]` and `AddInflectionClass` / `RemoveInflectionClass` raise
+`FP_ParameterError` (see `MIGRATION_GUIDE.md` #830).
+
+#### `project.Allomorphs.GetInflectionClasses(allomorph_or_hvo)`
+**Replaces:** `IMoAffixForm.InflectionClassesRC` iteration  
+**Returns:** list of inflection classes from `InflectionClassesRC` on affix forms; `[]` on stem allomorphs (issue **#830**)
+
+#### `project.Allomorphs.AddInflectionClass(allomorph_or_hvo, infl_class_or_hvo)`
+**Replaces:** `IMoAffixForm.InflectionClassesRC.Add()`  
+**Accepts:** affix allomorph or affix process only; idempotent by HVO (issue **#830**)
+
+#### `project.Allomorphs.RemoveInflectionClass(allomorph_or_hvo, infl_class_or_hvo)`
+**Replaces:** `IMoAffixForm.InflectionClassesRC.Remove()`  
+**Accepts:** affix allomorph or affix process only; no-op when absent (issue **#830**)
+**Stem names (issue #580):** `StemNameRA` exists only on **`IMoStemAllomorph`**. `GetStemName`
+returns the `IMoStemName` object (not display text — use `project.POS.GetStemNameText` on that
+object). Affix allomorphs always yield `None` from `GetStemName`; `SetStemName` accepts stem
+allomorphs only and validates that the stem name belongs to the allomorph's POS or an ancestor
+in the POS hierarchy.
+
+#### `project.Allomorphs.GetStemName(allomorph_or_hvo)`
+**Replaces:** `IMoStemAllomorph.StemNameRA` property access  
+**Returns:** `IMoStemName` on stem allomorphs when set; `None` on affix allomorphs or when unset (issue **#580**)
+
+#### `project.Allomorphs.SetStemName(allomorph_or_hvo, stem_name_or_hvo_or_None)`
+**Replaces:** `IMoStemAllomorph.StemNameRA` assignment with POS-ownership validation, or `None` to clear  
+**Accepts:** `MoStemAllomorph` only; raises `FP_ParameterError` on affix forms or incompatible POS (issue **#580**)
+#### `project.Allomorphs.GetOwningEntry(allomorph_or_hvo)`
+**Replaces:** `IMoForm.OwnerOfClass(LexEntryTags.kClassId)` ownership climb  
+**Returns:** `ILexEntry` or `None` when no `ILexEntry` ancestor exists (never raises on orphans). Unlike `project.Pronunciations.GetOwningEntry`, which is a single `.Owner` hop, allomorphs may sit under intermediate owners in affix chains, so callers must not copy the pronunciation one-hop idiom here.
+
+**Required features (issue #581):** `MsEnvFeaturesOA` exists only on **`IMoAffixAllomorph`**. Stem allomorphs (`MoStemAllomorph`) have no such field; `GetRequiredFeatures` returns `None` and `SetRequiredFeatures` raises `FP_ParameterError`.
+
+#### `project.Allomorphs.GetRequiredFeatures(allomorph_or_hvo)`
+**Replaces:** `IMoAffixAllomorph.MsEnvFeaturesOA` read, converted to the public `MakeFeatStruc` spec shape (same round-trip contract as MSA #544 feature getters)  
+**Returns:** `dict | None` — `None` on stem allomorphs or when unset; `{}` when a structure is present but empty (issue **#581**)
+
+#### `project.Allomorphs.SetRequiredFeatures(allomorph_or_hvo, spec, struct_guid=None)`
+**Replaces:** `IMoAffixAllomorph.MsEnvFeaturesOA` assignment via `project.InflectionFeatures.MakeFeatStruc(...)`  
+**Accepts:** affix allomorph only; `spec` is the dict returned by `GetRequiredFeatures`; optional `struct_guid` preserves the top-level `IFsFeatStruc` identity on sync round-trips (issue **#581**)
+#### `project.Allomorphs.GetSyncableProperties(item, include_stored_inactive=False)` / `ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)` / `CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Sync-engine integration (issue #251). `GetSyncableProperties` exports `Form` as `{ws_id: text}` dicts, atomic `IsAbstract`, `MorphTypeRA` as a GUID string or `None`, and — **only on `MoAffixAllomorph`** — the `MsEnvFeatures` / `MsEnvFeaturesGuid` key-pair from `MsEnvFeaturesOA` via the shared feature-struc helpers (`MoStemAllomorph` emits neither key). `ApplySyncableProperties` rewires those affix feature-struc keys onto the target allomorph by GUID and delegates `Form` / `IsAbstract` / `MorphTypeRA` to the base loop. `CompareTo` diffs two allomorphs by comparing the two `GetSyncableProperties` snapshots (optional cross-project `ops1` / `ops2`).
+#### `project.Allomorphs.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** `IMoStemAllomorphFactory.Create()` or `IMoAffixAllomorphFactory.Create()` (chosen from source `ClassName`), `ILexEntry.AlternateFormsOS` insert/add, copying `Form`, `IsAbstract`, `MorphTypeRA`, and `PhoneEnvRC` from the source allomorph. New GUID is assigned by the factory. When the source is the lexeme form, the duplicate is attached as an alternate. `insert_after=True` uses HVO-aware placement in `AlternateFormsOS` (issue **#646**). `deep` is accepted for API uniformity with other Operations classes but has no effect (allomorphs own no nested objects). Raises `FP_ParameterError` for unrecognized allomorph types or when the source has no owning `ILexEntry`.
+
+#### `project.Allomorphs.RemoveOrphaned(entry=None, progress=None)`
+**Replaces:** Manual repair of `ILexEntry.AlternateFormsOS` (issue **#231** slice): removes alternates whose HVO matches `LexemeFormOA` (duplicate lexeme listing) and drops list slots where `IsValidObject` is false (stale handles after partial saves). Pass `entry` to limit the sweep to one entry; optional `progress(current, total)` fires once per entry scanned. Returns `RemoveOrphanedAlternatesResult` (`removed_count`, `kept_count`, `removed`, `by_entry`). Valid alternates that are not referenced in interlinear data are **not** removed here (broader unused-allomorph criteria from issue #231 remain out of scope).
+**Form audio:** `GetFormAudio` / `SetFormAudio` read and write the **audio writing-system** column of
+`Form` via `project.GetAudioPath` and `project.SetAudioPath`. Requires an audio WS in the project
+(for example `en-Zxxx-x-audio`; check with `project.IsAudioWritingSystem`). When `wsHandle` is
+omitted, the first audio WS in the project is used.
+
+#### `project.Allomorphs.GetFormAudio(allomorph_or_hvo, wsHandle=None)`
+**Replaces:** `project.GetAudioPath(allomorph.Form, wsHandle)` on an audio writing system  
+**Returns:** Internal LinkedFiles-relative path string, or empty when unset
+
+#### `project.Allomorphs.SetFormAudio(allomorph_or_hvo, file_path, wsHandle=None)`
+**Replaces:** `project.SetAudioPath(allomorph.Form, file_path, wsHandle)` (copies external files into LinkedFiles when needed)  
+**Raises:** `FP_ParameterError` when no audio WS exists or `wsHandle` is not an audio WS
+
+**Abstract forms:** `IsAbstract` marks a surface form as abstract (synced by `GetSyncableProperties` / `Duplicate`).
+
+#### `project.Allomorphs.GetIsAbstract(allomorph_or_hvo)`
+**Replaces:** `IMoForm.IsAbstract` property access
+
+#### `project.Allomorphs.SetIsAbstract(allomorph_or_hvo, value)`
+**Replaces:** `IMoForm.IsAbstract` property assignment
+
+**Phonological environments:** `PhoneEnvRC` holds `IPhEnvironment` objects on **concrete** stem and
+affix allomorph types only (`IMoStemAllomorph` / `IMoAffixAllomorph`); bare `IMoForm` interface views
+do not expose `PhoneEnvRC`. Add/remove cast to the concrete member before mutating the collection.
+
+#### `project.Allomorphs.GetPhoneEnv(allomorph_or_hvo)`
+**Replaces:** `list(allomorph.PhoneEnvRC)` on a concrete allomorph  
+**Returns:** List of `IPhEnvironment` objects (may be empty)
+
+#### `project.Allomorphs.AddPhoneEnv(allomorph_or_hvo, env_or_hvo)`
+**Replaces:** `allomorph.PhoneEnvRC.Add(env)` after resolving the environment reference
+
+#### `project.Allomorphs.RemovePhoneEnv(allomorph_or_hvo, env_or_hvo)`
+**Replaces:** `allomorph.PhoneEnvRC.Remove(env)` (collection membership helper; idempotent when absent)
 
 ### MediaOperations
 
@@ -796,9 +1820,233 @@ Methods for managing analyst agents:
 #### `project.Agents.CreateParserAgent(name, version, wsHandle=None)`
 **Replaces:** `Create()` + `SetVersion()` combined operation
 
+### ConfidenceOperations
+
+Methods for managing notebook confidence levels (`ICmPossibility` under
+`ILangProject.ConfidenceLevelsOA`). Interlinear wordform glosses do not use this
+list; set per-record confidence via `DataNotebook.GetConfidence` /
+`DataNotebook.SetConfidence` (`IRnGenericRec.ConfidenceRA`).
+
+#### `project.Confidence.GetAll()`
+**Replaces:** `ILangProject.ConfidenceLevelsOA.PossibilitiesOS` iteration
+
+#### `project.Confidence.Create(name, wsHandle=None)`
+**Replaces:** `ICmPossibilityFactory.Create()`, `ConfidenceLevelsOA.PossibilitiesOS.Add()`
+
+#### `project.Confidence.Delete(level_or_hvo)` / `Duplicate(level_or_hvo, ...)`
+**Replaces:** `PossibilitiesOS.Remove()` / duplicate-and-insert on `ConfidenceLevelsOA`
+
+#### `project.Confidence.Find(name, wsHandle=None)` / `Exists(name)`
+**Replaces:** Name scan on confidence levels list
+
+#### `project.Confidence.GetName(level_or_hvo, wsHandle=None)` / `SetName(...)`
+**Replaces:** `ICmPossibility.Name.get_String()` / `set_String()`
+
+#### `project.Confidence.GetDescription(level_or_hvo, wsHandle=None)` / `SetDescription(...)`
+**Replaces:** `ICmPossibility.Description.get_String()` / `set_String()`
+
+#### `project.Confidence.GetGuid(level_or_hvo)` / `CompareTo(item1, item2)`
+**Replaces:** `ICmPossibility.Guid` / name-order comparison
+
+#### `project.Confidence.GetAnalysesWithConfidence(level_or_hvo)`
+**Replaces:** Scan `DataNotebook.GetAll()` for `IRnGenericRec.ConfidenceRA` HVO match
+(notebook records only; name retained for historical callers)
+
+#### `project.Confidence.GetGlossesWithConfidence(level_or_hvo)`
+**Replaces:** N/A -- always raises `FP_ParameterError` because `IWfiGloss` has no
+`ConfidenceRA` in LCM
+
+#### `project.Confidence.GetDefault()`
+**Replaces:** Convention: first item in `ConfidenceLevelsOA` when configured
+
+#### `project.Confidence.GetSyncableProperties(item_or_hvo, include_stored_inactive=False)`
+**Replaces:** Sync export (`Guid`, multilingual `Name` / `Description`) from
+`PossibilityItemOperations`
+### LocationOperations
+
+Methods for managing geographic locations (`ICmLocation` under
+`ILangProject.LocationsOA`). Access via `project.Location` (singular).
+
+#### `project.Location.GetAll(recursive=True)`
+**Replaces:** `LocationsOA.PossibilitiesOS` iteration; nested regions use
+`UnpackNestedPossibilityList` when `recursive=True`
+
+#### `project.Location.Create(name, wsHandle=None, alias=None, parent=None)`
+**Replaces:** `ICmLocationFactory.Create()`, `PossibilitiesOS.Add()` or
+`parent.SubPossibilitiesOS.Add()`, `Name` / `Abbreviation` multistrings,
+`DateCreated`
+
+#### `project.Location.CreateSublocation(parent_location_or_hvo, name, wsHandle=None, alias=None)`
+**Replaces:** `Create(..., parent=parent)` convenience wrapper
+
+#### `project.Location.Delete(location_or_hvo)`
+**Replaces:** Remove from `SubPossibilitiesOS` or top-level `PossibilitiesOS`
+
+#### `project.Location.Find(name, wsHandle=None)` / `Exists(name)`
+**Replaces:** Name scan over `GetAll()` results
+
+#### `project.Location.GetName(location_or_hvo, wsHandle=None)` / `SetName(...)`
+**Replaces:** `ICmLocation.Name.get_String()` / `set_String()`
+
+#### `project.Location.GetAlias(location_or_hvo, wsHandle=None)` / `SetAlias(...)`
+**Replaces:** `ICmLocation.Abbreviation.get_String()` / `set_String()`
+
+#### `project.Location.GetDescription(location_or_hvo, wsHandle=None)` / `SetDescription(...)`
+**Replaces:** `ICmLocation.Description.get_String()` / `set_String()` when present
+
+#### `project.Location.GetCoordinates(location_or_hvo)` / `SetCoordinates(location_or_hvo, latitude, longitude)`
+**Replaces:** Intended lat/long on `ICmLocation`; today `GetCoordinates` returns `None` and
+`SetCoordinates` raises because LCM has no coordinate fields (issue **#453**)
+
+#### `project.Location.GetElevation(location_or_hvo)` / `SetElevation(location_or_hvo, elevation)`
+**Replaces:** Intended elevation metadata; today read returns `None` and write raises (issue **#453**)
+
+#### `project.Location.GetRegion(location_or_hvo)` / `SetRegion(location_or_hvo, parent_location_or_hvo)`
+**Replaces:** Parent climb / `SubPossibilitiesOS` membership for hierarchical regions
+
+#### `project.Location.GetSublocations(location_or_hvo, recursive=True)`
+**Replaces:** `ICmLocation.SubPossibilitiesOS` (flat or nested unpack)
+
+#### `project.Location.FindByCoordinates(latitude, longitude, radius_km=10)`
+**Replaces:** Scan locations comparing haversine distance to stored coordinates
+
+#### `project.Location.GetNearby(location_or_hvo, radius_km=50)`
+**Replaces:** Coordinate search anchored on one location's lat/long
+
+#### `project.Location.Duplicate(location_or_hvo, insert_after=True, deep=True)`
+**Replaces:** Clone location (optional deep copy of `SubPossibilitiesOS` tree) with new GUID
+
+#### `project.Location.GetSyncableProperties(item, include_stored_inactive=False)` /
+`CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Sync export/compare for `Name`, `Abbreviation`, `Description`,
+coordinates, and elevation (issue **#251**; no `ApplySyncableProperties` on this class)
+
+#### `project.Location.GetGuid(location_or_hvo)` /
+`GetDateCreated(location_or_hvo)` / `GetDateModified(location_or_hvo)`
+**Replaces:** `ICmLocation.Guid`, `DateCreated`, `DateModified`
+### NoteOperations
+
+Methods for notebook and object discussion notes (`ICmBaseAnnotation`).
+Access via `project.Notes` (plural).
+
+#### `project.Notes.GetAll(owner_object)`
+**Replaces:** Scan `ICmBaseAnnotationRepository` matching `BeginObjectRA` or
+`Owner` on the annotatable object (entry, sense, text, paragraph, ...)
+
+#### `project.Notes.Create(owner_object, content, wsHandle=None)`
+**Replaces:** `ICmBaseAnnotationFactory.Create()`, add to owner
+`AnnotationsOC` when present else `LangProject.AnnotationsOC`, set
+`Comment` multistring and `BeginObjectRA`, `DateCreated`
+
+#### `project.Notes.Delete(note)`
+**Replaces:** Remove from owning `AnnotationsOC` / `ResponsesOS` (HVO-safe
+membership); cascades to threaded replies
+
+#### `project.Notes.Duplicate(note_or_hvo, insert_after=True, deep=True)`
+**Replaces:** Clone note (optional deep copy of reply tree) with new GUID;
+`insert_after` applies on ordered `ResponsesOS` owners (issue **#834**)
+
+#### `project.Notes.GetContent(note, wsHandle=None)` / `SetContent(note, text, wsHandle=None)`
+**Replaces:** `ICmBaseAnnotation.Comment.get_String()` / `set_String()`
+
+#### `project.Notes.GetNoteType(note)` / `SetNoteType(note, note_type)`
+**Replaces:** `AnnotationTypeRA` lookup / assignment by name
+
+#### `project.Notes.GetDateCreated(note)` / `GetDateModified(note)`
+**Replaces:** `ICmBaseAnnotation.DateCreated` / `DateModified`
+
+#### `project.Notes.GetAuthor(note)` / `SetAuthor(note, author)`
+**Replaces:** `SourceRA` → `ICmAgent` resolution and assignment
+
+#### `project.Notes.GetReplies(note)`
+**Replaces:** Direct replies via `BeginObjectRA` threading or
+`IScrScriptureNote.ResponsesOS` for Scripture notes
+
+#### `project.Notes.AddReply(parent_note, content, wsHandle=None)`
+**Replaces:** Factory create + attach under parent (`ResponsesOS` for
+`IScrScriptureNote`, else `LangProject.AnnotationsOC` with
+`BeginObjectRA` on parent)
+
+#### `project.Notes.GetOwner(note)`
+**Replaces:** Resolve annotated object from `BeginObjectRA` / owner link
+
+#### `project.Notes.GetGuid(note_or_hvo)`
+**Replaces:** `ICmBaseAnnotation.Guid`
+
+#### `project.Notes.GetSyncableProperties(item, include_stored_inactive=False)` /
+`project.Notes.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Sync export/compare for `Comment`, `SourceRA` (agent GUID),
+`AnnotationTypeRA`, `BeginObjectRA` (issue **#251**; no
+`ApplySyncableProperties` on this class)
+
 ---
 
 ## Phase 12: Translation Types, Semantic Domains & Possibility Lists
+
+### PublicationOperations
+
+Methods for dictionary and text publishing layouts (`ICmPossibility` on
+`ILexDb.PublicationTypesOA`). Inherits possibility-item CRUD, name/description accessors,
+``GetSyncableProperties`` (``Name`` / ``Description`` / ``Guid``), and ``CompareTo`` from
+``PossibilityItemOperations``.
+
+#### `project.Publications.GetAll(recursive=True)`
+**Replaces:** ``PublicationTypesOA.PossibilitiesOS`` iteration; when ``recursive`` is True,
+depth-first walk via ``SubPossibilitiesOS``
+
+#### `project.Publications.Create(name, wsHandle=None)`
+**Replaces:** ``ICmPossibilityFactory.Create()``, ``Name.set_String()``, ``PublicationTypesOA.PossibilitiesOS.Add()``
+
+#### `project.Publications.Delete(publication_or_hvo)`
+**Replaces:** ``PublicationTypesOA.PossibilitiesOS.Remove()`` (HVO-safe membership)
+
+#### `project.Publications.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+**Replaces:** ``ICmPossibilityFactory.Create()`` plus field copy; optional deep clone of sub-publications
+
+#### `project.Publications.Find(name, wsHandle=None)` / `project.Publications.Exists(name, wsHandle=None)`
+**Replaces:** Publication search by best-analysis name (optional single-WS restriction)
+
+#### `project.Publications.GetName(publication_or_hvo, wsHandle=None)` / `SetName(publication_or_hvo, name, wsHandle=None)`
+**Replaces:** ``ICmPossibility.Name.get_String()`` / ``set_String()``
+
+#### `project.Publications.GetDescription(publication_or_hvo, wsHandle=None)` / `SetDescription(publication_or_hvo, description, wsHandle=None)`
+**Replaces:** ``ICmPossibility.Description.get_String()`` / ``set_String()``
+
+#### `project.Publications.GetGuid(publication_or_hvo)`
+**Replaces:** ``ICmPossibility.Guid``
+
+#### `project.Publications.GetPageLayout(publication_or_hvo, wsHandle=None)` / `SetPageLayout(publication_or_hvo, layout, wsHandle=None)`
+**Replaces:** ``ICmPossibility.Abbreviation.get_String()`` / ``set_String()`` (layout description stored in Abbreviation)
+
+#### `project.Publications.GetIsDefault(publication_or_hvo)` / `SetIsDefault(publication_or_hvo, is_default)`
+**Replaces:** Default = first item in ``PublicationTypesOA.PossibilitiesOS``; ``SetIsDefault`` reorders via list ``MoveTo``
+
+#### `project.Publications.GetPageHeight(publication_or_hvo)` / `SetPageHeight(publication_or_hvo, height)`
+**Replaces:** ``ICmPossibility.SortKey2`` encoded as inches × 1000
+
+#### `project.Publications.GetPageWidth(publication_or_hvo)` / `SetPageWidth(publication_or_hvo, width)`
+**Replaces:** ``ICmPossibility.SortKey`` encoded as inches × 1000
+
+#### `project.Publications.GetDivisions(publication_or_hvo)`
+**Replaces:** ``SubPossibilitiesOS`` on the publication (division sub-possibilities)
+
+#### `project.Publications.AddDivision(publication_or_hvo, division_name, wsHandle=None)`
+**Replaces:** ``ICmPossibilityFactory.Create()``, ``SubPossibilitiesOS.Add()``
+
+#### `project.Publications.GetHeaderFooter(publication_or_hvo, wsHandle=None)`
+**Replaces:** ``ICmPossibility.Comment.get_String()`` (header/footer configuration text)
+
+#### `project.Publications.GetIsLandscape(publication_or_hvo)`
+**Replaces:** ``ICmPossibility.IsLandscape`` when present (read-only)
+
+#### `project.Publications.GetSubPublications(publication_or_hvo, recursive=True)` / `GetParent(publication_or_hvo)`
+**Replaces:** ``SubPossibilitiesOS`` walk or parent link via ``Owner``
+
+#### `project.Publications.GetDateCreated(publication_or_hvo)` / `GetDateModified(publication_or_hvo)`
+**Replaces:** ``ICmPossibility.DateCreated`` / ``DateModified``
+
+#### `project.Publications.GetSyncableProperties(item_or_hvo, include_stored_inactive=False)` / `CompareTo(item1_or_hvo, item2_or_hvo)`
+**Replaces:** Possibility-item sync export (``Name`` / ``Description`` multistrings + ``Guid``) and name-order compare
 
 ### TranslationTypeOperations
 
@@ -1244,6 +2492,12 @@ Notebook record **media** (`GetMediaFiles`, `AddMediaFile`, `RemoveMediaFile`) u
 
 Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv / kInfl / kUnclassified) behind a common SandboxGenericMSA + attach-to-sense idiom, so callers don't have to wire ServiceLocator + factory + SandboxGenericMSA themselves.
 
+#### `project.MSA.GetAll(entry_or_hvo=None)`
+**Replaces:** `ILexEntry.MorphoSyntaxAnalysesOC` iteration, or a project sweep via `ILexEntryRepository` when `entry_or_hvo` is None. Returns an `MSACollection` of `MorphosyntaxAnalysis` wrappers so subtype differences stay behind `is_*` / `pos_*` properties instead of `ClassName` tests or pythonnet casts (items round-trip into other `MSAOperations` methods via internal unwrap, issue #449).
+
+#### `project.MSA.RemoveOrphaned(entry=None, progress=None)`
+**Replaces:** Manual orphan scan across every `ILexSense.MorphoSyntaxAnalysisRA` and project-wide `IWfiMorphBundle.MsaRA`, then `MorphoSyntaxAnalysesOC.Remove()` for MSAs referenced by neither. Returns structured `RemoveOrphanedResult` (issue #206). Optional `entry` limits which entries' `MorphoSyntaxAnalysesOC` are examined; morph-bundle retention is always checked project-wide.
+
 #### `project.MSA.CreateStem(sense, pos)`
 **Replaces:** `ILcmServiceLocator.GetService(IMoStemMsaFactory)`, `SandboxGenericMSA{ MsaType = kStem, MainPOS = pos }`, `IMoStemMsaFactory.Create(sense.Owner, sandbox)`, `ILexSense.MorphoSyntaxAnalysisRA` assignment.
 
@@ -1256,8 +2510,53 @@ Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv 
 #### `project.MSA.CreateUnclassifiedAffix(sense, pos)`
 **Replaces:** Same idiom with `IMoUnclassifiedAffixMsaFactory`, `MsaType = kUnclassified`.
 
-#### `project.MSA.SetStemMsaPos(sense, pos)`
-**Replaces:** `IMoStemMsa(ILexSense.MorphoSyntaxAnalysisRA).PartOfSpeechRA` assignment, after a type guard that rejects non-stem existing MSAs.
+#### `project.MSA.SetStemMsaPos(sense, pos, keep_inflection_class=True)`
+**Replaces:** `IMoStemMsa(ILexSense.MorphoSyntaxAnalysisRA).PartOfSpeechRA` assignment, after a type guard that rejects non-stem existing MSAs. When `keep_inflection_class=True` (the default), restores the stem MSA's prior `InflectionClassRA` after the POS write if it remains valid on the new POS or its parent chain (issue #573); if the old class is incompatible with the new POS, the class stays cleared and a warning is logged. Pass `False` to always drop the inflection class with the POS change.
+
+#### `project.MSA.GetInflectionClass(msa_or_hvo)`
+**Replaces:** `IMoStemMsa.InflectionClassRA` read. Returns `None` when unset or when the MSA is not a stem MSA (issue #573; stem path for inflection class after #830).
+
+#### `project.MSA.SetInflectionClass(msa_or_hvo, infl_class_or_hvo_or_None)`
+**Replaces:** `IMoStemMsa.InflectionClassRA` assignment or clear. Validates that the class belongs to the stem MSA's POS or its ancestor chain before mutating; raises `FP_ParameterError` on incompatible class or non-stem MSA (issue #573). Affix allomorph classes use `project.Allomorphs.AddInflectionClass` / `RemoveInflectionClass` instead (#830).
+#### `project.MSA.SetDerivAffMsaPos(sense, from_pos=None, to_pos=None)`
+**Replaces:** `IMoDerivAffMsa.FromPartOfSpeechRA` / `ToPartOfSpeechRA` assignment on the sense's existing `MorphoSyntaxAnalysisRA`, after a type guard that rejects non-derivational-affix MSAs.
+
+#### `project.MSA.SetInflAffMsaSlots(sense, slots, replace=True)`
+**Replaces:** `IMoInflAffMsa.SlotsRC.Clear()` plus `SlotsRC.Add()` for each slot on the sense's existing inflectional-affix MSA (append-only when `replace=False`).
+
+#### `project.MSA.GetInflAffMsaSlots(sense_or_msa)`
+**Replaces:** `IMoInflAffMsa.SlotsRC` list conversion, reading via the sense's `MorphoSyntaxAnalysisRA` or an inflectional-affix MSA (or HVO) directly.
+#### `project.MSA.GetLongName(msa_or_hvo)`
+**Replaces:** `IMoMorphSynAnalysis.LongName` property access (with `***` normalized to `""`)
+
+#### `project.MSA.GetMSAType(msa_or_hvo)`
+**Replaces:** `IMoMorphSynAnalysis.ClassName` string comparison — returns `"stem"` / `"inflectional"` / `"derivational"` / `"unclassified"` for the four concrete MSA subtypes (unrecognized subtypes return the raw `ClassName`)
+#### `project.MSA.GetExceptionFeatures(msa_or_hvo, side="from")`
+**Replaces:** `IMoStemMsa.ProdRestrictRC`, `IMoInflAffMsa.FromProdRestrictRC`, or `IMoDerivAffMsa.FromProdRestrictRC` / `ToProdRestrictRC` (when `side="to"`) list conversion. Items are `ICmPossibility` entries from `MorphologicalDataOA.ProdRestrictOA` (exception features / HermitCrab production restrictions — not the free-text Restrictions multistring on lex entries/senses, issue #574). Lenient read: returns `[]` with a warning for `MoUnclassifiedAffixMsa` and for `MoInflAffMsa` with `side="to"`.
+
+#### `project.MSA.AddExceptionFeature(msa_or_hvo, feature_or_hvo, side="from")`
+**Replaces:** `ProdRestrictRC` / `FromProdRestrictRC` / `ToProdRestrictRC.Add()` with an `ICmPossibility` resolved from `MorphologicalDataOA.ProdRestrictOA`. Membership by HVO; duplicate adds are a no-op outside the transaction (issue #574 / #770).
+
+#### `project.MSA.RemoveExceptionFeature(msa_or_hvo, feature_or_hvo, side="from")`
+**Replaces:** `ProdRestrictRC` / `FromProdRestrictRC` / `ToProdRestrictRC.Remove()` for one `ICmPossibility`. Raises on types with no exception-feature field (`MoUnclassifiedAffixMsa`) or invalid `side` on inflectional affix MSAs.
+#### `project.MSA.GetStemFeatures(sense_or_msa)`
+**Replaces:** a recursive `IMoStemMsa.MsFeaturesOA` / `IFsFeatStruc` walk. Returns a `{featureGuid: valueGuid | {...}}` spec in the shape `project.InflectionFeatures.MakeFeatStruc` accepts; `None` when the sense has no stem MSA or `MsFeaturesOA` is null; `{}` when present-but-empty (issue #544).
+
+#### `project.MSA.GetInflAffFeatures(sense_or_msa)`
+**Replaces:** `IMoInflAffMsa.InflFeatsOA` read as the same `MakeFeatStruc`-shaped GUID spec (#544).
+
+#### `project.MSA.GetDerivFromFeatures(sense_or_msa)` / `project.MSA.GetDerivToFeatures(sense_or_msa)`
+**Replaces:** `IMoDerivAffMsa.FromMsFeaturesOA` / `ToMsFeaturesOA` respectively — read-side pairs for `MakeFeatStruc(..., slot="From"|"To")` (#544).
+
+#### `project.MSA.GetFeatures(sense_or_msa, slot=None)`
+**Replaces:** per-class `MsFeaturesOA` / `InflFeatsOA` / `FromMsFeaturesOA` / `ToMsFeaturesOA` reads via `ClassName` dispatch (prefer when the MSA type is unknown). `slot` must be `"From"` or `"To"` for `MoDerivAffMsa`; raises `FP_ParameterError` if omitted or invalid. Returns `None` for `MoUnclassifiedAffixMsa` (no feature-struct property) (#544).
+#### `project.MSA.GetOwningEntry(msa_or_hvo)`
+**Replaces:** `IMoMorphSynAnalysis.OwnerOfClass(ILexEntryTags.kClassId)` climb to the owning `ILexEntry` (same semantics as `project.Allomorphs.GetOwningEntry`, issue **#581**); accepts MSA object, HVO, or GUID string. **Returns:** `ILexEntry` or `None` when no entry ancestor exists.
+
+#### `project.MSA.ChangeAffixVariant(msa, target_kind)`
+**Replaces:** Manual affix-MSA kind conversion across `IMoInflAffMsa` / `IMoDerivAffMsa` / `IMoUnclassifiedAffixMsa` factories, copying transferable fields, repointing `ILexSense.MorphoSyntaxAnalysisRA` on the owning entry, and removing the old MSA from `MorphoSyntaxAnalysesOC` when unreferenced. `target_kind` is `"infl"` | `"deriv"` | `"unclassified"`; accepts a `MorphosyntaxAnalysis` wrapper from `GetAll()` (issue **#449**). **Returns:** the new MSA (or `msa` unchanged when kinds match). Does not scan `IWfiMorphBundle.MsaRA` — call `project.MSA.RemoveOrphaned` afterward when morph bundles may still reference the old MSA (issue **#206**).
+#### `project.MSA.GetSyncableProperties(item, include_stored_inactive=False)` / `ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync-engine integration (issue #251). `GetSyncableProperties` captures `ClassName`-discriminated MSA feature-structure slots via the shared `BaseOperations` feature-struc helpers — `MoStemMsa` emits `MsFeatures` / `MsFeaturesGuid` from `MsFeaturesOA`; `MoInflAffMsa` emits `InflFeats` / `InflFeatsGuid` from `InflFeatsOA`; `MoDerivAffMsa` emits independent `FromMsFeatures` / `FromMsFeaturesGuid` and `ToMsFeatures` / `ToMsFeaturesGuid` from `FromMsFeaturesOA` / `ToMsFeaturesOA`; `MoUnclassifiedAffixMsa` returns `{}` without touching the resolver. `ApplySyncableProperties` rewires those key-pairs onto a target MSA by GUID (key-presence gating, not truthiness) and delegates any other props to the base loop.
 
 ### PhonologicalRuleOperations (`project.PhonRules`)
 
@@ -1509,7 +2808,8 @@ The Phase 13 entries for `Find()`, `Exists()`, `SetLeftContext()`, and `SetRight
 
 ### Coverage by Phase:
 - **Phase 1:** Core Text & Lexicon Objects (3 classes, 40+ methods) ✓
-- **Phase 2:** Lexical Entry Operations (1 class, 22 methods) ✓
+- **Phase 2:** Lexical Entry Operations (2 classes, 30+ methods) ✓
+- **Phase 2:** Lexical Entry Operations (2 classes, 35+ methods) ✓
 - **Phase 3:** Reversal Index Operations (1 class, 18 methods) ✓
 - **Phase 4:** Writing System Operations (1 class, 18 methods) ✓
 - **Phase 5:** Morphology Type & Rule Operations (1 class, methods noted) ✓
@@ -1518,7 +2818,7 @@ The Phase 13 entries for `Find()`, `Exists()`, `SetLeftContext()`, and `SetRight
 - **Phase 8:** Pronunciations, Variants & Allomorphs (3 classes, 25+ methods) ✓
 - **Phase 9:** WfiAnalysis, Filters & Discourse (3 classes, 15+ methods) ✓
 - **Phase 10:** Variant Forms & Discourse (1 class, 7+ methods) ✓
-- **Phase 11:** Allomorphs, Media, Persons & Agents (4 classes, 35+ methods) ✓
+- **Phase 11:** Allomorphs, Media, Persons & Agents (5 classes, 40+ methods) ✓
 - **Phase 12:** Translation Types, Semantic Domains & Possibility Lists (3 classes, 20+ methods) ✓
 - **Phase 13:** Checks, Overlays, Settings & Phonological Rules (4 classes, 60+ methods) ✓
 - **Phase 14:** Data Notebook Operations (1 class, 42 methods) ✓

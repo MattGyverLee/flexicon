@@ -517,6 +517,58 @@ class CustomFieldOperations(BaseOperations):
             raise FP_ParameterError("Invalid field ID")
 
     @OperationsMethod
+    def GetFieldShape(self, field_id):
+        """
+        Return schema metadata for a custom field (issue #1369 / umbrella #1274).
+
+        Consumers that replicate custom-field definitions across projects need
+        the destination class and list root in addition to the display label
+        returned by ``GetAllFields``.
+
+        Args:
+            field_id (int): The field ID (flid)
+
+        Returns:
+            dict: Keys ``fieldType`` (``CellarPropertyType``), ``writingSystem``
+            (LCM WS selector from ``GetFieldWs``), ``listRootClassId``,
+            ``destinationClassId``, and ``destinationClassName``. List-root and
+            destination-class ids are ``0`` when not applicable.
+
+        Raises:
+            FP_NullParameterError: If field_id is None
+            FP_ParameterError: If field_id is invalid
+
+        Example:
+            >>> flid = project.CustomFields.FindField("LexSense", "Region")
+            >>> if flid:
+            ...     shape = project.CustomFields.GetFieldShape(flid)
+            ...     print(shape["destinationClassName"])
+
+        See Also:
+            GetAllFields, GetFieldType, IsListType
+        """
+        self._ValidateParam(field_id, "field_id")
+
+        mdc = IFwMetaDataCacheManaged(self.project.project.MetaDataCacheAccessor)
+
+        try:
+            field_type = CellarPropertyType(mdc.GetFieldType(field_id))
+            ws_selector = mdc.GetFieldWs(field_id)
+            list_root = int(mdc.GetFieldListRoot(field_id))
+            destination_class_id = int(mdc.GetDstClsId(field_id))
+            destination_class_name = mdc.GetDstClsName(field_id) or ""
+        except (AttributeError, KeyError, ValueError, System.Exception):
+            raise FP_ParameterError("Invalid field ID")
+
+        return {
+            "fieldType": field_type,
+            "writingSystem": ws_selector,
+            "listRootClassId": list_root,
+            "destinationClassId": destination_class_id,
+            "destinationClassName": destination_class_name,
+        }
+
+    @OperationsMethod
     def SetFieldName(self, field_id, name):
         """
         Set/rename the label of a custom field.
@@ -588,6 +640,7 @@ class CustomFieldOperations(BaseOperations):
             - Integer: int
             - ReferenceAtom: str (short name of referenced item)
             - ReferenceCollection: list of str
+            - OwningAtomic multiparagraph (StText): list of str (issue #1371)
 
         Raises:
             FP_NullParameterError: If obj or field_name is None
@@ -682,6 +735,8 @@ class CustomFieldOperations(BaseOperations):
             - For list fields (Reference types), use list-specific methods
             - Integer fields accept int values
             - String/MultiString fields accept str values
+            - OwningAtomic multiparagraph (StText) fields accept list of str
+              (issue #1375 / umbrella #1275)
             - Overwrites existing value
 
         See Also:
@@ -719,9 +774,22 @@ class CustomFieldOperations(BaseOperations):
                 ws_handle = self._GetWSHandle(ws)
             self.project.LexiconSetFieldText(obj, field_id, value, ws_handle)
 
+        elif field_type == CellarPropertyType.OwningAtomic:
+            if not isinstance(value, list):
+                raise FP_ParameterError(
+                    "Value must be a list of strings for multiparagraph (StText) fields"
+                )
+            ws_handle = None
+            if ws is not None:
+                ws_handle = self._GetWSHandle(ws)
+            self.project.LexiconSetFieldMultiparagraphStText(
+                obj, field_id, value, ws_handle
+            )
+
         else:
             raise FP_ParameterError(
-                "SetValue only supports String, MultiString, and Integer fields. "
+                "SetValue only supports String, MultiString, Integer, and "
+                "multiparagraph StText fields. "
                 "For list fields, use AddListValue or SetListFieldSingle/Multiple."
             )
 
@@ -755,6 +823,8 @@ class CustomFieldOperations(BaseOperations):
             - Sets field to empty/null value
             - For integer fields, sets to 0
             - For list fields, removes all references
+            - For multiparagraph ``StText`` (OwningAtomic) fields, clears all
+              paragraphs (issue #1385; same effect as ``SetValue(..., [])``)
 
         See Also:
             SetValue, GetValue
@@ -775,6 +845,15 @@ class CustomFieldOperations(BaseOperations):
         # Get field type to determine how to clear
         mdc = IFwMetaDataCacheManaged(self.project.project.MetaDataCacheAccessor)
         field_type = CellarPropertyType(mdc.GetFieldType(field_id))
+
+        if field_type == CellarPropertyType.OwningAtomic:
+            ws_handle = None
+            if ws is not None:
+                ws_handle = self._GetWSHandle(ws)
+            self.project.LexiconSetFieldMultiparagraphStText(
+                obj, field_id, [], ws_handle
+            )
+            return
 
         with self._TransactionCM(f"Clear custom field '{field_name}'"):
             # Handle multi-string fields with specific writing system

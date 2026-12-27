@@ -173,16 +173,14 @@ class ReversalIndexEntryOperations(BaseOperations):
             - Form is stored in the index's writing system
             - Entry can link to multiple senses via AddSense()
             - This method ALWAYS adds the new entry to
-              ``index.EntriesOC`` (top-level). There is no path here to
-              create directly into a parent entry's ``SubentriesOS``, so
-              a reproduced SUBentry from another project will land
-              top-level and must be re-parented by the caller afterward.
+              ``index.EntriesOC`` (top-level). For subentries under a
+              parent entry, use ``CreateSubentry()``.
             - If the requested guid is already present in the project,
               creation falls back to a fresh identity and logs a
               warning; it does not raise.
 
         See Also:
-            Delete, Find, AddSense
+            CreateSubentry, Delete, Find, AddSense
         """
         self._EnsureWriteEnabled()
 
@@ -588,13 +586,80 @@ class ReversalIndexEntryOperations(BaseOperations):
             - Use _GetSequence() for reordering subentries
 
         See Also:
-            Create, GetAll
+            CreateSubentry, Create, GetAll
         """
         self._ValidateParam(entry_or_hvo, "entry_or_hvo")
 
         entry = self._Resolve(entry_or_hvo, "ReversalIndexEntry")
 
         return list(entry.SubentriesOS)
+
+    @OperationsMethod
+    def CreateSubentry(
+        self, parent_entry_or_hvo, form, sense=None, wsHandle=None, guid=None
+    ):
+        """
+        Create a new reversal subentry under a parent reversal entry.
+
+        Args:
+            parent_entry_or_hvo: Parent IReversalIndexEntry object or HVO.
+            form (str): The reversal form (headword in analysis language).
+            sense: Optional ILexSense to link (target-project sense only).
+            wsHandle: Optional writing system handle. Defaults to the
+                parent entry's index writing system.
+            guid (optional): GUID to assign, as ``System.Guid`` or string.
+                None mints a fresh GUID. Duplicate GUIDs fall back with a
+                warning, matching ``Create``.
+
+        Returns:
+            IReversalIndexEntry: The newly created subentry.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If parent_entry_or_hvo or form is None.
+            FP_ParameterError: If form is empty, or guid is invalid.
+
+        Example:
+            >>> idx = project.ReversalIndexes.Find("English")
+            >>> parent = project.ReversalEntries.Create(idx, "run")
+            >>> sub = project.ReversalEntries.CreateSubentry(parent, "run away")
+
+        Notes:
+            - Subentry is added to ``parent.SubentriesOS``, not the index's
+              top-level ``EntriesOC``.
+            - For top-level entries use ``Create(index, ...)``.
+
+        See Also:
+            Create, GetSubentries
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(parent_entry_or_hvo, "parent_entry_or_hvo")
+        self._ValidateParam(form, "form")
+
+        if not form or not form.strip():
+            raise FP_ParameterError("Reversal entry form cannot be empty")
+
+        parent = self._Resolve(parent_entry_or_hvo, "ReversalIndexEntry")
+
+        if wsHandle is None:
+            wsHandle = self.__GetEntryWS(parent)
+
+        with self._TransactionCM(f"Create reversal subentry '{form}'"):
+            factory = self.project.project.ServiceLocator.GetService(
+                IReversalIndexEntryFactory
+            )
+            new_entry = self._CreateWithGuid(factory, guid, "IReversalIndexEntry")
+
+            parent.SubentriesOS.Add(new_entry)
+
+            mkstr = TsStringUtils.MakeString(form, wsHandle)
+            new_entry.ReversalForm.set_String(wsHandle, mkstr)
+
+            if sense:
+                new_entry.SensesRS.Add(sense)
+
+            return new_entry
 
     # --- Private Helper Methods ---
 
