@@ -167,6 +167,10 @@ from .code.Shared.FilterOperations import (
     FilterOperations,
 )
 
+from .code.Shared.VirtualOrderingOperations import (
+    VirtualOrderingOperations,
+)
+
 from .code.Shared.string_utils import (
     normalize_text,
     is_empty_text,
@@ -257,6 +261,10 @@ from .code.System.CustomFieldOperations import (
     CustomFieldOperations,
 )
 
+from .code.System.StStyleOperations import (
+    StStyleOperations,
+)
+
 # Reversal Operations
 from .code.Reversal.ReversalIndexOperations import (
     ReversalIndexOperations,
@@ -296,6 +304,9 @@ from .code.Discourse.ConstChartMovedTextOperations import (
 )
 
 # Scripture Operations
+from .code.Scripture.ScrBookOperations import (
+    ScrBookOperations,
+)
 from .code.Scripture.ScrDraftOperations import (
     ScrDraftOperations,
 )
@@ -398,15 +409,18 @@ __all__ = [
     "PythonicWrapper",
     "ReversalIndexEntryOperations",
     "ReversalIndexOperations",
+    "ScrBookOperations",
     "ScrDraftOperations",
     "Seg",
     "SegmentOperations",
     "SemanticDomainOperations",
     "SpellingStatusStates",
     "StratumOperations",
+    "StStyleOperations",
     "TextOperations",
     "TranslationTypeOperations",
     "VariantOperations",
+    "VirtualOrderingOperations",
     "WfiAnalysisOperations",
     "WfiGlossOperations",
     "WfiMorphBundleOperations",
