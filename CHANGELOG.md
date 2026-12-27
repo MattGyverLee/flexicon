@@ -118,6 +118,9 @@ Targets 4.14.0.
   row/cell helpers) instead of advertising nonexistent generic CRUD and
   ``GetGUID`` lookups.
 
+- **#1425 `FilterOperations.pyi`.** Stub now matches the standalone filter API
+  (criteria, import/export, `GetGuid`, and related methods) and no longer
+  subclasses `BaseOperations` or advertises phantom `GetGUID` / `__getattr__`.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
