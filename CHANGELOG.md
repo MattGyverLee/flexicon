@@ -195,6 +195,11 @@ Targets 4.14.0.
   ``GetTagDescriptor`` / ``GetTagDescriptors``, and ``AddTag`` (alias
   ``CreateTag``) on ``IStText.TagsOC`` via ``ITextTagFactory.CreateOnText``
   and optional GUID-preserving create.
+- **Custom field shape metadata (#1369; umbrella #1274).**
+  ``CustomFieldOperations.GetFieldShape`` returns writing-system selector,
+  list-root class id, and destination class id/name via the metadata cache so
+  consumers can read schema shape without raw ``IFwMetaDataCacheManaged``
+  calls.
 
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
