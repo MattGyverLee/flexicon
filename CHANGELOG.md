@@ -241,6 +241,9 @@ Targets 4.14.0.
 - **#1495 `ConstChartClauseMarkerOperations.pyi`.** Hand-written stub for
   constituent-chart clause markers (`Create`, `Find`, `GetAll`, `GetWordGroup`,
   dependent-clause helpers) without phantom BaseOperations members.
+- **#1497 `ConstChartWordGroupOperations.pyi`.** Hand-written stub for constituent
+  chart word group operations (`Create`, `Delete`, `Find`, `GetAll`, segment and column
+  accessors) without phantom BaseOperations members.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
