@@ -43,6 +43,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
+  `flexicon/__init__.py` so `from flexicon import VirtualOrderingOperations`
+  matches `MediaOperations` / `FilterOperations` (#257); umbrella #1276.
 - **#1526 `VirtualOrderingOperations.pyi`.** Hand-written stub for the
   VirtualOrdering read/create/delete and sync pair; completes parity with the
   runtime class added under umbrella #1276 (#1387 accessor-only slice).
