@@ -25,6 +25,10 @@ Targets 4.14.0.
 - **#1355:** ``FUNCTION_REFERENCE.md`` Phase 2 adds **LexReferenceOperations** (`project.LexReferences`)
   catalog rows, including sync ``owner_guid`` / ``targets_rs`` (no ``ReferenceTypeRA`` on ``ILexReference``).
 - **#1357:** ``FUNCTION_REFERENCE.md`` Phase 12 adds **PublicationOperations** (`project.Publications`).
+- **#1360:** ``FUNCTION_REFERENCE.md`` Phase 11 adds **ConfidenceOperations**
+  (`project.Confidence`) catalog rows, including notebook-only
+  ``GetAnalysesWithConfidence`` and the intentional ``GetGlossesWithConfidence``
+  ``FP_ParameterError``.
 
 ### Fixed
 
