@@ -248,6 +248,8 @@ Targets 4.14.0.
   moved-text markers (`Create`, `Find`, `GetAll`, preposed flag accessors, `GetWordGroup`)
 - **#1501 `ScrBookOperations.pyi`.** Hand-written stub for Scripture books
   (`GetAll`, `Create`, `Find`, `FindByName`, title accessors, `GetSections`)
+- **#1503 `ScrDraftOperations.pyi`.** Hand-written stub for Scripture drafts
+  (`GetAll`, `Create`, `Delete`, `Find`, description accessors, `GetBooks`)
   without phantom BaseOperations members.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
