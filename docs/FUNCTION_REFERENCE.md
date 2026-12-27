@@ -633,6 +633,33 @@ Methods for discourse chart analysis:
 #### `project.Discourse.AddRow(chart_or_hvo)`
 **Replaces:** `IConstChartRowFactory.Create()`, `IConstChart.RowsOS.Add()`
 
+### ConstChartClauseMarkerOperations
+
+Methods for constituent-chart clause markers (`project.ConstChartClauseMarkers`):
+
+**Dependent clauses (issue #832):** `DependentClausesRS` holds **`IConstChartRow`** objects, not
+clause markers. `AddDependentClause` / `InsertDependentClause` accept a chart row (or HVO); passing
+another marker raises `FP_ParameterError`. These methods write only the reference sequence — they do
+**not** set `ClauseType` or the `StartDependentClauseGroup` / `EndDependentClauseGroup` flags on the
+row. There is no Operations helper for those fields in 4.14.0; set them through raw LCM as FieldWorks
+would (see `MIGRATION_GUIDE.md` #832). flexicon logs `[WARN]` on a `Normal` row but does not block.
+
+#### `project.ConstChartClauseMarkers.GetDependentClauses(marker_or_hvo)`
+**Replaces:** `IConstChartClauseMarker.DependentClausesRS` iteration  
+**Returns:** list of **`IConstChartRow`** (empty when none; issue **#832**)
+
+#### `project.ConstChartClauseMarkers.AddDependentClause(marker_or_hvo, row_or_hvo)`
+**Replaces:** `IConstChartClauseMarker.DependentClausesRS.Add(IConstChartRow)`  
+**Accepts:** **`IConstChartRow`** or HVO (issue **#832**)
+
+#### `project.ConstChartClauseMarkers.InsertDependentClause(marker_or_hvo, index, row_or_hvo)`
+**Replaces:** ordered insert on `DependentClausesRS`  
+**Accepts:** **`IConstChartRow`** or HVO at `index` (issue **#832**)
+
+#### `project.ConstChartClauseMarkers.RemoveDependentClause(marker_or_hvo, row_or_hvo)`
+**Replaces:** `IConstChartClauseMarker.DependentClausesRS.Remove`  
+**Accepts:** **`IConstChartRow`**, its HVO, or a matching row reference (issue **#832**)
+
 ---
 
 ## Phase 10: Variant Forms & Discourse
