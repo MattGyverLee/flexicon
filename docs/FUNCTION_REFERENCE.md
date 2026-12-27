@@ -74,8 +74,8 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 
 ### TextOperations
 
-#### `project.Texts.Create(name, genre=None)`
-**Replaces:** `ITextFactory.Create()`, `IStTextFactory.Create()`, `ILangProject.TextsOC.Add()`, `IText.Name.set_String()`, `IText.ContentsOA` assignment
+#### `project.Texts.Create(name, genre=None, guid=None, contents_guid=None)`
+**Replaces:** `ITextFactory.Create()`, `IStTextFactory.Create()`, `IText.Name.set_String()`, `IText.ContentsOA` assignment. Optional `guid` / `contents_guid` pin identities when reproducing a text from another project (issue **#317** / unowned `IText` repository model -- no `TextsOC.Add`).
 
 #### `project.Texts.Delete(text_or_hvo)`
 **Replaces:** `ILangProject.TextsOC.Remove()`
@@ -116,6 +116,41 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 #### `project.Texts.GetAbbreviation(text_or_hvo, wsHandle=None)`
 **Replaces:** `IText.Abbreviation.get_String()`, `ITsString.Text`
 
+#### `project.Texts.Find(title, wsHandle=None)`
+**Replaces:** Iteration through `ITextRepository` with `IText.Name.get_String(wsHandle)` exact match (default analysis WS when `wsHandle` omitted)
+
+#### `project.Texts.GetTitle(text_or_hvo, wsHandle=None)`
+**Replaces:** Same field as `GetName` -- `IText.Name.get_String()`, `ITsString.Text` (user-facing title spelling)
+
+#### `project.Texts.SetTitle(text_or_hvo, title, wsHandle=None)`
+**Replaces:** Same field as `SetName` -- `TsStringUtils.MakeString()`, `IText.Name.set_String()`
+
+#### `project.Texts.GetSource(text_or_hvo, wsHandle=None)`
+**Replaces:** `IText.Source.get_String()`, `ITsString.Text` (`IText.Source` is an `IMultiString`; issue **#826**)
+
+#### `project.Texts.SetSource(text_or_hvo, source, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `IText.Source.set_String()`
+
+#### `project.Texts.GetGenres(text_or_hvo)`
+**Replaces:** `IText.GenresRC` list conversion (every assigned genre; `GetGenre` returns only the first)
+
+#### `project.Texts.GetIsTranslated(text_or_hvo)`
+**Replaces:** `IText.IsTranslated` property access
+
+#### `project.Texts.SetIsTranslated(text_or_hvo, value)`
+**Replaces:** `IText.IsTranslated` property assignment
+
+#### `project.Texts.Duplicate(item_or_hvo, deep=True, insert_after=True)`
+**Replaces:** `ITextFactory.Create()` plus copy of multistrings (`Abbreviation`, `Description`, `Source`) and, when `deep=True` (default), shallow copy of each owned `IStTxtPara.Contents` onto the new text's `ContentsOA.ParagraphsOS`. `deep=False` copies metadata only. Name gains a ` (copy)` suffix with numeric dedup via `Exists`. `insert_after` is ignored (texts have no ordered insert slot). Media files are not duplicated.
+
+#### `project.Texts.GetSyncableProperties(item, include_stored_inactive=False)`
+**Replaces:** Sync-engine export of a text (issue **#251**): `Name` / `Description` / `Source` as `{ws_id: text}`, `DateCreated` / `DateModified` strings, `GenresRC` as genre GUID list, and `media_uris` as `[{uri, file_guid}]` from concrete `MediaFilesOA.MediaURIsOC` (issue **#325** / **#828** `ICmMedia` typing on related media helpers). Does not recurse into paragraph children.
+
+#### `project.Texts.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync-engine import of a `GetSyncableProperties` dict (issue **#251**). Multistrings flow through `BaseOperations.ApplySyncableProperties`. `media_uris` reconciles by URI string (add missing `ICmMediaURI` rows; does not delete extras). `GenresRC` / date fields are not applied here.
+
+#### `project.Texts.CompareTo(item1, item2, ops1=None, ops2=None)`
+**Replaces:** Pairwise diff of two texts by comparing their `GetSyncableProperties` payloads (sync / merge tooling).
 
 ### WordformOperations
 
