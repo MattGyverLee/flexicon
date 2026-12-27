@@ -205,6 +205,55 @@ class VirtualOrderingOperations(BaseOperations):
             vo.Field = field_name
             return vo
 
+    def _locate_in_repository(self, virtual_ordering):
+        """Return the repository instance matching ``virtual_ordering`` HVO, or None."""
+        hvo = getattr(virtual_ordering, "Hvo", None)
+        if hvo is None:
+            return None
+        target_hvo = int(hvo)
+        for candidate in self.GetAll():
+            if int(getattr(candidate, "Hvo", -1)) == target_hvo:
+                return candidate
+        return None
+
+    @staticmethod
+    def _validate_virtual_ordering_shape(virtual_ordering):
+        for attr in ("SourceRA", "Field", "ItemsRS", "Guid"):
+            if not hasattr(virtual_ordering, attr):
+                raise FP_ParameterError(
+                    "virtual_ordering must expose SourceRA, Field, ItemsRS, and Guid"
+                )
+
+    @OperationsMethod
+    def Delete(self, virtual_ordering_or_hvo):
+        """
+        Delete a VirtualOrdering from the project.
+
+        Transfer workflows use this before ``Create`` when a stale manual-order
+        row blocks the same ``(source, field)`` pair on the target project.
+
+        Args:
+            virtual_ordering_or_hvo: The ``IVirtualOrdering`` object or its HVO.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not write-enabled.
+            FP_NullParameterError: If ``virtual_ordering_or_hvo`` is None.
+            FP_ParameterError: If the object is not a virtual ordering or is not
+                present in ``IVirtualOrderingRepository``.
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(virtual_ordering_or_hvo, "virtual_ordering_or_hvo")
+
+        vo = self._Resolve(virtual_ordering_or_hvo, "CmObject")
+        self._validate_virtual_ordering_shape(vo)
+
+        located = self._locate_in_repository(vo)
+        if located is None:
+            raise FP_ParameterError("VirtualOrdering not found in project")
+
+        with self._TransactionCM("Delete VirtualOrdering"):
+            located.Delete()
+
     @OperationsMethod
     def GetSyncableProperties(self, virtual_ordering, include_stored_inactive=False):
         """
