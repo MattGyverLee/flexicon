@@ -16,6 +16,7 @@ Targets 4.14.0.
 ### Documentation
 
 - **#1343:** ``FUNCTION_REFERENCE.md`` Phase 9 adds a **WfiGlossOperations** catalog (`project.WfiGlosses.*`, Duplicate, sync pair).
+- **#1345:** ``FUNCTION_REFERENCE.md`` Phase 9 adds a **WfiMorphBundleOperations** catalog (`project.WfiMorphBundles.*`, Reorder, Duplicate, sync pair).
 
 ### Fixed
 
