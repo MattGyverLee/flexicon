@@ -1318,6 +1318,11 @@ Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv 
 
 #### `project.MSA.GetInflAffMsaSlots(sense_or_msa)`
 **Replaces:** `IMoInflAffMsa.SlotsRC` list conversion, reading via the sense's `MorphoSyntaxAnalysisRA` or an inflectional-affix MSA (or HVO) directly.
+#### `project.MSA.GetLongName(msa_or_hvo)`
+**Replaces:** `IMoMorphSynAnalysis.LongName` property access (with `***` normalized to `""`)
+
+#### `project.MSA.GetMSAType(msa_or_hvo)`
+**Replaces:** `IMoMorphSynAnalysis.ClassName` string comparison — returns `"stem"` / `"inflectional"` / `"derivational"` / `"unclassified"` for the four concrete MSA subtypes (unrecognized subtypes return the raw `ClassName`)
 
 ### PhonologicalRuleOperations (`project.PhonRules`)
 
