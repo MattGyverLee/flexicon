@@ -191,6 +191,10 @@ Targets 4.14.0.
 - **Reversal subentry create (#1277).** ``ReversalIndexEntryOperations.CreateSubentry``
   creates a reversal entry under a parent entry's ``SubentriesOS`` with the
   same form, sense-link, and optional ``guid`` behaviour as top-level ``Create``.
+- **Text markup tag operations (issue #1279).** ``TextOperations.GetTags``,
+  ``GetTagDescriptor`` / ``GetTagDescriptors``, and ``AddTag`` (alias
+  ``CreateTag``) on ``IStText.TagsOC`` via ``ITextTagFactory.CreateOnText``
+  and optional GUID-preserving create.
 
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
