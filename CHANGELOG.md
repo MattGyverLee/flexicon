@@ -73,6 +73,10 @@ Targets 4.14.0.
   now mirrors the runtime API instead of advertising nonexistent ``GetGUID``
   and omitting annotation-definition helpers such as ``FindByType`` and
   ``GetUserCreatableTypes``.
+- **`OverlayOperations.pyi` phantom GetGUID (#1401).** The stub now lists
+  ``GetGuid`` and the runtime overlay helpers (visibility, elements, chart
+  lookup, sync snapshot) instead of the misspelled ``GetGUID`` and a minimal
+  generic CRUD surface.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
