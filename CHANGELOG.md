@@ -88,6 +88,10 @@ Targets 4.14.0.
   the runtime publication API instead of advertising nonexistent ``GetGUID`` and
   omitting layout, default, and division helpers such as ``GetPageLayout`` and
   ``AddDivision``.
+- **#1409 TranslationTypeOperations typing stub.** ``TranslationTypeOperations.pyi`` now mirrors
+  the runtime translation-type API instead of advertising nonexistent ``GetGUID`` and
+  omitting abbreviation, analysis writing-system, predefined-type, and default helpers such as
+  ``GetFreeTranslationType`` and ``FindByWS``.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
