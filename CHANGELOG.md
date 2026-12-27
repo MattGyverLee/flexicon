@@ -106,6 +106,9 @@ Targets 4.14.0.
 - **#1417 LocationOperations typing stub.** ``LocationOperations.pyi`` now mirrors the runtime
   locations API instead of advertising nonexistent ``GetGUID``, and documents alias,
   coordinates, elevation, region hierarchy, sublocations, geo lookup, metadata, sync,
+- **#1419 AnthropologyOperations typing stub.** ``AnthropologyOperations.pyi`` now mirrors the runtime
+  anthropology API instead of advertising nonexistent ``GetGUID``, and documents abbreviation,
+  OCM code, category, hierarchy, text and researcher links, catalog import, sync, duplicate,
   and ``GetGuid`` helpers callers use.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
