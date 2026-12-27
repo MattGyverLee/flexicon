@@ -1310,6 +1310,14 @@ Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv 
 
 #### `project.MSA.SetInflectionClass(msa_or_hvo, infl_class_or_hvo_or_None)`
 **Replaces:** `IMoStemMsa.InflectionClassRA` assignment or clear. Validates that the class belongs to the stem MSA's POS or its ancestor chain before mutating; raises `FP_ParameterError` on incompatible class or non-stem MSA (issue #573). Affix allomorph classes use `project.Allomorphs.AddInflectionClass` / `RemoveInflectionClass` instead (#830).
+#### `project.MSA.SetDerivAffMsaPos(sense, from_pos=None, to_pos=None)`
+**Replaces:** `IMoDerivAffMsa.FromPartOfSpeechRA` / `ToPartOfSpeechRA` assignment on the sense's existing `MorphoSyntaxAnalysisRA`, after a type guard that rejects non-derivational-affix MSAs.
+
+#### `project.MSA.SetInflAffMsaSlots(sense, slots, replace=True)`
+**Replaces:** `IMoInflAffMsa.SlotsRC.Clear()` plus `SlotsRC.Add()` for each slot on the sense's existing inflectional-affix MSA (append-only when `replace=False`).
+
+#### `project.MSA.GetInflAffMsaSlots(sense_or_msa)`
+**Replaces:** `IMoInflAffMsa.SlotsRC` list conversion, reading via the sense's `MorphoSyntaxAnalysisRA` or an inflectional-affix MSA (or HVO) directly.
 
 ### PhonologicalRuleOperations (`project.PhonRules`)
 
