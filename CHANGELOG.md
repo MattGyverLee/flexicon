@@ -158,6 +158,9 @@ Targets 4.14.0.
   feature-system, structure-type, exception-feature, and sync/compare APIs;
   removes phantom `GetName` / `SetName` / `GetGUID`, generic `*args` CRUD, and
   catch-all `__getattr__`.
+- **#1451 `PhonologicalRuleOperations.pyi`.** Stub now matches all 31 public
+  rule APIs (including ``WireRule``, constraints, description/stratum/direction,
+  and sync/compare); removes phantom ``GetGUID`` and catch-all ``__getattr__``.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
