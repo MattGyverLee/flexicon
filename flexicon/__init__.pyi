@@ -303,6 +303,11 @@ from .code.Discourse.ConstChartMovedTextOperations import (
     ConstChartMovedTextOperations,
 )
 
+# Scripture Operations
+from .code.Scripture.ScrBookOperations import (
+    ScrBookOperations,
+)
+
 # Parser Operations
 from .code.Parser.ParserOperations import (
     ParserOperations,
@@ -401,6 +406,7 @@ __all__ = [
     "PythonicWrapper",
     "ReversalIndexEntryOperations",
     "ReversalIndexOperations",
+    "ScrBookOperations",
     "Seg",
     "SegmentOperations",
     "SemanticDomainOperations",

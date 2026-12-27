@@ -37,6 +37,8 @@ Targets 4.14.0.
   and sync export/compare.
 ### Added
 
+- **#1532 `ScrBookOperations` top-level export.** `from flexicon import ScrBookOperations`
+  works like other #257 operations exports (`project.ScrBooks` runtime unchanged).
 - **Segment note write API (#1278).** ``SegmentOperations.AddNote`` (alias
   ``CreateNote``) appends an ``ICmBaseAnnotation`` to a segment's
   ``NotesOS`` with optional GUID preservation for cross-project copy.
