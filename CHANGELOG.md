@@ -29,6 +29,9 @@ Targets 4.14.0.
   (`project.Confidence`) catalog rows, including notebook-only
   ``GetAnalysesWithConfidence`` and the intentional ``GetGlossesWithConfidence``
   ``FP_ParameterError``.
+- **#1362:** ``FUNCTION_REFERENCE.md`` Phase 11 adds **LocationOperations**
+  (`project.Location`) catalog rows for the geographic location hierarchy, geo
+  search helpers, ``Duplicate``, and the #251 sync export/compare pair.
 
 ### Fixed
 
