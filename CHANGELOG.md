@@ -173,6 +173,10 @@ Targets 4.14.0.
   longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Find`/`Exists`
   helpers or a catch-all `__getattr__`; it now declares the pronunciation
   form, media, reorder, and sync surface including `GetGuid`.
+- **`VariantOperations.pyi` runtime API alignment (#1459).** The stub no
+  longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Find`/`Exists`
+  helpers or a catch-all `__getattr__`; it now declares the variant-type,
+  form, component-lexeme, duplicate, and sync surface.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
