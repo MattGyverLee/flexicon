@@ -181,6 +181,10 @@ Targets 4.14.0.
   longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Find`/`Exists`
   helpers or a catch-all `__getattr__`; it now declares the real etymology,
   multilingual field, sync, and `GetGuid` surface.
+- **`AllomorphOperations.pyi` runtime API alignment (#1463).** The stub no
+  longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Find`/`Exists`
+  helpers or a catch-all `__getattr__`; it now declares the real allomorph,
+  sync, media, and affix-feature surface.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
