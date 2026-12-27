@@ -234,6 +234,10 @@ Targets 4.14.0.
 - **#1491 `ConstChartCellTagOperations.pyi`.** Hand-written stub for per-cell
   constituent chart tag operations (`Create`, `Find`, `GetMarker`, `SetMarker`,
   `GetColumn`) without phantom BaseOperations members.
+- **#1493 `ConstChartMarkerOperations.pyi`.** Hand-written stub for project-wide
+  chart marker vocabulary operations (`Create`, `Find`, `GetAll`, `GetName`,
+  `SetName`, `GetDescription`, `SetDescription`) without phantom BaseOperations
+  members.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
