@@ -1353,6 +1353,8 @@ Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv 
 
 #### `project.MSA.ChangeAffixVariant(msa, target_kind)`
 **Replaces:** Manual affix-MSA kind conversion across `IMoInflAffMsa` / `IMoDerivAffMsa` / `IMoUnclassifiedAffixMsa` factories, copying transferable fields, repointing `ILexSense.MorphoSyntaxAnalysisRA` on the owning entry, and removing the old MSA from `MorphoSyntaxAnalysesOC` when unreferenced. `target_kind` is `"infl"` | `"deriv"` | `"unclassified"`; accepts a `MorphosyntaxAnalysis` wrapper from `GetAll()` (issue **#449**). **Returns:** the new MSA (or `msa` unchanged when kinds match). Does not scan `IWfiMorphBundle.MsaRA` — call `project.MSA.RemoveOrphaned` afterward when morph bundles may still reference the old MSA (issue **#206**).
+#### `project.MSA.GetSyncableProperties(item, include_stored_inactive=False)` / `ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync-engine integration (issue #251). `GetSyncableProperties` captures `ClassName`-discriminated MSA feature-structure slots via the shared `BaseOperations` feature-struc helpers — `MoStemMsa` emits `MsFeatures` / `MsFeaturesGuid` from `MsFeaturesOA`; `MoInflAffMsa` emits `InflFeats` / `InflFeatsGuid` from `InflFeatsOA`; `MoDerivAffMsa` emits independent `FromMsFeatures` / `FromMsFeaturesGuid` and `ToMsFeatures` / `ToMsFeaturesGuid` from `FromMsFeaturesOA` / `ToMsFeaturesOA`; `MoUnclassifiedAffixMsa` returns `{}` without touching the resolver. `ApplySyncableProperties` rewires those key-pairs onto a target MSA by GUID (key-presence gating, not truthiness) and delegates any other props to the base loop.
 
 ### PhonologicalRuleOperations (`project.PhonRules`)
 
