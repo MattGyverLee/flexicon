@@ -313,6 +313,9 @@ from .code.Scripture.ScrDraftOperations import (
 from .code.Scripture.ScrSectionOperations import (
     ScrSectionOperations,
 )
+from .code.Scripture.ScrTxtParaOperations import (
+    ScrTxtParaOperations,
+)
 
 # Parser Operations
 from .code.Parser.ParserOperations import (
@@ -415,6 +418,7 @@ __all__ = [
     "ScrBookOperations",
     "ScrDraftOperations",
     "ScrSectionOperations",
+    "ScrTxtParaOperations",
     "Seg",
     "SegmentOperations",
     "SemanticDomainOperations",
