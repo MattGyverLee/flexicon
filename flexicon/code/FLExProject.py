@@ -2699,6 +2699,29 @@ class FLExProject(object):
         return self._variant_ops
 
     @property
+    def VirtualOrdering(self):
+        """
+        Access to virtual ordering read operations.
+
+        Returns:
+            VirtualOrderingOperations: enumerate and describe manual sequence
+            overrides on virtual reference-sequence fields.
+
+        Example:
+            >>> project = FLExProject()
+            >>> project.OpenProject("MyProject")
+            >>> entry = project.LexEntry.Find("run")
+            >>> for vo in project.VirtualOrdering.GetBySource(entry):
+            ...     desc = project.VirtualOrdering.GetDescriptor(vo)
+            ...     print(desc["field"], len(desc["member_guids"]))
+        """
+        if "_virtual_ordering_ops" not in self.__dict__:
+            from .Shared.VirtualOrderingOperations import VirtualOrderingOperations
+
+            self._virtual_ordering_ops = VirtualOrderingOperations(self)
+        return self._virtual_ordering_ops
+
+    @property
     def Etymology(self):
         """
         Access to etymology operations.

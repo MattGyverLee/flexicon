@@ -203,6 +203,10 @@ Targets 4.14.0.
 - **Custom field multiparagraph read (#1371 / umbrella #1275).**
   ``GetCustomFieldValue`` / ``CustomFields.GetValue`` return a ``list`` of
   paragraph plain texts for OwningAtomic ``StText`` custom fields.
+- **VirtualOrdering read surface (#1373; umbrella #1276).** ``FLExProject.VirtualOrdering``
+  enumerates ``IVirtualOrdering`` objects and exposes ``GetDescriptor`` /
+  ``GetBySource`` so consumers can read source owner GUID, field name, and
+  ordered member GUIDs without census or raw repository access.
 
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
