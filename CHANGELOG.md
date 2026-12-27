@@ -45,6 +45,14 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
+  works like other #257 operations exports (`project.StStyles` runtime unchanged).
+- **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
+  `flexicon/__init__.py` so `from flexicon import VirtualOrderingOperations`
+  matches `MediaOperations` / `FilterOperations` (#257); umbrella #1276.
+- **#1526 `VirtualOrderingOperations.pyi`.** Hand-written stub for the
+  VirtualOrdering read/create/delete and sync pair; completes parity with the
+  runtime class added under umbrella #1276 (#1387 accessor-only slice).
 - **#1523 `FLExProject.pyi` write-path lifecycle.** Declare `Transaction`,
   `SaveChanges`, undo/abort/refresh helpers, and LCM cache accessors; remove
   the nonexistent `CloseProject(save=)` keyword; align `OpenProject` with
