@@ -165,6 +165,10 @@ Targets 4.14.0.
   longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Find`/`Exists`
   helpers or a catch-all `__getattr__`; it now declares the real example,
   translation, media, and sync surface including `GetGuid`.
+- **`LexSenseOperations.pyi` runtime API alignment (#1455).** The stub no
+  longer advertises phantom `GetGUID`/`GetName`/`SetName`/`Exists` or the
+  non-runtime `AddSubsense` name; it now declares the full lexical-sense
+  surface including `GetGuid` and `CreateSubsense`.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
