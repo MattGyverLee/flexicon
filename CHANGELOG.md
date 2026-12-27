@@ -43,6 +43,8 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
+  works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1523 `FLExProject.pyi` write-path lifecycle.** Declare `Transaction`,
   `SaveChanges`, undo/abort/refresh helpers, and LCM cache accessors; remove
   the nonexistent `CloseProject(save=)` keyword; align `OpenProject` with

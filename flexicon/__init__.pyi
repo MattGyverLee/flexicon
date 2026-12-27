@@ -257,6 +257,10 @@ from .code.System.CustomFieldOperations import (
     CustomFieldOperations,
 )
 
+from .code.System.StStyleOperations import (
+    StStyleOperations,
+)
+
 # Reversal Operations
 from .code.Reversal.ReversalIndexOperations import (
     ReversalIndexOperations,
@@ -398,6 +402,7 @@ __all__ = [
     "SemanticDomainOperations",
     "SpellingStatusStates",
     "StratumOperations",
+    "StStyleOperations",
     "TextOperations",
     "TranslationTypeOperations",
     "VariantOperations",
