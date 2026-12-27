@@ -20,6 +20,8 @@ Targets 4.14.0.
 - **#1347:** ``FUNCTION_REFERENCE.md`` Phase 9 expands **FilterOperations** (`project.Filters.*`, dict-based filters, ApplyFilter, import/export, Duplicate, sync pair).
 - **#1349:** ``FUNCTION_REFERENCE.md`` Phase 9 expands **DiscourseOperations** (`project.Discourse.*`, chart ownership via `BasedOnRA`, row/cell APIs, `Duplicate`, sync pair).
 - **#1351:** ``FUNCTION_REFERENCE.md`` Phase 8 replaces the **AllomorphOperations** stub with a pointer to the Phase 11 ``project.Allomorphs`` catalog.
+- **#1353:** ``FUNCTION_REFERENCE.md`` Phase 2 adds **EtymologyOperations** (`project.Etymology`)
+  catalog rows, including the **Source** → ``LanguageNotes`` sync mapping (#325 / #826).
 
 ### Fixed
 
