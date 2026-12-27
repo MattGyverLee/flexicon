@@ -279,6 +279,9 @@ Targets 4.14.0.
   `Strata`, `Features`, `MSA`, `LocalizedLists`, `StStyles`, and constituent-chart
   accessors (`ConstCharts` … `ConstChartClauseMarkers`) with the same
   `*Operations` return types as runtime lazy imports.
+- **#1521 typing.** ``FLExProject.pyi`` now declares default vernacular/analysis
+  writing-system properties and ``GetDefault*WS*`` helpers (int handles and
+  tag/name tuples) matching the runtime ``FLExProject`` API.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
