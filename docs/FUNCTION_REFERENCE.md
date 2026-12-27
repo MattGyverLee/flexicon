@@ -1329,6 +1329,14 @@ Brand new in Phase 5/6+. Wraps the four concrete MoMsa subtypes (kStem / kDeriv 
 
 #### `project.MSA.GetMSAType(msa_or_hvo)`
 **Replaces:** `IMoMorphSynAnalysis.ClassName` string comparison — returns `"stem"` / `"inflectional"` / `"derivational"` / `"unclassified"` for the four concrete MSA subtypes (unrecognized subtypes return the raw `ClassName`)
+#### `project.MSA.GetExceptionFeatures(msa_or_hvo, side="from")`
+**Replaces:** `IMoStemMsa.ProdRestrictRC`, `IMoInflAffMsa.FromProdRestrictRC`, or `IMoDerivAffMsa.FromProdRestrictRC` / `ToProdRestrictRC` (when `side="to"`) list conversion. Items are `ICmPossibility` entries from `MorphologicalDataOA.ProdRestrictOA` (exception features / HermitCrab production restrictions — not the free-text Restrictions multistring on lex entries/senses, issue #574). Lenient read: returns `[]` with a warning for `MoUnclassifiedAffixMsa` and for `MoInflAffMsa` with `side="to"`.
+
+#### `project.MSA.AddExceptionFeature(msa_or_hvo, feature_or_hvo, side="from")`
+**Replaces:** `ProdRestrictRC` / `FromProdRestrictRC` / `ToProdRestrictRC.Add()` with an `ICmPossibility` resolved from `MorphologicalDataOA.ProdRestrictOA`. Membership by HVO; duplicate adds are a no-op outside the transaction (issue #574 / #770).
+
+#### `project.MSA.RemoveExceptionFeature(msa_or_hvo, feature_or_hvo, side="from")`
+**Replaces:** `ProdRestrictRC` / `FromProdRestrictRC` / `ToProdRestrictRC.Remove()` for one `ICmPossibility`. Raises on types with no exception-feature field (`MoUnclassifiedAffixMsa`) or invalid `side` on inflectional affix MSAs.
 
 ### PhonologicalRuleOperations (`project.PhonRules`)
 
