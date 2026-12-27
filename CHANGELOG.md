@@ -131,6 +131,9 @@ Targets 4.14.0.
   runtime morph-rule API instead of advertising nonexistent generic ``Find``/``Exists``/
   ``Create``/``GetGUID`` helpers, and documents compound rules, affix templates, ad hoc
   prohibitions, metadata accessors, duplicate, and sync helpers callers use.
+- **#1433 `TextOperations.pyi`.** Stub now lists the full text operations
+  surface (title, genre, paragraphs, media, sync/compare) and no longer
+  advertises phantom `GetGUID` / `__getattr__`.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
