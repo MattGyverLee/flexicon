@@ -268,6 +268,10 @@ from .code.Shared.FilterOperations import (
     FilterOperations,
 )
 
+from .code.Shared.VirtualOrderingOperations import (
+    VirtualOrderingOperations,
+)
+
 from .code.Shared.string_utils import (
     normalize_text,
     is_empty_text,
@@ -536,6 +540,7 @@ __all__ = [
     "TextOperations",
     "TranslationTypeOperations",
     "VariantOperations",
+    "VirtualOrderingOperations",
     "WfiAnalysisOperations",
     "WfiGlossOperations",
     "WfiMorphBundleOperations",
