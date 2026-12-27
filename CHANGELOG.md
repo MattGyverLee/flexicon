@@ -142,6 +142,8 @@ Targets 4.14.0.
   phantom `Find`/`GetName`/`SetName`/`GetGUID` / `__getattr__`.
 - **#1439 `MediaOperations.pyi`.** Stub now lists the media catalog, path,
   label, owner, and sync/compare surface and no longer advertises phantom
+- **#1441 `WfiGlossOperations.pyi`.** Stub now lists gloss form, find/exists,
+  duplicate/copy, and sync/compare APIs and no longer advertises phantom
   `GetName`/`SetName`/`GetGUID` / `__getattr__`.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
