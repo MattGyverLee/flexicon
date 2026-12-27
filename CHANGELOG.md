@@ -201,6 +201,10 @@ Targets 4.14.0.
   advertises phantom `GetGUID` or a catch-all `__getattr__`; it now declares
   phoneme membership, feature-based classes, abbreviation access, and sync/compare
   APIs matching `NaturalClassOperations.py`.
+- **`LexEntryOperations.pyi` runtime API alignment (#1473).** The stub no longer
+  advertises phantom `GetGUID`, `GetName`/`SetName`, or template allomorph/variant
+  helpers; it now declares complex-form, publication-exclusion, homograph, sync,
+  and merge APIs matching `LexEntryOperations.py`.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
