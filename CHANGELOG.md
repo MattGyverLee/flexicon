@@ -207,6 +207,9 @@ Targets 4.14.0.
   enumerates ``IVirtualOrdering`` objects and exposes ``GetDescriptor`` /
   ``GetBySource`` so consumers can read source owner GUID, field name, and
   ordered member GUIDs without census or raw repository access.
+- **Custom field multiparagraph write (#1375 / umbrella #1275).**
+  ``CustomFields.SetValue`` and ``LexiconSetFieldMultiparagraphStText`` accept
+  a ``list`` of paragraph plain texts for OwningAtomic ``StText`` custom fields.
 
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
