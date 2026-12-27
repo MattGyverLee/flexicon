@@ -144,6 +144,10 @@ Targets 4.14.0.
 
 ### Added
 
+- **FUNCTION_REFERENCE reversal catalog (#1333).** Phase 3 documents
+  ``project.ReversalIndexes`` and ``project.ReversalEntries`` (analysis-WS
+  guard **#605**, WS tag storage **#619**, HVO-safe sense unlink **#716**).
+
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
   ``GetSyncableProperties`` / ``ApplySyncableProperties`` for scalar fields
