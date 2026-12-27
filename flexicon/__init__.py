@@ -362,6 +362,10 @@ from .code.System.CustomFieldOperations import (
     CustomFieldOperations,
 )
 
+from .code.System.StStyleOperations import (
+    StStyleOperations,
+)
+
 # Reversal Operations
 #
 # Reachable only via project.X accessors before now; exporting them here
@@ -532,6 +536,7 @@ __all__ = [
     "SemanticDomainOperations",
     "SpellingStatusStates",
     "StratumOperations",
+    "StStyleOperations",
     "TextOperations",
     "TranslationTypeOperations",
     "VariantOperations",

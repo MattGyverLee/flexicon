@@ -43,6 +43,8 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
+  works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
   `flexicon/__init__.py` so `from flexicon import VirtualOrderingOperations`
   matches `MediaOperations` / `FilterOperations` (#257); umbrella #1276.
