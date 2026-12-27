@@ -15,6 +15,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1507 `ScrSectionOperations.pyi`.** Hand-written stub for Scripture
+  sections (`GetAll`, `Create`, `Delete`, `Find`, `GetHeading`, `SetHeading`,
+  `GetContent`, `MoveTo`) without phantom BaseOperations members.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
