@@ -263,6 +263,9 @@ Targets 4.14.0.
 - **#1511 `ScrAnnotationsOperations.pyi`.** Hand-written stub for Scripture book
   annotations (`Create`, `Delete`, `GetForBook`, `GetNotes`) without phantom
   BaseOperations members.
+- **#1513 `BaseOperations.pyi`.** Stub lists only the runtime
+  `BaseOperations` surface (reordering and sync/compare helpers), without
+  phantom generic CRUD or `GetGUID`.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
