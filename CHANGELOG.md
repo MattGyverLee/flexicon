@@ -43,6 +43,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1523 `FLExProject.pyi` write-path lifecycle.** Declare `Transaction`,
+  `SaveChanges`, undo/abort/refresh helpers, and LCM cache accessors; remove
+  the nonexistent `CloseProject(save=)` keyword; align `OpenProject` with
+  `undoable` and `strict_transactions`.
 - **Custom field multiparagraph clear (#1385 / umbrella #1275).**
   ``CustomFields.ClearValue`` on OwningAtomic ``StText`` fields no longer
   raises via ``LexiconClearField``; it clears paragraphs through
