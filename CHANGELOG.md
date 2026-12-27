@@ -43,6 +43,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
+  `flexicon/__init__.py` so `from flexicon import VirtualOrderingOperations`
+  matches `MediaOperations` / `FilterOperations` (#257); umbrella #1276.
 - **#1523 `FLExProject.pyi` write-path lifecycle.** Declare `Transaction`,
   `SaveChanges`, undo/abort/refresh helpers, and LCM cache accessors; remove
   the nonexistent `CloseProject(save=)` keyword; align `OpenProject` with
