@@ -266,6 +266,11 @@ Targets 4.14.0.
 - **#1513 `BaseOperations.pyi`.** Stub lists only the runtime
   `BaseOperations` surface (reordering and sync/compare helpers), without
   phantom generic CRUD or `GetGUID`.
+- **#1515 `FLExProject.pyi` reversal accessors.** Types
+  `ReversalIndexes` / `ReversalEntries` as the real
+  `ReversalIndexOperations` / `ReversalIndexEntryOperations` classes;
+  removes phantom `Reversal` and the nonexistent `ReversalOperations`
+  import.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
