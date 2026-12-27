@@ -384,14 +384,11 @@ Methods for managing morphological rules including:
 #### `project.Examples.GetGuid(example_or_hvo)`
 **Replaces:** `ILexExampleSentence.Guid` property access
 
-### PictureOperations
+### Picture operations (on `LexSenseOperations`)
 
-*(Based on file pattern from codebase - not fully read)*
-
-Methods for managing pictures on lexical senses including:
-- Add/Remove pictures
-- Get/Set captions
-- Manage picture files
+Sense pictures are managed via `project.Senses` (`LexSenseOperations`), not a
+separate `PictureOperations` class. See Phase 7 **LexSenseOperations** for
+`GetPictures` through `RenamePicture`.
 
 ---
 
@@ -485,6 +482,33 @@ Methods for managing pictures on lexical senses including:
 
 #### `project.Senses.GetPictureCount(sense_or_hvo)`
 **Replaces:** `ILexSense.PicturesOS.Count`
+
+Sense **picture** CRUD uses `ICmPicture` on `PicturesOS`; membership checks use
+HVO identity (issues **#688** / **#690**) because `PicturesOS` can yield bare
+interface views that break reference equality.
+
+#### `project.Senses.AddPicture(sense_or_hvo, image_path, caption=None, wsHandle=None)`
+**Replaces:** `MediaOperations.CopyToProject()` (`internal_subdir="Pictures"`),
+`ICmPictureFactory.Create()`, `ILexSense.PicturesOS.Add()`, `ICmPicture.PictureFileRA`,
+optional `Caption` via `TsStringUtils.MakeString()`
+
+#### `project.Senses.RemovePicture(sense_or_hvo, picture, delete_file=False)`
+**Replaces:** `ILexSense.PicturesOS.Remove()`; optional physical unlink via
+`Media.GetExternalPath` when `delete_file=True`
+
+#### `project.Senses.MovePicture(picture, from_sense_or_hvo, to_sense_or_hvo)`
+**Replaces:** remove from source `PicturesOS`, `PicturesOS.Add()` on target sense
+(same `ICmPicture` instance / GUID)
+
+#### `project.Senses.GetCaption(picture, wsHandle=None)`
+**Replaces:** `ICmPicture.Caption.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetCaption(picture, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `ICmPicture.Caption.set_String()`
+
+#### `project.Senses.RenamePicture(picture, new_filename)`
+**Replaces:** `MediaOperations.RenameMediaFile()` on `PictureFileRA` (stays under
+LinkedFiles/Pictures)
 
 #### `project.Senses.GetGuid(sense_or_hvo)`
 **Replaces:** `ILexSense.Guid` property access
