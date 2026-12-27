@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1523 `FLExProject.pyi` write-path lifecycle.** Declare `Transaction`,
+  `SaveChanges`, undo/abort/refresh helpers, and LCM cache accessors; remove
+  the nonexistent `CloseProject(save=)` keyword; align `OpenProject` with
+  `undoable` and `strict_transactions`.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
