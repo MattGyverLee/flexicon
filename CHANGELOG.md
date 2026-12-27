@@ -251,6 +251,9 @@ Targets 4.14.0.
 - **#1503 `ScrDraftOperations.pyi`.** Hand-written stub for Scripture drafts
   (`GetAll`, `Create`, `Delete`, `Find`, description accessors, `GetBooks`)
   without phantom BaseOperations members.
+- **#1505 `ScrNoteOperations.pyi`.** Hand-written stub for Scripture notes
+  (`GetAll`, `Create`, `Delete`, `Find`, text accessors, `GetType`, `Resolve`,
+  `IsResolved`) without phantom BaseOperations members.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis

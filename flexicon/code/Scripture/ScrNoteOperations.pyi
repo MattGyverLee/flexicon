@@ -1,0 +1,29 @@
+#
+#   ScrNoteOperations.pyi
+#
+#   Type stubs for ScrNoteOperations
+#
+
+from typing import Any, Optional
+
+from ..BaseOperations import BaseOperations, EnumerableWrapper
+
+
+class ScrNoteOperations(BaseOperations[Any]):
+    """Scripture note operations."""
+
+    def Create(
+        self,
+        book_or_hvo: Any,
+        paragraph_or_hvo: Any,
+        text: str,
+        type: str = "translator_note",
+    ) -> Any: ...
+    def Delete(self, note_or_hvo: Any) -> None: ...
+    def Find(self, book_or_hvo: Any, index: int) -> Optional[Any]: ...
+    def GetAll(self, book_or_hvo: Any) -> EnumerableWrapper[Any]: ...
+    def GetText(self, note_or_hvo: Any, wsHandle: Any = ...) -> str: ...
+    def SetText(self, note_or_hvo: Any, text: str, wsHandle: Any = ...) -> None: ...
+    def GetType(self, note_or_hvo: Any) -> str: ...
+    def Resolve(self, note_or_hvo: Any) -> None: ...
+    def IsResolved(self, note_or_hvo: Any) -> bool: ...
