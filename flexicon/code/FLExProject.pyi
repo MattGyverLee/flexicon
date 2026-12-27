@@ -24,8 +24,9 @@ from .Lexicon.LexEntryOperations import LexEntryOperations
 from .Lexicon.LexSenseOperations import LexSenseOperations
 from .Lexicon.ExampleOperations import ExampleOperations
 from .Lexicon.LexReferenceOperations import LexReferenceOperations
-from .Lexicon.ReversalOperations import ReversalOperations
 from .Lexicon.SemanticDomainOperations import SemanticDomainOperations
+from .Reversal.ReversalIndexEntryOperations import ReversalIndexEntryOperations
+from .Reversal.ReversalIndexOperations import ReversalIndexOperations
 from .Lexicon.PronunciationOperations import PronunciationOperations
 from .Lexicon.VariantOperations import VariantOperations
 from .Lexicon.EtymologyOperations import EtymologyOperations
@@ -131,11 +132,9 @@ class FLExProject:
     @property
     def LexReferences(self) -> LexReferenceOperations: ...
     @property
-    def Reversal(self) -> ReversalOperations: ...
+    def ReversalIndexes(self) -> ReversalIndexOperations: ...
     @property
-    def ReversalIndexes(self) -> ReversalOperations: ...
-    @property
-    def ReversalEntries(self) -> ReversalOperations: ...
+    def ReversalEntries(self) -> ReversalIndexEntryOperations: ...
     @property
     def SemanticDomains(self) -> SemanticDomainOperations: ...
     @property

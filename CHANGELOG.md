@@ -15,6 +15,11 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1515 `FLExProject.pyi` reversal accessors.** Types
+  `ReversalIndexes` / `ReversalEntries` as the real
+  `ReversalIndexOperations` / `ReversalIndexEntryOperations` classes;
+  removes phantom `Reversal` and the nonexistent `ReversalOperations`
+  import.
 - **#826 sync field surface (#872–#882).** ``GetSyncableProperties`` /
   ``ApplySyncableProperties`` now emit grammar and variant **entry-type**
   fields that remained absent after the initial #826 lexicon slice: metathesis
