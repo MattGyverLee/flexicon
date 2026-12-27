@@ -188,6 +188,9 @@ Targets 4.14.0.
   accepts ``allow_blank=True`` to create empty or whitespace-only paragraphs
   with content preserved verbatim; the default guard against accidental empty
   content is unchanged.
+- **Reversal subentry create (#1277).** ``ReversalIndexEntryOperations.CreateSubentry``
+  creates a reversal entry under a parent entry's ``SubentriesOS`` with the
+  same form, sense-link, and optional ``guid`` behaviour as top-level ``Create``.
 
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
