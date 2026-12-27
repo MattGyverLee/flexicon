@@ -80,8 +80,13 @@ class ParagraphOperations(BaseOperations):
 
     # --- Core CRUD Operations ---
 
+    def _RejectBlankContentUnlessAllowed(self, content_str, *, allow_blank=False):
+        """Raise if *content_str* is empty/whitespace-only and not opted in."""
+        if not allow_blank and not content_str.strip():
+            raise FP_ParameterError("Content cannot be empty")
+
     @OperationsMethod
-    def Create(self, text_or_hvo, content, wsHandle=None, guid=None):
+    def Create(self, text_or_hvo, content, wsHandle=None, guid=None, allow_blank=False):
         """
         Create a new paragraph and append it to a text.
 
@@ -91,16 +96,19 @@ class ParagraphOperations(BaseOperations):
 
         Args:
             text_or_hvo: Either an IText object or its HVO (integer identifier).
-            content (str): The text content for the new paragraph. Must be non-empty.
-                Note: leading/trailing whitespace in the value is preserved
-                verbatim (#242); a value that is entirely whitespace still
-                raises FP_ParameterError.
+            content (str): The text content for the new paragraph. Must be non-empty
+                unless ``allow_blank=True``. Note: leading/trailing whitespace in
+                the value is preserved verbatim (#242); a value that is entirely
+                whitespace raises ``FP_ParameterError`` by default.
             wsHandle (int, optional): Writing system handle. If None, uses the
                 default vernacular writing system. Can also be a language tag string.
             guid (optional): GUID to assign to the new paragraph, as a
                 ``System.Guid`` or string. Use this when REPRODUCING a paragraph
                 from another project so it keeps its original identity. None
                 (the default) mints a fresh GUID.
+            allow_blank (bool, optional): When True, permit empty or
+                whitespace-only ``content`` so faithful copies can reproduce blank
+                paragraphs (issue #1280). Default False keeps the empty-content guard.
 
         Returns:
             IStTxtPara: The newly created paragraph object.
@@ -108,7 +116,8 @@ class ParagraphOperations(BaseOperations):
         Raises:
             FP_ReadOnlyError: If project was not opened with writeEnabled=True.
             FP_NullParameterError: If text_or_hvo or content is None.
-            FP_ParameterError: If text has no StText contents, or content is empty.
+            FP_ParameterError: If text has no StText contents, or content is empty
+                and ``allow_blank`` is False.
 
         Example:
             >>> # Create a paragraph in a text
@@ -132,8 +141,7 @@ class ParagraphOperations(BaseOperations):
         # what is persisted via TsStringUtils.MakeString below -- leading/
         # trailing/internal whitespace is preserved, not stripped.
         content_str = content if isinstance(content, str) else str(content)
-        if not content_str.strip():
-            raise FP_ParameterError("Content cannot be empty")
+        self._RejectBlankContentUnlessAllowed(content_str, allow_blank=allow_blank)
 
         self._ValidateParam(text_or_hvo, "text_or_hvo")
         text_obj = self._Resolve(text_or_hvo, "Text")

@@ -169,6 +169,10 @@ Targets 4.14.0.
   ``project.Paragraphs`` CRUD, ``Duplicate``, sync export/compare (issue **#251**),
   verbatim-whitespace ``Create`` contract (**#242**), and ``project.Segments``
   ``AppendSentence``, split/merge, translations, and sync helpers.
+- **Paragraph blank-content opt-in (issue #1280).** ``ParagraphOperations.Create``
+  accepts ``allow_blank=True`` to create empty or whitespace-only paragraphs
+  with content preserved verbatim; the default guard against accidental empty
+  content is unchanged.
 
 - **Paragraph style operations (issue #1045).** ``FLExProject.StStyles``
   enumerates ``LangProject.StylesOC``, finds styles by name, exposes
