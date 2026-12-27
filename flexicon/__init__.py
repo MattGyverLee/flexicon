@@ -402,6 +402,11 @@ from .code.Discourse.ConstChartMovedTextOperations import (
     ConstChartMovedTextOperations,
 )
 
+# Scripture Operations
+from .code.Scripture.ScrBookOperations import (
+    ScrBookOperations,
+)
+
 # Parser Operations -- READ-ONLY access to the FieldWorks morphological
 # parser. Importing this module never touches ParserCore.dll: the component
 # probe is deferred to the first GetAvailability() call, so `import flexicon`
@@ -523,6 +528,7 @@ __all__ = [
     "PythonicWrapper",
     "ReversalIndexEntryOperations",
     "ReversalIndexOperations",
+    "ScrBookOperations",
     "Seg",
     "SegmentOperations",
     "SemanticDomainOperations",
