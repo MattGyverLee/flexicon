@@ -15,6 +15,22 @@ Targets 4.14.0.
 
 ### Documentation
 
+- **Class-wide FUNCTION_REFERENCE catalog parity (R4).**
+  ``docs/FUNCTION_REFERENCE.md`` now has a catalog section for every
+  ``*Operations`` class except the abstract ``BaseOperations`` -- the 23
+  previously missing sections (Scripture, constituent-chart, Environment,
+  Stratum, GramCat, LocalizedLists, PossibilityItem, Parser,
+  VirtualOrdering, AnnotationDef, CustomField, StStyle, and
+  MergeOperations, including **#1543** ``ScrBookOperations`` /
+  ``project.ScrBooks.*`` and **#1545** ``ScrDraftOperations`` /
+  ``project.ScrDrafts.*``) list each class's public methods. Stale rows
+  naming non-existent accessors (``project.Overlay``,
+  ``project.TranslationType``, ``project.SemanticDomain``,
+  ``project.PhonologicalRule``, ``project.PossibilityList``) or
+  never-implemented methods were corrected or removed, and the
+  PossibilityList catalog was rewritten against the real surface.
+  ``tests/test_ratchet_function_reference_parity.py`` fences the class
+  as a whole, superseding the per-issue catalog slices.
 - **#1343:** ``FUNCTION_REFERENCE.md`` Phase 9 adds a **WfiGlossOperations** catalog (`project.WfiGlosses.*`, Duplicate, sync pair).
 - **#1345:** ``FUNCTION_REFERENCE.md`` Phase 9 adds a **WfiMorphBundleOperations** catalog (`project.WfiMorphBundles.*`, Reorder, Duplicate, sync pair).
 - **#1347:** ``FUNCTION_REFERENCE.md`` Phase 9 expands **FilterOperations** (`project.Filters.*`, dict-based filters, ApplyFilter, import/export, Duplicate, sync pair).
