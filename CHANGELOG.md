@@ -127,6 +127,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **`VariantOperations.GetVariantCount` typing (#1587).** The stub now
+  annotates ``-> int``, matching the runtime docstring and variant-type
+  ``EntryRefsOS`` count behaviour.
+
 - **Class-wide stub annotation parity (R5).** Every ``.pyi`` return
   annotation now matches the statically evident runtime behaviour:
   ``-> None`` stubs that returned values (``ValidateSegments`` dict,
