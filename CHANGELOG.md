@@ -36,6 +36,9 @@ Targets 4.14.0.
 - **#1549:** ``docs/MIGRATION_GUIDE.md`` documents 4.14.0 migration from raw
   MDC ``GetDstClsId`` / ``GetFieldListRoot`` harvest to
   ``project.CustomFields.GetFieldShape`` (#1369; umbrella #1274).
+- **#1553:** ``FUNCTION_REFERENCE.md`` **SegmentOperations** catalogs
+  ``project.Segments.AddNote`` / ``CreateNote`` (#1278) and corrects the
+  stale ``GetNotes`` row that claimed no write helper in 4.14.0.
 - **Class-wide FUNCTION_REFERENCE catalog parity (R4).**
   ``docs/FUNCTION_REFERENCE.md`` now has a catalog section for every
   ``*Operations`` class except the abstract ``BaseOperations`` -- the 23
