@@ -39,6 +39,9 @@ Targets 4.14.0.
 - **#1553:** ``FUNCTION_REFERENCE.md`` **SegmentOperations** catalogs
   ``project.Segments.AddNote`` / ``CreateNote`` (#1278) and corrects the
   stale ``GetNotes`` row that claimed no write helper in 4.14.0.
+- **#1555:** ``MIGRATION_GUIDE.md`` documents migrating raw ``ISegment.NotesOS`` /
+  ``ICmBaseAnnotationFactory`` segment-note creation to
+  ``project.Segments.AddNote`` / ``CreateNote`` (issue **#1278**, 4.14.0).
 - **Class-wide FUNCTION_REFERENCE catalog parity (R4).**
   ``docs/FUNCTION_REFERENCE.md`` now has a catalog section for every
   ``*Operations`` class except the abstract ``BaseOperations`` -- the 23
