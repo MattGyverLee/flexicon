@@ -8,7 +8,7 @@ import unittest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DOC = REPO_ROOT / "docs" / "MIGRATION_GUIDE.md"
 
-_SECTION = "## New: custom field shape metadata (`GetFieldShape`, issue #1369, 4.14.0)"
+_SECTION = "## New: custom field shape metadata (`GetFieldShape`, issues #1369/#1274, 4.14.0)"
 
 
 class TestIssue1549MigrationGuideGetFieldShapeOffline(unittest.TestCase):
@@ -20,7 +20,7 @@ class TestIssue1549MigrationGuideGetFieldShapeOffline(unittest.TestCase):
         self.assertIn("GetFieldShape", section)
         self.assertIn("GetAllFields", section)
         self.assertIn("destinationClassId", section)
-        self.assertIn("listRootClassId", section)
+        self.assertIn("listRootId", section)
         self.assertIn("GetDstClsId", section)
 
 

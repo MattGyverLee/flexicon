@@ -33,6 +33,13 @@ Targets 4.14.0.
 
 ### Documentation
 
+- **Docs arrivals consolidated (#1549/#1553/#1555/#1557).** Segment-note
+  write API (#1278) documented across FUNCTION_REFERENCE, MIGRATION_GUIDE,
+  and API_ISSUES Category 10; GetFieldShape migration corrected to the
+  #1551 shape (``listRootId`` Guid string, ``destination_class`` /
+  ``list_root`` CreateField parameters). New
+  ``tests/test_ratchet_docs_surface_parity.py`` derives signatures/shape
+  keys from source and fences all three doc surfaces against drift.
 - **#1549:** ``docs/MIGRATION_GUIDE.md`` documents 4.14.0 migration from raw
   MDC ``GetDstClsId`` / ``GetFieldListRoot`` harvest to
   ``project.CustomFields.GetFieldShape`` (#1369; umbrella #1274).

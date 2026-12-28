@@ -864,7 +864,7 @@ Category 8 and Category 9 are the same trap at different levels:
 | Merge translation control | Not available | `MergeSegments(seg1, seg2, translation_policy='migrate'|'discard'|'reject')` |
 | Duplicate | `Duplicate(segment)` | **Removed.** No safe LCM idiom for cloning a segment in isolation. |
 | Segment notes read | Raw `ISegment.NotesOS` enumeration | `GetNotes(segment)` |
-| Segment notes write | No flexicon helper (pre-4.14.0) | `AddNote` / `CreateNote` on `NotesOS` (#1278) |
+| Segment notes write | Raw `ICmBaseAnnotationFactory` + `NotesOS.Add` (pre-4.14.0) | `AddNote` / `CreateNote` on `NotesOS` (#1278) |
 
 **Segment notes (`NotesOS`, issue #1278)**:
 

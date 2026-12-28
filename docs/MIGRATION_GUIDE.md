@@ -4355,58 +4355,83 @@ instead of `FP_TransactionError`. Full mode notes and measured incident context:
 
 ---
 
-## New: custom field shape metadata (`GetFieldShape`, issue #1369, 4.14.0)
+## New: custom field shape metadata (`GetFieldShape`, issues #1369/#1274, 4.14.0)
 
 ### What Changed
 
 Cross-project tools that replicate custom-field **schema** used to raw-cast
 `IFwMetaDataCacheManaged` and call `GetDstClsId`, `GetFieldListRoot`, and related
-MDC helpers for each field id (flid). Issue **#1369** (umbrella **#1274**) adds a
-single read API on the supported surface:
+MDC helpers for each field id (flid). `GetFieldShape` (#1369, completed under
+#1274) returns the full shape on the supported surface, and `CreateField`
+accepts it back, so replication needs no raw MDC access at either end:
 
 | Need | Before | After (4.14.0+) |
 |---|---|---|
 | Destination class for a list-backed or object-valued field | `GetDstClsId(flid)` on a raw MDC cast | `project.CustomFields.GetFieldShape(flid)["destinationClassId"]` (and `destinationClassName`) |
-| List root class id | `GetFieldListRoot(flid)` | `GetFieldShape(flid)["listRootClassId"]` |
-| Field type and WS selector | `GetFieldType` / `GetFieldWs` separately | `GetFieldShape(flid)["fieldType"]`, `["writingSystem"]` |
+| List root identity | `GetFieldListRoot(flid)` (returns a Guid) | `GetFieldShape(flid)["listRootId"]` (Guid string, `""` when not a list field) |
+| Field type and WS selector | `GetFieldType` / `GetFieldWs` separately | `GetFieldShape(flid)["fieldType"]`, `["wsSelector"]` (also under the historical `writingSystem` key) |
+| Name, label, help, owner | `GetFieldName` / `GetFieldLabel` / ... separately | `["name"]`, `["label"]`, `["helpString"]`, `["ownerClassId"]` |
 
-`GetAllFields(owner_class)` still returns `(flid, label)` pairs only; enumerate labels
-with `GetAllFields`, then call `GetFieldShape` per flid when shape metadata is
-required.
-## New: segment note write API (`AddNote` / `CreateNote`, issue #1278, 4.14.0)
-
-### What Changed
-
-Interlinear segment notes are owned `ICmBaseAnnotation` objects on
-`ISegment.NotesOS` (not LangProject `AnnotationsOC`). Issue **#1278** adds a write
-path alongside the existing read helper `project.Segments.GetNotes`.
-
-| Need | Before (raw LCM) | After (4.14.0+) |
-|---|---|---|
-| Append a note to a segment | `ICmBaseAnnotationFactory.Create()`, `NotesOS.Add()`, set `Comment` / `DateCreated` inside your own UOW | `project.Segments.AddNote(segment, text, wsHandle=None, guid=None)` |
-| Reproduce a note from another project | Manually assign `Guid` on the new annotation | Pass `guid=` (string or `System.Guid`) to `AddNote` |
-| Synonym for create | N/A | `project.Segments.CreateNote(...)` (alias of `AddNote`) |
-
-Notes are stored in the analysis writing system by default; pass `wsHandle=` when
-the source project used a different WS.
+`GetAllFields(owner_class)` still returns `(flid, label)` pairs only; enumerate
+labels with `GetAllFields`, then call `GetFieldShape` per flid when shape
+metadata is required.
 
 ### Migration
 
 ```python
 for flid, label in project.CustomFields.GetAllFields("LexSense"):
     shape = project.CustomFields.GetFieldShape(flid)
-    dest_id = shape["destinationClassId"]
-    list_root = shape["listRootClassId"]
-    # use dest_id / list_root when creating or validating the matching field
-    # on another project (CreateField with destinationClass remains #1274)
+    print(label, shape["fieldType"], shape["destinationClassName"],
+          shape["listRootId"])
+
+# Replicate a list-backed field on another project: CreateField takes
+# the shape back. ReferenceAtom/ReferenceCollection require list_root;
+# text fields take ws_selector=shape["wsSelector"] instead; shape
+# parameters that do not apply to a type are refused, never dropped.
+shape = source.CustomFields.GetFieldShape(source_flid)
+project.CustomFields.CreateField(
+    "LexSense", shape["label"], "ReferenceAtom",
+    destination_class=shape["destinationClassId"],
+    list_root=shape["listRootId"],
+    help_string=shape["helpString"],
+)
 ```
+
+Create fields between operations, not inside an open UnitOfWork (under
+`undoable=False` creation is always refused) — see `docs/CUSTOM_FIELDS.md`
+for the transaction-safety rules and the full type matrix.
 
 ### Who Is Affected
 
-Scripts that harvest custom-field definitions for replication (for example GramTrans
-schema copy) and still depend on direct `IFwMetaDataCacheManaged` access for
-destination class or list root. See also `docs/FUNCTION_REFERENCE.md`
-(`project.CustomFields.GetFieldShape`) and `docs/CUSTOM_FIELDS.md`.
+Scripts that harvest custom-field definitions for replication (for example
+GramTrans schema copy) and still depend on direct
+`IFwMetaDataCacheManaged` access for destination class or list root, or on
+raw `AddCustomField` to recreate them. See also
+`docs/FUNCTION_REFERENCE.md` (`project.CustomFields.GetFieldShape`) and
+`docs/CUSTOM_FIELDS.md`.
+
+---
+
+## New: segment note write API (`AddNote` / `CreateNote`, issue #1278, 4.14.0)
+
+### What Changed
+
+Interlinear segment notes are owned `ICmBaseAnnotation` objects on
+`ISegment.NotesOS` (not LangProject `AnnotationsOC`). Issue **#1278** adds a
+write path alongside the existing read helper `project.Segments.GetNotes`.
+
+| Need | Before (raw LCM) | After (4.14.0+) |
+|---|---|---|
+| Append a note to a segment | `ICmBaseAnnotationFactory.Create()`, `NotesOS.Add()`, set `Comment` / `DateCreated` inside your own UOW | `project.Segments.AddNote(segment_or_hvo, text, wsHandle=None, guid=None)` |
+| Reproduce a note from another project | Manually assign `Guid` on the new annotation | Pass `guid=` (string or `System.Guid`) to `AddNote` |
+| Synonym for create | N/A | `project.Segments.CreateNote(...)` (alias of `AddNote`) |
+
+Notes are stored in the analysis writing system by default; pass
+`wsHandle=` when the source project used a different WS.
+
+### Migration
+
+```python
 segment = project.Segments.GetAll(paragraph)[0]
 
 # Read (unchanged)
@@ -4420,12 +4445,12 @@ note = project.Segments.AddNote(segment, comment_text, guid=source_note.Guid)
 assert note in project.Segments.GetNotes(segment)
 ```
 
-Use `project.Notes.GetContent(note)` when you need normalized note text on read-back
-(same pattern as other `ICmBaseAnnotation` helpers).
+Use `project.Notes.GetContent(note)` when you need normalized note text on
+read-back (same pattern as other `ICmBaseAnnotation` helpers).
 
 ### Who Is Affected
 
 Transfer tools that created segment notes with raw `ISegment.NotesOS` and
-`ICmBaseAnnotationFactory` instead of the supported Operations surface. Catalog rows:
-`docs/FUNCTION_REFERENCE.md` (`project.Segments.AddNote` / `CreateNote`).
-
+`ICmBaseAnnotationFactory` instead of the supported Operations surface.
+Catalog rows: `docs/FUNCTION_REFERENCE.md`
+(`project.Segments.AddNote` / `CreateNote`).
