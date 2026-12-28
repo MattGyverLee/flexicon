@@ -4353,3 +4353,47 @@ Long-running scripts opened with `undoable=False`, batch tools that called
 instead of `FP_TransactionError`. Full mode notes and measured incident context:
 `docs/TRANSACTION_GUIDE.md` (issue #243).
 
+---
+
+## New: segment note write API (`AddNote` / `CreateNote`, issue #1278, 4.14.0)
+
+### What Changed
+
+Interlinear segment notes are owned `ICmBaseAnnotation` objects on
+`ISegment.NotesOS` (not LangProject `AnnotationsOC`). Issue **#1278** adds a write
+path alongside the existing read helper `project.Segments.GetNotes`.
+
+| Need | Before (raw LCM) | After (4.14.0+) |
+|---|---|---|
+| Append a note to a segment | `ICmBaseAnnotationFactory.Create()`, `NotesOS.Add()`, set `Comment` / `DateCreated` inside your own UOW | `project.Segments.AddNote(segment, text, wsHandle=None, guid=None)` |
+| Reproduce a note from another project | Manually assign `Guid` on the new annotation | Pass `guid=` (string or `System.Guid`) to `AddNote` |
+| Synonym for create | N/A | `project.Segments.CreateNote(...)` (alias of `AddNote`) |
+
+Notes are stored in the analysis writing system by default; pass `wsHandle=` when
+the source project used a different WS.
+
+### Migration
+
+```python
+segment = project.Segments.GetAll(paragraph)[0]
+
+# Read (unchanged)
+notes = project.Segments.GetNotes(segment)
+
+# Write -- replaces raw factory + NotesOS.Add
+note = project.Segments.AddNote(segment, "Check speaker tag")
+# Cross-project copy:
+note = project.Segments.AddNote(segment, comment_text, guid=source_note.Guid)
+
+assert note in project.Segments.GetNotes(segment)
+```
+
+Use `project.Notes.GetContent(note)` when you need normalized note text on read-back
+(same pattern as other `ICmBaseAnnotation` helpers).
+
+### Who Is Affected
+
+Transfer tools that created segment notes with raw `ISegment.NotesOS` and
+`ICmBaseAnnotationFactory` instead of the supported Operations surface. Catalog rows:
+`docs/FUNCTION_REFERENCE.md` (`project.Segments.AddNote` / `CreateNote`).
+
