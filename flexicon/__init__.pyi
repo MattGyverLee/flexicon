@@ -310,6 +310,9 @@ from .code.Scripture.ScrBookOperations import (
 from .code.Scripture.ScrDraftOperations import (
     ScrDraftOperations,
 )
+from .code.Scripture.ScrNoteOperations import (
+    ScrNoteOperations,
+)
 from .code.Scripture.ScrSectionOperations import (
     ScrSectionOperations,
 )
@@ -417,6 +420,7 @@ __all__ = [
     "ReversalIndexOperations",
     "ScrBookOperations",
     "ScrDraftOperations",
+    "ScrNoteOperations",
     "ScrSectionOperations",
     "ScrTxtParaOperations",
     "Seg",
