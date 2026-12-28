@@ -21,6 +21,17 @@
 #       comparison, f-string), the stub names that shape family --
 #       Optional[...] when None is also returned
 #
+#   Evident-precision extension (#1579/#1581/#1583/#1585): the hourly
+#   slices that followed R5 each named one shape `_shape` could not see
+#   -- unary-signed literals (`return -1`), LCM collection `.Count`
+#   reads, arithmetic on evident operands, `str.join`, and a returned
+#   local whose every binding in the body is an evident shape
+#   (`props = {...}; ...; return props`, the GetSyncableProperties
+#   family). Those are now evident too, so `-> Any` on a method whose
+#   returns are all one evident shape fails here instead of becoming
+#   next hour's slice. Genuinely opaque returns (LCM objects, `.Guid`,
+#   dates, dict `.get` values) stay non-evident and may keep `-> Any`.
+#
 #   Copyright 2026
 #
 
@@ -100,7 +111,107 @@ def _is_none(value):
     )
 
 
-def _shape(value):
+def _own_nodes(fn):
+    """Nodes in fn's own body, excluding nested scopes."""
+    stack = list(fn.body)
+    while stack:
+        node = stack.pop()
+        if isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+        ):
+            continue
+        yield node
+        stack.extend(ast.iter_child_nodes(node))
+
+
+def _name_shape(fn, var, seen):
+    """Shape of a returned local, or None when not evident.
+
+    Evident only when the local is not a parameter and every binding
+    of it in the body is an assignment of the same evident shape, with
+    no other binding form (for/with/walrus/augassign/import/except/
+    unpacking/global). If the return executes, the name was bound by
+    one of those assignments -- or raises NameError -- so the shape
+    holds; container mutation (`props[k] = v`, `result.append(x)`)
+    does not change the container's type.
+    """
+    if var in seen:
+        return None
+    params = {a.arg for a in fn.args.posonlyargs + fn.args.args + fn.args.kwonlyargs}
+    if fn.args.vararg:
+        params.add(fn.args.vararg.arg)
+    if fn.args.kwarg:
+        params.add(fn.args.kwarg.arg)
+    if var in params:
+        return None
+    shapes = set()
+    bound = False
+    augassigns = []
+    for node in _own_nodes(fn):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == var:
+                    shape = _shape(fn, node.value, seen | {var})
+                    if shape is None:
+                        return None
+                    shapes.add(shape)
+                    bound = True
+                elif not isinstance(target, (ast.Subscript, ast.Attribute)) and any(
+                    isinstance(x, ast.Name) and x.id == var
+                    for x in ast.walk(target)
+                ):
+                    return None  # unpacking bind
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            if node.target.id == var and node.value is not None:
+                shape = _shape(fn, node.value, seen | {var})
+                if shape is None:
+                    return None
+                shapes.add(shape)
+                bound = True
+        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
+            if node.target.id == var:
+                augassigns.append(node)
+        elif isinstance(node, (ast.For, ast.AsyncFor)) and any(
+            isinstance(x, ast.Name) and x.id == var for x in ast.walk(node.target)
+        ):
+            return None
+        elif isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
+            if node.target.id == var:
+                return None
+        elif isinstance(node, ast.withitem) and node.optional_vars is not None:
+            if any(
+                isinstance(x, ast.Name) and x.id == var
+                for x in ast.walk(node.optional_vars)
+            ):
+                return None
+        elif isinstance(node, ast.ExceptHandler) and node.name == var:
+            return None
+        elif isinstance(node, (ast.Global, ast.Nonlocal)) and var in node.names:
+            return None
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            if any((a.asname or a.name.split(".")[0]) == var for a in node.names):
+                return None
+    if not bound or len(shapes) != 1:
+        return None
+    shape = shapes.pop()
+    for node in augassigns:
+        # Accumulators keep their shape only under a compatible
+        # augmented assignment (`count = 0; count += 1`); anything
+        # else (`x += unknown`, `d += ...`) is not evident.
+        operand = _shape(fn, node.value, seen | {var})
+        if shape == "int" and operand == "int":
+            continue
+        if shape == "float" and operand in ("int", "float"):
+            continue
+        if shape in ("str", "list") and operand == shape and isinstance(
+            node.op, ast.Add
+        ):
+            continue
+        return None
+    return shape
+
+
+def _shape(fn, value, seen=frozenset()):
     """Statically evident return shape, or None when not evident.
 
     Deliberately conservative: `a or b` is only evident when every
@@ -132,15 +243,43 @@ def _shape(value):
         return "bool"
     if isinstance(value, ast.UnaryOp) and isinstance(value.op, ast.Not):
         return "bool"
+    if isinstance(value, ast.UnaryOp) and isinstance(
+        value.op, (ast.UAdd, ast.USub)
+    ):
+        operand = _shape(fn, value.operand, seen)
+        return operand if operand in ("int", "float") else None
+    if isinstance(value, ast.Attribute) and value.attr == "Count":
+        # LCM collection count (SensesOS.Count, RowsOS.Count, ...):
+        # an int by the LCM contract, like len() on a Python container.
+        return "int"
+    if isinstance(value, ast.BinOp) and isinstance(
+        value.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod)
+    ):
+        left, right = _shape(fn, value.left, seen), _shape(fn, value.right, seen)
+        if left == "str" and isinstance(value.op, ast.Mod):
+            return "str"
+        if left and right:
+            if left == "str" and right == "str" and isinstance(value.op, ast.Add):
+                return "str"
+            if left in ("int", "float") and right in ("int", "float"):
+                if "float" in (left, right) or isinstance(value.op, ast.Div):
+                    return "float"
+                return "int"
+        return None
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
         return _BUILTIN_SHAPES.get(value.func.id)
+    if isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
+        # str.join always returns str, whatever the receiver expression.
+        return "str" if value.func.attr == "join" else None
     if isinstance(value, ast.IfExp):
-        body, orelse = _shape(value.body), _shape(value.orelse)
+        body, orelse = _shape(fn, value.body, seen), _shape(fn, value.orelse, seen)
         return body if body is not None and body == orelse else None
     if isinstance(value, ast.BoolOp):
-        shapes = [_shape(v) for v in value.values]
+        shapes = [_shape(fn, v, seen) for v in value.values]
         if all(shapes) and len(set(shapes)) == 1:
             return shapes[0]
+    if isinstance(value, ast.Name):
+        return _name_shape(fn, value.id, seen)
     return None
 
 
@@ -262,11 +401,19 @@ def test_stub_annotation_matches_runtime(module, class_name, method_name):
         )
 
     if value_returns and not is_generator:
-        shapes = [_shape(v) for v in value_returns]
+        shapes = [_shape(runtime_fn, v) for v in value_returns]
         if all(shapes) and len(set(shapes)) == 1:
             shape = shapes[0]
             if none_returns:
-                ok = head == "Optional"
+                # Optional[...] must name the shape too: Optional[Any]
+                # is the same imprecision as -> Any with a None mixed in.
+                inner = annotation
+                for prefix in ("Optional[", "Union["):
+                    if inner.startswith(prefix):
+                        inner = inner[len(prefix) :].rstrip("]")
+                ok = _head(inner) == shape or (
+                    head == shape and "None" in annotation
+                )
             else:
                 ok = head == shape or (shape == "bool" and head == "int")
             assert ok, (
