@@ -33,6 +33,22 @@ Targets 4.14.0.
 
 ### Documentation
 
+- **Docs arrivals consolidated (#1549/#1553/#1555/#1557).** Segment-note
+  write API (#1278) documented across FUNCTION_REFERENCE, MIGRATION_GUIDE,
+  and API_ISSUES Category 10; GetFieldShape migration corrected to the
+  #1551 shape (``listRootId`` Guid string, ``destination_class`` /
+  ``list_root`` CreateField parameters). New
+  ``tests/test_ratchet_docs_surface_parity.py`` derives signatures/shape
+  keys from source and fences all three doc surfaces against drift.
+- **#1549:** ``docs/MIGRATION_GUIDE.md`` documents 4.14.0 migration from raw
+  MDC ``GetDstClsId`` / ``GetFieldListRoot`` harvest to
+  ``project.CustomFields.GetFieldShape`` (#1369; umbrella #1274).
+- **#1553:** ``FUNCTION_REFERENCE.md`` **SegmentOperations** catalogs
+  ``project.Segments.AddNote`` / ``CreateNote`` (#1278) and corrects the
+  stale ``GetNotes`` row that claimed no write helper in 4.14.0.
+- **#1555:** ``MIGRATION_GUIDE.md`` documents migrating raw ``ISegment.NotesOS`` /
+  ``ICmBaseAnnotationFactory`` segment-note creation to
+  ``project.Segments.AddNote`` / ``CreateNote`` (issue **#1278**, 4.14.0).
 - **Class-wide FUNCTION_REFERENCE catalog parity (R4).**
   ``docs/FUNCTION_REFERENCE.md`` now has a catalog section for every
   ``*Operations`` class except the abstract ``BaseOperations`` -- the 23
@@ -69,6 +85,9 @@ Targets 4.14.0.
 - **#1364:** ``FUNCTION_REFERENCE.md`` Phase 11 adds **NoteOperations**
   (`project.Notes`) catalog rows for owner-scoped notes, threaded replies,
   and sync export/compare.
+- **#1557:** ``API_ISSUES_CATEGORIZED.md`` Category 10 documents segment
+  ``NotesOS`` read/write via ``GetNotes`` / ``AddNote`` / ``CreateNote``
+  (#1278), distinct from LangProject notebook notes.
 ### Added
 
 - **VirtualOrdering copy surface completed (#1276).**

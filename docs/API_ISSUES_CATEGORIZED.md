@@ -863,6 +863,20 @@ Category 8 and Category 9 are the same trap at different levels:
 | Paragraph reparse | `RebuildSegments(paragraph)` | Renamed to `ReparseParagraph(paragraph)` |
 | Merge translation control | Not available | `MergeSegments(seg1, seg2, translation_policy='migrate'|'discard'|'reject')` |
 | Duplicate | `Duplicate(segment)` | **Removed.** No safe LCM idiom for cloning a segment in isolation. |
+| Segment notes read | Raw `ISegment.NotesOS` enumeration | `GetNotes(segment)` |
+| Segment notes write | Raw `ICmBaseAnnotationFactory` + `NotesOS.Add` (pre-4.14.0) | `AddNote` / `CreateNote` on `NotesOS` (#1278) |
+
+**Segment notes (`NotesOS`, issue #1278)**:
+
+- Segment notes are owned `ICmBaseAnnotation` objects on `ISegment.NotesOS`, not
+  LangProject notebook notes. Use `project.Segments.GetNotes` /
+  `project.Segments.AddNote` (alias `CreateNote`); do **not** create them via
+  `project.Notes` or assume `INoteFactory` is the supported segment-note path.
+- Text lives on `ICmBaseAnnotation.Comment` (analysis WS by default; pass
+  `wsHandle=` when needed). Optional `guid=` preserves identity across projects
+  when reproducing notes during transfer.
+- `ICmBaseAnnotation` has no `Source` field; that access pattern belongs to
+  `IStText.Source` on text bodies (see Category 8).
 
 **Why `Create` was removed**: Segments in LCM are not created independently. The correct idiom is to call `AppendSentence` (which edits `IStTxtPara.Contents` first, then calls `SegmentsOS.Add`). Calling `factory.Create()` and adding to `SegmentsOS` without first editing `Contents` produces a segment with no text backing, which AnalysisAdjuster cannot reconcile.
 
