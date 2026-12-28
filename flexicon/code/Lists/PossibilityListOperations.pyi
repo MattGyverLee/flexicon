@@ -4,7 +4,7 @@
 #   Type stubs for PossibilityListOperations
 #
 
-from typing import Any, List, Optional, Tuple
+from typing import Any, List, NoReturn, Optional, Tuple
 
 from ..BaseOperations import BaseOperations
 
@@ -14,7 +14,7 @@ class PossibilityListOperations(BaseOperations[Any]):
 
     def GetAllLists(self) -> List[Any]: ...
     def CreateList(self, name: str, wsHandle: Optional[Any] = None) -> Any: ...
-    def DeleteList(self, list_or_hvo: Any) -> None: ...
+    def DeleteList(self, list_or_hvo: Any) -> NoReturn: ...
     def FindList(self, name: str, wsHandle: Optional[Any] = None) -> Optional[Any]: ...
     def CreateItemInListByName(
         self,

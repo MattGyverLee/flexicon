@@ -4,7 +4,7 @@
 #   Type stubs for MorphRuleOperations
 #
 
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from ..BaseOperations import BaseOperations, EnumerableWrapper
 from .affix_template import AffixTemplate
@@ -82,4 +82,4 @@ class MorphRuleOperations(BaseOperations[Any]):
         item2: Any,
         ops1: Optional["MorphRuleOperations"] = None,
         ops2: Optional["MorphRuleOperations"] = None,
-    ) -> Any: ...
+    ) -> Tuple[bool, Any]: ...
