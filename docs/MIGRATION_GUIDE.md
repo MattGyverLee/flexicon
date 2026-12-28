@@ -4353,3 +4353,42 @@ Long-running scripts opened with `undoable=False`, batch tools that called
 instead of `FP_TransactionError`. Full mode notes and measured incident context:
 `docs/TRANSACTION_GUIDE.md` (issue #243).
 
+---
+
+## New: custom field shape metadata (`GetFieldShape`, issue #1369, 4.14.0)
+
+### What Changed
+
+Cross-project tools that replicate custom-field **schema** used to raw-cast
+`IFwMetaDataCacheManaged` and call `GetDstClsId`, `GetFieldListRoot`, and related
+MDC helpers for each field id (flid). Issue **#1369** (umbrella **#1274**) adds a
+single read API on the supported surface:
+
+| Need | Before | After (4.14.0+) |
+|---|---|---|
+| Destination class for a list-backed or object-valued field | `GetDstClsId(flid)` on a raw MDC cast | `project.CustomFields.GetFieldShape(flid)["destinationClassId"]` (and `destinationClassName`) |
+| List root class id | `GetFieldListRoot(flid)` | `GetFieldShape(flid)["listRootClassId"]` |
+| Field type and WS selector | `GetFieldType` / `GetFieldWs` separately | `GetFieldShape(flid)["fieldType"]`, `["writingSystem"]` |
+
+`GetAllFields(owner_class)` still returns `(flid, label)` pairs only; enumerate labels
+with `GetAllFields`, then call `GetFieldShape` per flid when shape metadata is
+required.
+
+### Migration
+
+```python
+for flid, label in project.CustomFields.GetAllFields("LexSense"):
+    shape = project.CustomFields.GetFieldShape(flid)
+    dest_id = shape["destinationClassId"]
+    list_root = shape["listRootClassId"]
+    # use dest_id / list_root when creating or validating the matching field
+    # on another project (CreateField with destinationClass remains #1274)
+```
+
+### Who Is Affected
+
+Scripts that harvest custom-field definitions for replication (for example GramTrans
+schema copy) and still depend on direct `IFwMetaDataCacheManaged` access for
+destination class or list root. See also `docs/FUNCTION_REFERENCE.md`
+(`project.CustomFields.GetFieldShape`) and `docs/CUSTOM_FIELDS.md`.
+
