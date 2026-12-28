@@ -423,6 +423,9 @@ from .code.Scripture.ScrNoteOperations import (
 from .code.Scripture.ScrSectionOperations import (
     ScrSectionOperations,
 )
+from .code.Scripture.ScrTxtParaOperations import (
+    ScrTxtParaOperations,
+)
 
 # Parser Operations -- READ-ONLY access to the FieldWorks morphological
 # parser. Importing this module never touches ParserCore.dll: the component
@@ -549,6 +552,7 @@ __all__ = [
     "ScrDraftOperations",
     "ScrNoteOperations",
     "ScrSectionOperations",
+    "ScrTxtParaOperations",
     "Seg",
     "SegmentOperations",
     "SemanticDomainOperations",

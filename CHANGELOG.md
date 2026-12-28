@@ -39,6 +39,8 @@ Targets 4.14.0.
 
 - **#1540 `ScrNoteOperations` top-level export.** `from flexicon import ScrNoteOperations`
   works like other #257 operations exports (`project.ScrNotes` runtime unchanged).
+- **#1538 `ScrTxtParaOperations` top-level export.** `from flexicon import ScrTxtParaOperations`
+  works like other #257 operations exports (`project.ScrTxtParas` runtime unchanged).
 - **#1536 `ScrSectionOperations` top-level export.** `from flexicon import ScrSectionOperations`
   works like other #257 operations exports (`project.ScrSections` runtime unchanged).
 - **#1534 `ScrDraftOperations` top-level export.** `from flexicon import ScrDraftOperations`
