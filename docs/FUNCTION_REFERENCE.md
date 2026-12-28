@@ -209,7 +209,13 @@ Sentence and segment editing on `IStTxtPara.SegmentsOS` (wordform analyses remai
 **Replaces:** `ISegment.FreeTranslation` / `LiteralTranslation` `IMultiString` accessors
 
 #### `project.Segments.GetNotes(segment_or_hvo)`
-**Replaces:** `ISegment.NotesOS` enumeration (read path; no write helper in 4.14.0)
+**Replaces:** `ISegment.NotesOS` enumeration (write path: ``AddNote`` / ``CreateNote``, issue #1278)
+
+#### `project.Segments.AddNote(segment_or_hvo, text, wsHandle=None, guid=None)`
+**Replaces:** Create ``ICmBaseAnnotation`` via factory, append to ``ISegment.NotesOS``, set ``Comment`` in the analysis WS (or ``wsHandle``); optional ``guid`` for cross-project copy (#1278)
+
+#### `project.Segments.CreateNote(segment_or_hvo, text, wsHandle=None, guid=None)`
+**Replaces:** Alias for ``AddNote`` (#1278)
 
 #### `project.Segments.SplitSegment(segment_or_hvo, offset_within_segment)`
 **Replaces:** LCM segment boundary edit on `SegmentsOS` and paragraph `Contents`
