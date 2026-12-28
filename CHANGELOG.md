@@ -145,6 +145,10 @@ Targets 4.14.0.
   their ``-> None`` stubs truthful. ``tests/test_ratchet_stub_annotation_parity.py``
   fences the class per row, superseding the per-issue typing slices
   (#1559, #1561, #1563, #1565, #1567, #1569, #1571, #1573, #1575).
+- **#1579 `PossibilityItemOperations.CompareTo` stub return.** The base
+  Lists possibility-item stub now annotates ``CompareTo`` as ``-> int``,
+  matching the ``-1``/``0``/``1`` sort key the runtime always returns (R5
+  left this as ``Any`` as residual imprecision).
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
