@@ -132,6 +132,10 @@ def _shape(value):
         return "bool"
     if isinstance(value, ast.UnaryOp) and isinstance(value.op, ast.Not):
         return "bool"
+    if isinstance(value, ast.UnaryOp) and isinstance(
+        value.op, (ast.UAdd, ast.USub)
+    ):
+        return _shape(value.operand)
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
         return _BUILTIN_SHAPES.get(value.func.id)
     if isinstance(value, ast.IfExp):
