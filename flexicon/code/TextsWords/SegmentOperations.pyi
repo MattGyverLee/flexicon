@@ -4,7 +4,7 @@
 #   Type stubs for SegmentOperations
 #
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from ..BaseOperations import BaseOperations, EnumerableWrapper
 
@@ -54,7 +54,9 @@ class SegmentOperations(BaseOperations[Any]):
     ) -> None: ...
     def AppendAnalysis(self, segment_or_hvo: Any, analysis_or_hvo: Any) -> None: ...
     def RemoveAnalysis(self, segment_or_hvo: Any, index: int) -> None: ...
-    def SplitSegment(self, segment_or_hvo: Any, offset_within_segment: int) -> Any: ...
+    def SplitSegment(
+        self, segment_or_hvo: Any, offset_within_segment: int
+    ) -> Tuple[Any, Any]: ...
     def MergeSegments(
         self, seg1_or_hvo: Any, seg2_or_hvo: Any, translation_policy: str
     ) -> Any: ...
