@@ -2474,6 +2474,39 @@ Notebook record **media** (`GetMediaFiles`, `AddMediaFile`, `RemoveMediaFile`) u
 
 > Public-method surface added after the v2.0.0 baseline (the 14 phases above). Grouped by Operations class rather than phase number, because the post-v2.0 work cuts across multiple phase boundaries: Phase 5 (a–e) expanded the morphology / phonology surface, Phase 6 (a–d) added catalog importers in four different domains, and assorted Q-series follow-ups added FLExProject-level helpers and the MSA wrapper. Each entry documents the LCM call(s) it wraps; methods marked **(supersedes Phase 13)** were stubs in Phase 13 that are now backed by real implementations.
 
+### ScrBookOperations
+
+Methods for Scripture books (`IScrBook` on `IScrScripture.ScriptureBooksOS`). Access via
+`project.ScrBooks` (plural). Book display names live on `IScrBook.Name`, not a `Title` property
+(issue **#352**).
+
+#### `project.ScrBooks.GetAll()`
+**Replaces:** Iterate `LangProject.GetScripture().ScriptureBooksOS`
+
+#### `project.ScrBooks.Create(canonical_num, title=None)`
+**Replaces:** `IScrBookFactory.Create(ScriptureBooksOS, canonical_num)`, optional
+`Name.set_String()` on default vernacular WS; rejects duplicate canonical numbers
+
+#### `project.ScrBooks.Delete(book_or_hvo)`
+**Replaces:** `IScrBook.Delete()` after HVO/`ScrBook` resolution (cascades owned sections)
+
+#### `project.ScrBooks.Find(canonical_num)` / `project.ScrBooks.FindByName(name)`
+**Replaces:** Linear scan of `ScriptureBooksOS` by `CanonicalNum` or case-insensitive
+`Name.get_String(vernacular WS)` match
+
+#### `project.ScrBooks.GetCanonicalNum(book_or_hvo)`
+**Replaces:** `IScrBook.CanonicalNum`
+
+#### `project.ScrBooks.GetTitle(book_or_hvo, wsHandle=None)` /
+`project.ScrBooks.SetTitle(book_or_hvo, title, wsHandle=None)`
+**Replaces:** `IScrBook.Name.get_String()` / `set_String()` with `TsStringUtils.MakeString`
+(writing system defaults to project vernacular)
+
+#### `project.ScrBooks.GetSections(book_or_hvo)`
+**Replaces:** Materialize `IScrBook.SectionsOS` (section CRUD via `project.ScrSections`)
+
+---
+
 ### FLExProject (top-level)
 
 #### `project.GetFactory(interface_type)`
