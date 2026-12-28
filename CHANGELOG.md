@@ -145,6 +145,18 @@ Targets 4.14.0.
   their ``-> None`` stubs truthful. ``tests/test_ratchet_stub_annotation_parity.py``
   fences the class per row, superseding the per-issue typing slices
   (#1559, #1561, #1563, #1565, #1567, #1569, #1571, #1573, #1575).
+- **R5 evident-precision extension.** The fence now also sees
+  unary-signed literals (``CompareTo`` ``-> int``, #1579/#1581), LCM
+  collection ``.Count`` reads (``GetRowCount`` / ``GetSenseCount`` /
+  ``GetExampleCount`` / ``GetPictureCount`` / ``ObjectCountFor`` /
+  ``LexiconGetPublishInCount`` ``-> int``, #1583/#1585), arithmetic on
+  evident operands (``GetPageHeight`` / ``GetPageWidth``
+  ``-> Optional[float]``), ``str.join`` (``GetQuestions`` ``-> str``,
+  was ``List[str]``), and returned locals whose every binding is an
+  evident shape (the ``GetSyncableProperties`` family
+  ``-> dict[str, Any]``, ``GetDoNotPublishIn``-style list getters).
+  ``-> Any`` / ``Optional[Any]`` on a method whose returns are all one
+  evident shape now fails the ratchet instead of becoming a slice.
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
