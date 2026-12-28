@@ -33,6 +33,9 @@ Targets 4.14.0.
 
 ### Documentation
 
+- **#1549:** ``docs/MIGRATION_GUIDE.md`` documents 4.14.0 migration from raw
+  MDC ``GetDstClsId`` / ``GetFieldListRoot`` harvest to
+  ``project.CustomFields.GetFieldShape`` (#1369; umbrella #1274).
 - **Class-wide FUNCTION_REFERENCE catalog parity (R4).**
   ``docs/FUNCTION_REFERENCE.md`` now has a catalog section for every
   ``*Operations`` class except the abstract ``BaseOperations`` -- the 23
