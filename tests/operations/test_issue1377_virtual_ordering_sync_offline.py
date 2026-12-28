@@ -63,6 +63,8 @@ class TestVirtualOrderingGetSyncableProperties:
         props = ops.GetSyncableProperties(vo)
 
         assert props == {
+            "Guid": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+            "SourceGuid": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
             "Field": "VisibleComplexFormBackRefs",
             "MemberGuids": [_MEMBER_A, _MEMBER_B],
         }

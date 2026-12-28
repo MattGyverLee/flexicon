@@ -2704,8 +2704,9 @@ class FLExProject(object):
         Access to virtual ordering operations (read, create, sync).
 
         Returns:
-            VirtualOrderingOperations: enumerate, create, and sync manual sequence
-            overrides on virtual reference-sequence fields.
+            VirtualOrderingOperations: enumerate, create, reproduce
+            (``CreateOrUpdate``), and sync manual sequence overrides on
+            virtual reference-sequence fields.
 
         Example:
             >>> project = FLExProject()

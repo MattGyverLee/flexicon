@@ -3045,13 +3045,15 @@ Ask the parser whether its loaded grammar is current.
 
 ### VirtualOrderingOperations
 
-Virtual orderings: user-defined sequence overrides for virtual reference-sequence fields (e.g. complex-form back-reference ordering). Access via `project.VirtualOrdering`.
+Virtual orderings: user-defined sequence overrides for virtual reference-sequence fields (e.g. complex-form back-reference ordering). Access via `project.VirtualOrdering`. `IVirtualOrdering` is an unowned LCM class: FLEx inserts a row when a user overrides alphabetical sort, keyed by (`SourceRA`, `Field`), with the sequence in `ItemsRS`. Added for cross-project transfer (issue #1276) so consumers no longer census-enumerate the class or raw-read `SourceRA`/`Field`.
 
-#### `project.VirtualOrdering.GetAll()`
-Enumerate every VirtualOrdering in the project.
+#### `project.VirtualOrdering.GetAll(source=None, field=None)`
+Enumerate VirtualOrderings in the project, optionally filtered by owner (`SourceRA`) and/or field name.
+**Replaces:** `IVirtualOrderingRepository.AllInstances()` iteration with `SourceRA`/`Field` filtering.
 
 #### `project.VirtualOrdering.GetDescriptor(virtual_ordering)`
-Serialize one virtual ordering for transfer or indexing.
+Serialize one virtual ordering for transfer or indexing: `{guid, source_guid, field, member_guids}`.
+**Replaces:** Raw reads of `IVirtualOrdering.Guid` / `SourceRA.Guid` / `Field` / `ItemsRS` member GUIDs.
 
 #### `project.VirtualOrdering.GetBySource(source)`
 Return virtual orderings owned by `source` (matching `SourceRA`).
@@ -3060,16 +3062,22 @@ Return virtual orderings owned by `source` (matching `SourceRA`).
 Return the virtual ordering for `source` and `field`, if any.
 
 #### `project.VirtualOrdering.Create(source, field, guid=None)`
-Create a new VirtualOrdering for a source object and virtual field name.
+Create a new VirtualOrdering for a source object and virtual field name. Raises if a row already exists for the (`source`, `field`) pair; `guid` pins identity when reproducing from another project.
+**Replaces:** `IVirtualOrderingFactory.Create()` plus `SourceRA`/`Field` assignment.
+
+#### `project.VirtualOrdering.CreateOrUpdate(source, field, member_guids=None, guid=None)`
+Reproduce a custom ordering in one call: creates the row if absent, replaces its `ItemsRS` sequence from `member_guids` (resolved in this project; remap GUIDs consumer-side first). One transaction/undo unit.
+**Replaces:** The probe-then-branch dance (`GetByField` -> `Create` or reuse -> replace `ItemsRS`).
 
 #### `project.VirtualOrdering.Delete(virtual_ordering_or_hvo)`
 Delete a VirtualOrdering from the project.
 
 #### `project.VirtualOrdering.GetSyncableProperties(virtual_ordering, include_stored_inactive=False)`
-Export syncable properties for cross-project transfer (issue #1377).
+Export syncable properties for cross-project transfer (issue #1377): the self-describing bag `{Guid, SourceGuid, Field, MemberGuids}`.
 
 #### `project.VirtualOrdering.ApplySyncableProperties(virtual_ordering, props, ws_map=None, fill_gaps=False)`
-Apply `GetSyncableProperties` output onto a target virtual ordering.
+Apply `GetSyncableProperties` output onto a target virtual ordering. Refuses a bag whose `Field` differs from the target row's; unresolvable member GUIDs are skipped, logged, and returned.
+**Replaces:** `ItemsRS.Clear()` + per-GUID resolution + `ItemsRS.Add()`.
 
 ### AnnotationDefOperations
 
