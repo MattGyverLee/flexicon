@@ -6,11 +6,14 @@
 # - #21: Bypassing the wrapper with raw IFwMetaDataCacheManaged.AddCustomField
 #        from inside an open UoW silently corrupts the project on reopen.
 #
-# After the fix, CreateField raises FP_TransactionError (with an instructional
-# message) when called inside an open UoW. In Phase 1 transaction mode the
+# CreateField raises FP_TransactionError (with an instructional message)
+# when called inside an open UoW, because the safe schema path (issue
+# #1274: FieldDescription.UpdateCustomField in its own non-undoable unit
+# of work) cannot nest a second task. In Phase 1 transaction mode the
 # envelope opened at OpenProject() is always active, so the guard always
-# fires. This test verifies the static surface area of the fix: error type,
-# error message content, and absence of the old NotImplementedError stub.
+# fires there; under undoable=True between operations it creates the
+# field. This test verifies the refusal surface: error type, error
+# message content, and absence of the old NotImplementedError stub.
 #
 # Platform: Python.NET
 #           FieldWorks Version 9+

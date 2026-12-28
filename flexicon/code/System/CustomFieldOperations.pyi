@@ -18,6 +18,11 @@ class CustomFieldOperations(BaseOperations[Any]):
         name: str,
         field_type: str,
         ws_type: Optional[str] = None,
+        destination_class: Optional[Union[int, str]] = None,
+        list_root: Optional[Any] = None,
+        ws_selector: Optional[int] = None,
+        help_string: str = "",
+        **kwargs: Any,
     ) -> int: ...
     def DeleteField(self, field_id: int) -> None: ...
     def FindField(self, owner_class: str, name: str) -> Optional[int]: ...

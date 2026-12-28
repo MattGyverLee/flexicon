@@ -4836,7 +4836,7 @@ class FLExProject(object):
 
     def GetCustomFieldValue(self, senseOrEntryOrHvo, fieldID, languageTagOrHandle=None):
         """
-        Returns the field value for String, MultiString, Integer,
+        Returns the field value for String, MultiString, Integer, GenDate,
         List (both single and multiple) fields, and OwningAtomic ``StText``
         multiparagraph fields (issue #1371 / umbrella #1275).
         Raises `FP_ParameterError` for other field types.
@@ -4891,6 +4891,9 @@ class FLExProject(object):
 
         elif fieldType == CellarPropertyType.Integer:
             return self.project.DomainDataByFlid.get_IntProp(hvo, fieldID)
+
+        elif fieldType == CellarPropertyType.GenDate:
+            return self.project.DomainDataByFlid.get_GenDateProp(hvo, fieldID)
 
         elif fieldType == CellarPropertyType.ReferenceAtom:
             item = self.project.DomainDataByFlid.get_ObjectProp(hvo, fieldID)
@@ -5203,6 +5206,41 @@ class FLExProject(object):
             except LcmInvalidFieldException as msg:
                 # This exception indicates that the project is not in write mode
                 raise FP_ReadOnlyError()
+
+    def LexiconSetFieldGenDate(self, senseOrEntryOrHvo, fieldID, value):
+        """
+        Sets the GenDate value for the given entry/sense and field ID.
+        Provided for use with custom fields (issue #1274/#1275 matrix).
+
+        ``value`` is a GenDate, a System.DateTime, or a date string
+        ("YYYY-MM-DD"); ``None`` or "" clears the field to the empty
+        GenDate.
+        """
+
+        if not self.writeEnabled:
+            raise FP_ReadOnlyError()
+
+        hvo = self.__ValidatedHvo(senseOrEntryOrHvo, fieldID)
+
+        mdc = IFwMetaDataCacheManaged(self.project.MetaDataCacheAccessor)
+        if CellarPropertyType(mdc.GetFieldType(fieldID)) != CellarPropertyType.GenDate:
+            raise FP_ParameterError("LexiconSetFieldGenDate: field is not GenDate type")
+
+        # Lazy: gendate_utils imports FP_ParameterError from this module.
+        from .Shared.gendate_utils import empty_gendate, gendate_from_input
+
+        gen_date = (
+            empty_gendate()
+            if value is None or (isinstance(value, str) and not value.strip())
+            else gendate_from_input(value)
+        )
+
+        try:
+            with self._TransactionCM("Set field date"):
+                self.project.DomainDataByFlid.SetGenDate(hvo, fieldID, gen_date)
+        except LcmInvalidFieldException:
+            # This exception indicates that the project is not in write mode
+            raise FP_ReadOnlyError()
 
     def LexiconAddTagToField(self, senseOrEntryOrHvo, fieldID, tag):
         """
