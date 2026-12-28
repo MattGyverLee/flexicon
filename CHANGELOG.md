@@ -127,6 +127,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **`LexEntryOperations.GetSenseCount` typing (#1585).** The stub now
+  annotates ``-> int``, matching the runtime docstring and
+  ``SensesOS.Count`` behaviour (peer to ``SemanticDomainOperations.GetSenseCount``).
+
 - **Class-wide stub annotation parity (R5).** Every ``.pyi`` return
   annotation now matches the statically evident runtime behaviour:
   ``-> None`` stubs that returned values (``ValidateSegments`` dict,
