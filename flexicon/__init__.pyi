@@ -232,6 +232,10 @@ from .code.Lists.TranslationTypeOperations import (
     TranslationTypeOperations,
 )
 
+from .code.Lists.possibility_item_base import (
+    PossibilityItemOperations,
+)
+
 from .code.Lists.PossibilityListOperations import (
     PossibilityListOperations,
 )
@@ -304,6 +308,9 @@ from .code.Discourse.ConstChartMovedTextOperations import (
 )
 
 # Scripture Operations
+from .code.Scripture.ScrAnnotationsOperations import (
+    ScrAnnotationsOperations,
+)
 from .code.Scripture.ScrBookOperations import (
     ScrBookOperations,
 )
@@ -318,6 +325,11 @@ from .code.Scripture.ScrSectionOperations import (
 )
 from .code.Scripture.ScrTxtParaOperations import (
     ScrTxtParaOperations,
+)
+
+# Sync Operations
+from .sync.merge_ops import (
+    MergeOperations,
 )
 
 # Parser Operations
@@ -398,6 +410,7 @@ __all__ = [
     "MSAOperations",
     "MediaOperations",
     "MediaType",
+    "MergeOperations",
     "MorphRuleOperations",
     "NC",
     "NaturalClassOperations",
@@ -411,6 +424,7 @@ __all__ = [
     "PhonFeatureOperations",
     "PhonemeOperations",
     "PhonologicalRuleOperations",
+    "PossibilityItemOperations",
     "PossibilityListOperations",
     "ProjectSettingsOperations",
     "PronunciationOperations",
@@ -418,6 +432,7 @@ __all__ = [
     "PythonicWrapper",
     "ReversalIndexEntryOperations",
     "ReversalIndexOperations",
+    "ScrAnnotationsOperations",
     "ScrBookOperations",
     "ScrDraftOperations",
     "ScrNoteOperations",
