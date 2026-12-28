@@ -1,6 +1,8 @@
 # FlexLibs v2.0.0 - Comprehensive Function Reference
 
-**Last refreshed:** 2026-05-27 — Phase 5/6 additions integrated.
+**Last refreshed:** 2026-12-27 — catalog completed class-wide (every
+`*Operations` class except the abstract `BaseOperations` has a section;
+fenced by `tests/test_ratchet_function_reference_parity.py`).
 
 ## Overview
 This document lists ALL functions in flexlibs (v2.0 through v2.4+), organized by implementation phase. For each function, we identify:
@@ -1240,9 +1242,6 @@ Methods for managing wordform analyses in texts:
 #### `project.WfiAnalyses.GetMorphBundles(analysis_or_hvo)`
 **Replaces:** `IWfiAnalysis.MorphBundlesOS` list conversion
 
-#### `project.WfiAnalyses.AddMorphBundle(analysis_or_hvo)`
-**Replaces:** `IWfiMorphBundleFactory.Create()`, `IWfiAnalysis.MorphBundlesOS.Add()`
-
 #### `project.WfiAnalyses.GetCategory(analysis_or_hvo)`
 **Replaces:** `IWfiAnalysis.CategoryRA` property access
 
@@ -1808,17 +1807,8 @@ Methods for managing analyst agents:
 #### `project.Agents.SetHuman(agent_or_hvo, person)`
 **Replaces:** `ICmAgent.Human` property assignment
 
-#### `project.Agents.GetApprovals(agent_or_hvo)`
-**Replaces:** `ICmAgent.ApprovalsOS` list conversion
-
 #### `project.Agents.GetEvaluations(agent_or_hvo)`
 **Replaces:** `ICmAgent.EvaluationsRC` list conversion
-
-#### `project.Agents.CreateHumanAgent(name, person, wsHandle=None)`
-**Replaces:** `Create()` + `SetHuman()` combined operation
-
-#### `project.Agents.CreateParserAgent(name, version, wsHandle=None)`
-**Replaces:** `Create()` + `SetVersion()` combined operation
 
 ### ConfidenceOperations
 
@@ -2052,82 +2042,139 @@ depth-first walk via ``SubPossibilitiesOS``
 
 Methods for managing translation type classifications:
 
-#### `project.TranslationType.GetAll()`
+#### `project.TranslationTypes.GetAll()`
 **Replaces:** `ILangProject.TranslationTagsOA.PossibilitiesOS` iteration
 
-#### `project.TranslationType.Create(name, abbreviation=None)`
+#### `project.TranslationTypes.Create(name, abbreviation=None)`
 **Replaces:** `ICmPossibilityFactory.Create()`, `ILangProject.TranslationTagsOA.PossibilitiesOS.Add()`
 
-#### `project.TranslationType.Delete(type_or_hvo)`
+#### `project.TranslationTypes.Delete(type_or_hvo)`
 **Replaces:** `ILangProject.TranslationTagsOA.PossibilitiesOS.Remove()`
 
-#### `project.TranslationType.Find(name, wsHandle=None)`
+#### `project.TranslationTypes.Find(name, wsHandle=None)`
 **Replaces:** Translation type search by name
 
-#### `project.TranslationType.GetName(type_or_hvo, wsHandle=None)`
+#### `project.TranslationTypes.GetName(type_or_hvo, wsHandle=None)`
 **Replaces:** `ICmPossibility.Name.get_String()`, `ITsString.Text`
 
-#### `project.TranslationType.SetName(type_or_hvo, name, wsHandle=None)`
+#### `project.TranslationTypes.SetName(type_or_hvo, name, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `ICmPossibility.Name.set_String()`
 
 ### SemanticDomainOperations
 
 Methods for managing semantic domain hierarchies:
 
-#### `project.SemanticDomain.GetAll()`
+#### `project.SemanticDomains.GetAll()`
 **Replaces:** `ILangProject.SemanticDomainListOA.PossibilitiesOS` recursive iteration
 
-#### `project.SemanticDomain.Create(name, parent=None)`
+#### `project.SemanticDomains.Create(name, parent=None)`
 **Replaces:** `ICmSemanticDomainFactory.Create()`, `ICmSemanticDomain.Name.set_String()`, parent/list `PossibilitiesOS.Add()`
 
-#### `project.SemanticDomain.Delete(domain_or_hvo)`
+#### `project.SemanticDomains.Delete(domain_or_hvo)`
 **Replaces:** `PossibilitiesOS.Remove()` from parent or list
 
-#### `project.SemanticDomain.Find(name_or_abbr, wsHandle=None)`
+#### `project.SemanticDomains.Find(name_or_abbr, wsHandle=None)`
 **Replaces:** Recursive semantic domain search by name or abbreviation
 
-#### `project.SemanticDomain.GetName(domain_or_hvo, wsHandle=None)`
+#### `project.SemanticDomains.GetName(domain_or_hvo, wsHandle=None)`
 **Replaces:** `ICmSemanticDomain.Name.get_String()`, `ITsString.Text`
 
-#### `project.SemanticDomain.SetName(domain_or_hvo, name, wsHandle=None)`
+#### `project.SemanticDomains.SetName(domain_or_hvo, name, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `ICmSemanticDomain.Name.set_String()`
 
-#### `project.SemanticDomain.GetAbbreviation(domain_or_hvo, wsHandle=None)`
+#### `project.SemanticDomains.GetAbbreviation(domain_or_hvo, wsHandle=None)`
 **Replaces:** `ICmSemanticDomain.Abbreviation.get_String()`, `ITsString.Text`
 
-#### `project.SemanticDomain.SetAbbreviation(domain_or_hvo, abbr, wsHandle=None)`
-**Replaces:** `TsStringUtils.MakeString()`, `ICmSemanticDomain.Abbreviation.set_String()`
-
-#### `project.SemanticDomain.GetSubdomains(domain_or_hvo)`
+#### `project.SemanticDomains.GetSubdomains(domain_or_hvo)`
 **Replaces:** `ICmSemanticDomain.SubPossibilitiesOS` list conversion
-
-#### `project.SemanticDomain.AddSubdomain(domain_or_hvo, name)`
-**Replaces:** `ICmSemanticDomainFactory.Create()`, `SubPossibilitiesOS.Add()`
 
 ### PossibilityListOperations
 
-Methods for managing generic possibility lists:
+Generic possibility lists (`ICmPossibilityList`) and their items, across every list in the project. Access via `project.PossibilityLists`.
 
-#### `project.PossibilityList.GetAll()`
-**Replaces:** `ICmPossibilityListRepository.AllInstances()` iteration
+#### `project.PossibilityLists.GetAllLists()`
+Get all possibility lists in the project.
 
-#### `project.PossibilityList.GetList(list_name)`
-**Replaces:** Possibility list search by name in repository
+#### `project.PossibilityLists.CreateList(name, wsHandle=None)`
+Create a new possibility list.
 
-#### `project.PossibilityList.GetPossibilities(list_or_hvo)`
-**Replaces:** `ICmPossibilityList.PossibilitiesOS` list conversion
+#### `project.PossibilityLists.DeleteList(list_or_hvo)`
+Delete a possibility list.
 
-#### `project.PossibilityList.CreatePossibility(list_or_hvo, name)`
-**Replaces:** `ICmPossibilityFactory.Create()`, `ICmPossibilityList.PossibilitiesOS.Add()`
+#### `project.PossibilityLists.FindList(name, wsHandle=None)`
+Find a possibility list by its name.
 
-#### `project.PossibilityList.DeletePossibility(possibility_or_hvo)`
-**Replaces:** `ICmPossibilityList.PossibilitiesOS.Remove()`
+#### `project.PossibilityLists.CreateItemInListByName(list_name, item_name, wsHandle=None, parent=None)`
+Create a new item in a possibility list identified by list name.
 
-#### `project.PossibilityList.FindPossibility(list_or_hvo, name)`
-**Replaces:** Possibility search by name in list
+#### `project.PossibilityLists.GetListName(list_or_hvo, wsHandle=None)`
+Get the name of a possibility list.
 
-#### `project.PossibilityList.GetName(list_or_hvo, wsHandle=None)`
-**Replaces:** `ICmPossibilityList.Name.get_String()`, `ITsString.Text`
+#### `project.PossibilityLists.SetListName(list_or_hvo, name, wsHandle=None)`
+Set the name of a possibility list.
+
+#### `project.PossibilityLists.GetItems(list_or_hvo, recursive=True)`
+Get items from a possibility list.
+
+#### `project.PossibilityLists.CreateItem(list_or_hvo, name, wsHandle=None, parent=None)`
+Create a new item in a possibility list.
+
+#### `project.PossibilityLists.DeleteItem(item_or_hvo)`
+Delete an item from a possibility list.
+
+#### `project.PossibilityLists.Duplicate(item_or_hvo, insert_after=True, deep=True)`
+Duplicate a possibility item, creating a new copy with a new GUID.
+
+#### `project.PossibilityLists.GetSyncableProperties(item, include_stored_inactive=False)`
+Get syncable properties for cross-project synchronization.
+
+#### `project.PossibilityLists.CompareTo(item1, item2, ops1=None, ops2=None)`
+Compare two possibility items and return detailed differences.
+
+#### `project.PossibilityLists.FindItem(list_or_hvo, name, wsHandle=None)`
+Find an item in a possibility list by name.
+
+#### `project.PossibilityLists.GetItemName(item_or_hvo, wsHandle=None)`
+Get the name of a possibility item.
+
+#### `project.PossibilityLists.SetItemName(item_or_hvo, name, wsHandle=None)`
+Set the name of a possibility item.
+
+#### `project.PossibilityLists.GetItemAbbreviation(item_or_hvo, wsHandle=None)`
+Get the abbreviation of a possibility item.
+
+#### `project.PossibilityLists.SetItemAbbreviation(item_or_hvo, abbr, wsHandle=None)`
+Set the abbreviation of a possibility item.
+
+#### `project.PossibilityLists.GetItemDescription(item_or_hvo, wsHandle=None)`
+Get the description of a possibility item.
+
+#### `project.PossibilityLists.SetItemDescription(item_or_hvo, description, wsHandle=None)`
+Set the description of a possibility item.
+
+#### `project.PossibilityLists.GetSubitems(item_or_hvo, recursive=True, **kwargs)`
+Get the subitems of a possibility item.
+
+#### `project.PossibilityLists.GetParentItem(item_or_hvo)`
+Get the parent item of a possibility item.
+
+#### `project.PossibilityLists.MoveItem(item_or_hvo, new_parent_or_hvo=None)`
+Move an item to a different parent or to top level.
+
+#### `project.PossibilityLists.GetDepth(item_or_hvo)`
+Get the depth of an item in the hierarchy.
+
+#### `project.PossibilityLists.GetListGuid(list_or_hvo)`
+Get the GUID of a possibility list.
+
+#### `project.PossibilityLists.GetItemGuid(item_or_hvo)`
+Get the GUID of a possibility item.
+
+#### `project.PossibilityLists.GetItemHvo(item)`
+Get the HVO (handle value) of a possibility item.
+
+#### `project.PossibilityLists.GetListHvo(poss_list)`
+Get the HVO (handle value) of a possibility list.
 
 ---
 
@@ -2171,49 +2218,49 @@ Methods for data consistency checks:
 
 Methods for discourse chart overlay management:
 
-#### `project.Overlay.GetAll(chart_or_hvo)`
+#### `project.Overlays.GetAll(chart_or_hvo)`
 **Replaces:** `IConstChart.TemplateRA.ColumnsPossibilitiesOC` iteration
 
-#### `project.Overlay.Create(chart_or_hvo, name, wsHandle=None)`
+#### `project.Overlays.Create(chart_or_hvo, name, wsHandle=None)`
 **Replaces:** `ICmPossibilityFactory.Create()`, `ICmPossibility.Name.set_String()`, `ColumnsPossibilitiesOC.Add()`
 
-#### `project.Overlay.Delete(overlay_or_hvo)`
+#### `project.Overlays.Delete(overlay_or_hvo)`
 **Replaces:** `IConstChart.TemplateRA.ColumnsPossibilitiesOC.Remove()`
 
-#### `project.Overlay.Find(chart_or_hvo, name, wsHandle=None)`
+#### `project.Overlays.Find(chart_or_hvo, name, wsHandle=None)`
 **Replaces:** Overlay search by name in chart template
 
-#### `project.Overlay.GetName(overlay_or_hvo, wsHandle=None)`
+#### `project.Overlays.GetName(overlay_or_hvo, wsHandle=None)`
 **Replaces:** `ICmPossibility.Name.get_String()`, `ITsString.Text`
 
-#### `project.Overlay.SetName(overlay_or_hvo, name, wsHandle=None)`
+#### `project.Overlays.SetName(overlay_or_hvo, name, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `ICmPossibility.Name.set_String()`
 
-#### `project.Overlay.IsVisible(overlay_or_hvo)`
+#### `project.Overlays.IsVisible(overlay_or_hvo)`
 **Replaces:** `ICmPossibility.Hidden` property access (inverted logic)
 
-#### `project.Overlay.SetVisible(overlay_or_hvo, visible)`
+#### `project.Overlays.SetVisible(overlay_or_hvo, visible)`
 **Replaces:** `ICmPossibility.Hidden` property assignment (inverted)
 
-#### `project.Overlay.GetDisplayOrder(overlay_or_hvo)`
+#### `project.Overlays.GetDisplayOrder(overlay_or_hvo)`
 **Replaces:** `ICmPossibility.SortSpec` or collection position access
 
-#### `project.Overlay.SetDisplayOrder(overlay_or_hvo, order)`
+#### `project.Overlays.SetDisplayOrder(overlay_or_hvo, order)`
 **Replaces:** `ICmPossibility.SortSpec` assignment or collection reordering
 
-#### `project.Overlay.GetElements(overlay_or_hvo)`
+#### `project.Overlays.GetElements(overlay_or_hvo)`
 **Replaces:** Overlay cell/marker collection iteration
 
-#### `project.Overlay.AddElement(overlay_or_hvo, element)`
+#### `project.Overlays.AddElement(overlay_or_hvo, element)`
 **Replaces:** Chart cell or marker collection `Add()`
 
-#### `project.Overlay.RemoveElement(overlay_or_hvo, element)`
+#### `project.Overlays.RemoveElement(overlay_or_hvo, element)`
 **Replaces:** Chart cell or marker collection `Remove()`
 
-#### `project.Overlay.GetChart(overlay_or_hvo)`
+#### `project.Overlays.GetChart(overlay_or_hvo)`
 **Replaces:** Navigate ownership chain via `Owner` property to `IConstChart`
 
-#### `project.Overlay.GetVisibleOverlays(chart_or_hvo)`
+#### `project.Overlays.GetVisibleOverlays(chart_or_hvo)`
 **Replaces:** Filtered iteration of overlays by `Hidden` property
 
 ### ProjectSettingsOperations
@@ -2281,49 +2328,49 @@ Methods for project configuration and settings:
 
 Methods for phonological rule management:
 
-#### `project.PhonologicalRule.GetAll()`
+#### `project.PhonRules.GetAll()`
 **Replaces:** `ILangProject.PhonologicalDataOA.PhonRulesOS` iteration
 
-#### `project.PhonologicalRule.Create(name, description=None, wsHandle=None)`
+#### `project.PhonRules.Create(name, description=None, wsHandle=None)`
 **Replaces:** `IPhPhonRuleFactory.Create()`, `IPhPhonRule.Name.set_String()`, `PhonRulesOS.Add()`
 
-#### `project.PhonologicalRule.Delete(rule_or_hvo)`
+#### `project.PhonRules.Delete(rule_or_hvo)`
 **Replaces:** `ILangProject.PhonologicalDataOA.PhonRulesOS.Remove()`
 
-#### `project.PhonologicalRule.Find(name, wsHandle=None)`
+#### `project.PhonRules.Find(name, wsHandle=None)`
 **Replaces:** Phonological rule search by name
 
-#### `project.PhonologicalRule.Exists(name, wsHandle=None)`
+#### `project.PhonRules.Exists(name, wsHandle=None)`
 **Replaces:** Rule existence check via search
 
-#### `project.PhonologicalRule.GetName(rule_or_hvo, wsHandle=None)`
+#### `project.PhonRules.GetName(rule_or_hvo, wsHandle=None)`
 **Replaces:** `IPhPhonRule.Name.get_String()`, `ITsString.Text`
 
-#### `project.PhonologicalRule.SetName(rule_or_hvo, name, wsHandle=None)`
+#### `project.PhonRules.SetName(rule_or_hvo, name, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `IPhPhonRule.Name.set_String()`
 
-#### `project.PhonologicalRule.GetDescription(rule_or_hvo, wsHandle=None)`
+#### `project.PhonRules.GetDescription(rule_or_hvo, wsHandle=None)`
 **Replaces:** `IPhPhonRule.Description.get_String()`, `ITsString.Text`
 
-#### `project.PhonologicalRule.SetDescription(rule_or_hvo, description, wsHandle=None)`
+#### `project.PhonRules.SetDescription(rule_or_hvo, description, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `IPhPhonRule.Description.set_String()`
 
-#### `project.PhonologicalRule.GetStratum(rule_or_hvo)`
+#### `project.PhonRules.GetStratum(rule_or_hvo)`
 **Replaces:** `IPhPhonRule.StratumRA` property access (returns `IMoStratum`)
 
-#### `project.PhonologicalRule.SetStratum(rule_or_hvo, stratum)`
+#### `project.PhonRules.SetStratum(rule_or_hvo, stratum)`
 **Replaces:** `IPhPhonRule.StratumRA` property assignment
 
-#### `project.PhonologicalRule.GetDirection(rule_or_hvo)`
+#### `project.PhonRules.GetDirection(rule_or_hvo)`
 **Replaces:** `IPhPhonRule.Direction` property access (0=left-to-right, 1=right-to-left, 2=simultaneous)
 
-#### `project.PhonologicalRule.SetDirection(rule_or_hvo, direction)`
+#### `project.PhonRules.SetDirection(rule_or_hvo, direction)`
 **Replaces:** `IPhPhonRule.Direction` property assignment
 
-#### `project.PhonologicalRule.SetLeftContext(rule_or_hvo, context)`
+#### `project.PhonRules.SetLeftContext(rule_or_hvo, context)`
 **Replaces:** `IPhPhonRule.StrucDescOS[0].LeftContextOA` assignment
 
-#### `project.PhonologicalRule.SetRightContext(rule_or_hvo, context)`
+#### `project.PhonRules.SetRightContext(rule_or_hvo, context)`
 **Replaces:** `IPhPhonRule.StrucDescOS[0].RightContextOA` assignment
 
 ---
@@ -2473,6 +2520,769 @@ Notebook record **media** (`GetMediaFiles`, `AddMediaFile`, `RemoveMediaFile`) u
 ## Recent Additions (Post-v2.0)
 
 > Public-method surface added after the v2.0.0 baseline (the 14 phases above). Grouped by Operations class rather than phase number, because the post-v2.0 work cuts across multiple phase boundaries: Phase 5 (a–e) expanded the morphology / phonology surface, Phase 6 (a–d) added catalog importers in four different domains, and assorted Q-series follow-ups added FLExProject-level helpers and the MSA wrapper. Each entry documents the LCM call(s) it wraps; methods marked **(supersedes Phase 13)** were stubs in Phase 13 that are now backed by real implementations.
+
+### Operations classes cataloged class-wide (Recent Additions)
+
+The sections from `ScrBookOperations` through `MergeOperations` below complete
+the catalog: every `*Operations` class in the package now has a section in
+this document (`BaseOperations`, the abstract parent, is the sole exception —
+its reordering helpers `Sort` / `MoveUp` / `MoveDown` / `MoveToIndex` /
+`MoveBefore` / `MoveAfter` / `Swap` are inherited by the concrete classes).
+`tests/test_ratchet_function_reference_parity.py` fences this per class, so a
+new Operations class without a catalog section fails CI in the PR that adds
+it instead of becoming a follow-up documentation slice. Rows list each
+class's own public methods; inherited `BaseOperations` helpers are not
+repeated per section.
+
+### ScrBookOperations
+
+Methods for Scripture books (`IScrBook` on
+`IScrScripture.ScriptureBooksOS`, reached via `LangProject.TranslatedScriptureOA`).
+Access via `project.ScrBooks` (plural). Book display names live on `IScrBook.Name`,
+not a `Title` property (issue **#352**).
+
+#### `project.ScrBooks.GetAll()`
+**Replaces:** Iterate `TranslatedScriptureOA.ScriptureBooksOS`
+
+#### `project.ScrBooks.Create(canonical_num, title=None)`
+**Replaces:** `IScrBookFactory.Create(ScriptureBooksOS, canonical_num)`, optional `Name.set_String()` on the default vernacular WS; rejects duplicate canonical numbers
+
+#### `project.ScrBooks.Delete(book_or_hvo)`
+**Replaces:** `IScrBook.Delete()` after HVO/`ScrBook` resolution (cascades owned sections)
+
+#### `project.ScrBooks.Find(canonical_num)`
+**Replaces:** Linear scan of `ScriptureBooksOS` by `CanonicalNum`
+
+#### `project.ScrBooks.FindByName(name)`
+**Replaces:** Case-insensitive `Name.get_String(vernacular WS)` match over `ScriptureBooksOS`
+
+#### `project.ScrBooks.GetCanonicalNum(book_or_hvo)`
+**Replaces:** `IScrBook.CanonicalNum`
+
+#### `project.ScrBooks.GetTitle(book_or_hvo, wsHandle=None)`
+**Replaces:** `IScrBook.Name.get_String()` (writing system defaults to project vernacular)
+
+#### `project.ScrBooks.SetTitle(book_or_hvo, title, wsHandle=None)`
+**Replaces:** `IScrBook.Name.set_String()` with `TsStringUtils.MakeString` (writing system defaults to project vernacular)
+
+#### `project.ScrBooks.GetSections(book_or_hvo)`
+**Replaces:** Materialize `IScrBook.SectionsOS` (section CRUD via `project.ScrSections`)
+
+### ScrDraftOperations
+
+Methods for archived Scripture drafts/versions (`IScrDraft` on
+`IScrScripture.ArchivedDraftsOC`). Access via `project.ScrDrafts` (plural).
+Draft descriptions are a scalar `String`, not a multistring (issue **#352**).
+`ScrDraftType` has only `SavedVersion` and `ImportedVersion`; legacy
+`consultant_check` / `back_translation` labels create a saved version with a
+`DeprecationWarning`.
+
+#### `project.ScrDrafts.GetAll()`
+**Replaces:** Iterate `TranslatedScriptureOA.ArchivedDraftsOC`
+
+#### `project.ScrDrafts.Create(description, type='saved_version')`
+**Replaces:** `IScrDraftFactory.Create(description, ScrDraftType)` (falling back to `Create(description)` + `Type` assignment), with `ArchivedDraftsOC.Add` when the factory did not parent the draft; assigns scalar `Description`; maps `saved_version` / `imported_version` to `ScrDraftType`
+
+#### `project.ScrDrafts.Delete(draft_or_hvo)`
+**Replaces:** `IScrDraft.Delete()` after HVO/`ScrDraft` resolution (cascades owned books)
+
+#### `project.ScrDrafts.Find(description)`
+**Replaces:** Case-insensitive substring scan of `ArchivedDraftsOC` by scalar `Description`
+
+#### `project.ScrDrafts.GetDescription(draft_or_hvo)`
+**Replaces:** `IScrDraft.Description` get (plain `str`, no writing system)
+
+#### `project.ScrDrafts.SetDescription(draft_or_hvo, text)`
+**Replaces:** `IScrDraft.Description` set (plain `str`, no writing system)
+
+#### `project.ScrDrafts.GetBooks(draft_or_hvo)`
+**Replaces:** Materialize `IScrDraft.BooksOS` (book title accessors via `project.ScrBooks`)
+
+### ScrSectionOperations
+
+Scripture sections (`IScrSection`) within a book: heading plus content paragraphs. Access via `project.ScrSections`.
+
+#### `project.ScrSections.Create(book_or_hvo, heading='', content='')`
+Create a new Scripture section with heading and/or content.
+
+#### `project.ScrSections.Delete(section_or_hvo)`
+Delete a Scripture section from the FLEx project.
+
+#### `project.ScrSections.Find(book_or_hvo, index)`
+Find a Scripture section by index within a book.
+
+#### `project.ScrSections.GetAll(book_or_hvo)`
+Get all Scripture sections in a book.
+
+#### `project.ScrSections.GetHeading(section_or_hvo, wsHandle=None)`
+Get the heading of a Scripture section.
+
+#### `project.ScrSections.SetHeading(section_or_hvo, text, wsHandle=None)`
+Set the heading of a Scripture section.
+
+#### `project.ScrSections.GetContent(section_or_hvo)`
+Get all content paragraphs in a Scripture section.
+
+#### `project.ScrSections.MoveTo(section_or_hvo, target_book_or_hvo, index)`
+Move a section to a different position or book.
+
+### ScrTxtParaOperations
+
+Scripture text paragraphs (`IStTxtPara`) within a section, with paragraph-style accessors. Access via `project.ScrTxtParas`.
+
+#### `project.ScrTxtParas.Create(section_or_hvo, text, style_name='Normal')`
+Create a new Scripture paragraph in a section.
+
+#### `project.ScrTxtParas.Delete(para_or_hvo)`
+Delete a Scripture paragraph from the FLEx project.
+
+#### `project.ScrTxtParas.Find(section_or_hvo, index)`
+Find a Scripture paragraph by index within a section.
+
+#### `project.ScrTxtParas.GetAll(section_or_hvo)`
+Get all Scripture paragraphs in a section.
+
+#### `project.ScrTxtParas.GetText(para_or_hvo, wsHandle=None)`
+Get the text content of a Scripture paragraph.
+
+#### `project.ScrTxtParas.SetText(para_or_hvo, text, wsHandle=None)`
+Set the text content of a Scripture paragraph.
+
+#### `project.ScrTxtParas.GetStyleName(para_or_hvo)`
+Get the style name of a Scripture paragraph.
+
+#### `project.ScrTxtParas.SetStyleName(para_or_hvo, style_name)`
+Set the style name of a Scripture paragraph.
+
+### ScrNoteOperations
+
+Scripture notes attached to a paragraph in a book (translator notes, consultant notes, checking questions). Access via `project.ScrNotes`.
+
+#### `project.ScrNotes.Create(book_or_hvo, paragraph_or_hvo, text, type='translator_note')`
+Create a new Scripture note attached to a paragraph.
+
+#### `project.ScrNotes.Delete(note_or_hvo)`
+Delete a Scripture note from the FLEx project.
+
+#### `project.ScrNotes.Find(book_or_hvo, index)`
+Find a Scripture note by index within a book.
+
+#### `project.ScrNotes.GetAll(book_or_hvo)`
+Get all Scripture notes in a book.
+
+#### `project.ScrNotes.GetText(note_or_hvo, wsHandle=None)`
+Get the text content of a Scripture note.
+
+#### `project.ScrNotes.SetText(note_or_hvo, text, wsHandle=None)`
+Set the text content of a Scripture note.
+
+#### `project.ScrNotes.GetType(note_or_hvo)`
+Get the type of a Scripture note.
+
+#### `project.ScrNotes.Resolve(note_or_hvo)`
+Mark a Scripture note as resolved.
+
+#### `project.ScrNotes.IsResolved(note_or_hvo)`
+Check if a Scripture note is marked as resolved.
+
+### ScrAnnotationsOperations
+
+Scripture book annotation containers (`IScrBookAnnotations`) holding a book's notes. Access via `project.ScrAnnotations`.
+
+#### `project.ScrAnnotations.Create(book_or_hvo, type='note')`
+Create a new Scripture book annotations container.
+
+#### `project.ScrAnnotations.Delete(annotations_or_hvo)`
+Delete a Scripture book annotations container from the FLEx project.
+
+#### `project.ScrAnnotations.GetForBook(book_or_hvo)`
+Get the annotations container for a Scripture book.
+
+#### `project.ScrAnnotations.GetNotes(annotations_or_hvo)`
+Get all notes in a Scripture book annotations container.
+
+### ConstChartOperations
+
+Constituent charts for discourse analysis. Access via `project.ConstCharts`; rows, word groups, moved-text markers, chart markers, and cell tags have their own catalog sections below. (Clause markers are cataloged under `ConstChartClauseMarkerOperations` in the phase sections above.)
+
+#### `project.ConstCharts.GetAll()`
+Get all constituent charts in the project.
+
+#### `project.ConstCharts.Create(name, template=None)`
+Create a new constituent chart for discourse analysis.
+
+#### `project.ConstCharts.Delete(chart_or_hvo)`
+Delete a constituent chart from the project.
+
+#### `project.ConstCharts.Find(name)`
+Find a constituent chart by its name.
+
+#### `project.ConstCharts.FindByHvo(hvo)`
+Find a constituent chart by its HVO (database ID).
+
+#### `project.ConstCharts.GetName(chart_or_hvo)`
+Get the name of a constituent chart.
+
+#### `project.ConstCharts.SetName(chart_or_hvo, name)`
+Set the name of a constituent chart.
+
+#### `project.ConstCharts.GetTemplate(chart_or_hvo)`
+Get the template associated with a constituent chart.
+
+#### `project.ConstCharts.SetTemplate(chart_or_hvo, template)`
+Set the template for a constituent chart.
+
+#### `project.ConstCharts.GetRows(chart_or_hvo)`
+Get all rows in a constituent chart.
+
+### ConstChartRowOperations
+
+Rows of a constituent chart. Access via `project.ConstChartRows`.
+
+#### `project.ConstChartRows.Create(chart_or_hvo, label='', notes='')`
+Create a new row in a constituent chart.
+
+#### `project.ConstChartRows.Delete(row_or_hvo)`
+Delete a row from its constituent chart.
+
+#### `project.ConstChartRows.Find(chart_or_hvo, index)`
+Find a row in a chart by its index position.
+
+#### `project.ConstChartRows.GetAll(chart_or_hvo)`
+Get all rows in a constituent chart.
+
+#### `project.ConstChartRows.GetLabel(row_or_hvo, ws=None)`
+Get the label of a chart row.
+
+#### `project.ConstChartRows.SetLabel(row_or_hvo, text, ws=None)`
+Set the label of a chart row.
+
+#### `project.ConstChartRows.GetNotes(row_or_hvo, ws=None)`
+Get the notes of a chart row.
+
+#### `project.ConstChartRows.SetNotes(row_or_hvo, text, ws=None)`
+Set the notes of a chart row.
+
+#### `project.ConstChartRows.GetWordGroups(row_or_hvo)`
+Get all word groups in a chart row.
+
+#### `project.ConstChartRows.MoveTo(row_or_hvo, chart_or_hvo, index)`
+Move a row to a specific position in a chart.
+
+### ConstChartWordGroupOperations
+
+Word groups in constituent-chart rows, each referencing a begin/end segment range. Access via `project.ConstChartWordGroups`.
+
+#### `project.ConstChartWordGroups.Create(row_or_hvo, begin_segment, end_segment)`
+Create a new word group in a chart row.
+
+#### `project.ConstChartWordGroups.Delete(group_or_hvo)`
+Delete a word group from its chart row.
+
+#### `project.ConstChartWordGroups.Find(row_or_hvo, index)`
+Find a word group in a row by its index position.
+
+#### `project.ConstChartWordGroups.GetAll(row_or_hvo)`
+Get all word groups in a chart row.
+
+#### `project.ConstChartWordGroups.GetBeginSegment(group_or_hvo)`
+Get the beginning segment of a word group.
+
+#### `project.ConstChartWordGroups.SetBeginSegment(group_or_hvo, segment)`
+Set the beginning segment of a word group.
+
+#### `project.ConstChartWordGroups.GetEndSegment(group_or_hvo)`
+Get the ending segment of a word group.
+
+#### `project.ConstChartWordGroups.SetEndSegment(group_or_hvo, segment)`
+Set the ending segment of a word group.
+
+#### `project.ConstChartWordGroups.GetColumn(group_or_hvo)`
+Get the column position of a word group in the chart.
+
+#### `project.ConstChartWordGroups.SetColumn(group_or_hvo, column)`
+Set the column position of a word group in the chart.
+
+### ConstChartMovedTextOperations
+
+Moved-text markers flagging a chart word group as preposed/postposed. Access via `project.ConstChartMovedText`.
+
+#### `project.ConstChartMovedText.Create(word_group_or_hvo, preposed=True)`
+Create a moved text marker for a word group.
+
+#### `project.ConstChartMovedText.Delete(marker_or_hvo)`
+Delete a moved text marker.
+
+#### `project.ConstChartMovedText.Find(word_group_or_hvo)`
+Find the moved text marker for a word group.
+
+#### `project.ConstChartMovedText.GetAll(chart_or_hvo)`
+Get all moved text markers in a constituent chart.
+
+#### `project.ConstChartMovedText.IsPreposed(marker_or_hvo)`
+Check if a moved text marker indicates preposed text.
+
+#### `project.ConstChartMovedText.SetPreposed(marker_or_hvo, value)`
+Set whether moved text is preposed or postposed.
+
+#### `project.ConstChartMovedText.GetWordGroup(marker_or_hvo)`
+Get the word group associated with a moved text marker.
+
+### ConstChartMarkerOperations
+
+Project-wide constituent-chart marker vocabulary (`LangProject.DiscourseDataOA.ChartMarkersOA`, `ICmPossibility` items, hierarchical). Access via `project.ConstChartMarkers`. Distinct from the per-cell `IConstChartTag` annotations below.
+
+#### `project.ConstChartMarkers.Create(name)`
+Create a new top-level chart marker in the project-wide ChartMarkersOA possibility list.
+
+#### `project.ConstChartMarkers.Delete(marker_or_hvo)`
+Delete a chart marker.
+
+#### `project.ConstChartMarkers.Find(name, wsHandle=None)`
+Find a marker by name anywhere in the marker hierarchy.
+
+#### `project.ConstChartMarkers.GetAll()`
+Iterate every marker in the project, hierarchy included.
+
+#### `project.ConstChartMarkers.GetName(marker_or_hvo)`
+Return the marker's name in the default analysis WS (or "").
+
+#### `project.ConstChartMarkers.SetName(marker_or_hvo, name)`
+Set the marker's name in the default analysis WS.
+
+#### `project.ConstChartMarkers.GetDescription(marker_or_hvo, wsHandle=None)`
+Return the marker's description (or "" if not set).
+
+#### `project.ConstChartMarkers.SetDescription(marker_or_hvo, text, wsHandle=None)`
+Set the marker's description (default WS: analysis).
+
+### ConstChartCellTagOperations
+
+Per-cell chart tags (`IConstChartTag` cell-parts in `row.CellsOS`), each positioned in a column (`ColumnRA`) and referencing a marker (`TagRA`). Access via `project.ConstChartCellTags`.
+
+#### `project.ConstChartCellTags.Create(row_or_hvo, column, marker, index=None)`
+Add a new IConstChartTag cell-part to `row.CellsOS`.
+
+#### `project.ConstChartCellTags.Delete(tag_or_hvo)`
+Delete a cell-tag from its owning row.
+
+#### `project.ConstChartCellTags.Find(row_or_hvo, column)`
+Find the first cell-tag in `row` positioned in `column`.
+
+#### `project.ConstChartCellTags.GetAll(row_or_hvo)`
+Iterate every IConstChartTag in `row.CellsOS` (other cell-part subtypes are filtered out).
+
+#### `project.ConstChartCellTags.GetMarker(tag_or_hvo)`
+Return `tag.TagRA` -- the referenced marker (or None).
+
+#### `project.ConstChartCellTags.SetMarker(tag_or_hvo, marker)`
+Set `tag.TagRA` to a marker from the project vocabulary.
+
+#### `project.ConstChartCellTags.GetColumn(tag_or_hvo)`
+Return `tag.ColumnRA` -- the column the tag occupies.
+
+### EnvironmentOperations
+
+Phonological environments (context notation such as `V_V`, `#_`, `_#`). Access via `project.Environments`.
+
+#### `project.Environments.GetAll()`
+Get all phonological environments in the project.
+
+#### `project.Environments.Create(name, description=None)`
+Create a new phonological environment.
+
+#### `project.Environments.Delete(env_or_hvo)`
+Delete a phonological environment.
+
+#### `project.Environments.GetName(env_or_hvo, wsHandle=None)`
+Get the name of a phonological environment.
+
+#### `project.Environments.SetName(env_or_hvo, name, wsHandle=None)`
+Set the name of a phonological environment.
+
+#### `project.Environments.GetStringRepresentation(env_or_hvo, wsHandle=None)`
+Get the string representation (notation) of a phonological environment.
+
+#### `project.Environments.SetStringRepresentation(env_or_hvo, notation, wsHandle=None)`
+Set the string representation (notation) of a phonological environment.
+
+#### `project.Environments.GetLeftContextPattern(env_or_hvo)`
+Get the left context pattern of a phonological environment (READ-ONLY).
+
+#### `project.Environments.GetRightContextPattern(env_or_hvo)`
+Get the right context pattern of a phonological environment (READ-ONLY).
+
+#### `project.Environments.Duplicate(item_or_hvo, insert_after=True, deep=True)`
+Duplicate a phonological environment, creating a new copy with a new GUID.
+
+#### `project.Environments.GetSyncableProperties(item, include_stored_inactive=False)`
+Get dictionary of syncable properties for cross-project synchronization.
+
+#### `project.Environments.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+Apply syncable properties (from GetSyncableProperties) onto an item.
+
+#### `project.Environments.CompareTo(item1, item2, ops1=None, ops2=None)`
+Compare two environments and return detailed differences.
+
+### StratumOperations
+
+Morphological strata on `LangProject.MorphologicalDataOA.StrataOS`, referenced via `StratumRA` from templates, MSAs, compound rules, and phonological rules. Access via `project.Strata`.
+
+#### `project.Strata.GetAll()`
+Yield every stratum in `MorphologicalDataOA.StrataOS`.
+
+#### `project.Strata.Find(name, wsHandle=None)`
+Find a stratum by name (NFD-normalised casefold match).
+
+#### `project.Strata.Exists(name, wsHandle=None)`
+Return True if a stratum with the given name exists.
+
+#### `project.Strata.Create(name, abbreviation='', wsHandle=None)`
+Create a new stratum and add it to `StrataOS`.
+
+#### `project.Strata.Delete(stratum_or_hvo)`
+Remove a stratum from `StrataOS`.
+
+#### `project.Strata.GetName(stratum_or_hvo, wsHandle=None)`
+Return the stratum's Name in the given WS, or "" if unset.
+
+#### `project.Strata.GetAbbreviation(stratum_or_hvo, wsHandle=None)`
+Return the stratum's Abbreviation in the given WS, or "".
+
+#### `project.Strata.GetDescription(stratum_or_hvo, wsHandle=None)`
+Return the stratum's Description in the given WS, or "".
+
+#### `project.Strata.GetSyncableProperties(item, include_stored_inactive=False)`
+Return a dict of syncable properties for cross-project transfer.
+
+#### `project.Strata.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+Apply syncable properties produced by GetSyncableProperties.
+
+#### `project.Strata.CompareTo(item1, item2, ops1=None, ops2=None)`
+Compare two strata and return `(is_different, differences)`.
+
+### GramCatOperations
+
+**Deprecated alias of `POSOperations` — use `project.POS`.** Access via `project.GramCat`; instantiating emits a `DeprecationWarning`. Every operation is inherited from `POSOperations` (cataloged above) and addresses `LangProject.PartsOfSpeechOA`; the only override is `Create`, which raises (issue #276).
+
+#### `project.GramCat.Create(name, parent=None)`
+Removed -- always raises. Use `project.POS.Create` instead.
+
+### LocalizedListsOperations
+
+Localized possibility-list translation-pack imports (`<FWCodeDir>/Templates/LocalizedLists-<lang>.zip`). Items match by canonical GUID, so the corresponding `ImportCatalog` must seed the English items first. Access via `project.LocalizedLists`. See also `project.ImportLocalizedLists` / `project.ImportLocalizedListsForEnabledWS` under FLExProject (top-level).
+
+#### `project.LocalizedLists.Import(language_code, progress=None)`
+Import the localized-lists ZIP for a target writing system.
+
+#### `project.LocalizedLists.ImportForAllAnalysisWritingSystems(progress=None)`
+Import LocalizedLists translation packs for every enabled analysis writing system whose `IcuLocale` matches a shipping `LocalizedLists-<IcuLocale>.zip`.
+
+### PossibilityItemOperations
+
+Base class for specialized possibility-list item operations (`AgentOperations`, `ConfidenceOperations`, `OverlayOperations`, `PublicationOperations`, `TranslationTypeOperations`). No `project.*` accessor of its own; the methods below are inherited by those subclasses and reached through their accessors (e.g. `project.Agents.GetAll()`), each specializing the owning list (e.g. `ConfidenceLevelsOA`).
+
+#### `PossibilityItemOperations.GetAll()`
+Get all items in the list.
+
+#### `PossibilityItemOperations.Create(name, wsHandle=None)`
+Create a new item.
+
+#### `PossibilityItemOperations.Delete(item_or_hvo)`
+Delete an item from the list.
+
+#### `PossibilityItemOperations.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+Duplicate an item, creating a new copy with a new GUID.
+
+#### `PossibilityItemOperations.Find(name, wsHandle=None)`
+Find an item by name (case-insensitive).
+
+#### `PossibilityItemOperations.Exists(name)`
+Check if an item exists by name.
+
+#### `PossibilityItemOperations.GetName(item_or_hvo, wsHandle=None)`
+Get the name of an item in specified writing system.
+
+#### `PossibilityItemOperations.SetName(item_or_hvo, name, wsHandle=None)`
+Set the name of an item in specified writing system.
+
+#### `PossibilityItemOperations.GetDescription(item_or_hvo, wsHandle=None)`
+Get the description of an item in specified writing system.
+
+#### `PossibilityItemOperations.SetDescription(item_or_hvo, description, wsHandle=None)`
+Set the description of an item in specified writing system.
+
+#### `PossibilityItemOperations.GetGuid(item_or_hvo)`
+Get the GUID of an item.
+
+#### `PossibilityItemOperations.CompareTo(item1_or_hvo, item2_or_hvo)`
+Compare two items by name.
+
+#### `PossibilityItemOperations.GetSyncableProperties(item_or_hvo, include_stored_inactive=False)`
+Get syncable properties for cross-project synchronization.
+
+### ParserOperations
+
+**Read-only** access to the FieldWorks morphological parser. Access via `project.Parser`. No method here records or persists a parse result; that absence is load-bearing and fenced by `tests/test_parser_offline.py`.
+
+#### `project.Parser.GetAvailability()`
+Report whether this project can reach the parser, and why not if it cannot.
+
+#### `project.Parser.ParseWord(word)`
+Parse a single word form and return the parser's result object.
+
+#### `project.Parser.ParseWordXml(word)`
+Parse a single word form and return the parser's structured document.
+
+#### `project.Parser.TraceWordXml(word, analyses=None)`
+Trace a parse attempt, optionally restricted to specific analyses.
+
+#### `project.Parser.Reload()`
+Discard the loaded grammar and load it again. Unconditionally.
+
+#### `project.Parser.IsUpToDate()`
+Ask the parser whether its loaded grammar is current.
+
+### VirtualOrderingOperations
+
+Virtual orderings: user-defined sequence overrides for virtual reference-sequence fields (e.g. complex-form back-reference ordering). Access via `project.VirtualOrdering`.
+
+#### `project.VirtualOrdering.GetAll()`
+Enumerate every VirtualOrdering in the project.
+
+#### `project.VirtualOrdering.GetDescriptor(virtual_ordering)`
+Serialize one virtual ordering for transfer or indexing.
+
+#### `project.VirtualOrdering.GetBySource(source)`
+Return virtual orderings owned by `source` (matching `SourceRA`).
+
+#### `project.VirtualOrdering.GetByField(source, field)`
+Return the virtual ordering for `source` and `field`, if any.
+
+#### `project.VirtualOrdering.Create(source, field, guid=None)`
+Create a new VirtualOrdering for a source object and virtual field name.
+
+#### `project.VirtualOrdering.Delete(virtual_ordering_or_hvo)`
+Delete a VirtualOrdering from the project.
+
+#### `project.VirtualOrdering.GetSyncableProperties(virtual_ordering, include_stored_inactive=False)`
+Export syncable properties for cross-project transfer (issue #1377).
+
+#### `project.VirtualOrdering.ApplySyncableProperties(virtual_ordering, props, ws_map=None, fill_gaps=False)`
+Apply `GetSyncableProperties` output onto a target virtual ordering.
+
+### AnnotationDefOperations
+
+Annotation type definitions (name, help text, user-creatable, multiple-allowed). Access via `project.AnnotationDefs`.
+
+#### `project.AnnotationDefs.GetAll()`
+Get all annotation definitions in the project.
+
+#### `project.AnnotationDefs.Create(name, annotation_type, wsHandle=None, parent=None)`
+Create a new annotation definition.
+
+#### `project.AnnotationDefs.Delete(anno_def)`
+Delete an annotation definition.
+
+#### `project.AnnotationDefs.Find(name, wsHandle=None)`
+Find an annotation definition by name.
+
+#### `project.AnnotationDefs.Exists(name, wsHandle=None)`
+Check if an annotation definition with the given name exists.
+
+#### `project.AnnotationDefs.GetName(anno_def, wsHandle=None)`
+Get the name of an annotation definition.
+
+#### `project.AnnotationDefs.SetName(anno_def, name, wsHandle=None)`
+Set the name of an annotation definition.
+
+#### `project.AnnotationDefs.GetHelpString(anno_def, wsHandle=None)`
+Get the help string (description) of an annotation definition.
+
+#### `project.AnnotationDefs.SetHelpString(anno_def, help_string, wsHandle=None)`
+Set the help string (description) of an annotation definition.
+
+#### `project.AnnotationDefs.GetAnnotationType(anno_def)`
+Get the annotation type of an annotation definition.
+
+#### `project.AnnotationDefs.GetInstanceOf(anno_def)`
+Get the class that this annotation definition is an instance of.
+
+#### `project.AnnotationDefs.GetUserCanCreate(anno_def)`
+Check if users can create annotations of this type.
+
+#### `project.AnnotationDefs.SetUserCanCreate(anno_def, can_create)`
+Set whether users can create annotations of this type.
+
+#### `project.AnnotationDefs.GetMultiple(anno_def)`
+Check if multiple annotations of this type are allowed.
+
+#### `project.AnnotationDefs.SetMultiple(anno_def, allow_multiple)`
+Set whether multiple annotations of this type are allowed.
+
+#### `project.AnnotationDefs.GetPrompt(anno_def, wsHandle=None)`
+Get the prompt text for an annotation definition.
+
+#### `project.AnnotationDefs.SetPrompt(anno_def, prompt_text, wsHandle=None)`
+Set the prompt text for an annotation definition.
+
+#### `project.AnnotationDefs.GetCopyCutPasteAllowed(anno_def)`
+Check if copy/cut/paste operations are allowed for this type.
+
+#### `project.AnnotationDefs.FindByType(annotation_type)`
+Find all annotation definitions of a specific type.
+
+#### `project.AnnotationDefs.GetUserCreatableTypes()`
+Get all annotation definitions that users can create.
+
+#### `project.AnnotationDefs.GetGuid(anno_def)`
+Get the GUID of an annotation definition.
+
+#### `project.AnnotationDefs.GetDateCreated(anno_def)`
+Get the creation date of an annotation definition.
+
+#### `project.AnnotationDefs.Duplicate(item_or_hvo, insert_after=True, deep=True)`
+Duplicate an annotation definition, creating a new copy with a new GUID.
+
+#### `project.AnnotationDefs.GetSyncableProperties(item, include_stored_inactive=False)`
+Get syncable properties for cross-project synchronization.
+
+#### `project.AnnotationDefs.CompareTo(item1, item2, ops1=None, ops2=None)`
+Compare two annotation definitions and return detailed differences.
+
+### CustomFieldOperations
+
+Custom fields extending the FLEx data model (String, MultiString, MultiUnicode, Integer, GenDate, ReferenceAtom, ReferenceCollection). Access via `project.CustomFields`. `Duplicate`, `GetSyncableProperties`, and `CompareTo` are explicitly not implemented for custom fields and raise/report accordingly — see their rows.
+
+#### `project.CustomFields.GetAllFields(owner_class)`
+Get all custom fields for a given class.
+
+#### `project.CustomFields.CreateField(owner_class, name, field_type, ws_type=None)`
+Create a new custom field.
+
+#### `project.CustomFields.DeleteField(field_id)`
+Delete a custom field from the project.
+
+#### `project.CustomFields.FindField(owner_class, name)`
+Find a custom field by owner class and name.
+
+#### `project.CustomFields.GetFieldType(field_id)`
+Get the data type of a custom field.
+
+#### `project.CustomFields.GetFieldName(field_id)`
+Get the name/label of a custom field.
+
+#### `project.CustomFields.GetFieldShape(field_id)`
+Return schema metadata for a custom field (issue #1369 / umbrella #1274).
+
+#### `project.CustomFields.SetFieldName(field_id, name)`
+Set/rename the label of a custom field.
+
+#### `project.CustomFields.GetValue(obj, field_name, ws=None)`
+Get the value of a custom field for an object.
+
+#### `project.CustomFields.SetValue(obj, field_name, value, ws=None)`
+Set the value of a custom field for an object.
+
+#### `project.CustomFields.ClearValue(obj, field_name, ws=None)`
+Clear the value of a custom field for an object.
+
+#### `project.CustomFields.GetListValues(obj, field_name)`
+Get list values from a ReferenceCollection custom field.
+
+#### `project.CustomFields.AddListValue(obj, field_name, value)`
+Add a value to a ReferenceCollection custom field.
+
+#### `project.CustomFields.RemoveListValue(obj, field_name, value)`
+Remove a value from a ReferenceCollection custom field.
+
+#### `project.CustomFields.GetOwnerClass(field_id)`
+Get the owner class name for a custom field.
+
+#### `project.CustomFields.IsMultiString(field_id)`
+Check if a custom field is a multi-string type.
+
+#### `project.CustomFields.IsListType(field_id)`
+Check if a custom field is a list (reference) type.
+
+#### `project.CustomFields.IsStringType(field_id)`
+Check if a custom field is a string type.
+
+#### `project.CustomFields.ClearField(obj, field_name, ws=None)`
+Clear a custom field value for an object.
+
+#### `project.CustomFields.SetListFieldSingle(obj, field_name, value)`
+Set the value of a ReferenceAtom (single-select list) custom field.
+
+#### `project.CustomFields.SetListFieldMultiple(obj, field_name, values)`
+Set the values of a ReferenceCollection (multi-select list) custom field.
+
+#### `project.CustomFields.Duplicate(item_or_hvo, insert_after=True, deep=False)`
+Duplicate operation is not applicable for custom fields.
+
+#### `project.CustomFields.GetSyncableProperties(item, include_stored_inactive=False)`
+Get syncable properties - NOT IMPLEMENTED for custom fields.
+
+#### `project.CustomFields.CompareTo(item1, item2, ops1=None, ops2=None)`
+Compare custom fields - NOT IMPLEMENTED.
+
+### StStyleOperations
+
+User-defined paragraph styles (`IStStyle` on `LangProject.StylesOC`). Access via `project.StStyles`.
+
+#### `project.StStyles.GetAll(user_created_only=False)`
+Iterate styles in `LangProject.StylesOC`.
+
+#### `project.StStyles.FindByName(name)`
+Find a style by its `Name` string.
+
+#### `project.StStyles.GetSyncableProperties(item_or_hvo, include_stored_inactive=False)`
+Serialize syncable `IStStyle` fields for compare / transfer (#1045).
+
+#### `project.StStyles.ApplySyncableProperties(item_or_hvo, props, ws_map=None, fill_gaps=False)`
+Apply a property dict from GetSyncableProperties (#1045).
+
+#### `project.StStyles.CopyFromStyle(source_style, name=None, guid=None)`
+Duplicate an `IStStyle` into this project with optional GUID (#1045).
+
+### MergeOperations
+
+Sync-engine merge executor: creates, updates, deletes, and copies objects between projects during synchronization, with validation and translation-GUID remapping. No `project.*` accessor; construct directly as `MergeOperations(target_project)` (rows below use `merger.`).
+
+#### `merger.GetLastUpdateTranslationGuidReplacements()`
+Translation `Guid` remappings from the most recent `ApplySyncableProperties` invoked through this merger (#1019).
+
+#### `merger.details_for_last_translation_guid_replacements()`
+`SyncChange.details` fragment for the last create/update remap (#1078).
+
+#### `merger.begin_per_object_translation_guid_capture(target_ops)`
+Fresh per-object remap bucket before a standalone copy_properties (#1080).
+
+#### `merger.GetTranslationGuidReplacements()`
+Cumulative translation-row `Guid` remappings from `ExampleOperations.ApplySyncableProperties` during property copies on this merger instance (#1012).
+
+#### `merger.remap_translation_guid_rows(replacements)`
+Rewrite `TranslationsOC` row `Guid` values using a remap dict.
+
+#### `merger.remap_syncable_translation_guids(replacements)`
+Shallow-copy `props` with `TranslationsOC` GUIDs remapped.
+
+#### `merger.create_object(target_ops, source_obj, source_ops, parent_obj=None, needed_by_others=False, ws_map=None, **create_kwargs)`
+Create a new object in target project.
+
+#### `merger.update_object(target_obj, source_obj, source_ops, target_ops, fields=None, ws_map=None, translation_guid_replacements=None)`
+Update an existing object in target project.
+
+#### `merger.delete_object(target_ops, target_obj, validate_safe=True)`
+Delete an object from target project.
+
+#### `merger.copy_properties(source_obj, target_obj, source_ops, target_ops, ws_map=None)`
+Copy properties from source to target object.
+
+#### `merger.has_placeable_text(target_ops, source_obj, source_ops, ws_map=None)`
+True if create_object would give this object real text.
+
+---
 
 ### FLExProject (top-level)
 
@@ -2803,8 +3613,12 @@ The Phase 13 entries for `Find()`, `Exists()`, `SetLeftContext()`, and `SetRight
 ## Summary Statistics
 
 **Total Phases Documented:** 14 of 14 (Complete) + Post-v2.0 additions
-**Total Operations Classes:** 35+
-**Total Methods Documented:** 400+
+**Operations Classes:** every `*Operations` class in the package has a
+catalog section, except the abstract `BaseOperations` (its inherited
+reordering helpers are noted under Recent Additions). This is fenced
+per class by `tests/test_ratchet_function_reference_parity.py`, which also
+checks that catalog rows name a real `project.*` accessor and a method that
+exists on that accessor's class.
 
 ### Coverage by Phase:
 - **Phase 1:** Core Text & Lexicon Objects (3 classes, 40+ methods) ✓
@@ -2828,5 +3642,5 @@ The Phase 13 entries for `Find()`, `Exists()`, `SetLeftContext()`, and `SetRight
 
 **Document Version:** 2.1 (Phase 5/6 refresh)
 **Original Baseline:** 2025-11-23 (v2.0, 14 phases)
-**Last Refreshed:** 2026-05-27
+**Last Refreshed:** 2026-12-27
 **Status:** All 14 phases plus post-v2.0 additions documented with LibLCM API mappings
