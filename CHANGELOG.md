@@ -78,6 +78,9 @@ Targets 4.14.0.
 - **#1364:** ``FUNCTION_REFERENCE.md`` Phase 11 adds **NoteOperations**
   (`project.Notes`) catalog rows for owner-scoped notes, threaded replies,
   and sync export/compare.
+- **#1557:** ``API_ISSUES_CATEGORIZED.md`` Category 10 documents segment
+  ``NotesOS`` read/write via ``GetNotes`` / ``AddNote`` / ``CreateNote``
+  (#1278), distinct from LangProject notebook notes.
 ### Added
 
 - **VirtualOrdering copy surface completed (#1276).**
