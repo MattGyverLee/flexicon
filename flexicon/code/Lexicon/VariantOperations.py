@@ -999,7 +999,7 @@ class VariantOperations(BaseOperations):
         class_name = getattr(entry_type, "ClassName", None)
 
         if class_name != "LexEntryInflType":
-            return super().ApplySyncableProperties(
+            super().ApplySyncableProperties(
                 entry_type, props, ws_map, fill_gaps=fill_gaps
             )
 
@@ -1018,7 +1018,7 @@ class VariantOperations(BaseOperations):
             self._EnsureWriteEnabled()
             self.__ApplyInflTypeSlotsRC(infl_type, props["slots_rc"])
 
-        return super().ApplySyncableProperties(
+        super().ApplySyncableProperties(
             entry_type, base_props, ws_map, fill_gaps=fill_gaps
         )
 

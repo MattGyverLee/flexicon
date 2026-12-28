@@ -4,7 +4,7 @@
 #   Type stubs for LocationOperations
 #
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, NoReturn, Optional, Tuple
 
 from ..BaseOperations import BaseOperations, EnumerableWrapper
 
@@ -14,7 +14,7 @@ class LocationOperations(BaseOperations[Any]):
 
     def GetAll(
         self, recursive: bool = True, **kwargs: Any
-    ) -> EnumerableWrapper[Any]: ...
+    ) -> List[Any]: ...
     def Create(
         self,
         name: str,
@@ -46,9 +46,9 @@ class LocationOperations(BaseOperations[Any]):
     def GetCoordinates(self, location_or_hvo: Any) -> Optional[Tuple[float, float]]: ...
     def SetCoordinates(
         self, location_or_hvo: Any, latitude: float, longitude: float
-    ) -> None: ...
+    ) -> NoReturn: ...
     def GetElevation(self, location_or_hvo: Any) -> Optional[float]: ...
-    def SetElevation(self, location_or_hvo: Any, elevation: float) -> None: ...
+    def SetElevation(self, location_or_hvo: Any, elevation: float) -> NoReturn: ...
     def GetDescription(
         self, location_or_hvo: Any, wsHandle: Optional[Any] = None
     ) -> str: ...

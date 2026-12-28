@@ -1594,7 +1594,7 @@ class CustomFieldOperations(BaseOperations):
         See Also:
             ClearValue, SetValue, GetValue
         """
-        return self.ClearValue(obj, field_name, ws)
+        self.ClearValue(obj, field_name, ws)
 
     @OperationsMethod
     def SetListFieldSingle(self, obj, field_name, value):

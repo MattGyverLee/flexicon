@@ -4,7 +4,7 @@
 #   Type stubs for CheckOperations
 #
 
-from typing import Any, Iterable, List, Optional
+from typing import Any, Iterable, List, Optional, Tuple
 from ..BaseOperations import BaseOperations, EnumerableWrapper
 
 class CheckOperations(BaseOperations[Any]):
@@ -63,4 +63,4 @@ class CheckOperations(BaseOperations[Any]):
     ) -> Any: ...
     def CompareTo(
         self, item1: Any, item2: Any, ops1: Any = None, ops2: Any = None
-    ) -> Any: ...
+    ) -> Tuple[bool, Any]: ...

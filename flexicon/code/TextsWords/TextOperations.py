@@ -675,7 +675,7 @@ class TextOperations(BaseOperations):
 
     def SetTitle(self, text_or_hvo, title, wsHandle=None):
         """Set the text's title (same field as SetName)."""
-        return self.SetName(text_or_hvo, title, wsHandle=wsHandle)
+        self.SetName(text_or_hvo, title, wsHandle=wsHandle)
 
     @OperationsMethod
     def GetName(self, text_or_hvo, wsHandle=None):
