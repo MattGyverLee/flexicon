@@ -2474,6 +2474,39 @@ Notebook record **media** (`GetMediaFiles`, `AddMediaFile`, `RemoveMediaFile`) u
 
 > Public-method surface added after the v2.0.0 baseline (the 14 phases above). Grouped by Operations class rather than phase number, because the post-v2.0 work cuts across multiple phase boundaries: Phase 5 (a–e) expanded the morphology / phonology surface, Phase 6 (a–d) added catalog importers in four different domains, and assorted Q-series follow-ups added FLExProject-level helpers and the MSA wrapper. Each entry documents the LCM call(s) it wraps; methods marked **(supersedes Phase 13)** were stubs in Phase 13 that are now backed by real implementations.
 
+### ScrDraftOperations
+
+Methods for archived Scripture drafts/versions (`IScrDraft` on
+`IScrScripture.ArchivedDraftsOC`). Access via `project.ScrDrafts` (plural).
+Draft descriptions are a scalar `String`, not a multistring (issue **#352**).
+`ScrDraftType` has only ``SavedVersion`` and ``ImportedVersion``; legacy
+``consultant_check`` / ``back_translation`` labels create a saved version with a
+``DeprecationWarning``.
+
+#### `project.ScrDrafts.GetAll()`
+**Replaces:** Iterate `LangProject.TranslatedScriptureOA.ArchivedDraftsOC`
+
+#### `project.ScrDrafts.Create(description, type="saved_version")`
+**Replaces:** `IScrDraftFactory.Create(description[, ScrDraftType])` with
+``ArchivedDraftsOC.Add`` when the factory did not parent the draft; assigns scalar
+``Description``; maps ``saved_version`` / ``imported_version`` to ``ScrDraftType``
+
+#### `project.ScrDrafts.Delete(draft_or_hvo)`
+**Replaces:** `IScrDraft.Delete()` after HVO/`ScrDraft` resolution (cascades owned books)
+
+#### `project.ScrDrafts.Find(description)`
+**Replaces:** Case-insensitive substring scan of `ArchivedDraftsOC` by scalar
+`Description`
+
+#### `project.ScrDrafts.GetDescription(draft_or_hvo)` /
+`project.ScrDrafts.SetDescription(draft_or_hvo, text)`
+**Replaces:** `IScrDraft.Description` get/set (plain ``str``, no writing system)
+
+#### `project.ScrDrafts.GetBooks(draft_or_hvo)`
+**Replaces:** Materialize `IScrDraft.BooksOS` (book title accessors via `project.ScrBooks`)
+
+---
+
 ### FLExProject (top-level)
 
 #### `project.GetFactory(interface_type)`
