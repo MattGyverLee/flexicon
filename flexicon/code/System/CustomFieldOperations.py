@@ -15,10 +15,13 @@ import System
 
 # Import FLEx LCM types
 from SIL.LCModel import (
+    CmPossibilityTags,
+    FieldDescription,
     LexEntryTags,
     LexSenseTags,
     LexExampleSentenceTags,
     MoFormTags,
+    StTextTags,
 )
 
 from SIL.LCModel.Core.Cellar import (
@@ -26,8 +29,11 @@ from SIL.LCModel.Core.Cellar import (
     CellarPropertyTypeFilter,
 )
 
+from SIL.LCModel.DomainServices import WritingSystemServices
+
 from SIL.LCModel.Infrastructure import (
     IFwMetaDataCacheManaged,
+    NonUndoableUnitOfWorkHelper,
 )
 
 
@@ -41,6 +47,111 @@ from ..FLExProject import (
 from .. import FLExLCM  # Fixed: was "from ." (wrong path)
 from ..BaseOperations import BaseOperations, OperationsMethod
 from ..Shared.string_utils import normalize_match_key
+
+# The custom-field type matrix, in one place (issues #1274/#1275).
+#
+# Historically each verb covered a different subset of field types --
+# shape enumeration knew no destination class, CreateField refused every
+# type, GetValue knew no GenDate, ClearValue routed non-string types into
+# a string-only helper -- so consumers fell back to raw LCM for whichever
+# cell was missing. This table is the single source of truth every verb
+# (CreateField, GetFieldShape, GetValue, SetValue, ClearValue) is checked
+# against by tests/operations/test_issue1274_1275_custom_field_matrix_offline.py.
+#
+# The type set is exactly what FLEx's own Custom Fields dialog can create
+# (FieldWorks AddCustomFieldDlg.SetFieldType): single-line text (String
+# for a first-analysis/vernacular selector, MultiUnicode otherwise),
+# multiparagraph text (OwningAtomic owning an StText), number (Integer),
+# date (GenDate), and list references (ReferenceAtom/ReferenceCollection
+# into a CmPossibility list). MultiString is the legacy spelling of the
+# multi-WS text shape and stays accepted. There is no Boolean custom
+# field in FLEx, so none is offered here.
+#
+# Row keys:
+#   cellar       -- CellarPropertyType stored in the metadata cache
+#   ws           -- "single" / "multi" writing-system selector family, or
+#                   None when the type takes no selector
+#   destination  -- default destination class id for object-valued types
+#                   (None when the type is a plain value)
+#   list_root    -- True when creation requires a possibility-list root
+_CUSTOM_FIELD_TYPE_SPECS = {
+    "String": {
+        "cellar": CellarPropertyType.String,
+        "ws": "single",
+        "destination": None,
+        "list_root": False,
+    },
+    "MultiString": {
+        "cellar": CellarPropertyType.MultiString,
+        "ws": "multi",
+        "destination": None,
+        "list_root": False,
+    },
+    "MultiUnicode": {
+        "cellar": CellarPropertyType.MultiUnicode,
+        "ws": "multi",
+        "destination": None,
+        "list_root": False,
+    },
+    "Integer": {
+        "cellar": CellarPropertyType.Integer,
+        "ws": None,
+        "destination": None,
+        "list_root": False,
+    },
+    "GenDate": {
+        "cellar": CellarPropertyType.GenDate,
+        "ws": None,
+        "destination": None,
+        "list_root": False,
+    },
+    "ReferenceAtom": {
+        "cellar": CellarPropertyType.ReferenceAtom,
+        "ws": None,
+        "destination": CmPossibilityTags.kClassId,
+        "list_root": True,
+    },
+    "ReferenceCollection": {
+        "cellar": CellarPropertyType.ReferenceCollection,
+        "ws": None,
+        "destination": CmPossibilityTags.kClassId,
+        "list_root": True,
+    },
+    "OwningAtomic": {
+        "cellar": CellarPropertyType.OwningAtomic,
+        "ws": None,
+        "destination": StTextTags.kClassId,
+        "list_root": False,
+    },
+}
+
+# Spellings consumers reasonably reach for: the FLEx UI name for the
+# multiparagraph shape, and the liblcm enum name for the atomic reference
+# (flexicon's historical name drops the trailing "ic").
+_CUSTOM_FIELD_TYPE_ALIASES = {
+    "Multiparagraph": "OwningAtomic",
+    "ReferenceAtomic": "ReferenceAtom",
+}
+
+# Writing-system selectors (WritingSystemServices kws* constants, negative
+# so they cannot collide with a real WS handle). "analysis"/"vernacular"
+# mean the first WS of that kind for String fields and all of them for
+# multi-WS fields, matching the dialog's combo-box choices.
+_WS_SELECTOR_NAMES = {
+    "kwsAnal": WritingSystemServices.kwsAnal,
+    "kwsVern": WritingSystemServices.kwsVern,
+    "kwsAnals": WritingSystemServices.kwsAnals,
+    "kwsVerns": WritingSystemServices.kwsVerns,
+    "kwsAnalVerns": WritingSystemServices.kwsAnalVerns,
+    "kwsVernAnals": WritingSystemServices.kwsVernAnals,
+}
+_WS_TYPE_SELECTORS = {
+    ("single", "analysis"): WritingSystemServices.kwsAnal,
+    ("single", "vernacular"): WritingSystemServices.kwsVern,
+    ("multi", "analysis"): WritingSystemServices.kwsAnals,
+    ("multi", "vernacular"): WritingSystemServices.kwsVerns,
+    ("multi", "all"): WritingSystemServices.kwsAnalVerns,
+}
 
 
 class CustomFieldOperations(BaseOperations):
@@ -61,6 +172,7 @@ class CustomFieldOperations(BaseOperations):
         - GenDate: Date with flexible precision
         - ReferenceAtom: Single-select from predefined list (dropdown menu)
         - ReferenceCollection: Multi-select from predefined list (checkboxes)
+        - OwningAtomic: Multiparagraph text (owned StText)
 
     This class should be accessed via FLExProject.CustomFields property.
 
@@ -161,175 +273,305 @@ class CustomFieldOperations(BaseOperations):
         return custom_fields
 
     @OperationsMethod
-    def CreateField(self, owner_class, name, field_type, ws_type=None):
+    def CreateField(
+        self,
+        owner_class,
+        name,
+        field_type,
+        ws_type=None,
+        destination_class=None,
+        list_root=None,
+        ws_selector=None,
+        help_string="",
+        **kwargs,
+    ):
         """
-        Create a new custom field.
+        Create a new custom field (issue #1274).
+
+        Every field type the FLEx Custom Fields dialog can create is
+        supported, including the object-valued shapes that need a
+        destination class: list-backed references and multiparagraph
+        ``StText``. Pair with ``GetFieldShape`` to replicate a field from
+        another project: read the shape there, pass it back here.
 
         Args:
-            owner_class (str): The class name (e.g., "LexEntry", "LexSense")
-            name (str): The field name/label
-            field_type (str): Field type:
-                - "String": Single-line text (one writing system)
-                - "MultiString": Multi-line text (multiple writing systems)
-                - "MultiUnicode": Unicode text (multiple writing systems)
-                - "Integer": Whole number (e.g., frequency counts)
-                - "GenDate": Date with flexible precision
-                - "ReferenceAtom": Single-select from predefined list (dropdown menu)
-                - "ReferenceCollection": Multi-select from predefined list (checkboxes)
-            ws_type (str, optional): Writing system type for string fields -
-                "vernacular", "analysis", or "all". Default is "analysis" for
-                MultiString, None for String.
+            owner_class (str): The class name (e.g., "LexEntry", "LexSense",
+                "LexExampleSentence", "MoForm")
+            name (str): The field name/label (max 100 characters; LCM
+                truncates longer names silently, so flexicon refuses them)
+            field_type (str): One of "String", "MultiString",
+                "MultiUnicode", "Integer", "GenDate", "ReferenceAtom"
+                (alias "ReferenceAtomic"), "ReferenceCollection",
+                "OwningAtomic" (alias "Multiparagraph")
+            ws_type (str, optional): Writing-system family for text fields:
+                "analysis", "vernacular", or "all" (multi-WS types only),
+                or a selector name such as "kwsAnalVerns". Defaults to
+                "analysis".
+            destination_class (int or str, optional): Destination class id
+                or class name for object-valued types. Defaults to
+                CmPossibility for reference types and StText for
+                OwningAtomic; pass the source project's
+                ``destinationClassId``/``destinationClassName`` when
+                replicating (e.g. a CmPossibility subclass).
+            list_root (str or Guid or object, optional): Possibility-list
+                root for reference types: a Guid string (as returned by
+                ``GetFieldShape``'s ``listRootId``), a System.Guid, or a
+                list object with a ``Guid`` attribute. Required for
+                ReferenceAtom/ReferenceCollection, refused otherwise.
+            ws_selector (int, optional): Exact LCM writing-system selector
+                (``GetFieldShape``'s ``wsSelector``) for text fields.
+                Wins over ``ws_type`` when both are given.
+            help_string (str, optional): Help/description text shown in FLEx.
 
         Returns:
-            int: The field ID of the newly created field
+            int: The field ID (flid) of the newly created field
 
         Raises:
             FP_ReadOnlyError: If project is not opened with write enabled
             FP_NullParameterError: If required parameters are None
-            FP_ParameterError: If parameters are invalid or field already exists
-            FP_TransactionError: If called while a UnitOfWork is open (always
-                the case in Phase 1 transaction mode). See "Transaction Safety"
-                below and docs/CUSTOM_FIELDS.md.
+            FP_ParameterError: If parameters are invalid, a shape parameter
+                does not apply to the field type, or the field exists
+            FP_TransactionError: If called inside an open UnitOfWork (see
+                "Transaction Safety" below)
 
         Example:
-            >>> # Create a vernacular multi-string field
+            >>> # Replicate a list-backed field from another project
+            >>> shape = source.CustomFields.GetFieldShape(source_flid)
             >>> field_id = project.CustomFields.CreateField(
-            ...     "LexEntry",
-            ...     "Dialect Variant",
-            ...     "MultiString",
-            ...     "vernacular"
+            ...     "LexSense", "Region", "ReferenceAtom",
+            ...     destination_class=shape["destinationClassId"],
+            ...     list_root=shape["listRootId"],
             ... )
 
-            >>> # Create an integer field
-            >>> freq_field = project.CustomFields.CreateField(
-            ...     "LexEntry",
-            ...     "Frequency",
-            ...     "Integer"
+            >>> # Multiparagraph (StText) field
+            >>> notes_id = project.CustomFields.CreateField(
+            ...     "LexEntry", "Field Notes", "Multiparagraph"
             ... )
-
-            >>> # Create a reference to a possibility list
-            >>> region_field = project.CustomFields.CreateField(
-            ...     "LexSense",
-            ...     "Region",
-            ...     "ReferenceAtom"
-            ... )
-
-        Warning:
-            - This operation modifies the project schema
-            - Field creation is permanent and cannot be easily undone
-            - Field names must be unique within a class
-            - Use FLEx UI for complex field setup (lists, etc.)
 
         Transaction Safety:
-            Custom field creation is a SCHEMA mutation and cannot run inside
-            an open UnitOfWork. In Phase 1 transaction mode (the default),
-            OpenProject() opens a non-undoable envelope that remains open
-            until CloseProject(), so CreateField() will refuse with
-            FP_TransactionError.
+            Schema creation follows FLEx's own dialog recipe
+            (AddCustomFieldDlg.SaveCustomFieldsToDB): a liblcm
+            ``FieldDescription`` whose ``UpdateCustomField()`` runs inside
+            its own non-undoable unit of work. That sequence -- not raw
+            ``IFwMetaDataCacheManaged.AddCustomField`` -- is what registers
+            existing objects as modified so the new field persists instead
+            of becoming a ghost field that corrupts the project on reopen
+            (issue #21).
 
-            Bypassing this guard with raw LCM (IFwMetaDataCacheManaged.
-            AddCustomField) creates the field in memory only; subsequent
-            SetValue calls appear to succeed but the schema does NOT persist,
-            producing corrupted records on next FLEx UI open. See
-            docs/CUSTOM_FIELDS.md for the recommended workflow.
-
-        Notes:
-            - MultiString supports multiple writing systems
-            - String supports single writing system
-            - Integer stores whole numbers
-            - GenDate stores dates with various precision levels
-            - ReferenceAtom stores single reference to possibility list
-            - ReferenceCollection stores multiple references
-            - Field appears in FLEx UI after creation
-            - May require FLEx restart to fully integrate
+            A non-undoable task cannot nest inside an already-open task, so
+            CreateField refuses with FP_TransactionError while any
+            UnitOfWork is open: under ``undoable=False`` (the session-long
+            envelope) always, and under ``undoable=True`` (the default)
+            only inside an ``UndoableOperation``/``Transaction`` block.
+            Call it between operations. See docs/CUSTOM_FIELDS.md.
 
         See Also:
-            DeleteField, GetAllFields, FindField
+            GetFieldShape, GetAllFields, FindField, DeleteField
         """
         self._EnsureWriteEnabled()
 
+        # camelCase aliases, matching the issue/GetFieldShape vocabulary.
+        if destination_class is None:
+            destination_class = kwargs.pop("destinationClass", None)
+        if list_root is None:
+            list_root = kwargs.pop("listRoot", None)
+        if ws_selector is None:
+            ws_selector = kwargs.pop("wsSelector", None)
+        if kwargs:
+            raise FP_ParameterError(
+                f"CreateField: unexpected argument(s): {', '.join(sorted(kwargs))}"
+            )
+
         self._ValidateParam(owner_class, "owner_class")
+        self._ValidateParam(name, "name")
+        self._ValidateParam(field_type, "field_type")
 
         if not owner_class.strip() or not name.strip() or not field_type.strip():
             raise FP_ParameterError("Parameters cannot be empty")
+        if len(name) > 100:
+            raise FP_ParameterError(
+                "Field name exceeds 100 characters; LCM would truncate it silently"
+            )
 
-        # Check if field already exists
-        existing_field = self.FindField(owner_class, name)
-        if existing_field is not None:
-            raise FP_ParameterError(f"Custom field '{name}' already exists for {owner_class}")
+        canonical_type = _CUSTOM_FIELD_TYPE_ALIASES.get(field_type, field_type)
+        spec = _CUSTOM_FIELD_TYPE_SPECS.get(canonical_type)
+        if spec is None:
+            valid = sorted(_CUSTOM_FIELD_TYPE_SPECS) + sorted(_CUSTOM_FIELD_TYPE_ALIASES)
+            raise FP_ParameterError(
+                f"Invalid field type '{field_type}'. Valid types: {', '.join(valid)}"
+            )
 
-        # Validate field type
-        valid_types = [
-            "String",
-            "Integer",
-            "GenDate",
-            "MultiString",
-            "MultiUnicode",
-            "ReferenceAtom",
-            "ReferenceCollection",
-        ]
-        if field_type not in valid_types:
-            raise FP_ParameterError(f"Invalid field type '{field_type}'. " f"Valid types: {', '.join(valid_types)}")
+        # Shape parameters that do not apply to this type are refused, not
+        # silently dropped: a dropped destination class or list root is
+        # exactly how a replicated field ends up pointing at the wrong
+        # class with no error anywhere (issue #1274).
+        if destination_class is not None and spec["destination"] is None:
+            raise FP_ParameterError(
+                f"destination_class does not apply to {canonical_type} fields"
+            )
+        if list_root is not None and not spec["list_root"]:
+            raise FP_ParameterError(
+                f"list_root does not apply to {canonical_type} fields"
+            )
+        if spec["list_root"] and list_root is None:
+            raise FP_ParameterError(
+                f"{canonical_type} fields require list_root (the possibility "
+                "list's Guid, e.g. GetFieldShape's listRootId from the "
+                "source project)"
+            )
+        if (ws_type is not None or ws_selector is not None) and spec["ws"] is None:
+            raise FP_ParameterError(
+                f"ws_type/ws_selector do not apply to {canonical_type} fields"
+            )
 
-        # Refuse if an open UnitOfWork would make the schema mutation
-        # unsafe. Under `undoable=False`, OpenProject() opens a
-        # non-undoable envelope at BeginNonUndoableTask that remains open
-        # until CloseProject(), so this check effectively always fires.
-        # Under `undoable=True` (the default since 4.4.0, task DEF) there is
-        # no session envelope, so between operations CurrentDepth is 0 and
-        # this guard does NOT fire -- execution reaches the unconditional
-        # raise below instead. Either way CreateField still refuses; only
-        # which of the two errors you get changes.
-        #
-        # This is a deliberate flexicon policy, not an LCM prohibition.
-        # LCM itself does not reject AddCustomField inside an open task
-        # (LcmMetaDataCache.AddCustomField never consults the undo stack, and
-        # FieldWorks' own Custom Fields dialog runs
-        # FieldDescription.UpdateCustomField inside a non-undoable unit of
-        # work). What flexicon has not implemented is that safe path: a
-        # persisted schema change via FieldDescription.UpdateCustomField in
-        # its own non-undoable UoW. Bypassing the wrapper with raw
-        # IFwMetaDataCacheManaged.AddCustomField creates the field
-        # in memory only; SetValue calls then write data referencing a
-        # ghost field that never persists, producing project corruption on
-        # next FLEx UI open (issue #21).
-        #
-        # Until Phase 2 transaction mode lands and a safe schema-mutation
-        # path is characterized, the correct workflow is:
-        #   1. Create custom fields via FLEx UI (Tools > Configure > Custom Fields)
-        #   2. Then run bootstrap scripts that populate values via SetValue
-        # See docs/CUSTOM_FIELDS.md.
+        if self.FindField(owner_class, name) is not None:
+            raise FP_ParameterError(
+                f"Custom field '{name}' already exists for {owner_class}"
+            )
+
+        class_id = self._GetClassID(owner_class)
+        destination_id = self._ResolveDestinationClass(destination_class, spec)
+        list_root_guid = self._ResolveListRoot(list_root)
+        selector = self._ResolveWsSelector(canonical_type, spec, ws_type, ws_selector)
+
+        # Refuse inside an open UnitOfWork. This is not because LCM rejects
+        # schema mutation there (it does not -- AddCustomField never
+        # consults the undo stack); it is because the safe recipe below
+        # opens its own non-undoable task, and beginning a second task
+        # while one is open makes liblcm roll back the open unit of work
+        # before throwing. Refusing up front keeps the caller's work safe.
         action_handler = self.project.project.ActionHandlerAccessor
         if getattr(action_handler, "CurrentDepth", 0) > 0:
             raise FP_TransactionError(
-                "CreateField cannot run inside an open UnitOfWork. "
-                "This is a flexicon policy, not an LCM prohibition: flexicon "
-                "does not yet implement a safe, persisted schema-change path "
-                "(FieldDescription.UpdateCustomField in its own non-undoable "
-                "unit of work) and refuses rather than risk a half-applied "
-                "schema change. In Phase 1 transaction "
-                "mode this UoW is opened at OpenProject() and stays open until "
-                "CloseProject(), so CreateField cannot run via the "
-                "wrapper. "
-                "Fix: create custom fields through the FLEx UI "
-                "(Tools > Configure > Custom Fields) before running bootstrap "
-                "scripts that populate values. "
+                "CreateField cannot run inside an open UnitOfWork: schema "
+                "creation runs FieldDescription.UpdateCustomField in its "
+                "own non-undoable unit of work (the FLEx Custom Fields "
+                "dialog recipe), and a second task cannot nest inside the "
+                "open one. Under undoable=False the session envelope is "
+                "always open; reopen with undoable=True (the default) and "
+                "call CreateField between operations, not inside an "
+                "UndoableOperation/Transaction block. "
                 "Do NOT bypass this guard with raw "
-                "IFwMetaDataCacheManaged.AddCustomField: the field is created "
-                "in memory only, SetValue writes data referencing a ghost field, "
-                "and the project corrupts on next FLEx UI open (issue #21). "
-                "See docs/CUSTOM_FIELDS.md."
+                "IFwMetaDataCacheManaged.AddCustomField: it skips "
+                "RegisterObjectAsModified, the field is created in memory "
+                "only, and SetValue writes data referencing a ghost field "
+                "that corrupts the project on next FLEx UI open (issue "
+                "#21). See docs/CUSTOM_FIELDS.md."
             )
 
-        # Reachable under `undoable=True` (the default since 4.4.0), where
-        # CurrentDepth is 0 between operations and the guard above passes.
-        # Still a placeholder: the safe schema-mutation path is uncharacterized.
-        raise FP_TransactionError(
-            "CreateField is not yet implemented for the no-UoW path. "
-            "Pending Phase 2 transaction mode (see FLExProject.UndoableOperation). "
-            "Until then, create custom fields through the FLEx UI: "
-            "Tools > Configure > Custom Fields. See docs/CUSTOM_FIELDS.md."
-        )
+        # FieldDescription is liblcm's production schema path: for a new
+        # field UpdateCustomField() calls AddCustomField, then
+        # UpdateCustomField on the metadata cache, then registers every
+        # existing owner instance as modified for value types -- the step
+        # raw AddCustomField skips. flexicon supplies the non-undoable
+        # unit of work the dialog supplies, nothing more.
+        description = FieldDescription(self.project.project)
+        description.Class = class_id
+        description.Type = spec["cellar"]
+        description.Name = name
+        description.Userlabel = name
+        # The HelpString/Userlabel setters dereference the value, so None
+        # would crash inside LCM; always hand them a string.
+        description.HelpString = help_string or ""
+        description.DstCls = destination_id
+        description.WsSelector = selector
+        description.ListRootId = list_root_guid
+
+        try:
+            NonUndoableUnitOfWorkHelper.Do(
+                action_handler,
+                System.Action(description.UpdateCustomField),
+            )
+        except System.Exception as e:
+            raise FP_TransactionError(
+                f"CreateField failed for {owner_class}.{name} "
+                f"({canonical_type}): {e}"
+            ) from e
+        finally:
+            # FieldDescriptors() caches the schema rows process-wide; a
+            # stale cache would hide the field just created (the dialog
+            # clears it after every save for the same reason).
+            FieldDescription.ClearDataAbout()
+
+        if not description.Id:
+            raise FP_TransactionError(
+                f"CreateField did not install {owner_class}.{name} "
+                f"({canonical_type}); no field id was assigned"
+            )
+        return description.Id
+
+    def _ResolveDestinationClass(self, destination_class, spec):
+        """Destination class id for CreateField (0 for value types)."""
+        if spec["destination"] is None:
+            return 0
+        if destination_class is None:
+            return spec["destination"]
+        if isinstance(destination_class, bool):
+            raise FP_ParameterError("destination_class must be a class id or name")
+        if isinstance(destination_class, int):
+            if destination_class <= 0:
+                raise FP_ParameterError("destination_class id must be positive")
+            return destination_class
+        if isinstance(destination_class, str) and destination_class.strip():
+            return self._GetClassID(destination_class.strip())
+        raise FP_ParameterError("destination_class must be a class id or name")
+
+    def _ResolveListRoot(self, list_root):
+        """Possibility-list root Guid for CreateField (Empty when N/A)."""
+        if list_root is None:
+            return System.Guid.Empty
+        guid = getattr(list_root, "Guid", list_root)
+        if isinstance(guid, str):
+            try:
+                guid = System.Guid.Parse(guid)
+            except (System.Exception, ValueError, TypeError) as e:
+                raise FP_ParameterError(
+                    f"list_root is not a valid Guid: {list_root!r}"
+                ) from e
+        if guid == System.Guid.Empty:
+            raise FP_ParameterError("list_root cannot be the empty Guid")
+        return guid
+
+    def _ResolveWsSelector(self, canonical_type, spec, ws_type, ws_selector):
+        """Writing-system selector for CreateField (0 for non-text types)."""
+        if spec["ws"] is None:
+            return 0
+        if ws_selector is not None:
+            if isinstance(ws_selector, bool) or not isinstance(ws_selector, int):
+                raise FP_ParameterError("ws_selector must be an int selector")
+            # A String field holds one WS alternative; a multi-WS selector
+            # on it is a shape the FLEx dialog cannot represent (it would
+            # have created MultiUnicode), so refuse rather than store a
+            # selector no reader interprets the same way.
+            multi_selectors = {
+                WritingSystemServices.kwsAnals,
+                WritingSystemServices.kwsVerns,
+                WritingSystemServices.kwsAnalVerns,
+                WritingSystemServices.kwsVernAnals,
+            }
+            if spec["ws"] == "single" and ws_selector in multi_selectors:
+                raise FP_ParameterError(
+                    f"ws_selector {ws_selector} selects multiple writing "
+                    "systems; use MultiUnicode for that shape, not String"
+                )
+            if ws_selector == 0:
+                raise FP_ParameterError("ws_selector cannot be 0 for a text field")
+            return ws_selector
+        if ws_type is None:
+            ws_type = "analysis"
+        if ws_type in _WS_SELECTOR_NAMES:
+            return self._ResolveWsSelector(
+                canonical_type, spec, None, _WS_SELECTOR_NAMES[ws_type]
+            )
+        selector = _WS_TYPE_SELECTORS.get((spec["ws"], ws_type))
+        if selector is None:
+            raise FP_ParameterError(
+                f"Invalid ws_type '{ws_type}' for {canonical_type}. "
+                "Valid: 'analysis', 'vernacular'"
+                + (", 'all'" if spec["ws"] == "multi" else "")
+                + ", or a selector name such as 'kwsAnal'"
+            )
+        return selector
 
     @OperationsMethod
     def DeleteField(self, field_id):
@@ -519,20 +761,23 @@ class CustomFieldOperations(BaseOperations):
     @OperationsMethod
     def GetFieldShape(self, field_id):
         """
-        Return schema metadata for a custom field (issue #1369 / umbrella #1274).
+        Return the full schema shape of a custom field (issue #1369 /
+        umbrella #1274).
 
-        Consumers that replicate custom-field definitions across projects need
-        the destination class and list root in addition to the display label
-        returned by ``GetAllFields``.
+        Everything ``CreateField`` needs to replicate the field in another
+        project, so consumers never need raw metadata-cache access.
 
         Args:
             field_id (int): The field ID (flid)
 
         Returns:
-            dict: Keys ``fieldType`` (``CellarPropertyType``), ``writingSystem``
-            (LCM WS selector from ``GetFieldWs``), ``listRootClassId``,
-            ``destinationClassId``, and ``destinationClassName``. List-root and
-            destination-class ids are ``0`` when not applicable.
+            dict: Keys ``fieldType`` (``CellarPropertyType``), ``name``,
+            ``label``, ``helpString``, ``ownerClassId``, ``wsSelector``
+            (LCM writing-system selector from ``GetFieldWs``; also under
+            the historical ``writingSystem`` key), ``listRootId`` (the
+            possibility-list root Guid as a string, empty when not a list
+            field), ``destinationClassId``, and ``destinationClassName``
+            (``0``/``""`` when not object-valued).
 
         Raises:
             FP_NullParameterError: If field_id is None
@@ -542,10 +787,10 @@ class CustomFieldOperations(BaseOperations):
             >>> flid = project.CustomFields.FindField("LexSense", "Region")
             >>> if flid:
             ...     shape = project.CustomFields.GetFieldShape(flid)
-            ...     print(shape["destinationClassName"])
+            ...     print(shape["destinationClassName"], shape["listRootId"])
 
         See Also:
-            GetAllFields, GetFieldType, IsListType
+            CreateField, GetAllFields, GetFieldType, IsListType
         """
         self._ValidateParam(field_id, "field_id")
 
@@ -553,17 +798,30 @@ class CustomFieldOperations(BaseOperations):
 
         try:
             field_type = CellarPropertyType(mdc.GetFieldType(field_id))
-            ws_selector = mdc.GetFieldWs(field_id)
-            list_root = int(mdc.GetFieldListRoot(field_id))
+            ws_selector = int(mdc.GetFieldWs(field_id))
+            # GetFieldListRoot returns a Guid (the list's identity), not a
+            # class id -- the #1369 slice int()-converted it under the
+            # name listRootClassId, which cannot survive a live Guid.
+            list_root = mdc.GetFieldListRoot(field_id)
             destination_class_id = int(mdc.GetDstClsId(field_id))
             destination_class_name = mdc.GetDstClsName(field_id) or ""
+            name = mdc.GetFieldName(field_id) or ""
+            label = mdc.GetFieldLabel(field_id) or ""
+            help_string = mdc.GetFieldHelp(field_id) or ""
+            owner_class_id = int(mdc.GetOwnClsId(field_id))
         except (AttributeError, KeyError, ValueError, System.Exception):
             raise FP_ParameterError("Invalid field ID")
 
+        list_root_id = "" if list_root == System.Guid.Empty else str(list_root)
         return {
             "fieldType": field_type,
+            "name": name,
+            "label": label,
+            "helpString": help_string,
+            "ownerClassId": owner_class_id,
+            "wsSelector": ws_selector,
             "writingSystem": ws_selector,
-            "listRootClassId": list_root,
+            "listRootId": list_root_id,
             "destinationClassId": destination_class_id,
             "destinationClassName": destination_class_name,
         }
@@ -640,6 +898,7 @@ class CustomFieldOperations(BaseOperations):
             - Integer: int
             - ReferenceAtom: str (short name of referenced item)
             - ReferenceCollection: list of str
+            - GenDate: GenDate value
             - OwningAtomic multiparagraph (StText): list of str (issue #1371)
 
         Raises:
@@ -726,17 +985,20 @@ class CustomFieldOperations(BaseOperations):
             >>> # Set integer field
             >>> project.CustomFields.SetValue(entry, "Frequency", 42)
 
-            >>> # For list fields, use SetListFieldSingle/Multiple
-            >>> # or AddListValue/RemoveListValue
+            >>> # Set a list field (single-select name, or list of names)
+            >>> project.CustomFields.SetValue(sense, "Region", "North")
+            >>> project.CustomFields.SetValue(sense, "Regions", ["North", "East"])
 
         Notes:
-            - Value type must match field type (string, int, etc.)
-            - For multi-string fields, ws parameter is required or uses default
-            - For list fields (Reference types), use list-specific methods
-            - Integer fields accept int values
-            - String/MultiString fields accept str values
-            - OwningAtomic multiparagraph (StText) fields accept list of str
+            - Every custom-field type is settable here (issue #1274/#1275
+              matrix): String/MultiString/MultiUnicode take str, Integer
+              takes int, GenDate takes a GenDate or "YYYY-MM-DD" string,
+              ReferenceAtom takes a possibility name/object (None or ""
+              clears), ReferenceCollection takes a list of names/objects
+              (empty list clears), and OwningAtomic multiparagraph
+              (StText) fields take a list of paragraph strings
               (issue #1375 / umbrella #1275)
+            - For multi-string fields, ws parameter is required or uses default
             - Overwrites existing value
 
         See Also:
@@ -759,11 +1021,32 @@ class CustomFieldOperations(BaseOperations):
         field_type = self.GetFieldType(field_id)
 
         if field_type == CellarPropertyType.Integer:
-            # Integer field
             self._ValidateParam(value, "value")
-            if not isinstance(value, int):
+            # bool is an int subclass; True silently becoming 1 in a
+            # number field is never what the caller meant.
+            if isinstance(value, bool) or not isinstance(value, int):
                 raise FP_ParameterError("Value must be an integer")
             self.project.LexiconSetFieldInteger(obj, field_id, value)
+
+        elif field_type == CellarPropertyType.GenDate:
+            self.project.LexiconSetFieldGenDate(obj, field_id, value)
+
+        elif field_type == CellarPropertyType.ReferenceAtom:
+            if value is None or value == "":
+                self.project.LexiconClearListFieldSingle(obj, field_id)
+            else:
+                self.project.LexiconSetListFieldSingle(obj, field_id, value)
+
+        elif field_type == CellarPropertyType.ReferenceCollection:
+            if not isinstance(value, (list, tuple)):
+                raise FP_ParameterError(
+                    "Value must be a list of possibility names/objects "
+                    "for ReferenceCollection fields"
+                )
+            if value:
+                self.project.LexiconSetListFieldMultiple(obj, field_id, list(value))
+            else:
+                self._ClearReferenceCollection(obj, field_id)
 
         elif field_type in FLExLCM.CellarAllStringTypes:
             # String or MultiString field
@@ -788,9 +1071,10 @@ class CustomFieldOperations(BaseOperations):
 
         else:
             raise FP_ParameterError(
-                "SetValue only supports String, MultiString, Integer, and "
-                "multiparagraph StText fields. "
-                "For list fields, use AddListValue or SetListFieldSingle/Multiple."
+                f"SetValue does not support field type {field_type}; "
+                "supported types are String, MultiString, MultiUnicode, "
+                "Integer, GenDate, ReferenceAtom, ReferenceCollection, "
+                "and OwningAtomic (multiparagraph StText)."
             )
 
     @OperationsMethod
@@ -846,6 +1130,10 @@ class CustomFieldOperations(BaseOperations):
         mdc = IFwMetaDataCacheManaged(self.project.project.MetaDataCacheAccessor)
         field_type = CellarPropertyType(mdc.GetFieldType(field_id))
 
+        # Every type clears through its own primitive. Routing the
+        # non-string types into LexiconClearField (string-only) is what
+        # made this method's documented Integer/list behaviour raise
+        # instead (issue #1274/#1275 matrix).
         if field_type == CellarPropertyType.OwningAtomic:
             ws_handle = None
             if ws is not None:
@@ -853,6 +1141,22 @@ class CustomFieldOperations(BaseOperations):
             self.project.LexiconSetFieldMultiparagraphStText(
                 obj, field_id, [], ws_handle
             )
+            return
+
+        if field_type == CellarPropertyType.Integer:
+            self.project.LexiconSetFieldInteger(obj, field_id, 0)
+            return
+
+        if field_type == CellarPropertyType.GenDate:
+            self.project.LexiconSetFieldGenDate(obj, field_id, None)
+            return
+
+        if field_type == CellarPropertyType.ReferenceAtom:
+            self.project.LexiconClearListFieldSingle(obj, field_id)
+            return
+
+        if field_type == CellarPropertyType.ReferenceCollection:
+            self._ClearReferenceCollection(obj, field_id)
             return
 
         with self._TransactionCM(f"Clear custom field '{field_name}'"):
@@ -865,6 +1169,17 @@ class CustomFieldOperations(BaseOperations):
             else:
                 # Clear all writing systems (or single-value field)
                 self.project.LexiconClearField(obj, field_id)
+
+    def _ClearReferenceCollection(self, obj, field_id):
+        """Remove every reference from a ReferenceCollection field."""
+        # LexiconClearField only accepts string types, so the empty-list
+        # paths in SetListFieldMultiple/RemoveListValue used to raise on
+        # exactly the call that was supposed to clear the field.
+        ddbf = self.project.project.DomainDataByFlid
+        with self._TransactionCM("Clear list custom field"):
+            count = ddbf.get_VecSize(obj.Hvo, field_id)
+            if count:
+                ddbf.Replace(obj.Hvo, field_id, 0, count, [], 0)
 
     # --- List Field Operations ---
 
@@ -1049,7 +1364,7 @@ class CustomFieldOperations(BaseOperations):
                 self.project.LexiconSetListFieldMultiple(obj, field_id, current_values)
             else:
                 # Clear the field if no values remain
-                self.project.LexiconClearField(obj, field_id)
+                self._ClearReferenceCollection(obj, field_id)
 
     # --- Utility Methods ---
 
@@ -1396,7 +1711,7 @@ class CustomFieldOperations(BaseOperations):
         # Set the values
         if not values:
             # Clear the field if empty list
-            self.project.LexiconClearField(obj, field_id)
+            self._ClearReferenceCollection(obj, field_id)
         else:
             self.project.LexiconSetListFieldMultiple(obj, field_id, values)
 

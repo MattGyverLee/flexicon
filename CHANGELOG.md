@@ -13,6 +13,24 @@ Future breaking changes go under `[Unreleased]` until the next version cut.
 
 Targets 4.14.0.
 
+### Added
+
+- **Custom-field creation and full type matrix (#1274, #1275).**
+  ``CustomFields.CreateField`` now creates every field type the FLEx
+  dialog can -- String, MultiString/MultiUnicode, Integer, GenDate,
+  ReferenceAtom/ReferenceCollection (with ``destination_class`` and
+  required ``list_root``), and OwningAtomic multiparagraph ``StText``
+  (alias ``"Multiparagraph"``) -- via liblcm ``FieldDescription`` in its
+  own non-undoable unit of work, refusing only inside an open UnitOfWork
+  (so ``undoable=False`` sessions still cannot create fields).
+  ``GetFieldShape`` now returns name/label/help/owner and the list-root
+  Guid as ``listRootId`` (the #1369 slice's ``listRootClassId`` int was
+  wrong: ``GetFieldListRoot`` returns a Guid). ``GetValue``/``SetValue``/
+  ``ClearValue`` cover the same type set, including GenDate and list
+  fields; empty-list clears no longer route into the string-only
+  ``LexiconClearField``. One spec table drives all verbs, fenced by a
+  per-type parametrized ratchet test.
+
 ### Documentation
 
 - **Class-wide FUNCTION_REFERENCE catalog parity (R4).**

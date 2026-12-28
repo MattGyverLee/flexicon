@@ -33,7 +33,7 @@ def test_issue1369_get_field_shape_uses_mdc_helpers():
     assert "GetFieldListRoot" in block
     assert "GetDstClsId" in block
     assert "GetDstClsName" in block
-    assert "listRootClassId" in block
+    assert "listRootId" in block
     assert "destinationClassId" in block
 
 
