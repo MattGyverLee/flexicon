@@ -37,6 +37,17 @@ Targets 4.14.0.
   and sync export/compare.
 ### Added
 
+- **Class-wide parity ratchets (export / stub / FLExProject stub).**
+  `MergeOperations`, `PossibilityItemOperations`, and
+  `ScrAnnotationsOperations` are now top-level exports like the other
+  Operations classes; `flexicon/sync/merge_ops.pyi` and
+  `flexicon/code/Lists/possibility_item_base.pyi` stubs are new; and the
+  legacy `Lexicon*`/`Get*` FLExProject surface is bulk-stubbed in
+  `FLExProject.pyi` (`Any` types until individually tightened). Three
+  parametrized ratchet tests (`tests/test_ratchet_export_parity.py`,
+  `tests/test_ratchet_stub_parity.py`,
+  `tests/test_ratchet_flexproject_stub_parity.py`) now fence each class as
+  a whole, superseding 68 per-issue ratchet test files.
 - **#1540 `ScrNoteOperations` top-level export.** `from flexicon import ScrNoteOperations`
   works like other #257 operations exports (`project.ScrNotes` runtime unchanged).
 - **#1538 `ScrTxtParaOperations` top-level export.** `from flexicon import ScrTxtParaOperations`
