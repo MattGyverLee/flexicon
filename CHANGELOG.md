@@ -53,6 +53,16 @@ Targets 4.14.0.
   and sync export/compare.
 ### Added
 
+- **VirtualOrdering copy surface completed (#1276).**
+  ``VirtualOrderingOperations.GetAll(source=None, field=None)`` filters the
+  enumeration; ``CreateOrUpdate(source, field, member_guids=None, guid=None)``
+  reproduces a custom ordering in one call (create-or-replace ``ItemsRS``,
+  no duplicate-row branch for the caller); the sync bag is self-describing
+  (``Guid``/``SourceGuid`` added); ``ApplySyncableProperties`` refuses a bag
+  whose ``Field`` differs from the target row, dedupes member GUIDs, and
+  returns the GUIDs it skipped. The ``VirtualOrderingOperations``
+  FUNCTION_REFERENCE catalog (added by ratchet R4, #1547) gains the new
+  rows.
 - **Class-wide parity ratchets (export / stub / FLExProject stub).**
   `MergeOperations`, `PossibilityItemOperations`, and
   `ScrAnnotationsOperations` are now top-level exports like the other

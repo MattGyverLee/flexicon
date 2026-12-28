@@ -75,21 +75,45 @@ class VirtualOrderingOperations(BaseOperations):
 
     @wrap_enumerable
     @OperationsMethod
-    def GetAll(self):
+    def GetAll(self, source=None, field=None):
         """
-        Enumerate every VirtualOrdering in the project.
+        Enumerate VirtualOrderings in the project, optionally filtered.
+
+        Args:
+            source: When given, only orderings whose ``SourceRA`` is this
+                owner object (``ICmObject``) are returned.
+            field (str): When given, only orderings for this virtual or
+                real field name (for example ``Subentries``) are returned.
 
         Returns:
-            EnumerableWrapper[IVirtualOrdering]: All virtual orderings.
+            EnumerableWrapper[IVirtualOrdering]: Matching virtual orderings.
+
+        Raises:
+            FP_ParameterError: If ``field`` is empty or whitespace-only.
 
         Notes:
             - Uses ``IVirtualOrderingRepository.AllInstances()``
             - Order is undefined; use ``GetDescriptor`` for field metadata
         """
+        field_name = None
+        if field is not None:
+            field_name = str(field).strip()
+            if not field_name:
+                raise FP_ParameterError("field cannot be empty")
+        return self._iter_all(source, field_name)
+
+    def _iter_all(self, source, field_name):
+        # Separate generator so GetAll validates eagerly: a ``yield`` in
+        # GetAll itself would defer the field check until first iteration,
+        # after the caller has already committed to the result.
         repo = self._repository()
         if repo is None:
             return
         for vo in repo.AllInstances():
+            if source is not None and not self._same_object(vo.SourceRA, source):
+                continue
+            if field_name is not None and getattr(vo, "Field", None) != field_name:
+                continue
             yield vo
 
     @OperationsMethod
@@ -120,7 +144,18 @@ class VirtualOrderingOperations(BaseOperations):
         items = virtual_ordering.ItemsRS
         if items is not None:
             for item in items:
-                member_guids.append(self._guid_str(item))
+                guid = self._guid_str(item)
+                if guid is None:
+                    # A member without a Guid cannot be remapped by a
+                    # transfer consumer; dropping it silently would lose
+                    # its position, so say so.
+                    logger.warning(
+                        "[WARN] GetDescriptor: ItemsRS member without a Guid "
+                        "skipped for field '%s'",
+                        virtual_ordering.Field,
+                    )
+                    continue
+                member_guids.append(guid)
 
         return {
             "guid": self._guid_str(virtual_ordering),
@@ -233,6 +268,75 @@ class VirtualOrderingOperations(BaseOperations):
             vo.Field = field_name
             return vo
 
+    @OperationsMethod
+    def CreateOrUpdate(self, source, field, member_guids=None, guid=None):
+        """
+        Reproduce a custom ordering on ``source``/``field`` in one call.
+
+        The transfer primitive issue #1276 asks for: if an ordering already
+        exists for the pair its ``ItemsRS`` is replaced, otherwise a new
+        row is created first -- the caller does not have to probe with
+        ``GetByField`` and branch on ``Create`` raising for a duplicate.
+        Member GUIDs are resolved in this project; remap them consumer-side
+        before calling when reproducing from another project.
+
+        Args:
+            source: Owner object (``ICmObject``) for ``SourceRA``.
+            field (str): Virtual or real field name (for example
+                ``VisibleComplexFormBackRefs`` or ``Subentries``).
+            member_guids: Ordered member GUID strings for ``ItemsRS``, or
+                None to create/keep the row without touching its sequence.
+                GUIDs missing from this project are skipped with a
+                ``[WARN]`` log entry (see ``ApplySyncableProperties``).
+            guid: Optional GUID for a newly created ordering when
+                reproducing from another project. Ignored (with a ``[WARN]``
+                log entry) when an ordering already exists, since an
+                existing row's identity cannot be re-pinned.
+
+        Returns:
+            IVirtualOrdering: The created or updated virtual ordering.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not write-enabled.
+            FP_NullParameterError: If ``source`` or ``field`` is None.
+            FP_ParameterError: If ``field`` is empty or ``member_guids``
+                is not a list.
+        """
+        self._EnsureWriteEnabled()
+        if source is None:
+            raise FP_NullParameterError("source")
+        if field is None:
+            raise FP_NullParameterError("field")
+        if not str(field).strip():
+            raise FP_ParameterError("field cannot be empty")
+        if member_guids is not None and not isinstance(member_guids, list):
+            raise FP_ParameterError("member_guids must be a list when present")
+
+        source_obj = self._Resolve(source, "CmObject")
+        field_name = str(field).strip()
+
+        vo = self.GetByField(source_obj, field_name)
+        # One transaction for create+apply: a reproduced ordering is a
+        # single undo unit, and the inner Create/Apply blocks nest as
+        # no-ops in undoable mode (see BaseOperations._TransactionCM).
+        with self._TransactionCM("CreateOrUpdate VirtualOrdering"):
+            if vo is None:
+                vo = self.Create(source_obj, field_name, guid=guid)
+            elif guid is not None and str(guid) != self._guid_str(vo):
+                logger.warning(
+                    "[WARN] CreateOrUpdate: VirtualOrdering for field '%s' "
+                    "already exists with GUID %s; requested GUID %s ignored",
+                    field_name,
+                    self._guid_str(vo),
+                    guid,
+                )
+
+            if member_guids is not None:
+                self.ApplySyncableProperties(
+                    vo, {"Field": field_name, "MemberGuids": list(member_guids)}
+                )
+            return vo
+
     def _locate_in_repository(self, virtual_ordering):
         """Return the repository instance matching ``virtual_ordering`` HVO, or None."""
         hvo = getattr(virtual_ordering, "Hvo", None)
@@ -287,15 +391,23 @@ class VirtualOrderingOperations(BaseOperations):
         """
         Export syncable properties for cross-project transfer (issue #1377).
 
+        The bag is self-describing: ``Guid``/``SourceGuid`` identify the
+        ordering and its owner in the source project, so a consumer can
+        reproduce the row from the bag alone (remapping GUIDs consumer-side)
+        without a separate ``GetDescriptor`` call.
+
         Args:
             virtual_ordering (IVirtualOrdering): Virtual ordering object.
             include_stored_inactive: Unused; signature matches other operations.
 
         Returns:
-            dict: ``Field`` (str) and ``MemberGuids`` (ordered GUID strings).
+            dict: ``Guid``, ``SourceGuid``, ``Field`` (str) and
+            ``MemberGuids`` (ordered GUID strings).
         """
         desc = self.GetDescriptor(virtual_ordering)
         return {
+            "Guid": desc["guid"],
+            "SourceGuid": desc["source_guid"],
             "Field": desc["field"],
             "MemberGuids": list(desc["member_guids"]),
         }
@@ -308,13 +420,25 @@ class VirtualOrderingOperations(BaseOperations):
         Apply ``GetSyncableProperties`` output onto a target virtual ordering.
 
         Replaces ``ItemsRS`` from ``MemberGuids``, resolving each GUID in the
-        target project. Missing GUIDs are skipped with a ``[WARN]`` log entry.
+        target project. Missing GUIDs are skipped with a ``[WARN]`` log entry
+        and returned, so a transfer consumer can report the loss instead of
+        discovering it from the log.
 
         Args:
             virtual_ordering (IVirtualOrdering): Target virtual ordering.
             props (dict): Property bag from ``GetSyncableProperties``.
             ws_map: Unused (no multilingual fields on virtual orderings).
             fill_gaps: Unused; accepted for API parity with other operations.
+
+        Returns:
+            list[str]: Member GUIDs that could not be resolved in the target
+            project and were skipped (empty when every member applied).
+
+        Raises:
+            FP_ParameterError: If ``props["Field"]`` names a different field
+                than the target ordering's ``Field`` -- applying one field's
+                sequence onto another field's row would silently reorder the
+                wrong list, so this is refused before anything mutates.
         """
         self._EnsureWriteEnabled()
 
@@ -330,29 +454,61 @@ class VirtualOrderingOperations(BaseOperations):
                 "virtual_ordering must expose ItemsRS for ApplySyncableProperties"
             )
 
+        props_field = props.get("Field")
+        target_field = getattr(virtual_ordering, "Field", None)
+        if (
+            props_field is not None
+            and target_field is not None
+            and str(props_field).strip() != str(target_field).strip()
+        ):
+            raise FP_ParameterError(
+                f"ApplySyncableProperties: props are for field "
+                f"'{props_field}' but the target VirtualOrdering is for "
+                f"field '{target_field}'"
+            )
+
         member_guids = props.get("MemberGuids")
         if member_guids is None:
-            return
+            return []
         if not isinstance(member_guids, list):
             raise FP_ParameterError(
                 "ApplySyncableProperties: MemberGuids must be a list when present"
             )
 
         rs = virtual_ordering.ItemsRS
-        incoming = [str(guid) for guid in member_guids if guid is not None]
+        # Dedupe preserving order: a duplicated GUID in ItemsRS is not a
+        # meaningful sequence position, and re-adding a member already in
+        # the sequence can fail LCM-side after Clear() has run.
+        incoming = []
+        seen = set()
+        for guid in member_guids:
+            if guid is None:
+                continue
+            guid_str = str(guid)
+            if guid_str in seen:
+                logger.warning(
+                    "[WARN] ApplySyncableProperties: duplicate MemberGuid "
+                    "%s ignored",
+                    guid_str,
+                )
+                continue
+            seen.add(guid_str)
+            incoming.append(guid_str)
         try:
             current = [self._guid_str(member) for member in rs]
         except Exception:
             current = []
 
         if current == incoming:
-            return
+            return []
 
         resolved = []
+        skipped = []
         for guid_str in incoming:
             try:
                 resolved.append(self._Resolve(guid_str, "CmObject"))
             except Exception as exc:
+                skipped.append(guid_str)
                 logger.warning(
                     "[WARN] ApplySyncableProperties: ItemsRS GUID %s not found "
                     "in target project -- skipped (%s)",
@@ -364,3 +520,4 @@ class VirtualOrderingOperations(BaseOperations):
             rs.Clear()
             for obj in resolved:
                 rs.Add(obj)
+        return skipped
