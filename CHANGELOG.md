@@ -80,6 +80,8 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1571 `WritingSystemOperations.pyi` Ensure return type.** Stub now returns
+  ``Tuple[Any, bool]`` matching the runtime ``(ws, created)`` pair (#250).
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
