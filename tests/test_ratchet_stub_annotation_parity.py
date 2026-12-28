@@ -24,10 +24,12 @@
 #   Evident-precision extension (#1579/#1581/#1583/#1585): the hourly
 #   slices that followed R5 each named one shape `_shape` could not see
 #   -- unary-signed literals (`return -1`), LCM collection `.Count`
-#   reads, arithmetic on evident operands, `str.join`, and a returned
-#   local whose every binding in the body is an evident shape
-#   (`props = {...}; ...; return props`, the GetSyncableProperties
-#   family). Those are now evident too, so `-> Any` on a method whose
+#   reads, `ReflectionHelper.GetProperty(..., "*Count")` reflection
+#   reads of LCM int count fields (#1590), arithmetic on evident operands,
+#   `str.join`, and a returned local whose every binding in the body is an
+#   evident shape (`props = {...}; ...; return props`, the
+#   GetSyncableProperties family). Those are now evident too, so `-> Any`
+#   on a method whose
 #   returns are all one evident shape fails here instead of becoming
 #   next hour's slice. Genuinely opaque returns (LCM objects, `.Guid`,
 #   dates, dict `.get` values) stay non-evident and may keep `-> Any`.
@@ -269,8 +271,23 @@ def _shape(fn, value, seen=frozenset()):
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
         return _BUILTIN_SHAPES.get(value.func.id)
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
+        func = value.func
         # str.join always returns str, whatever the receiver expression.
-        return "str" if value.func.attr == "join" else None
+        if func.attr == "join":
+            return "str"
+        # ReflectionHelper.GetProperty(obj, "EntryAnalysesCount") and kin:
+        # concrete-class int members excluded from ILex* interfaces (#1590).
+        if (
+            func.attr == "GetProperty"
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "ReflectionHelper"
+            and len(value.args) >= 2
+            and isinstance(value.args[1], ast.Constant)
+            and isinstance(value.args[1].value, str)
+            and value.args[1].value.endswith("Count")
+        ):
+            return "int"
+        return None
     if isinstance(value, ast.IfExp):
         body, orelse = _shape(fn, value.body, seen), _shape(fn, value.orelse, seen)
         return body if body is not None and body == orelse else None

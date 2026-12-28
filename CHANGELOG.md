@@ -157,6 +157,11 @@ Targets 4.14.0.
   ``-> dict[str, Any]``, ``GetDoNotPublishIn``-style list getters).
   ``-> Any`` / ``Optional[Any]`` on a method whose returns are all one
   evident shape now fails the ratchet instead of becoming a slice.
+- **#1590 reflection `*AnalysesCount` stubs.** R5 now treats
+  ``ReflectionHelper.GetProperty(..., "*Count")`` as evidently ``int``;
+  ``GetAnalysesCount``, ``LexiconEntryAnalysesCount``, and
+  ``LexiconSenseAnalysesCount`` stubs annotate ``-> int`` instead of
+  ``-> Any``.
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
