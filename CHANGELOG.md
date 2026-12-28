@@ -80,6 +80,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1569 `LexEntryOperations.pyi` instance methods.** Every public method on
+  the stub now declares `self` as the first parameter so type checkers treat
+  them as instance methods (follow-up to #1473 name alignment).
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
