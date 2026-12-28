@@ -4,7 +4,7 @@
 #   Type stubs for InflectionFeatureOperations
 #
 
-from typing import Any, Tuple
+from typing import Any, List, Tuple
 
 from ..BaseOperations import BaseOperations
 
@@ -59,7 +59,7 @@ class InflectionFeatureOperations(BaseOperations[Any]):
         abbreviation: str,
         values: Any,
         catalogSourceId: Any = None,
-    ) -> Any: ...
+    ) -> Tuple[Any, List[Any]]: ...
     def MakeFeatStruc(
         self, specs: Any, owner: Any = None, slot: Any = None
     ) -> Any: ...
