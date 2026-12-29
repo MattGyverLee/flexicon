@@ -62,7 +62,9 @@
 #   name shadowed by a parameter or local assignment is not
 #   treated as the builtin. Private-helper delegates
 #   (`self._NormalizeMultiString(...)`, whose None-passthrough
-#   makes the shape argument-sensitive) stay non-evident.
+#   makes the shape argument-sensitive) stay non-evident until
+#   extended (#1604+). Dict `.get(..., <str literal>)` with an
+#   evident string default is evidently `str` (#1618).
 #
 #   Copyright 2026
 #
@@ -627,6 +629,12 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
         # str.join always returns str, whatever the receiver expression.
         if func.attr == "join":
             return ("str", False)
+        # dict.get(key, <str literal default>) returns str when the
+        # default is evident (in-memory filter metadata, #1618).
+        if func.attr == "get" and len(value.args) >= 2:
+            default = _shape(fn, value.args[1], seen, cls, chain)
+            if default and default[0] == "str" and not default[1]:
+                return ("str", False)
         # ReflectionHelper.GetProperty(obj, "<literal>") reads an LCM
         # member whose type the literal name can make evident.
         if (
