@@ -1003,6 +1003,256 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
             return new_feat
 
     @OperationsMethod
+    def FeatureGetName(self, feature_or_hvo, wsHandle=None):
+        """
+        Get the name of an inflection feature.
+
+        Args:
+            feature_or_hvo: The IFsFeatDefn object (closed or complex
+                feature) or HVO.
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Returns:
+            str: The feature name, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If feature_or_hvo is None.
+
+        Example:
+            >>> person = project.InflectionFeatures.Find("person")
+            >>> if person:
+            ...     print(project.InflectionFeatures.FeatureGetName(person))
+            person
+
+        See Also:
+            FeatureSetName, Find, Create
+        """
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        name = ITsString(feature.Name.get_String(wsHandle)).Text
+        return name or ""
+
+    @OperationsMethod
+    def FeatureSetName(self, feature_or_hvo, name, wsHandle=None):
+        """
+        Set the name of an inflection feature.
+
+        Args:
+            feature_or_hvo: The IFsFeatDefn object (closed or complex
+                feature) or HVO.
+            name (str): The new feature name.
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write
+                enabled.
+            FP_NullParameterError: If feature_or_hvo or name is None.
+            FP_ParameterError: If name is empty.
+
+        Example:
+            >>> person = project.InflectionFeatures.Find("persn")
+            >>> if person:
+            ...     project.InflectionFeatures.FeatureSetName(person, "person")
+            ...     print(project.InflectionFeatures.FeatureGetName(person))
+            person
+
+        Notes:
+            - Writes the ``Name`` multistring ``Create`` writes, the
+              feature-level counterpart of ``InflectionClassSetName``
+
+        See Also:
+            FeatureGetName, FeatureSetAbbreviation, Create
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+        self._ValidateParam(name, "name")
+
+        if not name or not name.strip():
+            raise FP_ParameterError("Name cannot be empty")
+
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(name, wsHandle)
+
+        with self._TransactionCM(f"Set inflection feature name '{name}'"):
+            feature.Name.set_String(wsHandle, mkstr)
+
+    @OperationsMethod
+    def FeatureGetAbbreviation(self, feature_or_hvo, wsHandle=None):
+        """
+        Get the abbreviation of an inflection feature.
+
+        Args:
+            feature_or_hvo: The IFsFeatDefn object (closed or complex
+                feature) or HVO.
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Returns:
+            str: The feature abbreviation, or empty string if not set.
+            Never ``"***"``.
+
+        Raises:
+            FP_NullParameterError: If feature_or_hvo is None.
+
+        Example:
+            >>> person = project.InflectionFeatures.Find("person")
+            >>> if person:
+            ...     print(
+            ...         project.InflectionFeatures.FeatureGetAbbreviation(person))
+            pers
+
+        See Also:
+            FeatureSetAbbreviation, FeatureGetName, Create
+        """
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        abbr_ms = getattr(feature, "Abbreviation", None)
+        if abbr_ms is None:
+            return ""
+        abbr = ITsString(abbr_ms.get_String(wsHandle)).Text
+        return self._NormalizeMultiString(abbr) or ""
+
+    @OperationsMethod
+    def FeatureSetAbbreviation(self, feature_or_hvo, abbr, wsHandle=None):
+        """
+        Set the abbreviation of an inflection feature.
+
+        Args:
+            feature_or_hvo: The IFsFeatDefn object (closed or complex
+                feature) or HVO.
+            abbr (str): The new feature abbreviation.
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write
+                enabled.
+            FP_NullParameterError: If feature_or_hvo or abbr is None.
+            FP_ParameterError: If abbr is empty.
+
+        Example:
+            >>> person = project.InflectionFeatures.Find("person")
+            >>> if person:
+            ...     project.InflectionFeatures.FeatureSetAbbreviation(
+            ...         person, "pers")
+            ...     print(
+            ...         project.InflectionFeatures.FeatureGetAbbreviation(person))
+            pers
+
+        Notes:
+            - Writes the ``Abbreviation`` multistring ``Create``
+              writes, the feature-level counterpart of
+              ``InflectionClassSetAbbreviation``
+
+        See Also:
+            FeatureGetAbbreviation, FeatureSetName, Create
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+        self._ValidateParam(abbr, "abbr")
+
+        if not abbr or not abbr.strip():
+            raise FP_ParameterError("Abbreviation cannot be empty")
+
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(abbr, wsHandle)
+
+        with self._TransactionCM(
+            f"Set inflection feature abbreviation '{abbr}'"
+        ):
+            feature.Abbreviation.set_String(wsHandle, mkstr)
+
+    @OperationsMethod
+    def GetCatalogSourceId(self, feature_or_hvo):
+        """
+        Get the catalog source ID of an inflection feature.
+
+        Args:
+            feature_or_hvo: The IFsFeatDefn object (closed or complex
+                feature) or HVO.
+
+        Returns:
+            str: The catalog source ID, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If feature_or_hvo is None.
+
+        Example:
+            >>> person = project.InflectionFeatures.Find("person")
+            >>> if person:
+            ...     print(
+            ...         project.InflectionFeatures.GetCatalogSourceId(person))
+
+        See Also:
+            SetCatalogSourceId, Create
+        """
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
+
+        return feature.CatalogSourceId or ""
+
+    @OperationsMethod
+    def SetCatalogSourceId(self, feature_or_hvo, catalogSourceId):
+        """
+        Set the catalog source ID of an inflection feature.
+
+        The value is written verbatim, like the non-``INFL:`` path in
+        ``Create``; empty string is allowed (clears the catalog
+        linkage).
+
+        Args:
+            feature_or_hvo: The IFsFeatDefn object (closed or complex
+                feature) or HVO.
+            catalogSourceId (str): The new catalog source ID.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write
+                enabled.
+            FP_NullParameterError: If feature_or_hvo or catalogSourceId
+                is None.
+
+        Example:
+            >>> person = project.InflectionFeatures.Find("person")
+            >>> if person:
+            ...     project.InflectionFeatures.SetCatalogSourceId(
+            ...         person, "fPerson")
+            ...     print(
+            ...         project.InflectionFeatures.GetCatalogSourceId(person))
+            fPerson
+
+        Notes:
+            - ``CatalogSourceId`` is a plain String, the same field
+              ``Create`` assigns on both closed and complex features
+
+        See Also:
+            GetCatalogSourceId, Create
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+        self._ValidateParam(catalogSourceId, "catalogSourceId")
+
+        feature = self._Resolve(feature_or_hvo, "FsFeatDefn")
+
+        with self._TransactionCM("Set inflection feature catalog source ID"):
+            feature.CatalogSourceId = catalogSourceId
+
+    @OperationsMethod
     def CreateValue(self, feature_or_hvo, name, abbreviation, value_marker=None):
         """
         Create a new symbolic value (IFsSymFeatVal) under a closed inflection

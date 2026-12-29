@@ -278,6 +278,52 @@ class VariantOperations(BaseOperations):
         return name or ""
 
     @OperationsMethod
+    def SetTypeName(self, variant_type, name, wsHandle=None):
+        """
+        Set the name of a variant type.
+
+        Args:
+            variant_type: The ILexEntryType object or its HVO.
+            name (str): The new variant type name. Empty string is
+                allowed (clears the name), matching
+                ``LexReferenceOperations.SetTypeName``.
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If variant_type or name is None.
+
+        Example:
+            >>> spelling_type = project.Variants.FindType("Spelling Varient")
+            >>> if spelling_type:
+            ...     project.Variants.SetTypeName(
+            ...         spelling_type, "Spelling Variant")
+            ...     print(project.Variants.GetTypeName(spelling_type))
+            Spelling Variant
+
+        Notes:
+            - Writes the ``Name`` multistring ``GetTypeName`` reads;
+              changing it does not affect existing variant references
+            - Can be set independently in multiple writing systems
+
+        See Also:
+            GetTypeName, SetTypeDescription, FindType
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(variant_type, "variant_type")
+        self._ValidateParam(name, "name")
+
+        entry_type = self._Resolve(variant_type, "LexEntryType")
+        wsHandle = self.__WSHandleAnalysis(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(name, wsHandle)
+
+        with self._TransactionCM(f"Set variant type name '{name}'"):
+            entry_type.Name.set_String(wsHandle, mkstr)
+
+    @OperationsMethod
     def GetTypeDescription(self, variant_type, wsHandle=None):
         """
         Get the description of a variant type.
@@ -314,6 +360,52 @@ class VariantOperations(BaseOperations):
 
         desc = ITsString(variant_type.Description.get_String(wsHandle)).Text
         return desc or ""
+
+    @OperationsMethod
+    def SetTypeDescription(self, variant_type, description, wsHandle=None):
+        """
+        Set the description of a variant type.
+
+        Args:
+            variant_type: The ILexEntryType object or its HVO.
+            description (str): The new variant type description. Empty
+                string is allowed (clears the description).
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If variant_type or description is None.
+
+        Example:
+            >>> spelling_type = project.Variants.FindType("Spelling Variant")
+            >>> if spelling_type:
+            ...     project.Variants.SetTypeDescription(
+            ...         spelling_type,
+            ...         "A variant spelling of the same word")
+            ...     print(project.Variants.GetTypeDescription(spelling_type))
+            A variant spelling of the same word
+
+        Notes:
+            - Writes the ``Description`` multistring
+              ``GetTypeDescription`` reads
+            - Can be set independently in multiple writing systems
+
+        See Also:
+            GetTypeDescription, SetTypeName, FindType
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(variant_type, "variant_type")
+        self._ValidateParam(description, "description")
+
+        entry_type = self._Resolve(variant_type, "LexEntryType")
+        wsHandle = self.__WSHandleAnalysis(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(description, wsHandle)
+
+        with self._TransactionCM("Set variant type description"):
+            entry_type.Description.set_String(wsHandle, mkstr)
 
     # --- Variant Management ---
 
@@ -1245,6 +1337,88 @@ class VariantOperations(BaseOperations):
 
             # Add the new type
             variant.VariantEntryTypesRS.Add(variant_type)
+
+    @OperationsMethod
+    def GetHideMinorEntry(self, variant_or_hvo):
+        """
+        Get the hide-minor-entry flag of a variant reference.
+
+        Args:
+            variant_or_hvo: The ILexEntryRef object or HVO.
+
+        Returns:
+            int: The ``ILexEntryRef.HideMinorEntry`` value (0 shows
+            the minor entry).
+
+        Raises:
+            FP_NullParameterError: If variant_or_hvo is None.
+
+        Example:
+            >>> entry = project.LexEntry.Find("colour")
+            >>> for variant in project.Variants.GetAll(entry):
+            ...     print(project.Variants.GetHideMinorEntry(variant))
+            0
+
+        Notes:
+            - The flag lives on the entry reference itself, not on
+              the owning entry -- the same field ``Duplicate`` copies
+              and ``GetSyncableProperties`` exports
+
+        See Also:
+            SetHideMinorEntry, GetType, Duplicate
+        """
+        self._ValidateParam(variant_or_hvo, "variant_or_hvo")
+
+        variant = self._Resolve(variant_or_hvo, "LexEntryRef")
+
+        return int(variant.HideMinorEntry)
+
+    @OperationsMethod
+    def SetHideMinorEntry(self, variant_or_hvo, hide_minor_entry):
+        """
+        Set the hide-minor-entry flag of a variant reference.
+
+        Args:
+            variant_or_hvo: The ILexEntryRef object or HVO.
+            hide_minor_entry (int): The new ``HideMinorEntry`` value
+                (0 shows the minor entry). Must be a non-negative int.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If variant_or_hvo or
+                hide_minor_entry is None.
+            FP_ParameterError: If hide_minor_entry is not a
+                non-negative int.
+
+        Example:
+            >>> entry = project.LexEntry.Find("colour")
+            >>> for variant in project.Variants.GetAll(entry):
+            ...     project.Variants.SetHideMinorEntry(variant, 0)
+            ...     print(project.Variants.GetHideMinorEntry(variant))
+            0
+
+        Notes:
+            - Writes ``ILexEntryRef.HideMinorEntry`` on the reference
+              itself, not on the owning entry
+
+        See Also:
+            GetHideMinorEntry, GetType, Duplicate
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(variant_or_hvo, "variant_or_hvo")
+        self._ValidateParam(hide_minor_entry, "hide_minor_entry")
+
+        if isinstance(hide_minor_entry, bool) or not isinstance(
+            hide_minor_entry, int
+        ):
+            raise FP_ParameterError("hide_minor_entry must be an int")
+        if hide_minor_entry < 0:
+            raise FP_ParameterError("hide_minor_entry cannot be negative")
+
+        variant = self._Resolve(variant_or_hvo, "LexEntryRef")
+
+        with self._TransactionCM("Set variant hide-minor-entry flag"):
+            variant.HideMinorEntry = hide_minor_entry
 
     # --- Component Management (for irregularly inflected forms) ---
 

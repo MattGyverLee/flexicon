@@ -1458,6 +1458,90 @@ class PersonOperations(BaseOperations):
     # --- Relationships ---
 
     @OperationsMethod
+    def GetPlaceOfBirth(self, person_or_hvo):
+        """
+        Get the place of birth for a person.
+
+        Args:
+            person_or_hvo: Either an ICmPerson object or its HVO
+
+        Returns:
+            ICmLocation or None: The place-of-birth location, or None
+            if not set
+
+        Raises:
+            FP_NullParameterError: If person_or_hvo is None
+
+        Example:
+            >>> person = project.Person.Find("John Smith")
+            >>> birthplace = project.Person.GetPlaceOfBirth(person)
+            >>> print(birthplace is None)
+            True
+
+        Notes:
+            - Reads ``ICmPerson.PlaceOfBirthRA``, the reference
+              ``Duplicate`` copies and ``GetSyncableProperties``
+              exports as a GUID
+
+        See Also:
+            SetPlaceOfBirth, GetResidences
+        """
+        self._ValidateParam(person_or_hvo, "person_or_hvo")
+
+        person = self._Resolve(person_or_hvo, "CmPerson")
+
+        return person.PlaceOfBirthRA
+
+    @OperationsMethod
+    def SetPlaceOfBirth(self, person_or_hvo, location_or_hvo_or_None):
+        """
+        Set the place of birth for a person.
+
+        Args:
+            person_or_hvo: Either an ICmPerson object or its HVO
+            location_or_hvo_or_None: ICmLocation object or its HVO,
+                or None to clear the place of birth
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled
+            FP_NullParameterError: If person_or_hvo is None
+            FP_ParameterError: If location is not a valid ICmLocation
+
+        Example:
+            >>> person = project.Person.Find("John Smith")
+            >>> residences = project.Person.GetResidences(person)
+            >>> if residences:
+            ...     project.Person.SetPlaceOfBirth(person, residences[0])
+
+            >>> # Clear the place of birth
+            >>> project.Person.SetPlaceOfBirth(person, None)
+
+        Notes:
+            - Assigns ``ICmPerson.PlaceOfBirthRA`` directly, resolving
+              the location the same way ``AddResidence`` does
+            - The location must already exist; this setter does not
+              create one
+
+        See Also:
+            GetPlaceOfBirth, AddResidence, GetResidences
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(person_or_hvo, "person_or_hvo")
+
+        person = self._Resolve(person_or_hvo, "CmPerson")
+
+        # Resolve outside the transaction: an invalid location must
+        # raise without opening an empty named undo entry.
+        if location_or_hvo_or_None is None:
+            location_obj = None
+        else:
+            location_obj = self._Resolve(location_or_hvo_or_None, "CmLocation")
+
+        with self._TransactionCM("Set person place of birth"):
+            person.PlaceOfBirthRA = location_obj
+
+    @OperationsMethod
     def GetResidences(self, person_or_hvo):
         """
         Get the places of residence for a person.

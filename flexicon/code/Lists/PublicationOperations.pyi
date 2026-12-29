@@ -38,6 +38,12 @@ class PublicationOperations(BaseOperations[Any]):
     def GetHeaderFooter(
         self, publication_or_hvo: Any, wsHandle: Optional[Any] = None
     ) -> str: ...
+    def SetHeaderFooter(
+        self,
+        publication_or_hvo: Any,
+        header_footer: str,
+        wsHandle: Optional[Any] = None,
+    ) -> None: ...
     def GetIsLandscape(self, publication_or_hvo: Any) -> bool: ...
     def GetSubPublications(
         self, publication_or_hvo: Any, recursive: bool = True

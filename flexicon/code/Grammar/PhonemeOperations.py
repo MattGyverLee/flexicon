@@ -1156,6 +1156,57 @@ class PhonemeOperations(BaseOperations):
         return representation or ""
 
     @OperationsMethod
+    def SetCodeRepresentation(self, code_or_hvo, representation, wsHandle=None):
+        """
+        Set the representation (grapheme string) of a phoneme code.
+
+        Writes the ``IPhCode.Representation`` multistring of the given
+        code object in place, the same field ``AddCode`` writes on the
+        code it creates. Unlike ``ReplaceCode`` (RemoveCode + AddCode),
+        the code object -- and any references to it -- is preserved.
+
+        Args:
+            code_or_hvo: The IPhCode object or HVO, as returned by
+                ``GetCodes`` / ``AddCode`` / ``FindCode``.
+            representation (str): The new code representation
+                (e.g., "[tʰ]").
+            wsHandle: Optional writing system handle. Defaults to
+                vernacular WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with writeEnabled=True.
+            FP_NullParameterError: If code_or_hvo or representation is None.
+            FP_ParameterError: If representation is empty.
+
+        Example:
+            >>> phoneme = project.Phonemes.Find("/t/")
+            >>> if phoneme:
+            ...     code = project.Phonemes.FindCode(phoneme, "[ts]")
+            ...     if code is not None:
+            ...         project.Phonemes.SetCodeRepresentation(code, "[t͡s]")
+            ...         print(project.Phonemes.GetCodeRepresentation(code))
+            [t͡s]
+
+        See Also:
+            GetCodeRepresentation, GetCodes, AddCode, ReplaceCode
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(code_or_hvo, "code_or_hvo")
+        self._ValidateParam(representation, "representation")
+
+        if not representation or not representation.strip():
+            raise FP_ParameterError("Representation cannot be empty")
+
+        code = self._Resolve(code_or_hvo, "PhCode")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(representation, wsHandle)
+
+        with self._TransactionCM("Set phoneme code representation"):
+            code.Representation.set_String(wsHandle, mkstr)
+
+    @OperationsMethod
     def GetBasicIPASymbol(self, phoneme_or_hvo, wsHandle=None):
         """
         Get the basic IPA symbol for a phoneme.
