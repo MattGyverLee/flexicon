@@ -539,6 +539,83 @@ def _reference_props(item, props):
     }
 
 
+def _collection_props(item, props):
+    """The ``*RC`` keys of props holding GUID strings that item has.
+
+    GetSyncableProperties emits reference collections (a sense's
+    SemanticDomainsRC, an allomorph's PhoneEnvRC, an overlay's
+    PossItemsRC, ...) as a frozenset/list of GUID strings -- the same
+    shape LexEntry/LexSense already used for DoNotPublishInRC, whose
+    subclass Apply methods intercept that one key before delegating.
+    Every other ``*RC`` key used to reach _apply_props_loop, whose
+    dispatch has no list branch, and was silently dropped.
+    """
+    return {
+        key: value
+        for key, value in props.items()
+        if key.endswith("RC")
+        and isinstance(value, (frozenset, set, list, tuple))
+        and all(isinstance(guid, str) for guid in value)
+        and hasattr(item, key)
+    }
+
+
+def _apply_collection_props(item, collections, resolve, fill_gaps=False):
+    """Rebuild each ``{*RC key: GUID strings}`` collection on item.
+
+    The inverse of the ``*RC`` emission in GetSyncableProperties.
+    GUIDs are resolved before the target collection is cleared, so an
+    unresolvable GUID is skipped with a WARNING (never silent) and
+    does not destroy the entries that do resolve. An object of the
+    wrong type for the collection is likewise skipped with a WARNING.
+
+    Under fill_gaps a collection the target already populates is kept
+    whole; an empty target collection is filled. (The publication
+    DoNotPublishInRC fields keep their stricter skip-entirely ruling
+    in their subclass Apply methods, which intercept those keys
+    before this generic path runs.)
+
+    Returns:
+        bool: True if any collection was rebuilt.
+    """
+    changed = False
+    for key, guids in collections.items():
+        collection = getattr(item, key)
+        if fill_gaps:
+            count = getattr(collection, "Count", None)
+            if count is None:
+                try:
+                    count = len(collection)
+                except TypeError:
+                    count = 0
+            if count:
+                continue  # target populated: target wins
+        resolved = []
+        for guid in guids:
+            try:
+                resolved.append(resolve(guid))
+            except Exception as exc:
+                logger.warning(
+                    "ApplySyncableProperties: not adding to %s on %s: the "
+                    "target project has no object with GUID %s (%s)",
+                    key, getattr(item, "Guid", "?"), guid, exc,
+                )
+        collection.Clear()
+        for ref in resolved:
+            try:
+                collection.Add(ref)
+            except Exception as exc:
+                logger.warning(
+                    "ApplySyncableProperties: not adding object %s (%s) to "
+                    "%s on %s: %s",
+                    getattr(ref, "Guid", "?"),
+                    getattr(ref, "ClassName", "?"), key,
+                    getattr(item, "Guid", "?"), exc,
+                )
+        changed = True
+    return changed
+
+
 def _apply_reference_props(item, refs, resolve, fill_gaps=False):
     """Assign each ``{*RA key: GUID string}`` in refs to the object with that
     GUID in the target project (#955).
@@ -1638,6 +1715,12 @@ class BaseOperations:
           assigned (#955). A GUID the target lacks, an object of the wrong
           type, a stem/affix morph-type mismatch on an allomorph, or an MSA
           of another entry is skipped with a WARNING.
+        - **frozenset/list of GUID strings under a key ending in ``RC``**
+          — a reference collection. It is rebuilt from the objects those
+          GUIDs resolve to in the target project; an unresolvable GUID or
+          a wrong-typed object is skipped with a WARNING. Subclass Apply
+          methods that intercept a specific ``*RC`` key (the publication
+          DoNotPublishInRC fields) keep their own semantics for that key.
         - **str** — a plain string attribute. Set directly via setattr.
           A plain str for an ITsString field (the legacy shape) goes to the
           target's default analysis writing system.
@@ -1713,8 +1796,11 @@ class BaseOperations:
         # *RA GUID strings (#955): the loop cannot assign a str to an object
         # property, so resolve them in the target project here instead.
         refs = _reference_props(item, props)
+        collections = _collection_props(item, props)
+        handled = set(refs) | set(collections)
         loop_props = (
-            {k: v for k, v in props.items() if k not in refs} if refs else props
+            {k: v for k, v in props.items() if k not in handled}
+            if handled else props
         )
 
         with self._TransactionCM("Apply syncable properties"):
@@ -1725,6 +1811,12 @@ class BaseOperations:
             if refs:
                 _apply_reference_props(
                     item, refs,
+                    lambda guid: concrete(self.project.Object(guid)),
+                    fill_gaps=fill_gaps,
+                )
+            if collections:
+                _apply_collection_props(
+                    item, collections,
                     lambda guid: concrete(self.project.Object(guid)),
                     fill_gaps=fill_gaps,
                 )

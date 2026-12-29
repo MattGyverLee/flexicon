@@ -281,6 +281,8 @@ class TextOperations(BaseOperations):
             # Create the new text (sets Name and Genre via Create helper)
             new_text = self.Create(new_name, genre=source_genre)
 
+            new_text.IsTranslated = bool(text_obj.IsTranslated)
+
             # Copy remaining MultiString properties (all writing systems).
             # IText declares no Title (issue #352) -- that guarded copy
             # was dead code and is removed. Description IS present live
@@ -324,7 +326,8 @@ class TextOperations(BaseOperations):
             {'en': 'First book of the Bible'}
 
         Notes:
-            - MultiString properties: Name, Description, Source
+            - MultiString properties: Name, Description, Source, Abbreviation
+            - Bool property: IsTranslated
             - DateTime properties: DateCreated, DateModified
             - Reference Collection properties: GenresRC (GUIDs)
             - Owned-container properties: media_uris (list of
@@ -350,6 +353,15 @@ class TextOperations(BaseOperations):
 
         if hasattr(item, "Source") and item.Source:
             props["Source"] = self.project.GetMultiStringDict(item.Source, include_stored_inactive=include_stored_inactive)
+
+        # Abbreviation - MultiString Duplicate copies, exported in the
+        # same {ws_id: text} shape as Name/Description/Source.
+        if hasattr(item, "Abbreviation") and item.Abbreviation:
+            props["Abbreviation"] = self.project.GetMultiStringDict(item.Abbreviation, include_stored_inactive=include_stored_inactive)
+
+        # IsTranslated - bool flag Duplicate copies (base Apply loop
+        # handles bool scalars).
+        props["IsTranslated"] = bool(item.IsTranslated)
 
         # DateTime properties
         if hasattr(item, "DateCreated") and item.DateCreated:
@@ -413,8 +425,9 @@ class TextOperations(BaseOperations):
               apply strategy). If populated, reconcile by URI string -- add
               missing URIs; do not delete extras without an explicit delete
               call (R4). Requires write-enabled project.
-            - GenresRC, DateCreated, DateModified: not applied here (read-only
-              or cross-project resolution not yet implemented).
+            - GenresRC: rebuilt by the base class's generic *RC handling
+              from its GUID list.
+            - DateCreated, DateModified: not applied (read-only metadata).
 
         Example:
             >>> props = source.Texts.GetSyncableProperties(src_text)
@@ -425,7 +438,10 @@ class TextOperations(BaseOperations):
 
         self._EnsureWriteEnabled()
 
-        _special_fields = ("media_uris", "GenresRC", "DateCreated", "DateModified")
+        # GenresRC is deliberately NOT special-cased: it rides the
+        # base-class pass-through, whose generic *RC handling rebuilds
+        # the collection from its GUID list.
+        _special_fields = ("media_uris", "DateCreated", "DateModified")
         remaining_props = {}
         special_props = {}
         for k, v in props.items():

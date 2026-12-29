@@ -313,6 +313,16 @@ class OverlayOperations(PossibilityItemOperations):
         if poss_list is not None:
             props["PossListRA"] = str(poss_list.Guid)
 
+        # PossItemsRC - reference collection Duplicate copies, exported
+        # as a frozenset of GUID strings; the base Apply's generic
+        # *RC handling rebuilds it by GUID.
+        if hasattr(overlay, "PossItemsRC"):
+            props["PossItemsRC"] = frozenset(
+                str(item.Guid) for item in overlay.PossItemsRC
+            )
+        else:
+            props["PossItemsRC"] = frozenset()
+
         return props
 
     # --- Visibility Operations ---

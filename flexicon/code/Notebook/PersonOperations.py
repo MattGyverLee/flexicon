@@ -1000,7 +1000,8 @@ class PersonOperations(BaseOperations):
         Notes:
             - Factory.Create() automatically generates a new GUID
             - insert_after=True preserves the original person's position
-            - Copied: Name, Gender (int), DateOfBirth, Abbreviation
+            - Copied: Name, Gender (int), DateOfBirth, DateOfDeath,
+              IsResearcher, Abbreviation
               (address), Description (education), PlaceOfBirthRA
               (reference)
             - Email/phone have no backing field and are not copied
@@ -1045,6 +1046,13 @@ class PersonOperations(BaseOperations):
             # Copy DateOfBirth (GenDate field)
             if hasattr(source, "DateOfBirth") and source.DateOfBirth:
                 duplicate.DateOfBirth = source.DateOfBirth
+
+            # DateOfDeath is the same GenDate shape as DateOfBirth;
+            # IsResearcher is a plain bool. GetSyncableProperties
+            # exports both, so Duplicate copies both.
+            if hasattr(source, "DateOfDeath") and source.DateOfDeath:
+                duplicate.DateOfDeath = source.DateOfDeath
+            duplicate.IsResearcher = bool(source.IsResearcher)
 
             # Copy Reference Collection (RC) properties
             if hasattr(source, "PositionsRC"):
@@ -1118,6 +1126,14 @@ class PersonOperations(BaseOperations):
             props["DateOfBirth"] = str(person.DateOfBirth)
         else:
             props["DateOfBirth"] = None
+
+        # DateOfDeath: same GenDate shape as DateOfBirth.
+        if hasattr(person, "DateOfDeath") and person.DateOfDeath:
+            props["DateOfDeath"] = str(person.DateOfDeath)
+        else:
+            props["DateOfDeath"] = None
+
+        props["IsResearcher"] = bool(person.IsResearcher)
 
         # Reference Collection (RC) properties - return GUIDs as strings
         if hasattr(person, "PositionsRC"):

@@ -339,9 +339,9 @@ class EtymologyOperations(BaseOperations):
             - Factory.Create() automatically generates a new GUID
             - insert_after=True preserves the original etymology's position
             - Simple properties copied: LanguageNotes (source language notes),
-              Form, Gloss, Comment, Bibliography
-            - LanguageRS (controlled-vocabulary language sequence) is not copied
-              by Duplicate; use SetLanguages() after duplicating if needed.
+              Form, Gloss, Comment, Bibliography, Note, PrecComment
+            - LanguageRS (controlled-vocabulary language sequence) references
+              are copied.
             - Etymology has no owned objects, so deep parameter has no effect
 
         See Also:
@@ -384,14 +384,24 @@ class EtymologyOperations(BaseOperations):
             # repaired to use -- copy it unconditionally here too so
             # Duplicate() does not silently drop it (docs/
             # API_ISSUES_CATEGORIZED.md Category 8 has been corrected to
-            # match). The separate controlled-vocabulary reference
-            # sequence LanguageRS is left uncopied by Duplicate; call
-            # SetLanguages() afterward if needed (Category 8, issue #325).
+            # match).
             duplicate.LanguageNotes.CopyAlternatives(source.LanguageNotes)
             duplicate.Form.CopyAlternatives(source.Form)
             duplicate.Gloss.CopyAlternatives(source.Gloss)
             duplicate.Comment.CopyAlternatives(source.Comment)
             duplicate.Bibliography.CopyAlternatives(source.Bibliography)
+            # Note / PrecComment are IMultiString fields
+            # GetSyncableProperties exports; copy them too.
+            if hasattr(source, "Note"):
+                duplicate.Note.CopyAlternatives(source.Note)
+            if hasattr(source, "PrecComment"):
+                duplicate.PrecComment.CopyAlternatives(source.PrecComment)
+            # LanguageRS is the controlled-vocabulary language sequence
+            # GetSyncableProperties exports as language_rs; copy the
+            # references (same objects, like every other RC/RS copy).
+            if hasattr(source, "LanguageRS"):
+                for lang in source.LanguageRS:
+                    duplicate.LanguageRS.Add(lang)
 
             # Note: Etymology has no owned objects (OS collections), so deep has no effect
 

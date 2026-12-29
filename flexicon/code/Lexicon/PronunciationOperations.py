@@ -311,7 +311,7 @@ class PronunciationOperations(BaseOperations):
         Notes:
             - Factory.Create() automatically generates a new GUID
             - insert_after=True preserves the original pronunciation's position/priority
-            - Simple properties copied: Form (MultiString)
+            - Simple properties copied: Form (MultiString), CVPattern, Tone
             - Reference properties copied: LocationRA
             - Owned objects (deep=True): MediaFilesOS
             - Media entries are duplicated as new ICmMedia objects sharing the source's ICmFile (reference) with Label copied
@@ -360,6 +360,14 @@ class PronunciationOperations(BaseOperations):
                         except Exception:
                             # Skip individual strings that fail to copy
                             pass
+
+            # CVPattern / Tone are single-WS ITsStrings (immutable, so
+            # sharing the reference is safe); GetSyncableProperties
+            # exports both, so Duplicate copies both.
+            if hasattr(source, "CVPattern"):
+                duplicate.CVPattern = source.CVPattern
+            if hasattr(source, "Tone"):
+                duplicate.Tone = source.Tone
 
             # Copy Reference Atomic (RA) properties
             if hasattr(source, "LocationRA"):

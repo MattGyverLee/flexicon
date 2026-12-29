@@ -460,6 +460,13 @@ class MediaOperations(BaseOperations):
             # live while verifying issue #352).
             if hasattr(source_media, "Description") and source_media.Description:
                 new_media.Description.CopyAlternatives(source_media.Description)
+            # OriginalPath (plain String, like InternalPath) and
+            # Copyright (IMultiString, like Description) are exported
+            # by GetSyncableProperties; copy both.
+            if hasattr(source_media, "OriginalPath"):
+                new_media.OriginalPath = source_media.OriginalPath or ""
+            if hasattr(source_media, "Copyright") and source_media.Copyright:
+                new_media.Copyright.CopyAlternatives(source_media.Copyright)
             new_media.Description.set_String(
                 wsHandle, TsStringUtils.MakeString(new_label, wsHandle)
             )
@@ -500,6 +507,14 @@ class MediaOperations(BaseOperations):
         # MultiString property - Description
         if hasattr(item, "Description") and item.Description:
             props["Description"] = self.project.GetMultiStringDict(item.Description, include_stored_inactive=include_stored_inactive)
+
+        # String property - OriginalPath (same shape as InternalPath)
+        if hasattr(item, "OriginalPath") and item.OriginalPath:
+            props["OriginalPath"] = item.OriginalPath
+
+        # MultiString property - Copyright (same shape as Description)
+        if hasattr(item, "Copyright") and item.Copyright:
+            props["Copyright"] = self.project.GetMultiStringDict(item.Copyright, include_stored_inactive=include_stored_inactive)
 
         return props
 

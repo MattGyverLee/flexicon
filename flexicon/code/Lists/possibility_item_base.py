@@ -273,6 +273,7 @@ class PossibilityItemOperations(BaseOperations):
             # Copy MultiString properties using CopyAlternatives
             duplicate.Name.CopyAlternatives(source.Name)
             duplicate.Description.CopyAlternatives(source.Description)
+            duplicate.Abbreviation.CopyAlternatives(source.Abbreviation)
 
             return duplicate
 
@@ -460,6 +461,7 @@ class PossibilityItemOperations(BaseOperations):
             dict: Dictionary of syncable properties
                 - Name (dict of WS -> text)
                 - Description (dict of WS -> text)
+                - Abbreviation (dict of WS -> text)
                 - Guid
         """
         self._ValidateParam(item_or_hvo, "item_or_hvo")
@@ -490,5 +492,18 @@ class PossibilityItemOperations(BaseOperations):
 
         if desc_alts:
             props["Description"] = desc_alts
+
+        # Abbreviation alternatives, keyed like Name/Description above
+        # (WS handle as string -- the established shape for this class;
+        # see the sync-completeness fence allowlist notes).
+        abbr_alts = {}
+        for ws in self._WritingSystemsForSyncExport(include_stored_inactive):
+            wsHandle = ws.Handle
+            abbr_str = item.Abbreviation.get_String(wsHandle)
+            if abbr_str:
+                abbr_alts[str(wsHandle)] = ITsString(abbr_str).Text or ""
+
+        if abbr_alts:
+            props["Abbreviation"] = abbr_alts
 
         return props

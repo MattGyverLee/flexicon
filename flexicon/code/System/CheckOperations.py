@@ -1414,7 +1414,7 @@ class CheckOperations(BaseOperations):
 
         Notes:
             - Factory.Create() automatically generates a new GUID
-            - MultiString properties: Name, Description
+            - MultiString properties: Name, Abbreviation, Description
             - Check state (enabled/disabled) is not copied
             - Check results are not copied
 
@@ -1459,6 +1459,7 @@ class CheckOperations(BaseOperations):
 
             # Copy MultiString properties (AFTER adding to parent)
             duplicate.Name.CopyAlternatives(check_obj.Name)
+            duplicate.Abbreviation.CopyAlternatives(check_obj.Abbreviation)
             if hasattr(check_obj, "Description") and check_obj.Description:
                 duplicate.Description.CopyAlternatives(check_obj.Description)
 
@@ -1481,6 +1482,7 @@ class CheckOperations(BaseOperations):
 
             # Copy properties
             dup_check.Name.CopyAlternatives(source_check.Name)
+            dup_check.Abbreviation.CopyAlternatives(source_check.Abbreviation)
             if hasattr(source_check, "Description") and source_check.Description:
                 dup_check.Description.CopyAlternatives(source_check.Description)
 
@@ -1501,6 +1503,9 @@ class CheckOperations(BaseOperations):
 
         props = {}
         props["Name"] = ITsString(check_obj.Name.get_String(wsHandle)).Text or ""
+        props["Abbreviation"] = (
+            ITsString(check_obj.Abbreviation.get_String(wsHandle)).Text or ""
+        )
         if hasattr(check_obj, "Description") and check_obj.Description:
             props["Description"] = ITsString(check_obj.Description.get_String(wsHandle)).Text or ""
 

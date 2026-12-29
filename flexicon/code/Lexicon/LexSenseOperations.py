@@ -342,7 +342,8 @@ class LexSenseOperations(BaseOperations):
             - insert_after=True preserves the original sense's position/priority.
             - MultiString fields copied: Gloss, Definition, Bibliography,
               DiscourseNote, EncyclopedicInfo, GeneralNote, GrammarNote,
-              PhonologyNote, Restrictions, SemanticsNote, SocioLinguisticsNote.
+              PhonologyNote, Restrictions, SemanticsNote, SocioLinguisticsNote,
+              AnthroNote, UsageNote.
             - Single-string ITsString fields copied: Source, ScientificName,
               ImportResidue (all three belong to the sense per LCM and round-trip
               through GetSyncableProperties; copying them here keeps Duplicate
@@ -350,7 +351,7 @@ class LexSenseOperations(BaseOperations):
             - Reference Atomic properties copied: MorphoSyntaxAnalysisRA,
               StatusRA, SenseTypeRA.
             - Reference Collection properties copied: SemanticDomainsRC,
-              AnthroCodesRC, DomainTypesRC, UsageTypesRC.
+              AnthroCodesRC, DomainTypesRC, UsageTypesRC, DoNotPublishInRC.
             - Owned objects (deep=True only): ExamplesOS, SensesOS (subsenses),
               PicturesOS.
             - LiftResidue is not copied (round-trip metadata from the LIFT
@@ -457,6 +458,8 @@ class LexSenseOperations(BaseOperations):
             duplicate.Restrictions.CopyAlternatives(source.Restrictions)
             duplicate.SemanticsNote.CopyAlternatives(source.SemanticsNote)
             duplicate.SocioLinguisticsNote.CopyAlternatives(source.SocioLinguisticsNote)
+            duplicate.AnthroNote.CopyAlternatives(source.AnthroNote)
+            duplicate.UsageNote.CopyAlternatives(source.UsageNote)
             # Source / ScientificName / ImportResidue are ITsString
             # (single-string), not IMultiString -- they have no
             # CopyAlternatives. Reference-share the immutable ITsString
@@ -479,6 +482,8 @@ class LexSenseOperations(BaseOperations):
                 duplicate.DomainTypesRC.Add(domain_q)
             for usage in source.UsageTypesRC:
                 duplicate.UsageTypesRC.Add(usage)
+            for pub in source.DoNotPublishInRC:
+                duplicate.DoNotPublishInRC.Add(pub)
 
             # Handle owned objects if deep=True
             if deep:
@@ -494,6 +499,8 @@ class LexSenseOperations(BaseOperations):
                     # method's own Source/ScientificName/ImportResidue
                     # fields above, issues #31/#93).
                     new_example.Reference = example.Reference
+                    for pub in example.DoNotPublishInRC:
+                        new_example.DoNotPublishInRC.Add(pub)
                     # Deep copy translations (#988: factory needs owner+type)
                     ex_ops = self.project.Examples
                     for translation in example.TranslationsOC:
@@ -705,6 +712,23 @@ class LexSenseOperations(BaseOperations):
             )
         else:
             props["DoNotPublishInRC"] = frozenset()
+
+        # SemanticDomainsRC / AnthroCodesRC / DomainTypesRC /
+        # UsageTypesRC - reference collections Duplicate copies, so sync
+        # exports them too: frozensets of GUID strings, the same shape
+        # as DoNotPublishInRC above. ApplySyncableProperties leaves
+        # these keys in the base-class pass-through, whose generic
+        # *RC handling rebuilds each collection by GUID.
+        for _rc_name in (
+            "SemanticDomainsRC", "AnthroCodesRC",
+            "DomainTypesRC", "UsageTypesRC",
+        ):
+            if hasattr(item, _rc_name):
+                props[_rc_name] = frozenset(
+                    str(ref.Guid) for ref in getattr(item, _rc_name)
+                )
+            else:
+                props[_rc_name] = frozenset()
 
         return props
 

@@ -294,7 +294,7 @@ class WfiMorphBundleOperations(BaseOperations):
             - Factory.Create() automatically generates a new GUID
             - insert_after=True preserves the original bundle's position in sequence
             - Simple properties copied: Form, Gloss (MultiStrings)
-            - Reference properties copied: SenseRA, MsaRA, MorphRA
+            - Reference properties copied: SenseRA, MsaRA, MorphRA, InflTypeRA
             - IWfiMorphBundle has no InflClassRA member of its own; the
               inflection class lives on the MSA (IMoStemMsa.InflectionClassRA)
               and rides along automatically because MsaRA is copied by
@@ -344,6 +344,8 @@ class WfiMorphBundleOperations(BaseOperations):
                 duplicate.MsaRA = source.MsaRA
             if hasattr(source, "MorphRA") and source.MorphRA:
                 duplicate.MorphRA = source.MorphRA
+            if hasattr(source, "InflTypeRA") and source.InflTypeRA:
+                duplicate.InflTypeRA = source.InflTypeRA
 
             # No separate inflection-class copy is needed: IWfiMorphBundle
             # has no InflClassRA member (the "hasattr(source, 'InflClassRA')"
@@ -386,7 +388,8 @@ class WfiMorphBundleOperations(BaseOperations):
               (IWfiMorphBundle has no Gloss field of its own; the
               displayed gloss is derived from SenseRA.Gloss -- see
               GetGloss for the read path.)
-            - Reference Atomic properties: SenseRA, MsaRA, MorphRA (GUIDs)
+            - Reference Atomic properties: SenseRA, MsaRA, MorphRA,
+              InflTypeRA (GUIDs)
             - InflClassRA (GUID) is also included, but IWfiMorphBundle has
               no InflClassRA member of its own -- the value is read from
               the linked MSA (IMoStemMsa.InflectionClassRA) via
@@ -409,6 +412,9 @@ class WfiMorphBundleOperations(BaseOperations):
 
         if hasattr(item, "MorphRA") and item.MorphRA:
             props["MorphRA"] = str(item.MorphRA.Guid)
+
+        if hasattr(item, "InflTypeRA") and item.InflTypeRA:
+            props["InflTypeRA"] = str(item.InflTypeRA.Guid)
 
         # IWfiMorphBundle has no InflClassRA member of its own -- the
         # inflection class lives on the linked MSA
