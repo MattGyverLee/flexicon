@@ -2091,6 +2091,9 @@ Methods for managing semantic domain hierarchies:
 #### `project.SemanticDomains.GetAbbreviation(domain_or_hvo, wsHandle=None)`
 **Replaces:** `ICmSemanticDomain.Abbreviation.get_String()`, `ITsString.Text`
 
+#### `project.SemanticDomains.GetQuestions(domain_or_hvo, wsHandle=None)` / `SetQuestions(domain_or_hvo, questions, wsHandle=None)`
+**Replaces:** `ICmSemanticDomain.QuestionsOS` / `ICmDomainQFactory` (#1640)
+
 #### `project.SemanticDomains.GetSubdomains(domain_or_hvo)`
 **Replaces:** `ICmSemanticDomain.SubPossibilitiesOS` list conversion
 
