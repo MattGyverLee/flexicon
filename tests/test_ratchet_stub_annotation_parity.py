@@ -24,7 +24,9 @@
 #   Evident-precision extension (#1579/#1581/#1583/#1585): the hourly
 #   slices that followed R5 each named one shape `_shape` could not see
 #   -- unary-signed literals (`return -1`), LCM collection `.Count`
-#   reads, arithmetic on evident operands, `str.join`, and a returned
+#   reads, `self.Senses.GetSenseNumber` facade delegates that return LCM
+#   sense-number strings (#1596), arithmetic on evident operands,
+#   `str.join`, and a returned
 #   local whose every binding in the body is an evident shape
 #   (`props = {...}; ...; return props`, the GetSyncableProperties
 #   family). Those are now evident too, so `-> Any` on a method whose
@@ -269,8 +271,20 @@ def _shape(fn, value, seen=frozenset()):
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
         return _BUILTIN_SHAPES.get(value.func.id)
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
+        func = value.func
         # str.join always returns str, whatever the receiver expression.
-        return "str" if value.func.attr == "join" else None
+        if func.attr == "join":
+            return "str"
+        # self.Senses.GetSenseNumber(...): legacy facade delegate (#1596).
+        if (
+            func.attr == "GetSenseNumber"
+            and isinstance(func.value, ast.Attribute)
+            and func.value.attr == "Senses"
+            and isinstance(func.value.value, ast.Name)
+            and func.value.value.id == "self"
+        ):
+            return "str"
+        return None
     if isinstance(value, ast.IfExp):
         body, orelse = _shape(fn, value.body, seen), _shape(fn, value.orelse, seen)
         return body if body is not None and body == orelse else None
