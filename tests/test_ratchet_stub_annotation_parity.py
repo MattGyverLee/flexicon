@@ -83,6 +83,10 @@
 #   getters are pinned by verified contract, see
 #   `_CONTRACT_SHAPES`).
 #
+#   Scalar-string member extension (#1627): `OcmCodes` on
+#   `ICmSemanticDomain` is a scalar String (not multistring; #353).
+#   `GetOcmCodes` had a stale `-> List[str]` stub after the live fix.
+#
 #   Copyright 2026
 #
 
@@ -568,6 +572,7 @@ _LCM_MEMBER_SHAPES = {
     "CanonicalNum": ("int", True),
     "DefaultFont": ("str", True),
     "DefaultFontName": ("str", True),
+    "OcmCodes": ("str", True),
 }
 
 # Verified per-method contracts the shape analysis cannot derive

@@ -181,6 +181,9 @@ Targets 4.14.0.
   (``.Hvo``, ``.Text``, ``HomographNumber``, ...), ``x or ""``
   coalescing, and class constants are evident too; 91 getter/facade
   stubs pinned across 25 stub files (#1604-#1624).
+- **SemanticDomain GetOcmCodes stub (#1627).**
+  ``SemanticDomainOperations.pyi`` ``GetOcmCodes`` ``-> str`` (was
+  ``List[str]``); R5 ``OcmCodes`` scalar LCM member fenced.
 - **R5 builtin-forms extension.** The fence now also sees builtin
   calls whose result type Python semantics fix (``sum(1 for ...)``
   ``-> int`` — ``TextsNumberOfTexts`` pinned, #1601; ``any``/``all``/
