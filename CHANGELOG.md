@@ -157,6 +157,20 @@ Targets 4.14.0.
   ``-> dict[str, Any]``, ``GetDoNotPublishIn``-style list getters).
   ``-> Any`` / ``Optional[Any]`` on a method whose returns are all one
   evident shape now fails the ratchet instead of becoming a slice.
+- **R5 reflection/facade extension.** The fence now also sees
+  ``ReflectionHelper.GetProperty`` literal reads (LCM ``*Count``
+  members ``-> int``, ``SenseNumber`` ``-> str``) and pure facade
+  delegates (``return self.Senses.GetSenseNumber(...)`` inherits the
+  target stub's family, resolved through ``FLExProject``'s
+  operations wiring). 29 stub annotations pinned, incl.
+  ``LexiconEntryAnalysesCount`` / ``LexiconSenseAnalysesCount`` /
+  ``LexiconNumberOfEntries`` / ``LexiconNumberOfSenses`` ``-> int``,
+  ``LexiconGetSenseNumber`` ``-> str``, custom-field getters
+  ``-> List[Tuple[int, str]]``, ``LexiconAllEntries`` /
+  ``LexiconGetPronunciations`` / ``GetLexicalRelationTypes``
+  ``-> EnumerableWrapper[Any]``, and delegate-to-``None`` facades
+  (``ImportLocalizedLists``, ``LexiconSetExample``) ``-> None``
+  (#1590, #1592, #1594, #1596).
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from

@@ -32,6 +32,20 @@
 #   next hour's slice. Genuinely opaque returns (LCM objects, `.Guid`,
 #   dates, dict `.get` values) stay non-evident and may keep `-> Any`.
 #
+#   Reflection/facade extension (#1590/#1592/#1594/#1596): the next
+#   slices each named one delegate `_shape` could not see --
+#   `ReflectionHelper.GetProperty(obj, "SenseAnalysesCount")` and
+#   facade returns like `return self.Senses.GetSenseNumber(sense)` /
+#   `return self.ObjectCountFor(...)`. Those are evident in general,
+#   not per literal: a reflection read of an LCM `*Count` member is
+#   int (same contract as `.Count`; `SenseNumber` is the verified
+#   str member), and a pure delegate return inherits the target
+#   method's stub family (or its own evident shape when the target
+#   stub is still `-> Any`), resolved through FLExProject's
+#   property/attribute -> operations-class wiring. A facade stub
+#   that disagrees with the method it delegates to fails here
+#   instead of becoming next hour's slice.
+#
 #   Copyright 2026
 #
 
@@ -124,7 +138,7 @@ def _own_nodes(fn):
         stack.extend(ast.iter_child_nodes(node))
 
 
-def _name_shape(fn, var, seen):
+def _name_shape(fn, var, seen, cls=None, chain=frozenset()):
     """Shape of a returned local, or None when not evident.
 
     Evident only when the local is not a parameter and every binding
@@ -151,7 +165,7 @@ def _name_shape(fn, var, seen):
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id == var:
-                    shape = _shape(fn, node.value, seen | {var})
+                    shape = _shape(fn, node.value, seen | {var}, cls, chain)
                     if shape is None:
                         return None
                     shapes.add(shape)
@@ -163,7 +177,7 @@ def _name_shape(fn, var, seen):
                     return None  # unpacking bind
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             if node.target.id == var and node.value is not None:
-                shape = _shape(fn, node.value, seen | {var})
+                shape = _shape(fn, node.value, seen | {var}, cls, chain)
                 if shape is None:
                     return None
                 shapes.add(shape)
@@ -198,12 +212,13 @@ def _name_shape(fn, var, seen):
         # Accumulators keep their shape only under a compatible
         # augmented assignment (`count = 0; count += 1`); anything
         # else (`x += unknown`, `d += ...`) is not evident.
-        operand = _shape(fn, node.value, seen | {var})
-        if shape == "int" and operand == "int":
+        operand = _shape(fn, node.value, seen | {var}, cls, chain)
+        operand = operand[0] if operand else None
+        if shape[0] == "int" and operand == "int":
             continue
-        if shape == "float" and operand in ("int", "float"):
+        if shape[0] == "float" and operand in ("int", "float"):
             continue
-        if shape in ("str", "list") and operand == shape and isinstance(
+        if shape[0] in ("str", "list") and operand == shape[0] and isinstance(
             node.op, ast.Add
         ):
             continue
@@ -211,75 +226,240 @@ def _name_shape(fn, var, seen):
     return shape
 
 
-def _shape(fn, value, seen=frozenset()):
+def _reflection_shape(prop_name):
+    """Evident shape of ReflectionHelper.GetProperty(obj, "<literal>").
+
+    LCM `*Count` members are int, same contract as a `.Count` read.
+    `SenseNumber` is the verified str member (hierarchical numbering
+    like "2.1", per LexSenseOperations.GetSenseNumber). Any other
+    literal member is not evident from its name alone.
+    """
+    if prop_name.endswith("Count"):
+        return "int"
+    return {"SenseNumber": "str"}.get(prop_name)
+
+
+_DELEGATE_MAPS = None
+
+
+def _delegate_maps():
+    """(rows by (class, method), FLExProject receiver -> class).
+
+    Receiver wiring is read from FLExProject.py source: operations
+    instances are assigned `self._sense_ops = LexSenseOperations(self)`
+    and exposed through properties (`Senses` returns `self._sense_ops`),
+    so `self.Senses.GetSenseNumber(...)`, `self._sense_ops.…`,
+    `self.project.Senses.…` (from an operations class) and
+    `self.ObjectCountFor(...)` (own class) all resolve to the method
+    whose return the caller returns unchanged.
+    """
+    global _DELEGATE_MAPS
+    if _DELEGATE_MAPS is not None:
+        return _DELEGATE_MAPS
+    by_key = {(cls, meth): module for module, cls, meth in _ROWS}
+    tree = ast.parse(
+        (PACKAGE / "code" / "FLExProject.py").read_text(encoding="utf-8")
+    )
+    attr_class, prop_attr = {}, {}
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Attribute)
+            and isinstance(node.targets[0].value, ast.Name)
+            and node.targets[0].value.id == "self"
+            and isinstance(node.value, ast.Call)
+            and isinstance(node.value.func, ast.Name)
+        ):
+            attr_class[node.targets[0].attr] = node.value.func.id
+        if isinstance(node, ast.FunctionDef) and any(
+            isinstance(d, ast.Name) and d.id == "property"
+            for d in node.decorator_list
+        ):
+            for sub in ast.walk(node):
+                if (
+                    isinstance(sub, ast.Return)
+                    and isinstance(sub.value, ast.Attribute)
+                    and isinstance(sub.value.value, ast.Name)
+                    and sub.value.value.id == "self"
+                ):
+                    prop_attr[node.name] = sub.value.attr
+    receiver_class = dict(attr_class)
+    for prop, attr in prop_attr.items():
+        if attr in attr_class:
+            receiver_class[prop] = attr_class[attr]
+    _DELEGATE_MAPS = (by_key, receiver_class)
+    return _DELEGATE_MAPS
+
+
+def _resolve_receiver(expr, cls):
+    """Class of a delegate-call receiver expression, or None."""
+    parts = []
+    cur = expr
+    while isinstance(cur, ast.Attribute):
+        parts.append(cur.attr)
+        cur = cur.value
+    if not isinstance(cur, ast.Name) or cur.id != "self":
+        return None
+    parts.reverse()
+    if not parts:
+        return cls
+    _, receiver_class = _delegate_maps()
+    if parts[0] == "project":
+        if len(parts) == 1:
+            return "FLExProject"
+        if len(parts) == 2:
+            return receiver_class.get(parts[1])
+        return None
+    if len(parts) == 1:
+        return receiver_class.get(parts[0])
+    return None
+
+
+def _method_shape(cls, meth, chain):
+    """(family, may_return_none) for a paired method, or None.
+
+    The target stub's concrete family is the contract a delegate
+    inherits (that row's own ratchet check fences it against the
+    target runtime); when the target stub is still `-> Any`, fall
+    back to the target body's evident shape, recursively.
+    """
+    if (cls, meth) in chain:
+        return None
+    by_key, _ = _delegate_maps()
+    module = by_key.get((cls, meth))
+    if module is None:
+        return None
+    runtime_fn, stub_fn = _pair(module, cls, meth)
+    annotation = _annotation(stub_fn)
+    head = _head(annotation)
+    if head == "Optional":
+        inner = annotation
+        for prefix in ("Optional[", "Union["):
+            if inner.startswith(prefix):
+                inner = inner[len(prefix) :].rstrip("]")
+        inner_head = _head(inner)
+        return (inner_head, True) if inner_head not in (None, "Any") else None
+    if head not in (None, "Any", "NoReturn"):
+        return (head, False)
+    if head == "NoReturn":
+        return None
+    returns = _own_returns(runtime_fn)
+    value_returns = [v for v in returns if not _is_none(v)]
+    if not value_returns:
+        return None
+    shapes = [
+        _shape(runtime_fn, v, frozenset(), cls, chain | {(cls, meth)})
+        for v in value_returns
+    ]
+    if all(shapes) and len({sh[0] for sh in shapes}) == 1:
+        may_none = len(returns) != len(value_returns) or any(
+            sh[1] for sh in shapes
+        )
+        return (shapes[0][0], may_none)
+    return None
+
+
+def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
     """Statically evident return shape, or None when not evident.
 
-    Deliberately conservative: `a or b` is only evident when every
-    operand is, because BoolOp returns an operand, not a bool.
+    Returns (family, may_return_none). Deliberately conservative:
+    `a or b` is only evident when every operand is, because BoolOp
+    returns an operand, not a bool.
     """
     if isinstance(value, ast.Dict):
-        return "dict"
+        return ("dict", False)
     if isinstance(value, (ast.List, ast.ListComp)):
-        return "list"
+        return ("list", False)
     if isinstance(value, ast.Tuple):
-        return "tuple"
+        return ("tuple", False)
     if isinstance(value, (ast.Set, ast.SetComp)):
-        return "set"
+        return ("set", False)
     if isinstance(value, ast.DictComp):
-        return "dict"
+        return ("dict", False)
     if isinstance(value, ast.Constant):
         if isinstance(value.value, bool):
-            return "bool"
+            return ("bool", False)
         if isinstance(value.value, int):
-            return "int"
+            return ("int", False)
         if isinstance(value.value, str):
-            return "str"
+            return ("str", False)
         if isinstance(value.value, float):
-            return "float"
+            return ("float", False)
         return None
     if isinstance(value, ast.JoinedStr):
-        return "str"
+        return ("str", False)
     if isinstance(value, ast.Compare):
-        return "bool"
+        return ("bool", False)
     if isinstance(value, ast.UnaryOp) and isinstance(value.op, ast.Not):
-        return "bool"
+        return ("bool", False)
     if isinstance(value, ast.UnaryOp) and isinstance(
         value.op, (ast.UAdd, ast.USub)
     ):
-        operand = _shape(fn, value.operand, seen)
-        return operand if operand in ("int", "float") else None
+        operand = _shape(fn, value.operand, seen, cls, chain)
+        return operand if operand and operand[0] in ("int", "float") else None
     if isinstance(value, ast.Attribute) and value.attr == "Count":
         # LCM collection count (SensesOS.Count, RowsOS.Count, ...):
         # an int by the LCM contract, like len() on a Python container.
-        return "int"
+        return ("int", False)
     if isinstance(value, ast.BinOp) and isinstance(
         value.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod)
     ):
-        left, right = _shape(fn, value.left, seen), _shape(fn, value.right, seen)
-        if left == "str" and isinstance(value.op, ast.Mod):
-            return "str"
+        left = _shape(fn, value.left, seen, cls, chain)
+        right = _shape(fn, value.right, seen, cls, chain)
+        if left and left[0] == "str" and isinstance(value.op, ast.Mod):
+            return ("str", False)
         if left and right:
-            if left == "str" and right == "str" and isinstance(value.op, ast.Add):
-                return "str"
-            if left in ("int", "float") and right in ("int", "float"):
-                if "float" in (left, right) or isinstance(value.op, ast.Div):
-                    return "float"
-                return "int"
+            if left[0] == "str" and right[0] == "str" and isinstance(
+                value.op, ast.Add
+            ):
+                return ("str", False)
+            if left[0] in ("int", "float") and right[0] in ("int", "float"):
+                if "float" in (left[0], right[0]) or isinstance(
+                    value.op, ast.Div
+                ):
+                    return ("float", False)
+                return ("int", False)
         return None
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
-        return _BUILTIN_SHAPES.get(value.func.id)
+        shape = _BUILTIN_SHAPES.get(value.func.id)
+        return (shape, False) if shape else None
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
+        func = value.func
         # str.join always returns str, whatever the receiver expression.
-        return "str" if value.func.attr == "join" else None
+        if func.attr == "join":
+            return ("str", False)
+        # ReflectionHelper.GetProperty(obj, "<literal>") reads an LCM
+        # member whose type the literal name can make evident.
+        if (
+            func.attr == "GetProperty"
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "ReflectionHelper"
+            and len(value.args) >= 2
+            and isinstance(value.args[1], ast.Constant)
+            and isinstance(value.args[1].value, str)
+        ):
+            shape = _reflection_shape(value.args[1].value)
+            return (shape, False) if shape else None
+        # Pure delegate: `return self.Senses.GetSenseNumber(...)`
+        # returns exactly what the target returns, so it inherits
+        # the target's family (see _method_shape).
+        target_cls = _resolve_receiver(func.value, cls)
+        if target_cls is not None:
+            return _method_shape(target_cls, func.attr, chain)
+        return None
     if isinstance(value, ast.IfExp):
-        body, orelse = _shape(fn, value.body, seen), _shape(fn, value.orelse, seen)
-        return body if body is not None and body == orelse else None
+        body = _shape(fn, value.body, seen, cls, chain)
+        orelse = _shape(fn, value.orelse, seen, cls, chain)
+        if body is not None and orelse is not None and body[0] == orelse[0]:
+            return (body[0], body[1] or orelse[1])
+        return None
     if isinstance(value, ast.BoolOp):
-        shapes = [_shape(fn, v, seen) for v in value.values]
-        if all(shapes) and len(set(shapes)) == 1:
-            return shapes[0]
+        shapes = [_shape(fn, v, seen, cls, chain) for v in value.values]
+        if all(shapes) and len({sh[0] for sh in shapes}) == 1:
+            return (shapes[0][0], any(sh[1] for sh in shapes))
     if isinstance(value, ast.Name):
-        return _name_shape(fn, value.id, seen)
+        return _name_shape(fn, value.id, seen, cls, chain)
     return None
 
 
@@ -372,6 +552,24 @@ def test_stub_annotation_matches_runtime(module, class_name, method_name):
     returns = _own_returns(runtime_fn)
     value_returns = [v for v in returns if not _is_none(v)]
     none_returns = len(returns) - len(value_returns)
+    shapes = [
+        _shape(
+            runtime_fn, v, frozenset(), class_name, {(class_name, method_name)}
+        )
+        for v in value_returns
+    ]
+    if shapes and all(sh == ("None", False) for sh in shapes):
+        # Every return delegates to a -> None method: that is a
+        # None return wearing a call, not a value return, and the
+        # stub must say so instead of hiding behind Any.
+        assert head == "None", (
+            f"{where} every runtime return delegates to a -> None "
+            f"method but stub in {stub_rel} annotates -> {annotation}; "
+            "annotate -> None"
+        )
+        none_returns += len(value_returns)
+        value_returns = []
+        shapes = []
     always_raises = _always_raises(runtime_fn)
     is_generator = any(
         isinstance(n, (ast.Yield, ast.YieldFrom)) for n in ast.walk(runtime_fn)
@@ -401,10 +599,9 @@ def test_stub_annotation_matches_runtime(module, class_name, method_name):
         )
 
     if value_returns and not is_generator:
-        shapes = [_shape(runtime_fn, v) for v in value_returns]
-        if all(shapes) and len(set(shapes)) == 1:
-            shape = shapes[0]
-            if none_returns:
+        if all(shapes) and len({sh[0] for sh in shapes}) == 1:
+            shape = shapes[0][0]
+            if none_returns or any(sh[1] for sh in shapes):
                 # Optional[...] must name the shape too: Optional[Any]
                 # is the same imprecision as -> Any with a None mixed in.
                 inner = annotation
