@@ -507,7 +507,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
             - For domain number specifically, use GetNumber()
 
         See Also:
-            GetNumber, GetName
+            SetAbbreviation, GetNumber, GetName
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
@@ -520,6 +520,45 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         wsHandle = self.__WSHandle(wsHandle)
         abbr = ITsString(domain.Abbreviation.get_String(wsHandle)).Text
         return abbr or ""
+
+    @OperationsMethod
+    def SetAbbreviation(self, domain_or_hvo, abbreviation, wsHandle=None):
+        """
+        Set the abbreviation of a semantic domain.
+
+        Args:
+            domain_or_hvo: The ICmSemanticDomain object or HVO.
+            abbreviation (str): The new abbreviation text (often the domain number).
+            wsHandle: Optional writing system handle. Writes target one explicit
+                alternative; when omitted, the default analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If domain_or_hvo or abbreviation is None.
+
+        Example:
+            >>> domain = project.SemanticDomains.Find("900.1")
+            >>> project.SemanticDomains.SetAbbreviation(domain, "900.2")
+            >>> print(project.SemanticDomains.GetAbbreviation(domain))
+            900.2
+
+        Notes:
+            - Domain numbers are stored in the abbreviation field; use after
+              ``Duplicate`` when the copy needs a unique number.
+            - Empty string clears the abbreviation in the target writing system.
+
+        See Also:
+            GetAbbreviation, GetNumber, SetName
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(domain_or_hvo, "domain_or_hvo")
+        self._ValidateParam(abbreviation, "abbreviation")
+
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        with self._TransactionCM("Set semantic domain abbreviation"):
+            domain.Abbreviation.set_String(wsHandle, abbreviation)
 
     @OperationsMethod
     def GetNumber(self, domain_or_hvo):
