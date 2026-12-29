@@ -64,6 +64,11 @@
 #   (`self._NormalizeMultiString(...)`, whose None-passthrough
 #   makes the shape argument-sensitive) stay non-evident.
 #
+#   ReadRecordContent extension (#1608): `self._ReadRecordContent(...)`
+#   is evidently `str` (joins DescriptionOA paragraphs and normalizes;
+#   always a Python str, issue #352). `_ReadTsString(...)` is handled
+#   in #1606; `_NormalizeMultiString(...)` in text-helper #1604.
+#
 #   Copyright 2026
 #
 
@@ -626,6 +631,12 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
         func = value.func
         # str.join always returns str, whatever the receiver expression.
         if func.attr == "join":
+            return ("str", False)
+        if (
+            func.attr == "_ReadRecordContent"
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "self"
+        ):
             return ("str", False)
         # ReflectionHelper.GetProperty(obj, "<literal>") reads an LCM
         # member whose type the literal name can make evident.
