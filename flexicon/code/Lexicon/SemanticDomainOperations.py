@@ -665,6 +665,40 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         ocm = domain.OcmCodes or ""
         return ocm
 
+    @OperationsMethod
+    def GetLouwNidaCodes(self, domain_or_hvo):
+        """
+        Get Louw-Nida classification codes for a semantic domain.
+
+        Args:
+            domain_or_hvo: The ICmSemanticDomain object or HVO.
+
+        Returns:
+            str: The Louw-Nida codes, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If domain_or_hvo is None.
+
+        Example:
+            >>> domain = project.SemanticDomains.Find("33")
+            >>> codes = project.SemanticDomains.GetLouwNidaCodes(domain)
+            >>> print(codes)
+
+        Notes:
+            - Louw-Nida codes link to the Greek-English lexicon classification
+            - LouwNidaCodes is a scalar string field (no writing-system variants)
+
+        See Also:
+            GetOcmCodes, GetNumber, GetDescription
+        """
+        self._ValidateParam(domain_or_hvo, "domain_or_hvo")
+
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
+
+        # LouwNidaCodes is a scalar String property on ICmSemanticDomain,
+        # not a MultiUnicode field.
+        return domain.LouwNidaCodes or ""
+
     # --- Hierarchy Operations ---
 
     @OperationsMethod

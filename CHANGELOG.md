@@ -15,6 +15,9 @@ Targets 4.14.0.
 
 ### Added
 
+- **SemanticDomain Louw-Nida getter (#1631).** ``SemanticDomains.GetLouwNidaCodes``
+  returns the scalar ``LouwNidaCodes`` string (parity with ``GetOcmCodes``).
+
 - **Custom-field creation and full type matrix (#1274, #1275).**
   ``CustomFields.CreateField`` now creates every field type the FLEx
   dialog can -- String, MultiString/MultiUnicode, Integer, GenDate,

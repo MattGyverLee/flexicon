@@ -565,6 +565,7 @@ _LCM_MEMBER_SHAPES = {
     "InternalPath": ("str", True),
     "CatalogSourceId": ("str", True),
     "AnthroCode": ("str", True),
+    "LouwNidaCodes": ("str", True),
     "CanonicalNum": ("int", True),
     "DefaultFont": ("str", True),
     "DefaultFontName": ("str", True),
