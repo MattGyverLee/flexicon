@@ -12,7 +12,12 @@
 #
 
 # Import BaseOperations parent class
-from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
+from ..BaseOperations import (
+    BaseOperations,
+    OperationsMethod,
+    _resolve_ws_handle,
+    wrap_enumerable,
+)
 from ..Shared.string_utils import normalize_match_key, best_analysis_text
 from ..Shared.catalog_backed import _LCMNativeCatalogImportMixin
 
@@ -1537,7 +1542,90 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         is_different = len(differences) > 0
         return is_different, differences
 
+    @OperationsMethod
+    def ApplySyncableProperties(self, item, props, ws_map=None, fill_gaps=False):
+        """
+        Apply syncable properties (from GetSyncableProperties) onto a domain.
+
+        Handles the aggregated ``Questions`` dict (newline-joined lines per
+        writing system) by rebuilding ``QuestionsOS``. All other keys delegate
+        to ``BaseOperations.ApplySyncableProperties`` unchanged.
+
+        Args:
+            item: Target ``ICmSemanticDomain`` (or HVO), already owned in the
+                target project.
+            props: dict produced by ``GetSyncableProperties``.
+            ws_map: Optional source-to-target writing-system Id mapping.
+            fill_gaps: When True, skip replacing non-empty ``QuestionsOS``.
+
+        Raises:
+            FP_NullParameterError: If ``item`` is None.
+            FP_ParameterError: If ``props`` is not a dict.
+        """
+        if item is None:
+            raise FP_ParameterError("ApplySyncableProperties: item is None")
+        if not isinstance(props, dict):
+            raise FP_ParameterError(
+                f"ApplySyncableProperties: props must be a dict, got "
+                f"{type(props).__name__}"
+            )
+
+        domain = self._Resolve(item, "CmSemanticDomain")
+        questions = props.get("Questions")
+        base_props = {k: v for k, v in props.items() if k != "Questions"}
+
+        if isinstance(questions, dict) and questions:
+            self.__ApplyQuestionsSyncDict(domain, questions, ws_map, fill_gaps)
+
+        super().ApplySyncableProperties(
+            domain, base_props, ws_map=ws_map, fill_gaps=fill_gaps
+        )
+
     # --- Private Helper Methods ---
+
+    def __ApplyQuestionsSyncDict(
+        self, domain, questions_dict, ws_map=None, fill_gaps=False
+    ):
+        """Rebuild QuestionsOS from the GetSyncableProperties Questions shape."""
+        if not hasattr(domain, "QuestionsOS"):
+            return
+        if fill_gaps and domain.QuestionsOS.Count > 0:
+            return
+
+        target_ws_by_id = {
+            ws.Id: ws.Handle for ws in self._WritingSystemsForSyncExport()
+        }
+        ws_resolve_cache = {}
+
+        per_ws_lines = {}
+        for src_ws_id, blob in questions_dict.items():
+            if not blob or not isinstance(blob, str):
+                continue
+            tgt_ws_id = ws_map.get(src_ws_id, src_ws_id) if ws_map else src_ws_id
+            tgt_handle = _resolve_ws_handle(
+                target_ws_by_id, tgt_ws_id, _index_cache=ws_resolve_cache
+            )
+            if tgt_handle is None:
+                continue
+            per_ws_lines[tgt_handle] = [ln for ln in blob.split("\n") if ln]
+
+        if not per_ws_lines:
+            return
+
+        max_lines = max(len(lines) for lines in per_ws_lines.values())
+
+        q_factory = self.project.project.ServiceLocator.GetService(ICmDomainQFactory)
+
+        with self._TransactionCM("Apply semantic domain questions"):
+            while domain.QuestionsOS.Count > 0:
+                domain.QuestionsOS.RemoveAt(0)
+            for idx in range(max_lines):
+                new_q = q_factory.Create()
+                domain.QuestionsOS.Add(new_q)
+                for tgt_handle, lines in per_ws_lines.items():
+                    if idx < len(lines):
+                        mkstr = TsStringUtils.MakeString(lines[idx], tgt_handle)
+                        new_q.Question.set_String(tgt_handle, mkstr)
 
     def __NameCandidates(self, domain):
         """
