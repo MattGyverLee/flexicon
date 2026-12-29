@@ -60,9 +60,11 @@
 #   (`''.join`-style: split/strip/startswith/copy/...), and a
 #   public class constructor call returning that class. A builtin
 #   name shadowed by a parameter or local assignment is not
-#   treated as the builtin. Private-helper delegates
-#   (`self._NormalizeMultiString(...)`, whose None-passthrough
-#   makes the shape argument-sensitive) stay non-evident.
+#   treated as the builtin.
+#
+#   Text-helper extension (#1604): `best_analysis_text` /
+#   `normalize_text` / peers and `self._NormalizeMultiString(...)`
+#   are evidently `str` on LexEntry/LexSense getter paths.
 #
 #   Copyright 2026
 #
@@ -120,6 +122,17 @@ _BUILTIN_SHAPES = {
     "filter": "Iterator",
     "reversed": "Iterator",
 }
+
+# Shared string_utils helpers and BaseOperations._NormalizeMultiString
+# always yield a normalized Python str (empty string when unset).
+_TEXT_HELPER_FUNCS = frozenset(
+    {
+        "best_analysis_text",
+        "best_vernacular_text",
+        "normalize_text",
+        "best_text",
+    }
+)
 
 # Methods whose result family is fixed when the receiver's family
 # is evident: {receiver family: {method: result family}}.
@@ -620,6 +633,18 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
                     return ("float", False)
                 return ("int", False)
         return None
+    if isinstance(value, ast.Call):
+        func = value.func
+        if isinstance(func, ast.Name) and func.id in _TEXT_HELPER_FUNCS:
+            if not _shadowed(fn, func.id):
+                return ("str", False)
+        if (
+            isinstance(func, ast.Attribute)
+            and func.attr == "_NormalizeMultiString"
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "self"
+        ):
+            return ("str", False)
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
         return _builtin_call_shape(fn, value, seen, cls, chain)
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):

@@ -187,6 +187,12 @@ Targets 4.14.0.
   ``CustomFields.GetFieldType`` ``-> CellarPropertyType``,
   ``ObjectsIn`` ``-> Iterator[Any]``, ``DataNotebook.GetAll``
   ``-> EnumerableWrapper[Any]`` via ``@wrap_enumerable``).
+- **R5 text-helper extension (#1604).** The fence now also sees
+  ``best_analysis_text`` / ``normalize_text`` / ``best_vernacular_text`` /
+  ``best_text`` and ``self._NormalizeMultiString(...)`` as evidently
+  ``str``; 36 LexEntry/LexSense getter stubs and matching
+  ``LexiconGet*`` facades pinned ``-> str`` (e.g.
+  ``GetMorphTypeName``, ``GetGloss``).
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
