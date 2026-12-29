@@ -64,6 +64,10 @@
 #   (`self._NormalizeMultiString(...)`, whose None-passthrough
 #   makes the shape argument-sensitive) stay non-evident.
 #
+#   LCM path-member extension (#1620): verified `LinkedFilesRootDir`
+#   reads on `ILangProject` are evidently `str` (same discipline as
+#   `.Count` -> int); `FLExProject.GetLinkedFilesDir` is pinned.
+#
 #   Copyright 2026
 #
 
@@ -572,6 +576,10 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
         # LCM collection count (SensesOS.Count, RowsOS.Count, ...):
         # an int by the LCM contract, like len() on a Python container.
         return ("int", False)
+    if isinstance(value, ast.Attribute) and value.attr == "LinkedFilesRootDir":
+        # ILangProject.LinkedFilesRootDir is a filesystem path string
+        # (issue #226 / GetLinkedFilesDir, #1620).
+        return ("str", False)
     if isinstance(value, ast.BinOp) and isinstance(
         value.op,
         (
