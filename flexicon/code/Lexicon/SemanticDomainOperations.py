@@ -666,6 +666,40 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         return ocm
 
     @OperationsMethod
+    def SetOcmCodes(self, domain_or_hvo, codes):
+        """
+        Set OCM (Outline of Cultural Materials) codes for a semantic domain.
+
+        Args:
+            domain_or_hvo: The ICmSemanticDomain object or HVO.
+            codes (str): The OCM codes text (empty string clears the field).
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If domain_or_hvo or codes is None.
+
+        Example:
+            >>> domain = project.SemanticDomains.Create("Custom", "900.1")
+            >>> project.SemanticDomains.SetOcmCodes(domain, "484")
+            >>> assert project.SemanticDomains.GetOcmCodes(domain) == "484"
+
+        Notes:
+            - OcmCodes is a scalar string field (no writing-system variants).
+            - Multiple codes may be separated by spaces or commas.
+
+        See Also:
+            GetOcmCodes, SetLouwNidaCodes
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(domain_or_hvo, "domain_or_hvo")
+        self._ValidateParam(codes, "codes")
+
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
+
+        with self._TransactionCM("Set semantic domain OCM codes"):
+            domain.OcmCodes = codes or ""
+
+    @OperationsMethod
     def GetLouwNidaCodes(self, domain_or_hvo):
         """
         Get Louw-Nida classification codes for a semantic domain.
@@ -698,6 +732,39 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
 
         return domain.LouwNidaCodes or ""
+
+    @OperationsMethod
+    def SetLouwNidaCodes(self, domain_or_hvo, codes):
+        """
+        Set Louw-Nida classification codes for a semantic domain.
+
+        Args:
+            domain_or_hvo: The ICmSemanticDomain object or HVO.
+            codes (str): The Louw-Nida codes text (empty string clears the field).
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If domain_or_hvo or codes is None.
+
+        Example:
+            >>> domain = project.SemanticDomains.Create("Faith", "33")
+            >>> project.SemanticDomains.SetLouwNidaCodes(domain, "31.35")
+            >>> assert project.SemanticDomains.GetLouwNidaCodes(domain) == "31.35"
+
+        Notes:
+            - LouwNidaCodes is a scalar String property, sibling of OcmCodes.
+
+        See Also:
+            GetLouwNidaCodes, SetOcmCodes
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(domain_or_hvo, "domain_or_hvo")
+        self._ValidateParam(codes, "codes")
+
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
+
+        with self._TransactionCM("Set semantic domain Louw-Nida codes"):
+            domain.LouwNidaCodes = codes or ""
 
     # --- Hierarchy Operations ---
 

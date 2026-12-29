@@ -31,6 +31,11 @@ Targets 4.14.0.
   ``LexiconClearField``. One spec table drives all verbs, fenced by a
   per-type parametrized ratchet test.
 
+- **Semantic domain scalar code setters (#1634).**
+  ``SemanticDomains.SetOcmCodes`` and ``SetLouwNidaCodes`` write the
+  scalar ``OcmCodes`` / ``LouwNidaCodes`` fields (siblings of the
+  existing getters; #352).
+
 ### Documentation
 
 - **Docs arrivals consolidated (#1549/#1553/#1555/#1557).** Segment-note
