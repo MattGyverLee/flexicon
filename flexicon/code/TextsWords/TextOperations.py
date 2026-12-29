@@ -863,6 +863,72 @@ class TextOperations(BaseOperations):
             mkstr = TsStringUtils.MakeString(source, wsHandle)
             text_obj.Source.set_String(wsHandle, mkstr)
 
+
+    @OperationsMethod
+    def GetDescription(self, text_or_hvo, wsHandle=None):
+        """
+        Get the description of a text (IText.Description, an IMultiString).
+
+        Args:
+            text_or_hvo: The IText object or HVO.
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Returns:
+            str: The description, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If text_or_hvo is None.
+
+        Example:
+            >>> text = project.Texts.Create("Genesis")
+            >>> print(project.Texts.GetDescription(text))
+
+        See Also:
+            SetDescription, GetSource, GetName
+        """
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
+        wsHandle = self.__WSHandle(wsHandle)
+        desc = ITsString(text_obj.Description.get_String(wsHandle)).Text
+        return normalize_text(desc) or ""
+
+    @OperationsMethod
+    def SetDescription(self, text_or_hvo, description, wsHandle=None):
+        """
+        Set the description of a text (IText.Description, an IMultiString).
+
+        Args:
+            text_or_hvo: The IText object or HVO.
+            description (str): The new description. Empty string is
+                allowed (clears the description).
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If text_or_hvo or description is None.
+
+        Example:
+            >>> text = project.Texts.Create("Genesis")
+            >>> project.Texts.SetDescription(text, "Creation account")
+            >>> print(project.Texts.GetDescription(text))
+            Creation account
+
+        See Also:
+            GetDescription, SetSource, SetName
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(description, "description")
+
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        with self._TransactionCM("Set text description"):
+            mkstr = TsStringUtils.MakeString(description, wsHandle)
+            text_obj.Description.set_String(wsHandle, mkstr)
+
     @OperationsMethod
     def GetGenre(self, text_or_hvo):
         """
@@ -1285,6 +1351,43 @@ class TextOperations(BaseOperations):
 
         abbr_str = ITsString(text_obj.Abbreviation.get_String(wsHandle)).Text
         return abbr_str or ""
+
+
+    @OperationsMethod
+    def SetAbbreviation(self, text_or_hvo, abbreviation, wsHandle=None):
+        """
+        Set the abbreviation for a text.
+
+        Args:
+            text_or_hvo: The IText object or HVO.
+            abbreviation (str): The new abbreviation. Empty string
+                is allowed (clears the abbreviation).
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If text_or_hvo or abbreviation is None.
+
+        Example:
+            >>> text = project.Texts.Create("Genesis")
+            >>> project.Texts.SetAbbreviation(text, "GEN")
+            >>> print(project.Texts.GetAbbreviation(text))
+            GEN
+
+        See Also:
+            GetAbbreviation, SetName, SetDescription
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(abbreviation, "abbreviation")
+
+        self._ValidateParam(text_or_hvo, "text_or_hvo")
+        text_obj = self._Resolve(text_or_hvo, "Text")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        with self._TransactionCM(f"Set text abbreviation '{abbreviation}'"):
+            mkstr = TsStringUtils.MakeString(abbreviation, wsHandle)
+            text_obj.Abbreviation.set_String(wsHandle, mkstr)
 
     @OperationsMethod
     def GetIsTranslated(self, text_or_hvo):

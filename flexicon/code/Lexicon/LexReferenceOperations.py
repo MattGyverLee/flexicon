@@ -1081,6 +1081,96 @@ class LexReferenceOperations(BaseOperations):
         # The owner of a LexReference is always a LexRefType.
         return concrete(lex_ref.Owner)
 
+
+    @OperationsMethod
+    def SetName(self, lex_ref_or_hvo, name, wsHandle=None):
+        """
+        Set the name of a lexical reference.
+
+        This sets the name on the ILexReference item itself, not on
+        its owning reference type (see SetTypeName for that).
+
+        Args:
+            lex_ref_or_hvo: The ILexReference object or HVO.
+            name (str): The new name for the reference. Empty string
+                is allowed (clears the name).
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If lex_ref_or_hvo or name is None.
+
+        Example:
+            >>> refs = list(project.LexReferences.GetAll(sense))
+            >>> if refs:
+            ...     project.LexReferences.SetName(refs[0], "Near synonym")
+
+        Notes:
+            - ``Name`` is a MultiString on ILexReference, the same
+              field ``GetSyncableProperties`` exports
+
+        See Also:
+            SetComment, SetTypeName, GetTargets
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(lex_ref_or_hvo, "lex_ref_or_hvo")
+        self._ValidateParam(name, "name")
+
+        lex_ref = self._Resolve(lex_ref_or_hvo, "LexReference")
+        wsHandle = self.__WSHandleAnalysis(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(name, wsHandle)
+
+        with self._TransactionCM(f"Set reference name '{name}'"):
+            lex_ref.Name.set_String(wsHandle, mkstr)
+
+    @OperationsMethod
+    def SetComment(self, lex_ref_or_hvo, comment, wsHandle=None):
+        """
+        Set the comment of a lexical reference.
+
+        This sets the comment on the ILexReference item itself, not
+        on its owning reference type.
+
+        Args:
+            lex_ref_or_hvo: The ILexReference object or HVO.
+            comment (str): The new comment. Empty string is allowed
+                (clears the comment).
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If lex_ref_or_hvo or comment is None.
+
+        Example:
+            >>> refs = list(project.LexReferences.GetAll(sense))
+            >>> if refs:
+            ...     project.LexReferences.SetComment(
+            ...         refs[0], "Only in formal register")
+
+        Notes:
+            - ``Comment`` is a MultiString on ILexReference, the same
+              field ``GetSyncableProperties`` exports
+
+        See Also:
+            SetName, SetTypeName, GetTargets
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(lex_ref_or_hvo, "lex_ref_or_hvo")
+        self._ValidateParam(comment, "comment")
+
+        lex_ref = self._Resolve(lex_ref_or_hvo, "LexReference")
+        wsHandle = self.__WSHandleAnalysis(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(comment, wsHandle)
+
+        with self._TransactionCM("Set reference comment"):
+            lex_ref.Comment.set_String(wsHandle, mkstr)
+
     @wrap_enumerable
     @OperationsMethod
     def GetReferencesOfType(self, ref_type_or_name):

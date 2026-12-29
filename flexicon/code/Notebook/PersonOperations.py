@@ -575,6 +575,157 @@ class PersonOperations(BaseOperations):
         with self._TransactionCM("Set person date of birth"):
             person.DateOfBirth = gen_date
 
+
+    @OperationsMethod
+    def GetDateOfDeath(self, person_or_hvo):
+        """
+        Get the date of death of a person.
+
+        Args:
+            person_or_hvo: Either an ICmPerson object or its HVO
+
+        Returns:
+            str: Date of death as string (empty if not set)
+
+        Raises:
+            FP_NullParameterError: If person_or_hvo is None
+
+        Example:
+            >>> person = project.Person.Find("John Smith")
+            >>> dod = project.Person.GetDateOfDeath(person)
+            >>> print(dod)
+            2020-06-01
+
+        Notes:
+            - Returns empty string if date not set
+            - Date format depends on how it was stored
+            - Typically stored as ISO format (YYYY-MM-DD) or locale format
+
+        See Also:
+            SetDateOfDeath, GetDateOfBirth
+        """
+        self._ValidateParam(person_or_hvo, "person_or_hvo")
+
+        person = self._Resolve(person_or_hvo, "CmPerson")
+
+        # DateOfDeath is stored as a GenDate field
+        if person.DateOfDeath:
+            return str(person.DateOfDeath)
+        return ""
+
+    @OperationsMethod
+    def SetDateOfDeath(self, person_or_hvo, date_str):
+        """
+        Set the date of death of a person.
+
+        Args:
+            person_or_hvo: Either an ICmPerson object or its HVO
+            date_str (str): Date of death as string (e.g., "2020-06-01"); a
+                System.DateTime is also accepted
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled
+            FP_NullParameterError: If person_or_hvo or date_str is None
+            FP_ParameterError: If date_str does not parse as a date
+
+        Example:
+            >>> person = project.Person.Find("John Smith")
+            >>> project.Person.SetDateOfDeath(person, "2020-06-01")
+
+            >>> # Clear date
+            >>> project.Person.SetDateOfDeath(person, "")
+
+        Notes:
+            - Accepts any format System.DateTime.Parse does
+            - ISO format (YYYY-MM-DD) recommended
+            - Can be empty string to clear
+            - Stored as an exact AD GenDate, like DateOfBirth;
+              ICmPerson.DateOfDeath is not a string field
+
+        See Also:
+            GetDateOfDeath, SetDateOfBirth
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(person_or_hvo, "person_or_hvo")
+        self._ValidateParam(date_str, "date_str")
+
+        person = self._Resolve(person_or_hvo, "CmPerson")
+
+        # Parse outside the bracket so a malformed date raises before any
+        # undo task opens.
+        gen_date = gendate_from_input(date_str, allow_empty=True)
+
+        with self._TransactionCM("Set person date of death"):
+            person.DateOfDeath = gen_date
+
+    @OperationsMethod
+    def GetIsResearcher(self, person_or_hvo):
+        """
+        Check if a person is marked as a researcher.
+
+        Args:
+            person_or_hvo: Either an ICmPerson object or its HVO
+
+        Returns:
+            bool: True if the person is a researcher, False otherwise
+
+        Raises:
+            FP_NullParameterError: If person_or_hvo is None
+
+        Example:
+            >>> person = project.Person.Find("John Smith")
+            >>> print(project.Person.GetIsResearcher(person))
+            True
+
+        See Also:
+            SetIsResearcher
+        """
+        self._ValidateParam(person_or_hvo, "person_or_hvo")
+
+        person = self._Resolve(person_or_hvo, "CmPerson")
+
+        return bool(person.IsResearcher)
+
+    @OperationsMethod
+    def SetIsResearcher(self, person_or_hvo, is_researcher):
+        """
+        Set whether a person is marked as a researcher.
+
+        Args:
+            person_or_hvo: Either an ICmPerson object or its HVO
+            is_researcher (bool): True to mark as researcher, False
+                to clear the mark
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled
+            FP_NullParameterError: If person_or_hvo or is_researcher
+                is None
+
+        Example:
+            >>> person = project.Person.Find("John Smith")
+            >>> project.Person.SetIsResearcher(person, True)
+            >>> print(project.Person.GetIsResearcher(person))
+            True
+
+        Notes:
+            - ``IsResearcher`` is a plain bool on ICmPerson, the same
+              field ``GetSyncableProperties`` exports and
+              ``Duplicate`` copies
+
+        See Also:
+            GetIsResearcher
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(person_or_hvo, "person_or_hvo")
+        self._ValidateParam(is_researcher, "is_researcher")
+
+        person = self._Resolve(person_or_hvo, "CmPerson")
+
+        with self._TransactionCM("Set person is-researcher flag"):
+            person.IsResearcher = bool(is_researcher)
+
     # --- Contact Information ---
 
     @OperationsMethod

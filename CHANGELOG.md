@@ -15,6 +15,37 @@ Targets 4.14.0.
 
 ### Added
 
+- **Setter/getter parity for sync-exported fields (Group 1).** Public
+  write helpers (with matching getters where none existed) for fields
+  ``GetSyncableProperties``/``Duplicate`` already carried but callers
+  could only reach via raw LCM: AnnotationDef
+  ``GetAllowsInstanceOf``/``SetAllowsInstanceOf`` and
+  ``SetCopyCutPasteAllowed``; Check ``GetAbbreviation``/
+  ``SetAbbreviation``; Environment ``GetDescription``/
+  ``SetDescription``; Etymology ``GetNote``/``SetNote`` and
+  ``GetPrecComment``/``SetPrecComment``; InflectionFeature
+  ``InflectionClassSetDescription``; LexReference ``SetName``/
+  ``SetComment`` (on the reference item); Media ``SetCopyright`` and
+  ``SetOriginalPath``; MorphRule ``GetAdjacency``/``SetAdjacency``
+  (ad hoc co-prohibitions only), ``GetFinal``/``SetFinal`` and
+  ``GetHeadLast``/``SetHeadLast``; NaturalClass ``GetDescription``/
+  ``SetDescription``; POS ``SetCatalogSourceId`` and
+  ``GetDescription``/``SetDescription``; Person ``GetDateOfDeath``/
+  ``SetDateOfDeath`` and ``GetIsResearcher``/``SetIsResearcher``;
+  PhonFeature ``GetCatalogSourceId``/``SetCatalogSourceId``,
+  ``GetGlossAbbreviation``/``SetGlossAbbreviation``,
+  ``GetRightGlossSep``/``SetRightGlossSep`` and ``GetShowInGloss``/
+  ``SetShowInGloss``; PhonologicalRule ``GetStrucChange``/
+  ``SetStrucChange`` (metathesis rules only); PossibilityItem base
+  ``GetAbbreviation``/``SetAbbreviation`` (inherited by Publications,
+  Confidence, Agents, Overlays); Pronunciation ``GetCVPattern``/
+  ``SetCVPattern`` and ``GetTone``/``SetTone``; Stratum ``SetName``
+  (with Create's duplicate-name guard), ``SetAbbreviation`` and
+  ``SetDescription``; Text ``SetAbbreviation`` and
+  ``GetDescription``/``SetDescription``; LexSense ``GetUsageNote``/
+  ``SetUsageNote``. Each follows its class's sibling write guards,
+  validation, resolution and transaction pattern, with ``.pyi`` stub
+  and FUNCTION_REFERENCE entries.
 - **#1636 SemanticDomainOperations.SetAbbreviation.** Public multistring
   setter matching ``GetAbbreviation`` for updating domain numbers after
   ``Create`` / ``Duplicate`` without raw LCM ``set_String`` calls.

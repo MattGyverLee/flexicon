@@ -250,6 +250,53 @@ class StratumOperations(BaseOperations):
         ws = self.__WSHandle(wsHandle)
         return normalize_text(ITsString(stratum.Name.get_String(ws)).Text) or ""
 
+
+    @OperationsMethod
+    def SetName(self, stratum_or_hvo, name, wsHandle=None):
+        """
+        Set the stratum's Name in the given WS.
+
+        Args:
+            stratum_or_hvo: IMoStratum object or HVO integer.
+            name (str): New stratum name. Required and non-empty.
+            wsHandle: Optional WS handle; defaults to analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not writable.
+            FP_NullParameterError: If ``stratum_or_hvo`` or ``name``
+                is None.
+            FP_ParameterError: If ``name`` is empty or already used
+                by another stratum.
+
+        Example:
+            >>> stratum = project.Strata.Create("Stem", abbreviation="stem")
+            >>> project.Strata.SetName(stratum, "Stem level")
+            >>> print(project.Strata.GetName(stratum))
+            Stem level
+
+        Note:
+            The duplicate-name guard is the same WS-scoped check
+            Create uses, except the stratum being renamed does not
+            collide with itself.
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(stratum_or_hvo, "stratum_or_hvo")
+        self._ValidateParam(name, "name")
+
+        if not name or not name.strip():
+            raise FP_ParameterError("Name cannot be empty")
+
+        stratum = self._Resolve(stratum_or_hvo, "MoStratum")
+
+        existing = self.Find(name, wsHandle)
+        if existing is not None and int(existing.Hvo) != int(stratum.Hvo):
+            raise FP_ParameterError(f"Stratum '{name}' already exists")
+
+        ws = self.__WSHandle(wsHandle)
+
+        with self._TransactionCM(f"Set stratum name '{name}'"):
+            stratum.Name.set_String(ws, TsStringUtils.MakeString(name, ws))
+
     @OperationsMethod
     def GetAbbreviation(self, stratum_or_hvo, wsHandle=None):
         """Return the stratum's Abbreviation in the given WS, or ""."""
@@ -260,6 +307,42 @@ class StratumOperations(BaseOperations):
             normalize_text(ITsString(stratum.Abbreviation.get_String(ws)).Text) or ""
         )
 
+
+    @OperationsMethod
+    def SetAbbreviation(self, stratum_or_hvo, abbreviation, wsHandle=None):
+        """
+        Set the stratum's Abbreviation in the given WS.
+
+        Args:
+            stratum_or_hvo: IMoStratum object or HVO integer.
+            abbreviation (str): New abbreviation. Empty string is
+                allowed (clears the abbreviation), matching Create
+                where the abbreviation is optional.
+            wsHandle: Optional WS handle; defaults to analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not writable.
+            FP_NullParameterError: If ``stratum_or_hvo`` or
+                ``abbreviation`` is None.
+
+        Example:
+            >>> stratum = project.Strata.Create("Stem")
+            >>> project.Strata.SetAbbreviation(stratum, "stem")
+            >>> print(project.Strata.GetAbbreviation(stratum))
+            stem
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(stratum_or_hvo, "stratum_or_hvo")
+        self._ValidateParam(abbreviation, "abbreviation")
+
+        stratum = self._Resolve(stratum_or_hvo, "MoStratum")
+        ws = self.__WSHandle(wsHandle)
+
+        with self._TransactionCM(f"Set stratum abbreviation '{abbreviation}'"):
+            stratum.Abbreviation.set_String(
+                ws, TsStringUtils.MakeString(abbreviation, ws)
+            )
+
     @OperationsMethod
     def GetDescription(self, stratum_or_hvo, wsHandle=None):
         """Return the stratum's Description in the given WS, or ""."""
@@ -269,6 +352,41 @@ class StratumOperations(BaseOperations):
         return (
             normalize_text(ITsString(stratum.Description.get_String(ws)).Text) or ""
         )
+
+
+    @OperationsMethod
+    def SetDescription(self, stratum_or_hvo, description, wsHandle=None):
+        """
+        Set the stratum's Description in the given WS.
+
+        Args:
+            stratum_or_hvo: IMoStratum object or HVO integer.
+            description (str): New description. Empty string is
+                allowed (clears the description).
+            wsHandle: Optional WS handle; defaults to analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not writable.
+            FP_NullParameterError: If ``stratum_or_hvo`` or
+                ``description`` is None.
+
+        Example:
+            >>> stratum = project.Strata.Create("Stem")
+            >>> project.Strata.SetDescription(stratum, "Stem-level rules")
+            >>> print(project.Strata.GetDescription(stratum))
+            Stem-level rules
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(stratum_or_hvo, "stratum_or_hvo")
+        self._ValidateParam(description, "description")
+
+        stratum = self._Resolve(stratum_or_hvo, "MoStratum")
+        ws = self.__WSHandle(wsHandle)
+
+        with self._TransactionCM("Set stratum description"):
+            stratum.Description.set_String(
+                ws, TsStringUtils.MakeString(description, ws)
+            )
 
     # ----- sync integration -----
 

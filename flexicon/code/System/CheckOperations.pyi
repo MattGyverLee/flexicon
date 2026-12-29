@@ -38,6 +38,15 @@ class CheckOperations(BaseOperations[Any]):
         description: str,
         wsHandle: Optional[Any] = None,
     ) -> None: ...
+    def GetAbbreviation(
+        self, check_or_hvo: Any, wsHandle: Optional[Any] = None
+    ) -> str: ...
+    def SetAbbreviation(
+        self,
+        check_or_hvo: Any,
+        abbreviation: str,
+        wsHandle: Optional[Any] = None,
+    ) -> None: ...
     def RunCheck(
         self, check_or_hvo: Any, target_objects: Optional[Any] = None
     ) -> dict: ...

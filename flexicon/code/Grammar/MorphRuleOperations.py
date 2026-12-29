@@ -1239,6 +1239,234 @@ class MorphRuleOperations(BaseOperations):
             with self._TransactionCM("Set morphological rule disabled flag"):
                 rule.Disabled = bool(disabled)
 
+
+    @OperationsMethod
+    def GetAdjacency(self, rule_or_hvo):
+        """
+        Get the adjacency value of an ad hoc co-prohibition.
+
+        Args:
+            rule_or_hvo: The ad hoc co-prohibition object or HVO.
+
+        Returns:
+            int: The Adjacency value.
+
+        Raises:
+            FP_NullParameterError: If rule_or_hvo is None.
+            FP_ParameterError: If the rule is not an ad hoc
+                co-prohibition (Adjacency exists only there).
+
+        Example:
+            >>> prohibitions = list(project.MorphRules.GetAllAdhocCoProhibitions())
+            >>> if prohibitions:
+            ...     print(project.MorphRules.GetAdjacency(prohibitions[0]))
+
+        See Also:
+            SetAdjacency, CreateAdhocProhibition
+        """
+        self._ValidateParam(rule_or_hvo, "rule_or_hvo")
+
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
+
+        if not hasattr(rule, "Adjacency"):
+            raise FP_ParameterError(
+                "Adjacency is only available on ad hoc co-prohibitions"
+            )
+        return int(rule.Adjacency)
+
+    @OperationsMethod
+    def SetAdjacency(self, rule_or_hvo, adjacency):
+        """
+        Set the adjacency value of an ad hoc co-prohibition.
+
+        Args:
+            rule_or_hvo: The ad hoc co-prohibition object or HVO.
+            adjacency (int): The new Adjacency value.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If rule_or_hvo or adjacency is None.
+            FP_ParameterError: If adjacency is not an int, or the rule
+                is not an ad hoc co-prohibition (Adjacency exists
+                only there).
+
+        Example:
+            >>> prohibitions = list(project.MorphRules.GetAllAdhocCoProhibitions())
+            >>> if prohibitions:
+            ...     project.MorphRules.SetAdjacency(prohibitions[0], 2)
+            ...     print(project.MorphRules.GetAdjacency(prohibitions[0]))
+            2
+
+        Notes:
+            - Validation matches CreateAdhocProhibition: bool is
+              rejected even though it is an int subclass
+
+        See Also:
+            GetAdjacency, CreateAdhocProhibition, SetDisabled
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(rule_or_hvo, "rule_or_hvo")
+        self._ValidateParam(adjacency, "adjacency")
+
+        if isinstance(adjacency, bool) or not isinstance(adjacency, int):
+            raise FP_ParameterError("adjacency must be an int")
+
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
+
+        if not hasattr(rule, "Adjacency"):
+            raise FP_ParameterError(
+                "Adjacency is only available on ad hoc co-prohibitions"
+            )
+
+        with self._TransactionCM("Set ad hoc prohibition adjacency"):
+            rule.Adjacency = adjacency
+
+    @OperationsMethod
+    def GetFinal(self, rule_or_hvo):
+        """
+        Check if a morphological rule is marked final.
+
+        Args:
+            rule_or_hvo: The rule or template object or HVO.
+
+        Returns:
+            bool: True if the rule's Final flag is set. False when
+                the rule type has no Final property.
+
+        Raises:
+            FP_NullParameterError: If rule_or_hvo is None.
+
+        Example:
+            >>> templates = list(project.MorphRules.GetAllAffixTemplates())
+            >>> if templates:
+            ...     print(project.MorphRules.GetFinal(templates[0]))
+
+        See Also:
+            SetFinal, IsDisabled
+        """
+        self._ValidateParam(rule_or_hvo, "rule_or_hvo")
+
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
+
+        if hasattr(rule, "Final"):
+            return bool(rule.Final)
+
+        return False
+
+    @OperationsMethod
+    def SetFinal(self, rule_or_hvo, final):
+        """
+        Set the final flag of a morphological rule.
+
+        Args:
+            rule_or_hvo: The rule or template object or HVO.
+            final (bool): True to mark the rule final, False to clear.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If rule_or_hvo or final is None.
+
+        Example:
+            >>> templates = list(project.MorphRules.GetAllAffixTemplates())
+            >>> if templates:
+            ...     project.MorphRules.SetFinal(templates[0], True)
+            ...     print(project.MorphRules.GetFinal(templates[0]))
+            True
+
+        Notes:
+            - A rule type without a Final property is a genuine
+              no-op, like SetDisabled
+
+        See Also:
+            GetFinal, SetDisabled
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(rule_or_hvo, "rule_or_hvo")
+        self._ValidateParam(final, "final")
+
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
+
+        # hasattr guard stays OUTSIDE the bracket: a rule type without the
+        # property is a genuine no-op and must not open an empty unit of work.
+        if hasattr(rule, "Final"):
+            with self._TransactionCM("Set morphological rule final flag"):
+                rule.Final = bool(final)
+
+    @OperationsMethod
+    def GetHeadLast(self, rule_or_hvo):
+        """
+        Check if a compound rule's head is last.
+
+        Args:
+            rule_or_hvo: The rule or template object or HVO.
+
+        Returns:
+            bool: True if the rule's HeadLast flag is set. False
+                when the rule type has no HeadLast property
+                (HeadLast lives on endocentric compound rules).
+
+        Raises:
+            FP_NullParameterError: If rule_or_hvo is None.
+
+        Example:
+            >>> rules = list(project.MorphRules.GetAllCompoundRules())
+            >>> if rules:
+            ...     print(project.MorphRules.GetHeadLast(rules[0]))
+
+        See Also:
+            SetHeadLast, IsDisabled
+        """
+        self._ValidateParam(rule_or_hvo, "rule_or_hvo")
+
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
+
+        if hasattr(rule, "HeadLast"):
+            return bool(rule.HeadLast)
+
+        return False
+
+    @OperationsMethod
+    def SetHeadLast(self, rule_or_hvo, head_last):
+        """
+        Set whether a compound rule's head is last.
+
+        Args:
+            rule_or_hvo: The rule or template object or HVO.
+            head_last (bool): True if the head is last, False otherwise.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If rule_or_hvo or head_last is None.
+
+        Example:
+            >>> rules = list(project.MorphRules.GetAllCompoundRules())
+            >>> if rules:
+            ...     project.MorphRules.SetHeadLast(rules[0], True)
+            ...     print(project.MorphRules.GetHeadLast(rules[0]))
+            True
+
+        Notes:
+            - A rule type without a HeadLast property is a genuine
+              no-op, like SetDisabled
+
+        See Also:
+            GetHeadLast, SetDisabled
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(rule_or_hvo, "rule_or_hvo")
+        self._ValidateParam(head_last, "head_last")
+
+        rule = self._Resolve(rule_or_hvo, _RULE_CLASSES)
+
+        # hasattr guard stays OUTSIDE the bracket: a rule type without the
+        # property is a genuine no-op and must not open an empty unit of work.
+        if hasattr(rule, "HeadLast"):
+            with self._TransactionCM("Set morphological rule head-last flag"):
+                rule.HeadLast = bool(head_last)
+
     # ========== DUPLICATION ==========
 
     @OperationsMethod

@@ -632,6 +632,166 @@ class PronunciationOperations(BaseOperations):
         with self._TransactionCM("Set pronunciation form"):
             pronunciation.Form.set_String(wsHandle, mkstr)
 
+
+    @OperationsMethod
+    def GetCVPattern(self, pronunciation_or_hvo):
+        """
+        Get the CV pattern of a pronunciation.
+
+        Args:
+            pronunciation_or_hvo: The ILexPronunciation object or HVO.
+
+        Returns:
+            str: The CV pattern, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If pronunciation_or_hvo is None.
+
+        Example:
+            >>> entry = project.LexEntry.Find("run")
+            >>> prons = list(project.Pronunciations.GetAll(entry))
+            >>> if prons:
+            ...     print(project.Pronunciations.GetCVPattern(prons[0]))
+            CVC
+
+        Notes:
+            - ``CVPattern`` is a single-WS ITsString, not a
+              MultiString; the same field ``GetSyncableProperties``
+              exports and ``Duplicate`` copies
+
+        See Also:
+            SetCVPattern, GetForm, GetTone
+        """
+        self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
+
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
+
+        if hasattr(pronunciation, "CVPattern"):
+            return self._ReadTsString(pronunciation.CVPattern)
+        return ""
+
+    @OperationsMethod
+    def SetCVPattern(self, pronunciation_or_hvo, text, wsHandle=None):
+        """
+        Set the CV pattern of a pronunciation.
+
+        Args:
+            pronunciation_or_hvo: The ILexPronunciation object or HVO.
+            text (str): The CV pattern (e.g. "CVC"). Empty string is
+                allowed (clears the pattern).
+            wsHandle: Optional writing system handle tagging the
+                single ITsString run. Defaults to the vernacular WS,
+                like SetForm, since the pattern describes the
+                vernacular form.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write
+                enabled.
+            FP_NullParameterError: If pronunciation_or_hvo or text is
+                None.
+
+        Example:
+            >>> entry = project.LexEntry.Find("run")
+            >>> pron = project.Pronunciations.Create(entry, "r\u028cn")
+            >>> project.Pronunciations.SetCVPattern(pron, "CVC")
+            >>> print(project.Pronunciations.GetCVPattern(pron))
+            CVC
+
+        See Also:
+            GetCVPattern, SetForm, SetTone
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
+        self._ValidateParam(text, "text")
+
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
+        wsHandle = self.__WSHandleVern(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(text, wsHandle)
+
+        with self._TransactionCM("Set pronunciation CV pattern"):
+            pronunciation.CVPattern = mkstr
+
+    @OperationsMethod
+    def GetTone(self, pronunciation_or_hvo):
+        """
+        Get the tone of a pronunciation.
+
+        Args:
+            pronunciation_or_hvo: The ILexPronunciation object or HVO.
+
+        Returns:
+            str: The tone, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If pronunciation_or_hvo is None.
+
+        Example:
+            >>> entry = project.LexEntry.Find("run")
+            >>> prons = list(project.Pronunciations.GetAll(entry))
+            >>> if prons:
+            ...     print(project.Pronunciations.GetTone(prons[0]))
+
+        Notes:
+            - ``Tone`` is a single-WS ITsString, not a MultiString;
+              the same field ``GetSyncableProperties`` exports and
+              ``Duplicate`` copies
+
+        See Also:
+            SetTone, GetForm, GetCVPattern
+        """
+        self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
+
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
+
+        if hasattr(pronunciation, "Tone"):
+            return self._ReadTsString(pronunciation.Tone)
+        return ""
+
+    @OperationsMethod
+    def SetTone(self, pronunciation_or_hvo, text, wsHandle=None):
+        """
+        Set the tone of a pronunciation.
+
+        Args:
+            pronunciation_or_hvo: The ILexPronunciation object or HVO.
+            text (str): The tone marking. Empty string is allowed
+                (clears the tone).
+            wsHandle: Optional writing system handle tagging the
+                single ITsString run. Defaults to the vernacular WS,
+                like SetForm, since tone is part of the vernacular
+                form.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write
+                enabled.
+            FP_NullParameterError: If pronunciation_or_hvo or text is
+                None.
+
+        Example:
+            >>> entry = project.LexEntry.Find("run")
+            >>> pron = project.Pronunciations.Create(entry, "r\u028cn")
+            >>> project.Pronunciations.SetTone(pron, "H")
+            >>> print(project.Pronunciations.GetTone(pron))
+            H
+
+        See Also:
+            GetTone, SetForm, SetCVPattern
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(pronunciation_or_hvo, "pronunciation_or_hvo")
+        self._ValidateParam(text, "text")
+
+        pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
+        wsHandle = self.__WSHandleVern(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(text, wsHandle)
+
+        with self._TransactionCM("Set pronunciation tone"):
+            pronunciation.Tone = mkstr
+
     # --- Media Files ---
 
     @OperationsMethod

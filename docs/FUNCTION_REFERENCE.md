@@ -44,6 +44,10 @@ The original 14 phases (the v2.0.0 baseline) are documented unchanged below. Pub
 #### `project.POS.SetAbbreviation(pos_or_hvo, abbr, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `IPartOfSpeech.Abbreviation.set_String()`
 
+
+#### `project.POS.GetDescription(pos_or_hvo, wsHandle=None)` / `SetDescription(pos_or_hvo, description, wsHandle=None)`
+**Replaces:** `IPartOfSpeech.Description.get_String()` / `TsStringUtils.MakeString()` + `IPartOfSpeech.Description.set_String()`
+
 #### `project.POS.GetSubcategories(pos_or_hvo)`
 **Replaces:** `IPartOfSpeech.SubPossibilitiesOS` list conversion
 
@@ -55,6 +59,10 @@ The original 14 phases (the v2.0.0 baseline) are documented unchanged below. Pub
 
 #### `project.POS.GetCatalogSourceId(pos_or_hvo)`
 **Replaces:** `IPartOfSpeech.CatalogSourceId` property access
+
+
+#### `project.POS.SetCatalogSourceId(pos_or_hvo, catalogSourceId)`
+**Replaces:** `IPartOfSpeech.CatalogSourceId` assignment (empty string clears it)
 
 #### `project.POS.GetInflectionClasses(pos_or_hvo)`
 **Replaces:** `IPartOfSpeech.InflectionClassesOC` list conversion
@@ -118,6 +126,10 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 #### `project.Texts.GetAbbreviation(text_or_hvo, wsHandle=None)`
 **Replaces:** `IText.Abbreviation.get_String()`, `ITsString.Text`
 
+
+#### `project.Texts.SetAbbreviation(text_or_hvo, abbreviation, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `IText.Abbreviation.set_String()`
+
 #### `project.Texts.Find(title, wsHandle=None)`
 **Replaces:** Iteration through `ITextRepository` with `IText.Name.get_String(wsHandle)` exact match (default analysis WS when `wsHandle` omitted)
 
@@ -132,6 +144,10 @@ An omitted `optional` stores an obligatory slot. `AddSlotToTemplate` accepts the
 
 #### `project.Texts.SetSource(text_or_hvo, source, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `IText.Source.set_String()`
+
+
+#### `project.Texts.GetDescription(text_or_hvo, wsHandle=None)` / `SetDescription(text_or_hvo, description, wsHandle=None)`
+**Replaces:** `IText.Description.get_String()` / `TsStringUtils.MakeString()` + `IText.Description.set_String()`
 
 #### `project.Texts.GetGenres(text_or_hvo)`
 **Replaces:** `IText.GenresRC` list conversion (every assigned genre; `GetGenre` returns only the first)
@@ -465,6 +481,13 @@ etymologies in the project via entry census.
 #### `project.Etymology.GetComment(etymology_or_hvo, ws=None)` / `SetComment(etymology_or_hvo, text, ws=None)`
 **Replaces:** `ILexEtymology.Comment.get_String()` / `set_String()`
 
+
+#### `project.Etymology.GetNote(etymology_or_hvo, ws=None)` / `SetNote(etymology_or_hvo, text, ws=None)`
+**Replaces:** `ILexEtymology.Note.get_String()` / `TsStringUtils.MakeString()` + `ILexEtymology.Note.set_String()`
+
+#### `project.Etymology.GetPrecComment(etymology_or_hvo, ws=None)` / `SetPrecComment(etymology_or_hvo, text, ws=None)`
+**Replaces:** `ILexEtymology.PrecComment.get_String()` / `TsStringUtils.MakeString()` + `ILexEtymology.PrecComment.set_String()`
+
 #### `project.Etymology.GetBibliography(etymology_or_hvo)` / `SetBibliography(etymology_or_hvo, bibliography_text)`
 **Replaces:** `ILexEtymology.Bibliography` (`ITsString` scalar)
 
@@ -539,6 +562,10 @@ entries and senses. The sync export uses **`owner_guid`** (owning `ILexRefType` 
 
 #### `project.LexReferences.GetType(lex_ref_or_hvo)`
 **Replaces:** `ILexReference.Owner` cast to `ILexRefType`
+
+
+#### `project.LexReferences.SetName(lex_ref_or_hvo, name, wsHandle=None)` / `SetComment(lex_ref_or_hvo, comment, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()` + `ILexReference.Name.set_String()` / `ILexReference.Comment.set_String()` (on the reference item, not its type)
 
 #### `project.LexReferences.GetReferencesOfType(ref_type_or_name)`
 **Replaces:** All `ILexReference` instances owned by a given `ILexRefType`
@@ -772,6 +799,16 @@ prohibitions (class-aware; issues **#923**)
 
 #### `project.MorphRules.IsDisabled(rule_or_hvo)` / `SetDisabled(rule_or_hvo, disabled)`
 **Replaces:** `Disabled` boolean property
+
+
+#### `project.MorphRules.GetAdjacency(rule_or_hvo)` / `SetAdjacency(rule_or_hvo, adjacency)`
+**Replaces:** `IMoAdhocProhib.Adjacency` property access/assignment (ad hoc co-prohibitions only)
+
+#### `project.MorphRules.GetFinal(rule_or_hvo)` / `SetFinal(rule_or_hvo, final)`
+**Replaces:** `Final` property access/assignment where the rule type has one
+
+#### `project.MorphRules.GetHeadLast(rule_or_hvo)` / `SetHeadLast(rule_or_hvo, head_last)`
+**Replaces:** `IMoEndoCompound.HeadLast` property access/assignment
 
 #### `project.MorphRules.Duplicate(item_or_hvo, insert_after=True, deep=True)`
 **Replaces:** Factory create plus property copy for `MoEndoCompound`, `MoExoCompound`, or
@@ -1137,6 +1174,13 @@ an empty set means "publish everywhere"). Other multistring fields flow through
 #### `project.Senses.SetAnthroNote(sense_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexSense.AnthroNote.set_String()`
 
+
+#### `project.Senses.GetUsageNote(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.UsageNote.get_String()`, `ITsString.Text`
+
+#### `project.Senses.SetUsageNote(sense_or_hvo, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `ILexSense.UsageNote.set_String()`
+
 #### `project.Senses.GetRestrictions(sense_or_hvo, wsHandle=None)`
 **Replaces:** `ILexSense.Restrictions.get_String()`, `ITsString.Text`
 
@@ -1192,6 +1236,13 @@ LinkedFiles file through `MediaFileRA`. See `docs/MIGRATION_GUIDE.md`
 
 #### `project.Pronunciations.SetForm(pronunciation_or_hvo, text, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `ILexPronunciation.Form.set_String()`
+
+
+#### `project.Pronunciations.GetCVPattern(pronunciation_or_hvo)` / `SetCVPattern(pronunciation_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexPronunciation.CVPattern` ITsString access / `TsStringUtils.MakeString()` assignment (vernacular WS by default)
+
+#### `project.Pronunciations.GetTone(pronunciation_or_hvo)` / `SetTone(pronunciation_or_hvo, text, wsHandle=None)`
+**Replaces:** `ILexPronunciation.Tone` ITsString access / `TsStringUtils.MakeString()` assignment (vernacular WS by default)
 
 #### `project.Pronunciations.GetMediaFiles(pronunciation_or_hvo)`
 **Replaces:** `ILexPronunciation.MediaFilesOS` list conversion  
@@ -1745,6 +1796,13 @@ Methods for managing media files:
 #### `project.Media.SetLabel(media_or_hvo, label, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `ICmFile.Description.set_String()`
 
+
+#### `project.Media.SetCopyright(media_or_hvo, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `ICmFile.Copyright.set_String()`
+
+#### `project.Media.SetOriginalPath(media_or_hvo, path)`
+**Replaces:** `ICmFile.OriginalPath` assignment (empty string clears it)
+
 ### PersonOperations
 
 Methods for managing person records:
@@ -1769,6 +1827,13 @@ Methods for managing person records:
 
 #### `project.Person.SetName(person_or_hvo, name, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `ICmPerson.Name.set_String()`
+
+
+#### `project.Person.GetDateOfDeath(person_or_hvo)` / `SetDateOfDeath(person_or_hvo, date_str)`
+**Replaces:** `ICmPerson.DateOfDeath` GenDate access/assignment (empty string clears it)
+
+#### `project.Person.GetIsResearcher(person_or_hvo)` / `SetIsResearcher(person_or_hvo, is_researcher)`
+**Replaces:** `ICmPerson.IsResearcher` property access/assignment
 
 ### AgentOperations
 
@@ -2235,6 +2300,13 @@ Methods for data consistency checks:
 #### `project.Checks.SetDescription(check_type_or_hvo, description, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `ICmPossibility.Description.set_String()`
 
+
+#### `project.Checks.GetAbbreviation(check_or_hvo, wsHandle=None)`
+**Replaces:** `ICmPossibility.Abbreviation.get_String()`, `ITsString.Text`
+
+#### `project.Checks.SetAbbreviation(check_or_hvo, abbreviation, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `ICmPossibility.Abbreviation.set_String()`
+
 #### `project.Checks.RunCheck(check_type, scope=None)`
 **Replaces:** Custom validation logic with LibLCM object iteration
 
@@ -2399,6 +2471,10 @@ Methods for phonological rule management:
 
 #### `project.PhonRules.SetRightContext(rule_or_hvo, context)`
 **Replaces:** `IPhPhonRule.StrucDescOS[0].RightContextOA` assignment
+
+
+#### `project.PhonRules.GetStrucChange(rule_or_hvo)` / `SetStrucChange(rule_or_hvo, text, wsHandle=None)`
+**Replaces:** `IPhMetathesisRule.StrucChange` ITsString access / `TsStringUtils.MakeString()` assignment (metathesis rules only)
 
 ---
 
@@ -2927,6 +3003,10 @@ Get the name of a phonological environment.
 #### `project.Environments.SetName(env_or_hvo, name, wsHandle=None)`
 Set the name of a phonological environment.
 
+
+#### `project.Environments.GetDescription(env_or_hvo, wsHandle=None)` / `SetDescription(env_or_hvo, description, wsHandle=None)`
+**Replaces:** `IPhEnvironment.Description.get_String()` / `TsStringUtils.MakeString()` + `IPhEnvironment.Description.set_String()`
+
 #### `project.Environments.GetStringRepresentation(env_or_hvo, wsHandle=None)`
 Get the string representation (notation) of a phonological environment.
 
@@ -2973,11 +3053,23 @@ Remove a stratum from `StrataOS`.
 #### `project.Strata.GetName(stratum_or_hvo, wsHandle=None)`
 Return the stratum's Name in the given WS, or "" if unset.
 
+
+#### `project.Strata.SetName(stratum_or_hvo, name, wsHandle=None)`
+Set the stratum's Name in the given WS; rejects a name another stratum already uses.
+
 #### `project.Strata.GetAbbreviation(stratum_or_hvo, wsHandle=None)`
 Return the stratum's Abbreviation in the given WS, or "".
 
+
+#### `project.Strata.SetAbbreviation(stratum_or_hvo, abbreviation, wsHandle=None)`
+Set the stratum's Abbreviation in the given WS (empty string clears it).
+
 #### `project.Strata.GetDescription(stratum_or_hvo, wsHandle=None)`
 Return the stratum's Description in the given WS, or "".
+
+
+#### `project.Strata.SetDescription(stratum_or_hvo, description, wsHandle=None)`
+Set the stratum's Description in the given WS (empty string clears it).
 
 #### `project.Strata.GetSyncableProperties(item, include_stored_inactive=False)`
 Return a dict of syncable properties for cross-project transfer.
@@ -3038,6 +3130,13 @@ Get the description of an item in specified writing system.
 
 #### `PossibilityItemOperations.SetDescription(item_or_hvo, description, wsHandle=None)`
 Set the description of an item in specified writing system.
+
+
+#### `PossibilityItemOperations.GetAbbreviation(item_or_hvo, wsHandle=None)`
+**Replaces:** `ICmPossibility.Abbreviation.get_String()`, `ITsString.Text` (inherited by subclasses)
+
+#### `PossibilityItemOperations.SetAbbreviation(item_or_hvo, abbreviation, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `ICmPossibility.Abbreviation.set_String()` (inherited by subclasses)
 
 #### `PossibilityItemOperations.GetGuid(item_or_hvo)`
 Get the GUID of an item.
@@ -3143,6 +3242,10 @@ Get the annotation type of an annotation definition.
 #### `project.AnnotationDefs.GetInstanceOf(anno_def)`
 Get the class that this annotation definition is an instance of.
 
+
+#### `project.AnnotationDefs.GetAllowsInstanceOf(anno_def)` / `SetAllowsInstanceOf(anno_def, allows_instance_of)`
+**Replaces:** `ICmAnnotationDefn.AllowsInstanceOf` property access/assignment
+
 #### `project.AnnotationDefs.GetUserCanCreate(anno_def)`
 Check if users can create annotations of this type.
 
@@ -3163,6 +3266,10 @@ Set the prompt text for an annotation definition.
 
 #### `project.AnnotationDefs.GetCopyCutPasteAllowed(anno_def)`
 Check if copy/cut/paste operations are allowed for this type.
+
+
+#### `project.AnnotationDefs.SetCopyCutPasteAllowed(anno_def, allowed)`
+**Replaces:** `ICmAnnotationDefn.CopyCutPastable` assignment
 
 #### `project.AnnotationDefs.FindByType(annotation_type)`
 Find all annotation definitions of a specific type.
@@ -3441,6 +3548,10 @@ Phase 5d added the feature-based subtype and unified read/write across the two c
 #### `project.NaturalClasses.CreateFeatureBased(name, abbreviation=None, specs=None)`
 **Replaces:** `ILcmServiceLocator.GetService(IPhNCFeaturesFactory).Create()`, `NaturalClassesOS.Add()`, name/abbreviation strings, and `IPhNCFeatures.FeaturesOA` population via `PhonFeatureOperations.MakeFeatStruc()` when `specs` is supplied.
 
+
+#### `project.NaturalClasses.GetDescription(nc_or_hvo, wsHandle=None)` / `SetDescription(nc_or_hvo, description, wsHandle=None)`
+**Replaces:** `IPhNaturalClass.Description.get_String()` / `TsStringUtils.MakeString()` + `IPhNaturalClass.Description.set_String()`
+
 #### `project.NaturalClasses.GetType(nc_or_hvo)`
 **Replaces:** Concrete-type detection via `hasattr(nc, "FeaturesOA")` / `hasattr(nc, "SegmentsRC")` — returns `"features"` / `"segments"` / `ClassName` fallback. No direct LCM equivalent.
 
@@ -3518,6 +3629,19 @@ New module in Phase 5b. Manages `ILangProject.PhFeatureSystemOA` (IFsFeatureSyst
 #### `project.PhonFeatures.SetDescription(feature_or_hvo, description, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `IFsFeatDefn.Description.set_String()`.
 
+
+#### `project.PhonFeatures.GetCatalogSourceId(feature_or_hvo)` / `SetCatalogSourceId(feature_or_hvo, catalogSourceId)`
+**Replaces:** `IFsClosedFeature.CatalogSourceId` property access/assignment (empty string clears it)
+
+#### `project.PhonFeatures.GetGlossAbbreviation(feature_or_hvo, wsHandle=None)` / `SetGlossAbbreviation(feature_or_hvo, abbreviation, wsHandle=None)`
+**Replaces:** `IFsClosedFeature.GlossAbbreviation.get_String()` / `TsStringUtils.MakeString()` + `set_String()`
+
+#### `project.PhonFeatures.GetRightGlossSep(feature_or_hvo, wsHandle=None)` / `SetRightGlossSep(feature_or_hvo, separator, wsHandle=None)`
+**Replaces:** `IFsClosedFeature.RightGlossSep.get_String()` / `TsStringUtils.MakeString()` + `set_String()`
+
+#### `project.PhonFeatures.GetShowInGloss(feature_or_hvo)` / `SetShowInGloss(feature_or_hvo, show_in_gloss)`
+**Replaces:** `IFsClosedFeature.ShowInGloss` property access/assignment
+
 #### `project.PhonFeatures.Delete(feature_or_hvo)`
 **Replaces:** `PhFeatureSystemOA.FeaturesOC.Remove()` for closed features, or `IFsClosedFeature.ValuesOC.Remove()` for values nested under a feature.
 
@@ -3569,6 +3693,10 @@ Phase 5a/d expanded the surface to match PhonFeatureOperations for symmetry.
 
 #### `project.InflectionFeatures.CreateClosedFeatureWithValues(name, abbreviation, values, catalogSourceId=None)`
 **Replaces:** Compound of `Create(type="closed")` + N×`CreateValue()`. Validates the `[(value_name, value_abbreviation), ...]` tuples up front. Returns `(feature, [values])`.
+
+
+#### `project.InflectionFeatures.InflectionClassSetDescription(ic_or_hvo, description, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `IMoInflClass.Description.set_String()`
 
 #### `project.InflectionFeatures.MakeFeatStruc(specs, owner=None)`
 **Replaces:** `IFsFeatStrucFactory.Create()`, owner-attach, per-spec `IFsClosedValueFactory.Create()` + `FeatureSpecsOC.Add()` — mirrors the PhonFeatures version but produces an inflection feature structure suitable for MSAs and inflection templates.

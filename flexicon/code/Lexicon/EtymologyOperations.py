@@ -1060,6 +1060,167 @@ class EtymologyOperations(BaseOperations):
         with self._TransactionCM("Set etymology comment"):
             etymology.Comment.set_String(wsHandle, mkstr)
 
+
+    @OperationsMethod
+    def GetNote(self, etymology_or_hvo, ws=None):
+        """
+        Get the note for an etymology.
+
+        Args:
+            etymology_or_hvo: The ILexEtymology object or HVO.
+            ws: Optional writing system handle. Defaults to analysis WS.
+
+        Returns:
+            str: The note text, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If etymology_or_hvo is None.
+
+        Example:
+            >>> entry = project.LexEntry.Find("telephone")
+            >>> etymologies = list(project.Etymology.GetAll(entry))
+            >>> if etymologies:
+            ...     note = project.Etymology.GetNote(etymologies[0])
+            ...     print(f"Note: {note}")
+
+        Notes:
+            - ``Note`` is an IMultiString field on ILexEtymology, the
+              same field ``GetSyncableProperties`` exports and
+              ``Duplicate`` copies
+
+        See Also:
+            SetNote, GetComment, GetPrecComment
+        """
+        self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
+
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
+        wsHandle = self.__WSHandleAnalysis(ws)
+
+        note = ITsString(etymology.Note.get_String(wsHandle)).Text
+        return self._NormalizeMultiString(note)
+
+    @OperationsMethod
+    def SetNote(self, etymology_or_hvo, text, ws=None):
+        """
+        Set the note for an etymology.
+
+        Args:
+            etymology_or_hvo: The ILexEtymology object or HVO.
+            text (str): The note text.
+            ws: Optional writing system handle. Defaults to analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write
+                enabled.
+            FP_NullParameterError: If etymology_or_hvo or text is None.
+
+        Example:
+            >>> entry = project.LexEntry.Find("telephone")
+            >>> etym = project.Etymology.Create(entry, source="Greek")
+            >>> project.Etymology.SetNote(etym, "Via French telephone")
+            >>> print(project.Etymology.GetNote(etym))
+            Via French telephone
+
+        Notes:
+            - Empty string is allowed (clears the note)
+            - Can be set independently in multiple writing systems
+
+        See Also:
+            GetNote, SetComment, SetPrecComment
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
+        self._ValidateParam(text, "text")
+
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
+        wsHandle = self.__WSHandleAnalysis(ws)
+
+        mkstr = TsStringUtils.MakeString(text, wsHandle)
+
+        with self._TransactionCM("Set etymology note"):
+            etymology.Note.set_String(wsHandle, mkstr)
+
+    @OperationsMethod
+    def GetPrecComment(self, etymology_or_hvo, ws=None):
+        """
+        Get the preceding comment for an etymology.
+
+        Args:
+            etymology_or_hvo: The ILexEtymology object or HVO.
+            ws: Optional writing system handle. Defaults to analysis WS.
+
+        Returns:
+            str: The preceding comment text, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If etymology_or_hvo is None.
+
+        Example:
+            >>> entry = project.LexEntry.Find("telephone")
+            >>> etymologies = list(project.Etymology.GetAll(entry))
+            >>> if etymologies:
+            ...     prec = project.Etymology.GetPrecComment(etymologies[0])
+            ...     print(f"PrecComment: {prec}")
+
+        Notes:
+            - ``PrecComment`` is an IMultiString field on
+              ILexEtymology, the same field ``GetSyncableProperties``
+              exports and ``Duplicate`` copies
+
+        See Also:
+            SetPrecComment, GetComment, GetNote
+        """
+        self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
+
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
+        wsHandle = self.__WSHandleAnalysis(ws)
+
+        prec_comment = ITsString(etymology.PrecComment.get_String(wsHandle)).Text
+        return self._NormalizeMultiString(prec_comment)
+
+    @OperationsMethod
+    def SetPrecComment(self, etymology_or_hvo, text, ws=None):
+        """
+        Set the preceding comment for an etymology.
+
+        Args:
+            etymology_or_hvo: The ILexEtymology object or HVO.
+            text (str): The preceding comment text.
+            ws: Optional writing system handle. Defaults to analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write
+                enabled.
+            FP_NullParameterError: If etymology_or_hvo or text is None.
+
+        Example:
+            >>> entry = project.LexEntry.Find("telephone")
+            >>> etym = project.Etymology.Create(entry, source="Greek")
+            >>> project.Etymology.SetPrecComment(etym, "cf. telegraph")
+            >>> print(project.Etymology.GetPrecComment(etym))
+            cf. telegraph
+
+        Notes:
+            - Empty string is allowed (clears the preceding comment)
+            - Can be set independently in multiple writing systems
+
+        See Also:
+            GetPrecComment, SetComment, SetNote
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(etymology_or_hvo, "etymology_or_hvo")
+        self._ValidateParam(text, "text")
+
+        etymology = self._Resolve(etymology_or_hvo, "LexEtymology")
+        wsHandle = self.__WSHandleAnalysis(ws)
+
+        mkstr = TsStringUtils.MakeString(text, wsHandle)
+
+        with self._TransactionCM("Set etymology preceding comment"):
+            etymology.PrecComment.set_String(wsHandle, mkstr)
+
     @OperationsMethod
     def GetBibliography(self, etymology_or_hvo):
         """

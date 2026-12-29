@@ -577,6 +577,93 @@ class CheckOperations(BaseOperations):
             mkstr = TsStringUtils.MakeString(description, wsHandle)
             check_obj.Description.set_String(wsHandle, mkstr)
 
+
+    @OperationsMethod
+    def GetAbbreviation(self, check_or_hvo, wsHandle=None):
+        """
+        Get the abbreviation of a check type.
+
+        Retrieves the check type abbreviation in the specified writing
+        system.
+
+        Args:
+            check_or_hvo: Either an ICmPossibility check type object or
+                its HVO (integer identifier).
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Returns:
+            str: The abbreviation of the check type. Returns empty
+                string if no abbreviation is set.
+
+        Raises:
+            FP_NullParameterError: If check_or_hvo is None.
+            FP_ParameterError: If the check type does not exist or is
+                invalid.
+
+        Example:
+            >>> check = project.Checks.FindCheckType("Missing Gloss")
+            >>> abbr = project.Checks.GetAbbreviation(check)
+            >>> print(abbr)
+            MG
+
+        See Also:
+            SetAbbreviation, GetName, GetDescription
+        """
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        abbr = ITsString(check_obj.Abbreviation.get_String(wsHandle)).Text
+        return abbr or ""
+
+    @OperationsMethod
+    def SetAbbreviation(self, check_or_hvo, abbreviation, wsHandle=None):
+        """
+        Set the abbreviation of a check type.
+
+        Sets the check type abbreviation in the specified writing
+        system.
+
+        Args:
+            check_or_hvo: Either an ICmPossibility check type object or
+                its HVO (integer identifier).
+            abbreviation (str): The new abbreviation. Must be non-empty.
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project was not opened with
+                writeEnabled=True.
+            FP_NullParameterError: If check_or_hvo or abbreviation is
+                None.
+            TypeError: If abbreviation is not a str.
+            FP_ParameterError: If abbreviation is empty/whitespace-only,
+                or if the check type does not exist or is invalid.
+
+        Example:
+            >>> check = project.Checks.FindCheckType("Missing Gloss")
+            >>> project.Checks.SetAbbreviation(check, "MG")
+            >>> print(project.Checks.GetAbbreviation(check))
+            MG
+
+        See Also:
+            GetAbbreviation, SetName, SetDescription
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(abbreviation, "abbreviation")
+
+        self._ValidateStringNotEmpty(abbreviation, "abbreviation")
+
+        self._ValidateParam(check_or_hvo, "check_or_hvo")
+        check_obj = self._Resolve(check_or_hvo, "CmPossibility")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        with self._TransactionCM(f"Set check abbreviation '{abbreviation}'"):
+            mkstr = TsStringUtils.MakeString(abbreviation, wsHandle)
+            check_obj.Abbreviation.set_String(wsHandle, mkstr)
+
     # --- Execution Methods ---
 
     @OperationsMethod
