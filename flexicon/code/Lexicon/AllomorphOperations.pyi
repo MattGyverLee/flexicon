@@ -8,6 +8,7 @@ from typing import Any, List, Optional, Tuple
 
 from ..BaseOperations import BaseOperations
 from .allomorph_collection import AllomorphCollection
+from .AllomorphOperations import RemoveOrphanedAlternatesResult
 
 
 class AllomorphOperations(BaseOperations[Any]):
@@ -29,7 +30,7 @@ class AllomorphOperations(BaseOperations[Any]):
         insert_after: bool = True,
         deep: bool = False,
     ) -> Any: ...
-    def RemoveOrphaned(self, entry: Any = None, progress: Any = None) -> Any: ...
+    def RemoveOrphaned(self, entry: Any = None, progress: Any = None) -> RemoveOrphanedAlternatesResult: ...
     def GetSyncableProperties(
         self, item: Any, include_stored_inactive: bool = False
     ) -> dict[str, Any]: ...

@@ -7,6 +7,7 @@
 from typing import Any, Optional
 from ..BaseOperations import BaseOperations
 from .msa_collection import MSACollection
+from .MSAOperations import RemoveOrphanedResult
 
 class MSAOperations(BaseOperations[Any]):
     """
@@ -81,7 +82,7 @@ class MSAOperations(BaseOperations[Any]):
 
     # Remove orphaned MSAs (unreferenced by senses and morph bundles).
     # Returns a RemoveOrphanedResult namedtuple; see MSAOperations.py.
-    def RemoveOrphaned(self, entry: Any = None, progress: Any = None) -> Any: ...
+    def RemoveOrphaned(self, entry: Any = None, progress: Any = None) -> RemoveOrphanedResult: ...
 
     # Sync integration (issue #251): feature-struct capture/apply for the
     # four C1 MSA rows (MsFeaturesOA / InflFeatsOA / From+ToMsFeaturesOA).

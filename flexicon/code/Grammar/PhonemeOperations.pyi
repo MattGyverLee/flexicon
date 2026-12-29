@@ -6,6 +6,7 @@
 
 from typing import Any, List, Optional, Tuple
 from ..BaseOperations import BaseOperations, EnumerableWrapper
+from ..Shared.catalog import CatalogImportResult
 
 class PhonemeOperations(BaseOperations[Any]):
     """Phoneme inventory operations."""
@@ -62,4 +63,4 @@ class PhonemeOperations(BaseOperations[Any]):
     ) -> Tuple[bool, Any]: ...
     def ImportCatalog(
         self, progress: Any = None, force: bool = False, skip_tones: bool = True
-    ) -> Any: ...
+    ) -> CatalogImportResult: ...
