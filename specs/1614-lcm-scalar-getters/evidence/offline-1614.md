@@ -12,7 +12,7 @@ N/A (typing-only; no `requires_live_project` collection). `tests/live_status.jso
 
 ## Result
 
-PASS -- see `tests/test_results.json` after run. Live FLEx: N/A (typing-only).
+1590 passed in 2.29s (`tests/test_results.json` recorded). Live FLEx: N/A (typing-only).
 
 ## Mutation check
 
