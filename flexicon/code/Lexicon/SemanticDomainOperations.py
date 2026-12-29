@@ -647,7 +647,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
             - Standard SIL domains include comprehensive question sets
 
         See Also:
-            GetDescription, GetName
+            SetQuestions, GetDescription, GetName
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
@@ -669,6 +669,57 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
                     if q_text:
                         questions_list.append(q_text)
         return "\n".join(questions_list)
+
+    @OperationsMethod
+    def SetQuestions(self, domain_or_hvo, questions, wsHandle=None):
+        """
+        Set elicitation questions for a semantic domain.
+
+        Args:
+            domain_or_hvo: The ICmSemanticDomain object or HVO.
+            questions (str): Newline-joined question lines for one writing
+                system (same shape as ``GetQuestions`` returns).
+            wsHandle: Optional writing system handle. Writes target one
+                explicit alternative; when omitted, the default analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If domain_or_hvo or questions is None.
+
+        Example:
+            >>> domain = project.SemanticDomains.Find("900.1")
+            >>> project.SemanticDomains.SetQuestions(
+            ...     domain,
+            ...     "(1) What words refer to walking?\\n(2) How do people walk?",
+            ... )
+
+        Notes:
+            - Each non-empty line becomes one ``ICmDomainQ`` in ``QuestionsOS``.
+            - Questions in other writing systems on the same line index are
+              preserved when shortening the line list for the target WS.
+            - Empty string clears all questions in the target writing system.
+
+        See Also:
+            GetQuestions, SetDescription
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(domain_or_hvo, "domain_or_hvo")
+        self._ValidateParam(questions, "questions")
+
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
+        wsHandle = self.__WSHandle(wsHandle)
+        lines = [ln for ln in questions.split("\n") if ln]
+
+        q_factory = self.project.project.ServiceLocator.GetService(ICmDomainQFactory)
+
+        with self._TransactionCM("Set semantic domain questions"):
+            while domain.QuestionsOS.Count < len(lines):
+                domain.QuestionsOS.Add(q_factory.Create())
+            for idx, line in enumerate(lines):
+                mkstr = TsStringUtils.MakeString(line, wsHandle)
+                domain.QuestionsOS[idx].Question.set_String(wsHandle, mkstr)
+            for idx in range(len(lines), domain.QuestionsOS.Count):
+                domain.QuestionsOS[idx].Question.set_String(wsHandle, "")
 
     @OperationsMethod
     def GetOcmCodes(self, domain_or_hvo):

@@ -139,6 +139,9 @@ Targets 4.14.0.
 - **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``
   rebuilds ``QuestionsOS`` from the ``Questions`` dict that
   ``GetSyncableProperties`` exports instead of silently dropping it.
+- **#1640 Semantic domain SetQuestions.** ``SetQuestions`` rebuilds
+  ``QuestionsOS`` lines for one writing system (newline-joined text,
+  mirroring ``GetQuestions``).
 - **Class-wide stub annotation parity (R5).** Every ``.pyi`` return
   annotation now matches the statically evident runtime behaviour:
   ``-> None`` stubs that returned values (``ValidateSegments`` dict,
