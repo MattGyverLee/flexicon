@@ -171,6 +171,16 @@ Targets 4.14.0.
   ``-> EnumerableWrapper[Any]``, and delegate-to-``None`` facades
   (``ImportLocalizedLists``, ``LexiconSetExample``) ``-> None``
   (#1590, #1592, #1594, #1596).
+- **R5 helper/member extension.** The fence now resolves package
+  helpers by definition instead of by name: a call to an own-class
+  private method (incl. bases), ``super()`` method, or imported/local
+  module function inherits the shape its body returns given the
+  call-site argument shapes, so passthrough helpers
+  (``normalize_text``, ``_NormalizeMultiString``) are evident exactly
+  when their argument is. Verified LCM scalar members
+  (``.Hvo``, ``.Text``, ``HomographNumber``, ...), ``x or ""``
+  coalescing, and class constants are evident too; 91 getter/facade
+  stubs pinned across 25 stub files (#1604-#1624).
 - **R5 builtin-forms extension.** The fence now also sees builtin
   calls whose result type Python semantics fix (``sum(1 for ...)``
   ``-> int`` — ``TextsNumberOfTexts`` pinned, #1601; ``any``/``all``/

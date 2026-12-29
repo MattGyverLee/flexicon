@@ -60,9 +60,28 @@
 #   (`''.join`-style: split/strip/startswith/copy/...), and a
 #   public class constructor call returning that class. A builtin
 #   name shadowed by a parameter or local assignment is not
-#   treated as the builtin. Private-helper delegates
-#   (`self._NormalizeMultiString(...)`, whose None-passthrough
-#   makes the shape argument-sensitive) stay non-evident.
+#   treated as the builtin.
+#
+#   Helper/member extension (#1604-#1624): the next slices each
+#   named one private helper or LCM scalar member
+#   (`_ReadTsString`, `read_text`, `_GetTypedElements`, `.Hvo`,
+#   `ITsString(...).Text`, ...) and hard-coded its name. Names
+#   are not evidence, so the general mechanisms are fenced
+#   instead: a call to a resolvable package helper (own-class
+#   private method incl. bases, `super()`, imported or local
+#   module function) inherits the shape its own body returns
+#   given the call-site argument shapes -- passthrough helpers
+#   (`normalize_text`, `_NormalizeMultiString`) are evident
+#   exactly when their argument is, and stay non-evident for
+#   opaque arguments. Verified LCM scalar members fence via
+#   `_LCM_MEMBER_SHAPES`; `x or ""` coalescing and class
+#   constants (`MediaType.UNKNOWN`) are evident too. Deliberate
+#   residuals: `concrete(...)` casts and other LCM-object
+#   returns (no Python family), `Guid`/System.DateTime members,
+#   multiString members, and `dict.get(key, <str default>)`
+#   (not evidently str in general -- the two Filter date
+#   getters are pinned by verified contract, see
+#   `_CONTRACT_SHAPES`).
 #
 #   Copyright 2026
 #
@@ -218,7 +237,7 @@ def _own_nodes(fn):
         stack.extend(ast.iter_child_nodes(node))
 
 
-def _name_shape(fn, var, seen, cls=None, chain=frozenset()):
+def _name_shape(fn, var, seen, cls=None, chain=frozenset(), ctx=None, params=None):
     """Shape of a returned local, or None when not evident.
 
     Evident only when the local is not a parameter and every binding
@@ -231,12 +250,14 @@ def _name_shape(fn, var, seen, cls=None, chain=frozenset()):
     """
     if var in seen:
         return None
-    params = {a.arg for a in fn.args.posonlyargs + fn.args.args + fn.args.kwonlyargs}
+    if params is not None and var in params:
+        return params[var]
+    fn_params = {a.arg for a in fn.args.posonlyargs + fn.args.args + fn.args.kwonlyargs}
     if fn.args.vararg:
-        params.add(fn.args.vararg.arg)
+        fn_params.add(fn.args.vararg.arg)
     if fn.args.kwarg:
-        params.add(fn.args.kwarg.arg)
-    if var in params:
+        fn_params.add(fn.args.kwarg.arg)
+    if var in fn_params:
         return None
     shapes = set()
     bound = False
@@ -245,7 +266,7 @@ def _name_shape(fn, var, seen, cls=None, chain=frozenset()):
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id == var:
-                    shape = _shape(fn, node.value, seen | {var}, cls, chain)
+                    shape = _shape(fn, node.value, seen | {var}, cls, chain, ctx, params)
                     if shape is None:
                         return None
                     shapes.add(shape)
@@ -257,7 +278,7 @@ def _name_shape(fn, var, seen, cls=None, chain=frozenset()):
                     return None  # unpacking bind
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             if node.target.id == var and node.value is not None:
-                shape = _shape(fn, node.value, seen | {var}, cls, chain)
+                shape = _shape(fn, node.value, seen | {var}, cls, chain, ctx, params)
                 if shape is None:
                     return None
                 shapes.add(shape)
@@ -292,7 +313,7 @@ def _name_shape(fn, var, seen, cls=None, chain=frozenset()):
         # Accumulators keep their shape only under a compatible
         # augmented assignment (`count = 0; count += 1`); anything
         # else (`x += unknown`, `d += ...`) is not evident.
-        operand = _shape(fn, node.value, seen | {var}, cls, chain)
+        operand = _shape(fn, node.value, seen | {var}, cls, chain, ctx, params)
         operand = operand[0] if operand else None
         if shape[0] == "int" and operand == "int":
             continue
@@ -429,7 +450,10 @@ def _method_shape(cls, meth, chain):
     if not value_returns:
         return None
     shapes = [
-        _shape(runtime_fn, v, frozenset(), cls, chain | {(cls, meth)})
+        _shape(
+            runtime_fn, v, frozenset(), cls, chain | {(cls, meth)},
+            (module, cls),
+        )
         for v in value_returns
     ]
     if all(shapes) and len({sh[0] for sh in shapes}) == 1:
@@ -461,21 +485,21 @@ def _shadowed(fn, name):
     return False
 
 
-def _element_shape(fn, value, seen, cls, chain):
+def _element_shape(fn, value, seen, cls, chain, ctx=None, params=None):
     """Evident element family of a comprehension/literal sequence."""
     if isinstance(
         value, (ast.GeneratorExp, ast.ListComp, ast.SetComp)
     ):
-        elt = _shape(fn, value.elt, seen, cls, chain)
+        elt = _shape(fn, value.elt, seen, cls, chain, ctx, params)
         return elt[0] if elt and not elt[1] else None
     if isinstance(value, (ast.List, ast.Tuple, ast.Set)) and value.elts:
-        shapes = [_shape(fn, e, seen, cls, chain) for e in value.elts]
+        shapes = [_shape(fn, e, seen, cls, chain, ctx, params) for e in value.elts]
         if all(shapes) and len({sh[0] for sh in shapes}) == 1:
             return shapes[0][0]
     return None
 
 
-def _builtin_call_shape(fn, value, seen, cls, chain):
+def _builtin_call_shape(fn, value, seen, cls, chain, ctx=None, params=None):
     """Evident shape of a builtin call, or None."""
     name = value.func.id
     if _shadowed(fn, name):
@@ -484,9 +508,9 @@ def _builtin_call_shape(fn, value, seen, cls, chain):
     if shape:
         return (shape, False)
     if name == "sum" and value.args:
-        elt = _element_shape(fn, value.args[0], seen, cls, chain)
+        elt = _element_shape(fn, value.args[0], seen, cls, chain, ctx, params)
         start = (
-            _shape(fn, value.args[1], seen, cls, chain)
+            _shape(fn, value.args[1], seen, cls, chain, ctx, params)
             if len(value.args) > 1
             else ("int", False)
         )
@@ -495,17 +519,17 @@ def _builtin_call_shape(fn, value, seen, cls, chain):
         return None
     if name in ("min", "max") and value.args:
         if len(value.args) == 1:
-            elt = _element_shape(fn, value.args[0], seen, cls, chain)
+            elt = _element_shape(fn, value.args[0], seen, cls, chain, ctx, params)
             return (elt, False) if elt else None
-        shapes = [_shape(fn, a, seen, cls, chain) for a in value.args]
+        shapes = [_shape(fn, a, seen, cls, chain, ctx, params) for a in value.args]
         if all(shapes) and len({sh[0] for sh in shapes}) == 1:
             return (shapes[0][0], any(sh[1] for sh in shapes))
         return None
     if name == "abs" and value.args:
-        operand = _shape(fn, value.args[0], seen, cls, chain)
+        operand = _shape(fn, value.args[0], seen, cls, chain, ctx, params)
         return operand if operand and operand[0] in ("int", "float") else None
     if name == "round" and value.args:
-        operand = _shape(fn, value.args[0], seen, cls, chain)
+        operand = _shape(fn, value.args[0], seen, cls, chain, ctx, params)
         if operand and operand[0] in ("int", "float"):
             # round(x) -> int; round(x, n) keeps x's family.
             return ("int", False) if len(value.args) == 1 else operand
@@ -518,7 +542,340 @@ def _builtin_call_shape(fn, value, seen, cls, chain):
     return None
 
 
-def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
+# LCM scalar members whose Python type is fixed by the LCM contract
+# (verified against docstrings/live notes in the Operations bodies,
+# same discipline as the original `.Count`). Value is
+# (family, may_be_none): a member pythonnet can hand back as None
+# fences as Optional[family] unless the body coalesces it
+# (`media.InternalPath or ""`). Members whose type is an LCM/.NET
+# object with no Python family (`Guid`, `DateCreated`/
+# `DateModified` System.DateTime, `*RA`/`*OA`/`*OS` object and
+# collection members, multiString members like `Description` --
+# scalar String only on IScrDraft, IMultiString elsewhere) are
+# deliberately absent: `-> Any` is the honest stub there.
+_LCM_MEMBER_SHAPES = {
+    "Count": ("int", False),
+    "Hvo": ("int", False),
+    "HomographNumber": ("int", False),
+    "DoNotUseForParsing": ("bool", False),
+    "ExcludeAsHeadword": ("bool", False),
+    "Text": ("str", False),
+    "InterlinearAbbr": ("str", True),
+    "LinkedFilesRootDir": ("str", False),
+    "InternalPath": ("str", True),
+    "CatalogSourceId": ("str", True),
+    "AnthroCode": ("str", True),
+    "CanonicalNum": ("int", True),
+    "DefaultFont": ("str", True),
+    "DefaultFontName": ("str", True),
+}
+
+# Verified per-method contracts the shape analysis cannot derive
+# soundly in general. Each entry needs a reason; the stale check
+# below fails if the method disappears or its stub stops matching.
+# `dict.get(key, <str default>)` is NOT evidently str in general
+# (the stored value may be anything), and `.Description` is
+# IMultiString on most LCM classes -- these three methods are
+# pinned by their documented, verified contracts instead of by a
+# name-based shape rule that would misfire elsewhere.
+_CONTRACT_SHAPES = {
+    ("FilterOperations", "GetDateCreated"): (
+        "str", False,
+        "filter dict stores ISO date strings (docstring contract); "
+        "key validated present before the .get",
+    ),
+    ("FilterOperations", "GetDateModified"): (
+        "str", False,
+        "filter dict stores ISO date strings (docstring contract); "
+        "key validated present before the .get",
+    ),
+    ("ScrDraftOperations", "GetDescription"): (
+        "str", False,
+        "IScrDraft.Description is a scalar String, unlike the "
+        "IMultiString Description elsewhere (issue #352); body "
+        "coalesces None to ''",
+    ),
+}
+
+_PACKAGE_INDEX = None
+
+
+def _package_index():
+    """Classes, top-level functions and imports across the package.
+
+    Helper resolution needs definitions, not names: a private
+    helper (`self._ReadTsString(...)`) or imported module function
+    (`read_text(...)`) is evident only when its own body returns
+    one evident shape given the call-site argument shapes.
+    """
+    global _PACKAGE_INDEX
+    if _PACKAGE_INDEX is not None:
+        return _PACKAGE_INDEX
+    classes, functions, imports, aliases, trees = {}, {}, {}, {}, {}
+    for module in sorted(PACKAGE.rglob("*.py")):
+        if "tests" in module.parts:
+            continue
+        tree = ast.parse(module.read_text(encoding="utf-8"))
+        trees[module] = tree
+        for node in tree.body:
+            if isinstance(node, ast.ClassDef):
+                classes[node.name] = (module, node)
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                functions[(module, node.name)] = node
+        mod_imports, mod_aliases = {}, {}
+        for node in tree.body:
+            if isinstance(node, ast.ImportFrom):
+                target = _resolve_import_module(module, node)
+                if target is not None:
+                    for alias in node.names:
+                        mod_imports[alias.asname or alias.name] = (
+                            target, alias.name,
+                        )
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    target = _dotted_module(alias.name)
+                    if target is not None:
+                        mod_aliases[alias.asname or alias.name.split(".")[0]] = (
+                            target
+                        )
+        imports[module] = mod_imports
+        aliases[module] = mod_aliases
+    _PACKAGE_INDEX = (classes, functions, imports, aliases, trees)
+    return _PACKAGE_INDEX
+
+
+def _dotted_module(dotted):
+    parts = dotted.split(".")
+    if parts[0] != "flexicon":
+        return None
+    candidate = REPO_ROOT.joinpath(*parts).with_suffix(".py")
+    if candidate.exists():
+        return candidate
+    candidate = REPO_ROOT.joinpath(*parts, "__init__.py")
+    return candidate if candidate.exists() else None
+
+
+def _resolve_import_module(module, node):
+    if node.level:
+        base = module.parent
+        for _ in range(node.level - 1):
+            base = base.parent
+        parts = node.module.split(".") if node.module else []
+        candidate = base.joinpath(*parts).with_suffix(".py") if parts else (
+            base / "__init__.py"
+        )
+        if candidate.exists():
+            return candidate
+        candidate = base.joinpath(*parts, "__init__.py")
+        return candidate if candidate.exists() else None
+    return _dotted_module(node.module) if node.module else None
+
+
+def _class_bases(cls):
+    classes, _, _, _, _ = _package_index()
+    entry = classes.get(cls)
+    if entry is None:
+        return []
+    bases = []
+    for base in entry[1].bases:
+        node = base.value if isinstance(base, ast.Subscript) else base
+        if isinstance(node, ast.Name) and node.id in classes:
+            bases.append(node.id)
+    return bases
+
+
+def _lookup_method(cls, name, seen=frozenset()):
+    """(defining class, module, fn) for cls.name incl. bases."""
+    if cls is None or cls in seen:
+        return None
+    classes, _, _, _, _ = _package_index()
+    entry = classes.get(cls)
+    if entry is None:
+        return None
+    module, class_def = entry
+    for item in class_def.body:
+        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+            item.name == name
+        ):
+            return (cls, module, item)
+    for base in _class_bases(cls):
+        found = _lookup_method(base, name, seen | {cls})
+        if found is not None:
+            return found
+    return None
+
+
+def _resolve_function(module, name):
+    """(module, fn) for a bare name: same-module or imported."""
+    _, functions, imports, _, _ = _package_index()
+    if (module, name) in functions:
+        return (module, functions[(module, name)])
+    target = imports.get(module, {}).get(name)
+    if target is not None and target in functions:
+        return (target[0], functions[target])
+    return None
+
+
+def _callable_shape(module, cls, fn, arg_shapes, kw_shapes, chain, key):
+    """Evident shape of a helper call given argument shapes.
+
+    The helper's own returns are analysed with parameter shapes
+    substituted from the call site, so a passthrough helper
+    (`normalize_text`: `""` or the argument) is evident exactly
+    when the argument is, and argument-sensitive helpers stay
+    non-evident for opaque arguments. No name is trusted.
+    """
+    if key in chain:
+        return None
+    positional = [a.arg for a in fn.args.posonlyargs + fn.args.args]
+    if cls is not None and positional:
+        positional = positional[1:]  # self/cls
+    params = {}
+    for name, shape in zip(positional, arg_shapes):
+        params[name] = shape
+    defaults = fn.args.defaults
+    for name, default in zip(positional[len(positional) - len(defaults):],
+                             defaults):
+        params.setdefault(
+            name, _shape(fn, default, frozenset(), cls, chain, (module, cls))
+        )
+    for arg, default in zip(fn.args.kwonlyargs, fn.args.kw_defaults):
+        if default is not None:
+            params[arg.arg] = _shape(
+                fn, default, frozenset(), cls, chain, (module, cls)
+            )
+    params.update(kw_shapes)
+    if any(
+        isinstance(n, (ast.Yield, ast.YieldFrom)) for n in ast.walk(fn)
+    ):
+        return ("Iterator", False)
+    returns = _own_returns(fn)
+    value_returns = [v for v in returns if not _is_none(v)]
+    if not value_returns:
+        return ("None", False) if returns else None
+    shapes = [
+        _shape(fn, v, frozenset(), cls, chain | {key}, (module, cls), params)
+        for v in value_returns
+    ]
+    if all(shapes) and len({sh[0] for sh in shapes}) == 1:
+        may_none = len(returns) != len(value_returns) or any(
+            sh[1] for sh in shapes
+        )
+        return (shapes[0][0], may_none)
+    return None
+
+
+def _helper_call_shape(fn, value, seen, cls, chain, ctx, params):
+    """Shape of a call to a resolvable package helper, or None."""
+    if ctx is None:
+        return None
+    module = ctx[0]
+    if any(isinstance(a, ast.Starred) for a in value.args) or any(
+        kw.arg is None for kw in value.keywords
+    ):
+        return None
+    arg_shapes = [
+        _shape(fn, a, seen, cls, chain, ctx, params) for a in value.args
+    ]
+    kw_shapes = {
+        kw.arg: _shape(fn, kw.value, seen, cls, chain, ctx, params)
+        for kw in value.keywords
+    }
+    func = value.func
+    if isinstance(func, ast.Name):
+        if _shadowed(fn, func.id):
+            return None
+        resolved = _resolve_function(module, func.id)
+        if resolved is None:
+            return None
+        target_module, target_fn = resolved
+        return _callable_shape(
+            target_module, None, target_fn, arg_shapes, kw_shapes,
+            chain, ("fn", target_module, func.id),
+        )
+    if not isinstance(func, ast.Attribute):
+        return None
+    receiver = func.value
+    # self._helper(...) / self.public(...): own class incl. bases.
+    if isinstance(receiver, ast.Name) and receiver.id == "self":
+        found = _lookup_method(cls, func.attr)
+        if found is None:
+            return None
+        defining_cls, target_module, target_fn = found
+        return _callable_shape(
+            target_module, defining_cls, target_fn, arg_shapes,
+            kw_shapes, chain, (defining_cls, func.attr),
+        )
+    # super().Method(...)
+    if (
+        isinstance(receiver, ast.Call)
+        and isinstance(receiver.func, ast.Name)
+        and receiver.func.id == "super"
+    ):
+        for base in _class_bases(cls):
+            found = _lookup_method(base, func.attr)
+            if found is not None:
+                defining_cls, target_module, target_fn = found
+                return _callable_shape(
+                    target_module, defining_cls, target_fn, arg_shapes,
+                    kw_shapes, chain, (defining_cls, func.attr),
+                )
+        return None
+    # module_alias.function(...)
+    if isinstance(receiver, ast.Name):
+        _, functions, _, aliases, _ = _package_index()
+        target_module = aliases.get(module, {}).get(receiver.id)
+        if target_module is not None and (
+            (target_module, func.attr) in functions
+        ):
+            return _callable_shape(
+                target_module, None, functions[(target_module, func.attr)],
+                arg_shapes, kw_shapes, chain,
+                ("fn", target_module, func.attr),
+            )
+    return None
+
+
+def _class_constant_shape(value):
+    """Shape of `SomeClass.CONSTANT` from its assignment, or None."""
+    if not (
+        isinstance(value, ast.Attribute)
+        and isinstance(value.value, ast.Name)
+    ):
+        return None
+    classes, _, _, _, _ = _package_index()
+    entry = classes.get(value.value.id)
+    if entry is None:
+        return None
+    for item in entry[1].body:
+        targets = []
+        if isinstance(item, ast.Assign):
+            targets = item.targets
+            assigned = item.value
+        elif isinstance(item, ast.AnnAssign) and item.value is not None:
+            targets = [item.target]
+            assigned = item.value
+        else:
+            continue
+        if any(
+            isinstance(t, ast.Name) and t.id == value.attr for t in targets
+        ):
+            return _shape(_EMPTY_FN, assigned)
+    return None
+
+
+class _EmptyFn:
+    body = []
+    args = ast.arguments(
+        posonlyargs=[], args=[], vararg=None, kwonlyargs=[],
+        kw_defaults=[], kwarg=None, defaults=[],
+    )
+
+
+_EMPTY_FN = _EmptyFn()
+
+
+def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset(), ctx=None, params=None):
     """Statically evident return shape, or None when not evident.
 
     Returns (family, may_return_none). Deliberately conservative:
@@ -538,9 +895,9 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
     if isinstance(value, ast.GeneratorExp):
         return ("Iterator", False)
     if isinstance(value, ast.Await):
-        return _shape(fn, value.value, seen, cls, chain)
+        return _shape(fn, value.value, seen, cls, chain, ctx, params)
     if isinstance(value, ast.Subscript) and isinstance(value.slice, ast.Slice):
-        container = _shape(fn, value.value, seen, cls, chain)
+        container = _shape(fn, value.value, seen, cls, chain, ctx, params)
         if container and container[0] in ("str", "list", "tuple", "bytes"):
             return container
         return None
@@ -563,15 +920,18 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
     if isinstance(value, ast.UnaryOp) and isinstance(
         value.op, (ast.UAdd, ast.USub)
     ):
-        operand = _shape(fn, value.operand, seen, cls, chain)
+        operand = _shape(fn, value.operand, seen, cls, chain, ctx, params)
         return operand if operand and operand[0] in ("int", "float") else None
     if isinstance(value, ast.UnaryOp) and isinstance(value.op, ast.Invert):
-        operand = _shape(fn, value.operand, seen, cls, chain)
+        operand = _shape(fn, value.operand, seen, cls, chain, ctx, params)
         return ("int", False) if operand and operand[0] == "int" else None
-    if isinstance(value, ast.Attribute) and value.attr == "Count":
-        # LCM collection count (SensesOS.Count, RowsOS.Count, ...):
-        # an int by the LCM contract, like len() on a Python container.
-        return ("int", False)
+    if isinstance(value, ast.Attribute):
+        member = _LCM_MEMBER_SHAPES.get(value.attr)
+        if member is not None:
+            return member
+        constant = _class_constant_shape(value)
+        if constant is not None:
+            return constant
     if isinstance(value, ast.BinOp) and isinstance(
         value.op,
         (
@@ -580,8 +940,8 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
             ast.RShift,
         ),
     ):
-        left = _shape(fn, value.left, seen, cls, chain)
-        right = _shape(fn, value.right, seen, cls, chain)
+        left = _shape(fn, value.left, seen, cls, chain, ctx, params)
+        right = _shape(fn, value.right, seen, cls, chain, ctx, params)
         if left and left[0] == "str" and isinstance(value.op, ast.Mod):
             return ("str", False)
         if left and right:
@@ -621,7 +981,10 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
                 return ("int", False)
         return None
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
-        return _builtin_call_shape(fn, value, seen, cls, chain)
+        helper = _helper_call_shape(fn, value, seen, cls, chain, ctx, params)
+        if helper is not None:
+            return helper
+        return _builtin_call_shape(fn, value, seen, cls, chain, ctx, params)
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
         func = value.func
         # str.join always returns str, whatever the receiver expression.
@@ -644,10 +1007,15 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
         # the target's family (see _method_shape).
         target_cls = _resolve_receiver(func.value, cls)
         if target_cls is not None:
-            return _method_shape(target_cls, func.attr, chain)
+            delegate = _method_shape(target_cls, func.attr, chain)
+            if delegate is not None:
+                return delegate
+        helper = _helper_call_shape(fn, value, seen, cls, chain, ctx, params)
+        if helper is not None:
+            return helper
         # Method on an evident receiver: `''.join`-style, the
         # receiver family fixes the result family.
-        receiver = _shape(fn, func.value, seen, cls, chain)
+        receiver = _shape(fn, func.value, seen, cls, chain, ctx, params)
         if receiver:
             result = _RECEIVER_METHOD_SHAPES.get(receiver[0], {}).get(func.attr)
             if result:
@@ -656,19 +1024,32 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
     if isinstance(value, ast.IfExp):
         if _is_none(value.body) or _is_none(value.orelse):
             branch = value.orelse if _is_none(value.body) else value.body
-            shape = _shape(fn, branch, seen, cls, chain)
+            shape = _shape(fn, branch, seen, cls, chain, ctx, params)
             return (shape[0], True) if shape else None
-        body = _shape(fn, value.body, seen, cls, chain)
-        orelse = _shape(fn, value.orelse, seen, cls, chain)
+        body = _shape(fn, value.body, seen, cls, chain, ctx, params)
+        orelse = _shape(fn, value.orelse, seen, cls, chain, ctx, params)
         if body is not None and orelse is not None and body[0] == orelse[0]:
             return (body[0], body[1] or orelse[1])
         return None
     if isinstance(value, ast.BoolOp):
-        shapes = [_shape(fn, v, seen, cls, chain) for v in value.values]
-        if all(shapes) and len({sh[0] for sh in shapes}) == 1:
-            return (shapes[0][0], any(sh[1] for sh in shapes))
+        # `a or b` returns an operand: evident when every operand is
+        # the same family; a non-None final operand coalesces away
+        # an earlier operand's None (`x or ""` is str, not
+        # Optional[str]). A None literal operand contributes only
+        # may-be-None.
+        shapes = []
+        for v in value.values:
+            if _is_none(v):
+                shapes.append((None, True))
+            else:
+                shapes.append(_shape(fn, v, seen, cls, chain, ctx, params))
+        families = {sh[0] for sh in shapes if sh and sh[0] is not None}
+        if all(shapes) and len(families) == 1:
+            return (families.pop(), shapes[-1][1])
     if isinstance(value, ast.Name):
-        return _name_shape(fn, value.id, seen, cls, chain)
+        if params is not None and value.id in params:
+            return params[value.id]
+        return _name_shape(fn, value.id, seen, cls, chain, ctx, params)
     return None
 
 
@@ -763,10 +1144,14 @@ def test_stub_annotation_matches_runtime(module, class_name, method_name):
     none_returns = len(returns) - len(value_returns)
     shapes = [
         _shape(
-            runtime_fn, v, frozenset(), class_name, {(class_name, method_name)}
+            runtime_fn, v, frozenset(), class_name,
+            {(class_name, method_name)}, (module, class_name),
         )
         for v in value_returns
     ]
+    contract = _CONTRACT_SHAPES.get((class_name, method_name))
+    if contract is not None:
+        shapes = [(contract[0], contract[1])] * len(value_returns)
     if any("wrap_enumerable" in d for d in decorators):
         # @wrap_enumerable (GetAll contract) wraps a raw iterator
         # result in EnumerableWrapper at call time; lists and
@@ -859,4 +1244,33 @@ def test_noreturn_allowlist_entry_is_not_stale(class_name, method_name):
         f"allowlisted {class_name}.{method_name} no longer always raises "
         "behind a non-NoReturn stub; remove it from NORETURN_ALLOWLIST in "
         "tests/test_ratchet_stub_annotation_parity.py"
+    )
+
+
+@pytest.mark.parametrize(
+    "class_name,method_name", sorted(_CONTRACT_SHAPES)
+)
+def test_contract_shape_entry_is_not_stale(class_name, method_name):
+    family, may_none, reason = _CONTRACT_SHAPES[(class_name, method_name)]
+    assert reason.strip(), (
+        f"contract entry {class_name}.{method_name} needs a reason"
+    )
+    matches = [
+        (m, c, n) for m, c, n in _ROWS if c == class_name and n == method_name
+    ]
+    assert matches, (
+        f"contract entry {class_name}.{method_name} no longer exists; "
+        "remove it from _CONTRACT_SHAPES in "
+        "tests/test_ratchet_stub_annotation_parity.py"
+    )
+    _, stub_fn = _pair(matches[0][0], class_name, method_name)
+    annotation = _annotation(stub_fn)
+    inner = annotation
+    for prefix in ("Optional[", "Union["):
+        if inner.startswith(prefix):
+            inner = inner[len(prefix) :].rstrip("]")
+    assert _head(inner) == family and ("None" in annotation) == may_none, (
+        f"contract entry {class_name}.{method_name} expects "
+        f"{'Optional[' + family + ']' if may_none else family} but stub "
+        f"annotates -> {annotation}; fix the truthful side"
     )
