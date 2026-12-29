@@ -60,9 +60,12 @@
 #   (`''.join`-style: split/strip/startswith/copy/...), and a
 #   public class constructor call returning that class. A builtin
 #   name shadowed by a parameter or local assignment is not
-#   treated as the builtin. Private-helper delegates
-#   (`self._NormalizeMultiString(...)`, whose None-passthrough
-#   makes the shape argument-sensitive) stay non-evident.
+#   treated as the builtin.
+#
+#   read_text extension (#1610): bare `read_text(...)` from
+#   ``ws_text`` is evidently ``str``. Private-helper delegates
+#   (`self._NormalizeMultiString(...)`, `_ReadTsString`, …) stay
+#   non-evident until their own slices.
 #
 #   Copyright 2026
 #
@@ -621,6 +624,8 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
                 return ("int", False)
         return None
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
+        if value.func.id == "read_text" and not _shadowed(fn, "read_text"):
+            return ("str", False)
         return _builtin_call_shape(fn, value, seen, cls, chain)
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
         func = value.func
