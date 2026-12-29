@@ -50,6 +50,7 @@ class PossibilityItemOperations(BaseOperations):
     - Exists() - Check if item exists by name
     - GetName() / SetName() - Get/set item name
     - GetDescription() / SetDescription() - Get/set item description
+    - GetAbbreviation() / SetAbbreviation() - Get/set item abbreviation
     - GetSyncableProperties() - Return dict of syncable properties
     - CompareTo() - Compare two items
     - GetGuid() - Get GUID
@@ -403,6 +404,74 @@ class PossibilityItemOperations(BaseOperations):
         with self._TransactionCM(f"Set {self._get_item_class_name()} description"):
             mkstr = TsStringUtils.MakeString(description or "", wsHandle)
             item.Description.set_String(wsHandle, mkstr)
+
+
+    @OperationsMethod
+    def GetAbbreviation(self, item_or_hvo, wsHandle=None):
+        """Get the abbreviation of an item in specified writing system.
+
+        Args:
+            item_or_hvo: Either an ICmPossibility object or its HVO.
+            wsHandle: Optional writing system handle. When omitted, the best
+                analysis alternative is returned (issue #624); an explicit
+                handle is honoured exactly.
+
+        Returns:
+            str: The item abbreviation, or empty string if not set.
+
+        Example:
+            >>> item = project.Publications.Find("Dictionary")
+            >>> if item:
+            ...     print(project.Publications.GetAbbreviation(item))
+
+        Notes:
+            - Inherited by every PossibilityItemOperations subclass
+              (Publications, Confidence, TranslationTypes, Agents,
+              Overlays); TranslationTypeOperations overrides it with
+              the same contract
+        """
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+
+        item = self._Resolve(item_or_hvo, _ITEM_CLASSES)
+        return read_text(item.Abbreviation, wsHandle)
+
+    @OperationsMethod
+    def SetAbbreviation(self, item_or_hvo, abbreviation, wsHandle=None):
+        """Set the abbreviation of an item in specified writing system.
+
+        Args:
+            item_or_hvo: Either an ICmPossibility object or its HVO.
+            abbreviation (str): The new abbreviation. Must be non-empty.
+            wsHandle: Optional writing system handle. Writes target one
+                explicit alternative: the default analysis WS when omitted.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If item_or_hvo or abbreviation is None.
+            FP_ParameterError: If abbreviation is empty.
+
+        Example:
+            >>> item = project.Publications.Find("Dictionary")
+            >>> if item:
+            ...     project.Publications.SetAbbreviation(item, "Dict")
+            ...     print(project.Publications.GetAbbreviation(item))
+            Dict
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(item_or_hvo, "item_or_hvo")
+        self._ValidateParam(abbreviation, "abbreviation")
+
+        if not abbreviation or not abbreviation.strip():
+            raise FP_ParameterError("Abbreviation cannot be empty")
+
+        item = self._Resolve(item_or_hvo, _ITEM_CLASSES)
+        wsHandle = self.__WSHandle(wsHandle)
+
+        with self._TransactionCM(
+            f"Set {self._get_item_class_name()} abbreviation {abbreviation!r}"
+        ):
+            mkstr = TsStringUtils.MakeString(abbreviation, wsHandle)
+            item.Abbreviation.set_String(wsHandle, mkstr)
 
     @OperationsMethod
     def GetGuid(self, item_or_hvo):

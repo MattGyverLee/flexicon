@@ -617,6 +617,78 @@ class NaturalClassOperations(BaseOperations):
         with self._TransactionCM(f"Set natural class abbreviation '{abbr}'"):
             nc.Abbreviation.set_String(wsHandle, mkstr)
 
+
+    @OperationsMethod
+    def GetDescription(self, nc_or_hvo, wsHandle=None):
+        """
+        Get the description of a natural class.
+
+        Args:
+            nc_or_hvo: The IPhNaturalClass object or HVO.
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Returns:
+            str: The description, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If nc_or_hvo is None.
+
+        Example:
+            >>> nc = project.NaturalClasses.Find("Voiced Stops")
+            >>> if nc:
+            ...     print(project.NaturalClasses.GetDescription(nc))
+
+        See Also:
+            SetDescription, GetName, GetAbbreviation
+        """
+        self._ValidateParam(nc_or_hvo, "nc_or_hvo")
+
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        description = ITsString(nc.Description.get_String(wsHandle)).Text
+        return description or ""
+
+    @OperationsMethod
+    def SetDescription(self, nc_or_hvo, description, wsHandle=None):
+        """
+        Set the description of a natural class.
+
+        Args:
+            nc_or_hvo: The IPhNaturalClass object or HVO.
+            description (str): The new description. Empty string is
+                allowed (clears the description).
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If nc_or_hvo or description is None.
+
+        Example:
+            >>> nc = project.NaturalClasses.Create("Voiced Stops")
+            >>> project.NaturalClasses.SetDescription(
+            ...     nc, "b, d, g and their variants")
+            >>> print(project.NaturalClasses.GetDescription(nc))
+            b, d, g and their variants
+
+        See Also:
+            GetDescription, SetName, SetAbbreviation
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(nc_or_hvo, "nc_or_hvo")
+        self._ValidateParam(description, "description")
+
+        nc = self._Resolve(nc_or_hvo, "PhNaturalClass")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(description, wsHandle)
+
+        with self._TransactionCM("Set natural class description"):
+            nc.Description.set_String(wsHandle, mkstr)
+
     @OperationsMethod
     def GetPhonemes(self, nc_or_hvo):
         """

@@ -512,6 +512,50 @@ class InflectionFeatureOperations(BaseOperations, CatalogBackedMixin):
         with self._TransactionCM(f"Set inflection class abbreviation '{abbr}'"):
             ic.Abbreviation.set_String(wsHandle, mkstr)
 
+
+    @OperationsMethod
+    def InflectionClassSetDescription(self, ic_or_hvo, description, wsHandle=None):
+        """
+        Set the description of an inflection class.
+
+        Args:
+            ic_or_hvo: The IMoInflClass object or HVO.
+            description (str): The new description. Empty string is
+                allowed (clears the description).
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If ic_or_hvo or description is None.
+
+        Example:
+            >>> noun = project.POS.Find("Noun")
+            >>> ic = project.InflectionFeatures.InflectionClassCreate(
+            ...     "Declension 1", pos=noun)
+            >>> project.InflectionFeatures.InflectionClassSetDescription(
+            ...     ic, "First declension nouns")
+
+        Notes:
+            - ``Description`` is a MultiString on IMoInflClass, the
+              same field ``GetSyncableProperties`` exports
+
+        See Also:
+            InflectionClassSetName, InflectionClassSetAbbreviation
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(ic_or_hvo, "ic_or_hvo")
+        self._ValidateParam(description, "description")
+
+        ic = self._Resolve(ic_or_hvo, "MoInflClass")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(description, wsHandle)
+
+        with self._TransactionCM("Set inflection class description"):
+            ic.Description.set_String(wsHandle, mkstr)
+
     # ========================================================================
     # FEATURE STRUCTURE OPERATIONS
     # ========================================================================

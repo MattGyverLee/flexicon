@@ -202,6 +202,83 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
         desc = ITsString(obj.Description.get_String(wsHandle)).Text
         return desc or ""
 
+
+    @OperationsMethod
+    def GetCatalogSourceId(self, feature_or_hvo):
+        """
+        Get the catalog source ID of a phonological feature.
+
+        Returns "" if the feature has no catalog source ID set.
+
+        Example:
+            >>> cons = project.PhonFeatures.Find("consonantal")
+            >>> print(project.PhonFeatures.GetCatalogSourceId(cons))
+            fPAConsonantal
+        """
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+        feat = self._Resolve(feature_or_hvo, "FsClosedFeature")
+        return feat.CatalogSourceId or ""
+
+    @OperationsMethod
+    def GetGlossAbbreviation(self, feature_or_hvo, wsHandle=None):
+        """
+        Get the gloss abbreviation of a phonological feature.
+
+        Returns "" if the feature has no GlossAbbreviation property
+        or no value in the requested WS.
+
+        Example:
+            >>> cons = project.PhonFeatures.Find("consonantal")
+            >>> print(project.PhonFeatures.GetGlossAbbreviation(cons))
+            cons
+        """
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+        feat = self._Resolve(feature_or_hvo, "FsClosedFeature")
+        wsHandle = self.__WSHandle(wsHandle)
+        if not hasattr(feat, "GlossAbbreviation"):
+            return ""
+        abbr = ITsString(feat.GlossAbbreviation.get_String(wsHandle)).Text
+        return abbr or ""
+
+    @OperationsMethod
+    def GetRightGlossSep(self, feature_or_hvo, wsHandle=None):
+        """
+        Get the right gloss separator of a phonological feature.
+
+        Returns "" if the feature has no RightGlossSep property or
+        no value in the requested WS.
+
+        Example:
+            >>> cons = project.PhonFeatures.Find("consonantal")
+            >>> print(repr(project.PhonFeatures.GetRightGlossSep(cons)))
+            '.'
+        """
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+        feat = self._Resolve(feature_or_hvo, "FsClosedFeature")
+        wsHandle = self.__WSHandle(wsHandle)
+        if not hasattr(feat, "RightGlossSep"):
+            return ""
+        sep = ITsString(feat.RightGlossSep.get_String(wsHandle)).Text
+        return sep or ""
+
+    @OperationsMethod
+    def GetShowInGloss(self, feature_or_hvo):
+        """
+        Check if a phonological feature is shown in glosses.
+
+        Returns False if the feature has no ShowInGloss property.
+
+        Example:
+            >>> cons = project.PhonFeatures.Find("consonantal")
+            >>> print(project.PhonFeatures.GetShowInGloss(cons))
+            True
+        """
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+        feat = self._Resolve(feature_or_hvo, "FsClosedFeature")
+        if hasattr(feat, "ShowInGloss"):
+            return bool(feat.ShowInGloss)
+        return False
+
     @wrap_enumerable
     @OperationsMethod
     def GetValues(self, feature_or_hvo):
@@ -439,6 +516,135 @@ class PhonFeatureOperations(BaseOperations, CatalogBackedMixin):
 
         with self._TransactionCM("Set feature description"):
             obj.Description.set_String(wsHandle, mkstr)
+
+
+    @OperationsMethod
+    def SetCatalogSourceId(self, feature_or_hvo, catalogSourceId):
+        """
+        Set the catalog source ID of a phonological feature.
+
+        The value is written verbatim, like the non-``PHON:`` path in
+        Create; empty string is allowed (clears the catalog linkage).
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If feature_or_hvo or catalogSourceId
+                is None.
+
+        Example:
+            >>> cons = project.PhonFeatures.Find("consonantal")
+            >>> project.PhonFeatures.SetCatalogSourceId(cons, "fPAConsonantal")
+            >>> print(project.PhonFeatures.GetCatalogSourceId(cons))
+            fPAConsonantal
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+        self._ValidateParam(catalogSourceId, "catalogSourceId")
+
+        feat = self._Resolve(feature_or_hvo, "FsClosedFeature")
+
+        with self._TransactionCM("Set feature catalog source ID"):
+            feat.CatalogSourceId = catalogSourceId
+
+    @OperationsMethod
+    def SetGlossAbbreviation(self, feature_or_hvo, abbreviation, wsHandle=None):
+        """
+        Set the gloss abbreviation of a phonological feature.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If feature_or_hvo or abbreviation
+                is None.
+            FP_ParameterError: If abbreviation is empty, or the
+                closed feature has no GlossAbbreviation property.
+
+        Example:
+            >>> cons = project.PhonFeatures.Find("consonantal")
+            >>> project.PhonFeatures.SetGlossAbbreviation(cons, "cons")
+            >>> print(project.PhonFeatures.GetGlossAbbreviation(cons))
+            cons
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+        self._ValidateParam(abbreviation, "abbreviation")
+
+        if not abbreviation or not str(abbreviation).strip():
+            raise FP_ParameterError("Abbreviation cannot be empty")
+
+        feat = self._Resolve(feature_or_hvo, "FsClosedFeature")
+        if not hasattr(feat, "GlossAbbreviation"):
+            raise FP_ParameterError(
+                "Target object has no GlossAbbreviation multistring property."
+            )
+        wsHandle = self.__WSHandle(wsHandle)
+        mkstr = TsStringUtils.MakeString(abbreviation, wsHandle)
+
+        with self._TransactionCM(f"Set feature gloss abbreviation '{abbreviation}'"):
+            feat.GlossAbbreviation.set_String(wsHandle, mkstr)
+
+    @OperationsMethod
+    def SetRightGlossSep(self, feature_or_hvo, separator, wsHandle=None):
+        """
+        Set the right gloss separator of a phonological feature.
+
+        Empty string is allowed (clears the separator).
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If feature_or_hvo or separator is None.
+            FP_ParameterError: If the closed feature has no
+                RightGlossSep property.
+
+        Example:
+            >>> cons = project.PhonFeatures.Find("consonantal")
+            >>> project.PhonFeatures.SetRightGlossSep(cons, ".")
+            >>> print(project.PhonFeatures.GetRightGlossSep(cons))
+            .
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+        self._ValidateParam(separator, "separator")
+
+        feat = self._Resolve(feature_or_hvo, "FsClosedFeature")
+        if not hasattr(feat, "RightGlossSep"):
+            raise FP_ParameterError(
+                "Target object has no RightGlossSep multistring property."
+            )
+        wsHandle = self.__WSHandle(wsHandle)
+        mkstr = TsStringUtils.MakeString(separator, wsHandle)
+
+        with self._TransactionCM("Set feature right gloss separator"):
+            feat.RightGlossSep.set_String(wsHandle, mkstr)
+
+    @OperationsMethod
+    def SetShowInGloss(self, feature_or_hvo, show_in_gloss):
+        """
+        Set whether a phonological feature is shown in glosses.
+
+        A feature without a ShowInGloss property is a genuine no-op.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If feature_or_hvo or show_in_gloss
+                is None.
+
+        Example:
+            >>> cons = project.PhonFeatures.Find("consonantal")
+            >>> project.PhonFeatures.SetShowInGloss(cons, True)
+            >>> print(project.PhonFeatures.GetShowInGloss(cons))
+            True
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(feature_or_hvo, "feature_or_hvo")
+        self._ValidateParam(show_in_gloss, "show_in_gloss")
+
+        feat = self._Resolve(feature_or_hvo, "FsClosedFeature")
+
+        # hasattr guard stays OUTSIDE the bracket: a feature without the
+        # property is a genuine no-op and must not open an empty unit of work.
+        if hasattr(feat, "ShowInGloss"):
+            with self._TransactionCM("Set feature show-in-gloss flag"):
+                feat.ShowInGloss = bool(show_in_gloss)
 
     @OperationsMethod
     def Delete(self, feature_or_hvo):

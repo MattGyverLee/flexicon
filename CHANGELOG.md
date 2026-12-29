@@ -15,6 +15,44 @@ Targets 4.14.0.
 
 ### Added
 
+- **Setter/getter parity for sync-exported fields (Group 1).** Public
+  write helpers (with matching getters where none existed) for fields
+  ``GetSyncableProperties``/``Duplicate`` already carried but callers
+  could only reach via raw LCM: AnnotationDef
+  ``GetAllowsInstanceOf``/``SetAllowsInstanceOf`` and
+  ``SetCopyCutPasteAllowed``; Check ``GetAbbreviation``/
+  ``SetAbbreviation``; Environment ``GetDescription``/
+  ``SetDescription``; Etymology ``GetNote``/``SetNote`` and
+  ``GetPrecComment``/``SetPrecComment``; InflectionFeature
+  ``InflectionClassSetDescription``; LexReference ``SetName``/
+  ``SetComment`` (on the reference item); Media ``SetCopyright`` and
+  ``SetOriginalPath``; MorphRule ``GetAdjacency``/``SetAdjacency``
+  (ad hoc co-prohibitions only), ``GetFinal``/``SetFinal`` and
+  ``GetHeadLast``/``SetHeadLast``; NaturalClass ``GetDescription``/
+  ``SetDescription``; POS ``SetCatalogSourceId`` and
+  ``GetDescription``/``SetDescription``; Person ``GetDateOfDeath``/
+  ``SetDateOfDeath`` and ``GetIsResearcher``/``SetIsResearcher``;
+  PhonFeature ``GetCatalogSourceId``/``SetCatalogSourceId``,
+  ``GetGlossAbbreviation``/``SetGlossAbbreviation``,
+  ``GetRightGlossSep``/``SetRightGlossSep`` and ``GetShowInGloss``/
+  ``SetShowInGloss``; PhonologicalRule ``GetStrucChange``/
+  ``SetStrucChange`` (metathesis rules only); PossibilityItem base
+  ``GetAbbreviation``/``SetAbbreviation`` (inherited by Publications,
+  Confidence, Agents, Overlays); Pronunciation ``GetCVPattern``/
+  ``SetCVPattern`` and ``GetTone``/``SetTone``; Stratum ``SetName``
+  (with Create's duplicate-name guard), ``SetAbbreviation`` and
+  ``SetDescription``; Text ``SetAbbreviation`` and
+  ``GetDescription``/``SetDescription``; LexSense ``GetUsageNote``/
+  ``SetUsageNote``. Each follows its class's sibling write guards,
+  validation, resolution and transaction pattern, with ``.pyi`` stub
+  and FUNCTION_REFERENCE entries.
+- **#1636 SemanticDomainOperations.SetAbbreviation.** Public multistring
+  setter matching ``GetAbbreviation`` for updating domain numbers after
+  ``Create`` / ``Duplicate`` without raw LCM ``set_String`` calls.
+- **`SemanticDomainOperations.SetNumber` (#1642).** Symmetric write helper
+  for `GetNumber`; stores the hierarchical number on `Abbreviation` with the
+  usual write guards and uniqueness check.
+
 - **Custom-field creation and full type matrix (#1274, #1275).**
   ``CustomFields.CreateField`` now creates every field type the FLEx
   dialog can -- String, MultiString/MultiUnicode, Integer, GenDate,
@@ -30,6 +68,11 @@ Targets 4.14.0.
   fields; empty-list clears no longer route into the string-only
   ``LexiconClearField``. One spec table drives all verbs, fenced by a
   per-type parametrized ratchet test.
+
+- **Semantic domain scalar code setters (#1634).**
+  ``SemanticDomains.SetOcmCodes`` and ``SetLouwNidaCodes`` write the
+  scalar ``OcmCodes`` / ``LouwNidaCodes`` fields (siblings of the
+  existing getters; #352).
 
 ### Documentation
 
@@ -127,6 +170,12 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``
+  rebuilds ``QuestionsOS`` from the ``Questions`` dict that
+  ``GetSyncableProperties`` exports instead of silently dropping it.
+- **#1640 Semantic domain SetQuestions.** ``SetQuestions`` rebuilds
+  ``QuestionsOS`` lines for one writing system (newline-joined text,
+  mirroring ``GetQuestions``).
 - **Class-wide stub annotation parity (R5).** Every ``.pyi`` return
   annotation now matches the statically evident runtime behaviour:
   ``-> None`` stubs that returned values (``ValidateSegments`` dict,

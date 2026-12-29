@@ -3341,6 +3341,70 @@ class LexSenseOperations(BaseOperations):
         with self._TransactionCM("Set sense anthropology note"):
             sense.AnthroNote.set_String(wsHandle, mkstr)
 
+
+    @OperationsMethod
+    def GetUsageNote(self, sense_or_hvo, wsHandle=None):
+        """
+        Get the usage note of a sense.
+
+        Args:
+            sense_or_hvo: The ILexSense object or HVO.
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Returns:
+            str: The usage note, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If sense_or_hvo is None.
+
+        Example:
+            >>> sense = list(project.Senses.GetAll(entry))[0]
+            >>> print(project.Senses.GetUsageNote(sense))
+
+        See Also:
+            SetUsageNote, GetAnthroNote
+        """
+        self._ValidateParam(sense_or_hvo, "sense_or_hvo")
+        sense = self._Resolve(sense_or_hvo, "LexSense")
+        wsHandle = self.__WSHandleAnalysis(wsHandle)
+        return self._NormalizeMultiString(ITsString(sense.UsageNote.get_String(wsHandle)).Text)
+
+    @OperationsMethod
+    def SetUsageNote(self, sense_or_hvo, text, wsHandle=None):
+        """
+        Set the usage note of a sense.
+
+        Args:
+            sense_or_hvo: The ILexSense object or HVO.
+            text (str): The usage note text. Empty string is allowed
+                (clears the note).
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If sense_or_hvo or text is None.
+
+        Example:
+            >>> sense = list(project.Senses.GetAll(entry))[0]
+            >>> project.Senses.SetUsageNote(sense, "Formal register only")
+            >>> print(project.Senses.GetUsageNote(sense))
+            Formal register only
+
+        See Also:
+            GetUsageNote, SetAnthroNote
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(sense_or_hvo, "sense_or_hvo")
+        self._ValidateParam(text, "text")
+        sense = self._Resolve(sense_or_hvo, "LexSense")
+        wsHandle = self.__WSHandleAnalysis(wsHandle)
+        mkstr = TsStringUtils.MakeString(text, wsHandle)
+
+        with self._TransactionCM("Set sense usage note"):
+            sense.UsageNote.set_String(wsHandle, mkstr)
+
     @OperationsMethod
     def GetRestrictions(self, sense_or_hvo, wsHandle=None):
         """Get the restrictions of a sense."""

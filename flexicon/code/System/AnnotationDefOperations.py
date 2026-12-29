@@ -618,6 +618,75 @@ class AnnotationDefOperations(BaseOperations):
         # InstanceOfSignature (issue #361).
         return int(self._Resolve(anno_def, "CmAnnotationDefn").InstanceOfSignature)
 
+
+    @OperationsMethod
+    def GetAllowsInstanceOf(self, anno_def):
+        """
+        Check if this annotation definition allows instances of its class.
+
+        Args:
+            anno_def: The ICmAnnotationDefn object.
+
+        Returns:
+            bool: True if instances are allowed, False otherwise.
+
+        Raises:
+            FP_NullParameterError: If anno_def is None.
+
+        Example:
+            >>> todo_def = project.AnnotationDefs.Find("To Do")
+            >>> if todo_def:
+            ...     allowed = project.AnnotationDefs.GetAllowsInstanceOf(todo_def)
+            ...     print(f"Allows instance of: {allowed}")
+
+        Notes:
+            - Reads the ``AllowsInstanceOf`` bool on ICmAnnotationDefn,
+              the same field ``GetSyncableProperties`` exports and
+              ``Duplicate`` copies
+
+        See Also:
+            SetAllowsInstanceOf, GetInstanceOf
+        """
+        self._ValidateParam(anno_def, "anno_def")
+
+        return bool(self._Resolve(anno_def, "CmAnnotationDefn").AllowsInstanceOf)
+
+    @OperationsMethod
+    def SetAllowsInstanceOf(self, anno_def, allows_instance_of):
+        """
+        Set whether this annotation definition allows instances of its class.
+
+        Args:
+            anno_def: The ICmAnnotationDefn object.
+            allows_instance_of (bool): True to allow instances, False
+                to disallow them.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If anno_def or allows_instance_of is None.
+
+        Example:
+            >>> custom = project.AnnotationDefs.Find("Custom Review")
+            >>> if custom:
+            ...     project.AnnotationDefs.SetAllowsInstanceOf(custom, True)
+            ...     print(project.AnnotationDefs.GetAllowsInstanceOf(custom))
+            True
+
+        Notes:
+            - Writes the ``AllowsInstanceOf`` bool on ICmAnnotationDefn
+
+        See Also:
+            GetAllowsInstanceOf, GetInstanceOf, SetMultiple
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(anno_def, "anno_def")
+        self._ValidateParam(allows_instance_of, "allows_instance_of")
+
+        anno_def = self._Resolve(anno_def, "CmAnnotationDefn")
+        with self._TransactionCM("Set annotation allows-instance-of flag"):
+            anno_def.AllowsInstanceOf = bool(allows_instance_of)
+
     # --- User Control Fields ---
 
     @OperationsMethod
@@ -908,6 +977,44 @@ class AnnotationDefOperations(BaseOperations):
         # The LCM field is CopyCutPastable; there is no CopyCutPasteAllowed
         # member, so a hasattr probe on that name always returned True.
         return bool(self._Resolve(anno_def, "CmAnnotationDefn").CopyCutPastable)
+
+
+    @OperationsMethod
+    def SetCopyCutPasteAllowed(self, anno_def, allowed):
+        """
+        Set whether copy/cut/paste operations are allowed for this type.
+
+        Args:
+            anno_def: The ICmAnnotationDefn object.
+            allowed (bool): True to allow copy/cut/paste, False to
+                disable it.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If anno_def or allowed is None.
+
+        Example:
+            >>> todo_def = project.AnnotationDefs.Find("To Do")
+            >>> if todo_def:
+            ...     project.AnnotationDefs.SetCopyCutPasteAllowed(todo_def, False)
+            ...     print(project.AnnotationDefs.GetCopyCutPasteAllowed(todo_def))
+            False
+
+        Notes:
+            - The LCM field is CopyCutPastable; there is no
+              CopyCutPasteAllowed member (see GetCopyCutPasteAllowed)
+
+        See Also:
+            GetCopyCutPasteAllowed, SetMultiple, SetUserCanCreate
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(anno_def, "anno_def")
+        self._ValidateParam(allowed, "allowed")
+
+        anno_def = self._Resolve(anno_def, "CmAnnotationDefn")
+        with self._TransactionCM("Set annotation copy-cut-paste flag"):
+            anno_def.CopyCutPastable = bool(allowed)
 
     # --- Query Methods ---
 

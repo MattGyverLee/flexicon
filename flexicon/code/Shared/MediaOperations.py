@@ -799,6 +799,50 @@ class MediaOperations(BaseOperations):
         with self._TransactionCM("Set media internal path"):
             media.InternalPath = path.strip()
 
+
+    @OperationsMethod
+    def SetOriginalPath(self, media_or_hvo, path):
+        """
+        Set the original path of a media file.
+
+        The original path records where the file came from before it
+        was copied into the project, unlike the internal path that
+        locates it inside the project.
+
+        Args:
+            media_or_hvo: The ICmFile object or HVO.
+            path (str): The new original path. Empty string is
+                allowed (clears the original path).
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If media_or_hvo or path is None.
+
+        Example:
+            >>> media = project.Media.Find("recording.wav")
+            >>> if media:
+            ...     project.Media.SetOriginalPath(
+            ...         media, "/home/user/recordings/recording.wav")
+
+        Notes:
+            - ``OriginalPath`` is a plain String on ICmFile, like
+              ``InternalPath``; ``GetSyncableProperties`` exports it
+              and ``Duplicate`` copies it
+
+        See Also:
+            GetInternalPath, SetInternalPath, SetCopyright
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(media_or_hvo, "media_or_hvo")
+        self._ValidateParam(path, "path")
+
+        # Resolve to media object
+        media = self._Resolve(media_or_hvo, "CmFile")
+
+        with self._TransactionCM("Set media original path"):
+            media.OriginalPath = path.strip()
+
     @OperationsMethod
     def RenameMediaFile(self, media_or_hvo, new_filename):
         """
@@ -1033,6 +1077,53 @@ class MediaOperations(BaseOperations):
             with self._TransactionCM(f"Set media label '{text}'"):
                 mkstr = TsStringUtils.MakeString(text, wsHandle)
                 media.Description.set_String(wsHandle, mkstr)
+
+
+    @OperationsMethod
+    def SetCopyright(self, media_or_hvo, text, wsHandle=None):
+        """
+        Set the copyright text of a media file.
+
+        Args:
+            media_or_hvo: The ICmFile object or HVO.
+            text (str): The copyright text. Empty string is allowed
+                (clears the copyright text).
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If media_or_hvo or text is None.
+
+        Example:
+            >>> media = project.Media.Find("recording.wav")
+            >>> if media:
+            ...     project.Media.SetCopyright(media, "CC BY 4.0")
+
+        Notes:
+            - ``Copyright`` is a MultiString on ICmFile, like the
+              ``Description`` behind GetLabel/SetLabel;
+              ``GetSyncableProperties`` exports it and ``Duplicate``
+              copies it
+
+        See Also:
+            GetLabel, SetLabel, SetOriginalPath
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(media_or_hvo, "media_or_hvo")
+        self._ValidateParam(text, "text")
+
+        # Resolve to media object
+        media = self._Resolve(media_or_hvo, "CmFile")
+
+        wsHandle = self.__WSHandle(wsHandle)
+
+        # Set the copyright string
+        if hasattr(media, "Copyright"):
+            with self._TransactionCM(f"Set media copyright '{text}'"):
+                mkstr = TsStringUtils.MakeString(text, wsHandle)
+                media.Copyright.set_String(wsHandle, mkstr)
 
     # --- Media Type Detection ---
 

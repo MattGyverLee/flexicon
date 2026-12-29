@@ -561,6 +561,78 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         with self._TransactionCM(f"Set part of speech abbreviation '{abbr}'"):
             pos.Abbreviation.set_String(wsHandle, mkstr)
 
+
+    @OperationsMethod
+    def GetDescription(self, pos_or_hvo, wsHandle=None):
+        """
+        Get the description of a part of speech.
+
+        Args:
+            pos_or_hvo: The IPartOfSpeech object or HVO.
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Returns:
+            str: The description, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If pos_or_hvo is None.
+
+        Example:
+            >>> noun = project.POS.Find("Noun")
+            >>> if noun:
+            ...     print(project.POS.GetDescription(noun))
+
+        See Also:
+            SetDescription, GetName, GetAbbreviation
+        """
+        self._ValidateParam(pos_or_hvo, "pos_or_hvo")
+
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        description = ITsString(pos.Description.get_String(wsHandle)).Text
+        return description or ""
+
+    @OperationsMethod
+    def SetDescription(self, pos_or_hvo, description, wsHandle=None):
+        """
+        Set the description of a part of speech.
+
+        Args:
+            pos_or_hvo: The IPartOfSpeech object or HVO.
+            description (str): The new description. Empty string is
+                allowed (clears the description).
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If pos_or_hvo or description is None.
+
+        Example:
+            >>> noun = project.POS.Find("Noun")
+            >>> if noun:
+            ...     project.POS.SetDescription(noun, "Naming words")
+            ...     print(project.POS.GetDescription(noun))
+            Naming words
+
+        See Also:
+            GetDescription, SetName, SetAbbreviation
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(pos_or_hvo, "pos_or_hvo")
+        self._ValidateParam(description, "description")
+
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(description, wsHandle)
+
+        with self._TransactionCM("Set part of speech description"):
+            pos.Description.set_String(wsHandle, mkstr)
+
     @wrap_enumerable
     @OperationsMethod
     def GetSubcategories(self, pos_or_hvo, recursive=True, **kwargs):
@@ -823,6 +895,48 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
 
         return pos.CatalogSourceId or ""
+
+
+    @OperationsMethod
+    def SetCatalogSourceId(self, pos_or_hvo, catalogSourceId):
+        """
+        Set the catalog source ID of a part of speech.
+
+        Args:
+            pos_or_hvo: The IPartOfSpeech object or HVO.
+            catalogSourceId (str): The new catalog source ID (e.g. a
+                GOLD ontology id). Empty string is allowed (clears
+                the catalog linkage).
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If pos_or_hvo or catalogSourceId
+                is None.
+
+        Example:
+            >>> noun = project.POS.Find("Noun")
+            >>> if noun:
+            ...     project.POS.SetCatalogSourceId(noun, "GOLD:Noun")
+            ...     print(project.POS.GetCatalogSourceId(noun))
+            GOLD:Noun
+
+        Notes:
+            - ``CatalogSourceId`` is a plain String on IPartOfSpeech,
+              the same field ``Create`` writes and
+              ``GetSyncableProperties`` exports
+
+        See Also:
+            GetCatalogSourceId, Create
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(pos_or_hvo, "pos_or_hvo")
+        self._ValidateParam(catalogSourceId, "catalogSourceId")
+
+        pos = self._Resolve(pos_or_hvo, "PartOfSpeech")
+
+        with self._TransactionCM("Set part of speech catalog source ID"):
+            pos.CatalogSourceId = catalogSourceId
 
     @wrap_enumerable
     @OperationsMethod

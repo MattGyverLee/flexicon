@@ -1032,6 +1032,89 @@ class PhonologicalRuleOperations(BaseOperations):
         with self._TransactionCM("Set phonological rule disabled flag"):
             PhonologicalRule(rule).set_disabled(disabled)
 
+
+    @OperationsMethod
+    def GetStrucChange(self, rule_or_hvo):
+        """
+        Get the structural change of a metathesis rule.
+
+        Args:
+            rule_or_hvo: The IPhSegmentRule object or HVO.
+
+        Returns:
+            str: The StrucChange text, or empty string if not set or
+                the rule is not a metathesis rule.
+
+        Raises:
+            FP_NullParameterError: If rule_or_hvo is None.
+
+        Example:
+            >>> for rule in project.PhonRules.GetAll():
+            ...     change = project.PhonRules.GetStrucChange(rule)
+            ...     if change:
+            ...         print(change)
+
+        Notes:
+            - ``StrucChange`` is a single-WS ITsString on
+              IPhMetathesisRule only, the same field
+              ``GetSyncableProperties`` exports
+
+        See Also:
+            SetStrucChange, DescribeRule
+        """
+        self._ValidateParam(rule_or_hvo, "rule_or_hvo")
+
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
+
+        if hasattr(rule, "StrucChange"):
+            return self._ReadTsString(rule.StrucChange)
+        return ""
+
+    @OperationsMethod
+    def SetStrucChange(self, rule_or_hvo, text, wsHandle=None):
+        """
+        Set the structural change of a metathesis rule.
+
+        Args:
+            rule_or_hvo: The IPhSegmentRule object or HVO.
+            text (str): The new structural change text. Empty string
+                is allowed (clears it).
+            wsHandle: Optional writing system handle tagging the
+                single ITsString run. Defaults to analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If rule_or_hvo or text is None.
+
+        Example:
+            >>> for rule in project.PhonRules.GetAll():
+            ...     if project.PhonRules.GetStrucChange(rule):
+            ...         project.PhonRules.SetStrucChange(rule, "CV -> VC")
+
+        Notes:
+            - ``StrucChange`` exists only on metathesis rules; on a
+              regular rule this is a genuine no-op (hasattr guard
+              outside the transaction, like the sync export)
+
+        See Also:
+            GetStrucChange, DescribeRule
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(rule_or_hvo, "rule_or_hvo")
+        self._ValidateParam(text, "text")
+
+        rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        # hasattr guard stays OUTSIDE the bracket: StrucChange is
+        # metathesis-only, so a regular rule is a genuine no-op and
+        # must not open an empty unit of work.
+        if hasattr(rule, "StrucChange"):
+            mkstr = TsStringUtils.MakeString(text, wsHandle)
+            with self._TransactionCM("Set phonological rule structural change"):
+                rule.StrucChange = mkstr
+
     @OperationsMethod
     def DescribeRule(self, rule_or_hvo):
         """

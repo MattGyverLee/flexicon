@@ -646,6 +646,8 @@ _ALIASES = {
     ("PhonemeOperations", "FeaturesGuid"): "FeaturesOA",
     ("NaturalClassOperations", "Features"): "FeaturesOA",
     ("NaturalClassOperations", "FeaturesGuid"): "FeaturesOA",
+    # SemanticDomain Apply rebuilds QuestionsOS from aggregated Questions.
+    ("SemanticDomainOperations", "Questions"): "QuestionsOS",
     # Etymology Apply renames Source -> LanguageNotes and rebuilds
     # LanguageRS from language_rs.
     ("EtymologyOperations", "Source"): "LanguageNotes",
@@ -1163,16 +1165,6 @@ _ALLOWLIST = {
         "LiteralTranslation",
         "get",
     ): "no-duplicate: class implements GetSyncableProperties for sync but has no Duplicate method (design); nothing to be complete against",
-    (
-        "SemanticDomainOperations",
-        "Questions",
-        "get",
-    ): "alias-apply-drop: Get key is a legacy alias, not the real LCM field Duplicate copies; generic Apply drops the alias key (renaming it would break the established sync format -- design ruling needed)",
-    (
-        "SemanticDomainOperations",
-        "QuestionsOS",
-        "duplicate",
-    ): "alias-apply-drop: Get key is a legacy alias, not the real LCM field Duplicate copies; generic Apply drops the alias key (renaming it would break the established sync format -- design ruling needed) Questions aggregates QuestionsOS per writing system.",
     (
         "StStyleOperations",
         "BasedOnGuid",

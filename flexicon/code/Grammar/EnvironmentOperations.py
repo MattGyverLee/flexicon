@@ -326,6 +326,76 @@ class EnvironmentOperations(BaseOperations):
         with self._TransactionCM(f"Set environment name '{name}'"):
             env.Name.set_String(wsHandle, mkstr)
 
+
+    @OperationsMethod
+    def GetDescription(self, env_or_hvo, wsHandle=None):
+        """
+        Get the description of a phonological environment.
+
+        Args:
+            env_or_hvo: The IPhEnvironment object or HVO.
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Returns:
+            str: The description, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If env_or_hvo is None.
+
+        Example:
+            >>> env = project.Environments.Create("Between vowels", "V_V")
+            >>> print(project.Environments.GetDescription(env))
+            V_V
+
+        See Also:
+            SetDescription, GetName
+        """
+        self._ValidateParam(env_or_hvo, "env_or_hvo")
+
+        env = self._Resolve(env_or_hvo, "PhEnvironment")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        description = ITsString(env.Description.get_String(wsHandle)).Text
+        return description or ""
+
+    @OperationsMethod
+    def SetDescription(self, env_or_hvo, description, wsHandle=None):
+        """
+        Set the description of a phonological environment.
+
+        Args:
+            env_or_hvo: The IPhEnvironment object or HVO.
+            description (str): The new description. Empty string is
+                allowed (clears the description).
+            wsHandle: Optional writing system handle. Defaults to
+                analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled.
+            FP_NullParameterError: If env_or_hvo or description is None.
+
+        Example:
+            >>> env = project.Environments.Create("Between vowels")
+            >>> project.Environments.SetDescription(env, "V_V")
+            >>> print(project.Environments.GetDescription(env))
+            V_V
+
+        See Also:
+            GetDescription, SetName, Create
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(env_or_hvo, "env_or_hvo")
+        self._ValidateParam(description, "description")
+
+        env = self._Resolve(env_or_hvo, "PhEnvironment")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(description, wsHandle)
+
+        with self._TransactionCM("Set environment description"):
+            env.Description.set_String(wsHandle, mkstr)
+
     @OperationsMethod
     def GetStringRepresentation(self, env_or_hvo, wsHandle=None):
         """
