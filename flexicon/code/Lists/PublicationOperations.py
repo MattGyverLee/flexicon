@@ -62,6 +62,7 @@ class PublicationOperations(PossibilityItemOperations):
     - GetDivisions() - Get publication divisions
     - AddDivision() - Add a division
     - GetHeaderFooter() - Get header/footer configuration
+    - SetHeaderFooter() - Set header/footer configuration
     - GetIsLandscape() - Check landscape orientation
     - GetSubPublications() - Get sub-publications
     - GetParent() - Get parent publication
@@ -735,6 +736,56 @@ class PublicationOperations(PossibilityItemOperations):
             return read_text(publication.Comment, wsHandle)
 
         return ""
+
+    @OperationsMethod
+    def SetHeaderFooter(self, publication_or_hvo, header_footer, wsHandle=None):
+        """
+        Set the header/footer configuration for a publication.
+
+        Args:
+            publication_or_hvo: Either an ICmPossibility publication object or its HVO.
+            header_footer (str): Header/footer configuration text.
+            wsHandle: Optional writing system handle. Writes target one explicit alternative: the default analysis WS when omitted.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If publication_or_hvo or header_footer is None.
+
+        Example:
+            >>> pub = project.Publications.Find("Main Dictionary")
+            >>> project.Publications.SetHeaderFooter(pub,
+            ...     "Header: Dictionary title | Page number")
+            >>> print(project.Publications.GetHeaderFooter(pub))
+            Header: Dictionary title | Page number
+
+            >>> # Clear header/footer configuration
+            >>> project.Publications.SetHeaderFooter(pub, "")
+
+        Notes:
+            - Empty string is allowed (clears the configuration)
+            - Stored in the ``Comment`` multistring ``GetHeaderFooter``
+              reads, mirroring ``SetPageLayout`` on ``Abbreviation``
+            - Free-form text description; actual header/footer
+              rendering depends on export format
+
+        See Also:
+            GetHeaderFooter, SetPageLayout, SetDescription
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(publication_or_hvo, "publication_or_hvo")
+        self._ValidateParam(header_footer, "header_footer")
+
+        publication = self._Resolve(publication_or_hvo, "CmPossibility")
+        wsHandle = self._PossibilityItemOperations__WSHandle(wsHandle)
+
+        if hasattr(publication, "Comment"):
+            with self._TransactionCM("Set publication header/footer"):
+                mkstr = TsStringUtils.MakeString(header_footer, wsHandle)
+                publication.Comment.set_String(wsHandle, mkstr)
+
+                # Update modification date
+                publication.DateModified = DateTime.Now
 
     @OperationsMethod
     def GetIsLandscape(self, publication_or_hvo):

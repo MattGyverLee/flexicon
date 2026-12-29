@@ -1104,6 +1104,50 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
         return self._NormalizeMultiString(text) or ""
 
     @OperationsMethod
+    def SetStemNameText(self, stem_name_or_hvo, text, wsHandle=None):
+        """
+        Set the name text of a stem name (``IMoStemName.Name`` multistring).
+
+        Args:
+            stem_name_or_hvo: The IMoStemName object or HVO, as returned
+                by ``GetStemNames``. This setter edits an existing stem
+                name; it does not create one when the POS has none.
+            text (str): The new stem name text.
+            wsHandle: Optional writing system handle. Defaults to analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If stem_name_or_hvo or text is None.
+            FP_ParameterError: If text is empty.
+
+        Example:
+            >>> verb = project.POS.Find("Verb")
+            >>> stem_names = project.POS.GetStemNames(verb)
+            >>> if stem_names:
+            ...     project.POS.SetStemNameText(stem_names[0], "root")
+            ...     print(project.POS.GetStemNameText(stem_names[0]))
+            root
+
+        See Also:
+            GetStemNames, GetStemNameText, SetStemNameAbbreviation
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(stem_name_or_hvo, "stem_name_or_hvo")
+        self._ValidateParam(text, "text")
+
+        if not text or not text.strip():
+            raise FP_ParameterError("Stem name text cannot be empty")
+
+        stem_name = self._Resolve(stem_name_or_hvo, "MoStemName")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(text, wsHandle)
+
+        with self._TransactionCM(f"Set stem name text '{text}'"):
+            stem_name.Name.set_String(wsHandle, mkstr)
+
+    @OperationsMethod
     def GetStemNameAbbreviation(self, stem_name_or_hvo, wsHandle=None):
         """
         Get the abbreviation of a stem name (``IMoStemName.Abbreviation``
@@ -1140,6 +1184,51 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
             return ""
         text = ITsString(abbr_ms.get_String(wsHandle)).Text
         return self._NormalizeMultiString(text) or ""
+
+    @OperationsMethod
+    def SetStemNameAbbreviation(self, stem_name_or_hvo, abbr, wsHandle=None):
+        """
+        Set the abbreviation of a stem name (``IMoStemName.Abbreviation``
+        multistring).
+
+        Args:
+            stem_name_or_hvo: The IMoStemName object or HVO, as returned
+                by ``GetStemNames``. This setter edits an existing stem
+                name; it does not create one when the POS has none.
+            abbr (str): The new stem name abbreviation.
+            wsHandle: Optional writing system handle. Defaults to analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If stem_name_or_hvo or abbr is None.
+            FP_ParameterError: If abbr is empty.
+
+        Example:
+            >>> verb = project.POS.Find("Verb")
+            >>> stem_names = project.POS.GetStemNames(verb)
+            >>> if stem_names:
+            ...     project.POS.SetStemNameAbbreviation(stem_names[0], "rt")
+            ...     print(project.POS.GetStemNameAbbreviation(stem_names[0]))
+            rt
+
+        See Also:
+            GetStemNames, GetStemNameAbbreviation, SetStemNameText
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(stem_name_or_hvo, "stem_name_or_hvo")
+        self._ValidateParam(abbr, "abbr")
+
+        if not abbr or not abbr.strip():
+            raise FP_ParameterError("Stem name abbreviation cannot be empty")
+
+        stem_name = self._Resolve(stem_name_or_hvo, "MoStemName")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        mkstr = TsStringUtils.MakeString(abbr, wsHandle)
+
+        with self._TransactionCM(f"Set stem name abbreviation '{abbr}'"):
+            stem_name.Abbreviation.set_String(wsHandle, mkstr)
 
     @OperationsMethod
     def GetStemNameRegionCount(self, stem_name_or_hvo):

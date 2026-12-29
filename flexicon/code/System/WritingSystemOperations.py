@@ -1017,6 +1017,58 @@ class WritingSystemOperations(BaseOperations):
         return ws_obj.DisplayLabel or ws_obj.Id
 
     @OperationsMethod
+    def SetDisplayName(self, ws, display_name):
+        """
+        Set the display name (UI label) for a writing system.
+
+        Args:
+            ws: IWritingSystemDefinition object or language tag (str)
+            display_name (str): Display name (e.g., "English", "Kalaba")
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled
+            FP_NullParameterError: If ws or display_name is None
+            FP_WritingSystemError: If writing system not found
+            FP_ParameterError: If display_name is empty
+
+        Example:
+            >>> ws = list(project.WritingSystems.GetAll())[0]
+            >>> project.WritingSystems.SetDisplayName(ws, "Kalaba")
+            >>> print(project.WritingSystems.GetDisplayName(ws))
+            Kalaba
+
+            >>> # By language tag
+            >>> project.WritingSystems.SetDisplayName("en", "English")
+
+        Notes:
+            - Writes the plain-string ``DisplayLabel`` ``GetDisplayName``
+              reads (and ``Create`` assigns for a new writing system);
+              the language tag (``Id``) is unchanged
+
+        See Also:
+            GetDisplayName, GetLanguageTag, SetFontName
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(display_name, "display_name")
+
+        if not display_name or not display_name.strip():
+            raise FP_ParameterError("Display name cannot be empty")
+
+        ws_obj = self._ResolveWS(ws)
+        if not ws_obj:
+            raise FP_WritingSystemError(str(ws))
+
+        self._EnsureSchemaWriteAllowed(
+            f"WritingSystems.SetDisplayName({ws_obj.Id!r})"
+        )
+
+        with self._TransactionCM(
+            f"Set writing system display name '{display_name}'"
+        ):
+            ws_obj.DisplayLabel = display_name
+
+    @OperationsMethod
     def GetLanguageTag(self, ws):
         """
         Get the language tag (BCP 47 identifier) for a writing system.

@@ -15,6 +15,24 @@ Targets 4.14.0.
 
 ### Added
 
+- **Remaining getter/setter parity setters.** Public write helpers
+  (with matching getters where none existed) for gettable fields
+  callers could only reach via raw LCM: POS ``SetStemNameText`` /
+  ``SetStemNameAbbreviation`` (on an existing ``IMoStemName``; no
+  stem-name creation); Phoneme ``SetCodeRepresentation`` (in place on
+  the ``IPhCode``, preserving references, unlike ``ReplaceCode``);
+  Variant ``SetTypeName`` / ``SetTypeDescription`` and
+  ``GetHideMinorEntry`` / ``SetHideMinorEntry`` (on the
+  ``ILexEntryRef`` itself); InflectionFeature ``FeatureGetName`` /
+  ``FeatureSetName``, ``FeatureGetAbbreviation`` /
+  ``FeatureSetAbbreviation`` and ``GetCatalogSourceId`` /
+  ``SetCatalogSourceId``; Publication ``SetHeaderFooter`` (the
+  ``Comment`` multistring); WritingSystem ``SetDisplayName`` (the
+  plain-string ``DisplayLabel``); Person ``GetPlaceOfBirth`` /
+  ``SetPlaceOfBirth`` (``PlaceOfBirthRA`` assignment, ``None``
+  clears). Each follows its class's sibling write guards, validation,
+  resolution, wsHandle defaulting and transaction pattern, with
+  ``.pyi`` stub and FUNCTION_REFERENCE entries.
 - **Setter/getter parity for sync-exported fields (Group 1).** Public
   write helpers (with matching getters where none existed) for fields
   ``GetSyncableProperties``/``Duplicate`` already carried but callers

@@ -67,6 +67,12 @@ The original 14 phases (the v2.0.0 baseline) are documented unchanged below. Pub
 #### `project.POS.GetInflectionClasses(pos_or_hvo)`
 **Replaces:** `IPartOfSpeech.InflectionClassesOC` list conversion
 
+#### `project.POS.GetStemNames(pos_or_hvo)` / `GetStemNameText(stem_name_or_hvo, wsHandle=None)` / `SetStemNameText(stem_name_or_hvo, text, wsHandle=None)`
+**Replaces:** `IPartOfSpeech.StemNamesOC` list conversion; `IMoStemName.Name.get_String()` / `TsStringUtils.MakeString()` + `IMoStemName.Name.set_String()` on an existing stem name (no stem-name creation)
+
+#### `project.POS.GetStemNameAbbreviation(stem_name_or_hvo, wsHandle=None)` / `SetStemNameAbbreviation(stem_name_or_hvo, abbr, wsHandle=None)`
+**Replaces:** `IMoStemName.Abbreviation.get_String()` / `TsStringUtils.MakeString()` + `IMoStemName.Abbreviation.set_String()` on an existing stem name
+
 #### `project.POS.GetAffixSlots(pos_or_hvo)`
 **Replaces:** `IPartOfSpeech.AffixSlotsOC` list conversion
 
@@ -724,6 +730,9 @@ cross-project identity (dedup by writing system still applies)
 
 #### `project.WritingSystems.GetDisplayName(ws)`
 **Replaces:** `IWritingSystemDefinition.DisplayLabel` or `Id` property access
+
+#### `project.WritingSystems.SetDisplayName(ws, display_name)`
+**Replaces:** `IWritingSystemDefinition.DisplayLabel` property assignment (language tag unchanged)
 
 #### `project.WritingSystems.GetLanguageTag(ws)`
 **Replaces:** `IWritingSystemDefinition.Id` property access
@@ -1587,8 +1596,14 @@ is stored on the **owning** `ILexEntry` lexeme, not on the ref object.
 #### `project.Variants.GetTypeName(variant_type, wsHandle=None)`
 **Replaces:** `ILexEntryType.Name.get_String()`, `ITsString.Text`
 
+#### `project.Variants.SetTypeName(variant_type, name, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `ILexEntryType.Name.set_String()` (empty string clears it)
+
 #### `project.Variants.GetTypeDescription(variant_type, wsHandle=None)`
 **Replaces:** `ILexEntryType.Description.get_String()`, `ITsString.Text`
+
+#### `project.Variants.SetTypeDescription(variant_type, description, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `ILexEntryType.Description.set_String()` (empty string clears it)
 
 #### `project.Variants.GetTypeSyncableProperties(entry_type_or_hvo)`
 **Replaces:** Sync export for `LexEntryType` multistrings (**#882** / **#826**) or
@@ -1621,6 +1636,9 @@ child objects).
 
 #### `project.Variants.SetType(variant_or_hvo, variant_type)`
 **Replaces:** `ILexEntryRef.VariantEntryTypesRS` replacement
+
+#### `project.Variants.GetHideMinorEntry(variant_or_hvo)` / `SetHideMinorEntry(variant_or_hvo, hide_minor_entry)`
+**Replaces:** `ILexEntryRef.HideMinorEntry` property access / assignment on the entry reference itself (0 shows the minor entry)
 
 #### `project.Variants.GetForm(variant_or_hvo, wsHandle=None)`
 **Replaces:** Owning entry `ILexEntry.LexemeFormOA.Form.get_String()` (issue **#270** owner cast)
@@ -1834,6 +1852,9 @@ Methods for managing person records:
 
 #### `project.Person.GetIsResearcher(person_or_hvo)` / `SetIsResearcher(person_or_hvo, is_researcher)`
 **Replaces:** `ICmPerson.IsResearcher` property access/assignment
+
+#### `project.Person.GetPlaceOfBirth(person_or_hvo)` / `SetPlaceOfBirth(person_or_hvo, location_or_hvo_or_None)`
+**Replaces:** `ICmPerson.PlaceOfBirthRA` property access / assignment (`None` clears it; the `ICmLocation` must already exist)
 
 ### AgentOperations
 
@@ -2094,8 +2115,8 @@ depth-first walk via ``SubPossibilitiesOS``
 #### `project.Publications.AddDivision(publication_or_hvo, division_name, wsHandle=None)`
 **Replaces:** ``ICmPossibilityFactory.Create()``, ``SubPossibilitiesOS.Add()``
 
-#### `project.Publications.GetHeaderFooter(publication_or_hvo, wsHandle=None)`
-**Replaces:** ``ICmPossibility.Comment.get_String()`` (header/footer configuration text)
+#### `project.Publications.GetHeaderFooter(publication_or_hvo, wsHandle=None)` / `SetHeaderFooter(publication_or_hvo, header_footer, wsHandle=None)`
+**Replaces:** ``ICmPossibility.Comment.get_String()`` / ``TsStringUtils.MakeString()`` + ``Comment.set_String()`` (header/footer configuration text; empty string clears it)
 
 #### `project.Publications.GetIsLandscape(publication_or_hvo)`
 **Replaces:** ``ICmPossibility.IsLandscape`` when present (read-only)
@@ -3577,6 +3598,9 @@ Phase 5d/6d added catalog-driven code management and IPA symbol handling.
 #### `project.Phonemes.ReplaceCode(phoneme_or_hvo, old_code_or_repr, new_representation, wsHandle=None)`
 **Replaces:** `RemoveCode()` + `AddCode()` round-trip on `IPhPhoneme.CodesOS`. Returns the new IPhCode.
 
+#### `project.Phonemes.GetCodeRepresentation(code_or_hvo, wsHandle=None)` / `SetCodeRepresentation(code_or_hvo, representation, wsHandle=None)`
+**Replaces:** `IPhCode.Representation.get_String()` / `TsStringUtils.MakeString()` + `IPhCode.Representation.set_String()` in place, preserving the code object and references to it (unlike `ReplaceCode`)
+
 #### `project.Phonemes.GetBasicIPASymbol(phoneme_or_hvo, wsHandle=None)`
 **Replaces:** `IPhPhoneme.BasicIPASymbol.get_String()` (or scalar `BasicIPASymbol` per-build fallback), `ITsString.Text`. Handles both IMultiString and ITsString shapes the property takes across FLEx builds.
 
@@ -3675,6 +3699,15 @@ Phase 5a/d expanded the surface to match PhonFeatureOperations for symmetry.
 
 #### `project.InflectionFeatures.Create(name, abbreviation, type="closed", catalogSourceId=None)`
 **Replaces:** `IFsClosedFeatureFactory.Create()` or `IFsComplexFeatureFactory.Create()` depending on `type`, `MsFeatureSystemOA.FeaturesOC.Add()`, name/abbreviation strings. When `catalogSourceId` starts with `INFL:`, defers to `CreateFromCatalog()` (canonical GUID + values).
+
+#### `project.InflectionFeatures.FeatureGetName(feature_or_hvo, wsHandle=None)` / `FeatureSetName(feature_or_hvo, name, wsHandle=None)`
+**Replaces:** `IFsFeatDefn.Name.get_String()` / `TsStringUtils.MakeString()` + `IFsFeatDefn.Name.set_String()`
+
+#### `project.InflectionFeatures.FeatureGetAbbreviation(feature_or_hvo, wsHandle=None)` / `FeatureSetAbbreviation(feature_or_hvo, abbr, wsHandle=None)`
+**Replaces:** `IFsFeatDefn.Abbreviation.get_String()` / `TsStringUtils.MakeString()` + `IFsFeatDefn.Abbreviation.set_String()`
+
+#### `project.InflectionFeatures.GetCatalogSourceId(feature_or_hvo)` / `SetCatalogSourceId(feature_or_hvo, catalogSourceId)`
+**Replaces:** `IFsFeatDefn.CatalogSourceId` property access / assignment (empty string clears it)
 
 #### `project.InflectionFeatures.CreateValue(feature_or_hvo, name, abbreviation, value_marker=None)`
 **Replaces:** `IFsSymFeatValFactory.Create()`, `IFsClosedFeature.ValuesOC.Add()` (ownership-first), name/abbreviation set.
