@@ -2263,7 +2263,7 @@ Set the abbreviation of a possibility item.
 Get the description of a possibility item.
 
 #### `project.PossibilityLists.SetItemDescription(item_or_hvo, description, wsHandle=None)`
-Set the description of a possibility item.
+Set the description of a possibility item. Persists via ``TsStringUtils.MakeString`` before ``set_String`` (#1648).
 
 #### `project.PossibilityLists.GetSubitems(item_or_hvo, recursive=True, **kwargs)`
 Get the subitems of a possibility item.

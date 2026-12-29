@@ -188,6 +188,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1648 PossibilityListOperations.SetItemDescription.** Wraps description
+  text with ``TsStringUtils.MakeString`` before ``set_String``, matching
+  ``SetItemAbbreviation`` and ``PossibilityItemOperations.SetDescription``.
 - **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``
   rebuilds ``QuestionsOS`` from the ``Questions`` dict that
   ``GetSyncableProperties`` exports instead of silently dropping it.
