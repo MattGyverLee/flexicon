@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Added
 
+- **#1636 SemanticDomainOperations.SetAbbreviation.** Public multistring
+  setter matching ``GetAbbreviation`` for updating domain numbers after
+  ``Create`` / ``Duplicate`` without raw LCM ``set_String`` calls.
+
 - **Custom-field creation and full type matrix (#1274, #1275).**
   ``CustomFields.CreateField`` now creates every field type the FLEx
   dialog can -- String, MultiString/MultiUnicode, Integer, GenDate,

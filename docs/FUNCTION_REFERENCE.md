@@ -2102,6 +2102,8 @@ Methods for managing semantic domain hierarchies:
 
 #### `project.SemanticDomains.SetLouwNidaCodes(domain_or_hvo, codes)`
 **Replaces:** direct assignment to `ICmSemanticDomain.LouwNidaCodes`
+#### `project.SemanticDomains.SetAbbreviation(domain_or_hvo, abbreviation, wsHandle=None)`
+**Replaces:** `ICmSemanticDomain.Abbreviation.set_String()`
 
 #### `project.SemanticDomains.GetSubdomains(domain_or_hvo)`
 **Replaces:** `ICmSemanticDomain.SubPossibilitiesOS` list conversion
