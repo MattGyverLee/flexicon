@@ -171,6 +171,22 @@ Targets 4.14.0.
   ``-> EnumerableWrapper[Any]``, and delegate-to-``None`` facades
   (``ImportLocalizedLists``, ``LexiconSetExample``) ``-> None``
   (#1590, #1592, #1594, #1596).
+- **R5 builtin-forms extension.** The fence now also sees builtin
+  calls whose result type Python semantics fix (``sum(1 for ...)``
+  ``-> int`` — ``TextsNumberOfTexts`` pinned, #1601; ``any``/``all``/
+  ``isinstance``/``hasattr`` ``-> bool``, ``iter``/``enumerate``/``zip``
+  and bare generator expressions ``-> Iterator``, ``sum``/``min``/
+  ``max`` over evident elements, ``abs``/``round`` of an evident
+  number), evident-branch conditionals including a ``None`` branch,
+  container arithmetic (``list + list``, ``str * int``, ``set | set``,
+  bit ops), slicing an evident container, methods on an evident
+  receiver (``split``/``strip``/``startswith``/``copy``/...), and
+  public class constructor returns (``CreateAffixSlot`` ``-> AffixSlot``,
+  ``RemoveOrphaned`` ``-> RemoveOrphaned*Result``,
+  ``PhonemeOperations.ImportCatalog`` ``-> CatalogImportResult``,
+  ``CustomFields.GetFieldType`` ``-> CellarPropertyType``,
+  ``ObjectsIn`` ``-> Iterator[Any]``, ``DataNotebook.GetAll``
+  ``-> EnumerableWrapper[Any]`` via ``@wrap_enumerable``).
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from

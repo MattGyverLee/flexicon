@@ -46,6 +46,24 @@
 #   that disagrees with the method it delegates to fails here
 #   instead of becoming next hour's slice.
 #
+#   Builtin-forms extension (#1601): the next slice named
+#   `sum(1 for ...)` -- a builtin call whose result type Python
+#   semantics fix regardless of the iterable. The general forms
+#   are evident too: any/all/isinstance/hasattr -> bool,
+#   chr/hex/repr/format -> str, ord -> int, iter/enumerate/zip/
+#   map/filter/reversed and bare generator expressions ->
+#   Iterator, sum/min/max over evident elements, abs/round of an
+#   evident number, evident-branch conditionals (including a None
+#   branch, which makes the shape Optional), container arithmetic
+#   (list+list, str*int, set|set, int**nonneg-int, bit ops),
+#   slicing an evident container, methods on an evident receiver
+#   (`''.join`-style: split/strip/startswith/copy/...), and a
+#   public class constructor call returning that class. A builtin
+#   name shadowed by a parameter or local assignment is not
+#   treated as the builtin. Private-helper delegates
+#   (`self._NormalizeMultiString(...)`, whose None-passthrough
+#   makes the shape argument-sensitive) stay non-evident.
+#
 #   Copyright 2026
 #
 
@@ -79,6 +97,68 @@ _BUILTIN_SHAPES = {
     "float": "float",
     "len": "int",
     "sorted": "list",
+    # Result type fixed by Python semantics whatever the argument:
+    "any": "bool",
+    "all": "bool",
+    "isinstance": "bool",
+    "issubclass": "bool",
+    "hasattr": "bool",
+    "callable": "bool",
+    "chr": "str",
+    "hex": "str",
+    "oct": "str",
+    "bin": "str",
+    "repr": "str",
+    "format": "str",
+    "ord": "int",
+    "bytes": "bytes",
+    "bytearray": "bytearray",
+    "iter": "Iterator",
+    "enumerate": "Iterator",
+    "zip": "Iterator",
+    "map": "Iterator",
+    "filter": "Iterator",
+    "reversed": "Iterator",
+}
+
+# Methods whose result family is fixed when the receiver's family
+# is evident: {receiver family: {method: result family}}.
+_RECEIVER_METHOD_SHAPES = {
+    "str": {
+        **dict.fromkeys(
+            (
+                "strip", "lstrip", "rstrip", "lower", "upper", "title",
+                "capitalize", "casefold", "swapcase", "replace", "format",
+                "center", "ljust", "rjust", "zfill", "expandtabs",
+                "removeprefix", "removesuffix",
+            ),
+            "str",
+        ),
+        **dict.fromkeys(("split", "rsplit", "splitlines"), "list"),
+        **dict.fromkeys(
+            (
+                "startswith", "endswith", "isdigit", "isalpha", "isalnum",
+                "isspace", "islower", "isupper", "istitle", "isdecimal",
+                "isnumeric", "isidentifier", "isprintable",
+            ),
+            "bool",
+        ),
+        **dict.fromkeys(("find", "rfind", "index", "rindex", "count"), "int"),
+        "encode": "bytes",
+    },
+    "list": {"copy": "list", "index": "int", "count": "int"},
+    "dict": {"copy": "dict"},
+    "set": {
+        "copy": "set",
+        "union": "set",
+        "intersection": "set",
+        "difference": "set",
+        "symmetric_difference": "set",
+        "issubset": "bool",
+        "issuperset": "bool",
+        "isdisjoint": "bool",
+    },
+    "tuple": {"index": "int", "count": "int"},
 }
 
 _HEAD_FAMILIES = {
@@ -360,6 +440,84 @@ def _method_shape(cls, meth, chain):
     return None
 
 
+def _shadowed(fn, name):
+    """True when `name` is a parameter or bound anywhere in fn."""
+    params = {a.arg for a in fn.args.posonlyargs + fn.args.args + fn.args.kwonlyargs}
+    if fn.args.vararg:
+        params.add(fn.args.vararg.arg)
+    if fn.args.kwarg:
+        params.add(fn.args.kwarg.arg)
+    if name in params:
+        return True
+    for node in _own_nodes(fn):
+        if isinstance(node, ast.Name) and node.id == name and isinstance(
+            node.ctx, ast.Store
+        ):
+            return True
+        if isinstance(node, (ast.Import, ast.ImportFrom)) and any(
+            (a.asname or a.name.split(".")[0]) == name for a in node.names
+        ):
+            return True
+    return False
+
+
+def _element_shape(fn, value, seen, cls, chain):
+    """Evident element family of a comprehension/literal sequence."""
+    if isinstance(
+        value, (ast.GeneratorExp, ast.ListComp, ast.SetComp)
+    ):
+        elt = _shape(fn, value.elt, seen, cls, chain)
+        return elt[0] if elt and not elt[1] else None
+    if isinstance(value, (ast.List, ast.Tuple, ast.Set)) and value.elts:
+        shapes = [_shape(fn, e, seen, cls, chain) for e in value.elts]
+        if all(shapes) and len({sh[0] for sh in shapes}) == 1:
+            return shapes[0][0]
+    return None
+
+
+def _builtin_call_shape(fn, value, seen, cls, chain):
+    """Evident shape of a builtin call, or None."""
+    name = value.func.id
+    if _shadowed(fn, name):
+        return None
+    shape = _BUILTIN_SHAPES.get(name)
+    if shape:
+        return (shape, False)
+    if name == "sum" and value.args:
+        elt = _element_shape(fn, value.args[0], seen, cls, chain)
+        start = (
+            _shape(fn, value.args[1], seen, cls, chain)
+            if len(value.args) > 1
+            else ("int", False)
+        )
+        if elt in ("int", "float") and start and start[0] in ("int", "float"):
+            return ("float" if "float" in (elt, start[0]) else "int", False)
+        return None
+    if name in ("min", "max") and value.args:
+        if len(value.args) == 1:
+            elt = _element_shape(fn, value.args[0], seen, cls, chain)
+            return (elt, False) if elt else None
+        shapes = [_shape(fn, a, seen, cls, chain) for a in value.args]
+        if all(shapes) and len({sh[0] for sh in shapes}) == 1:
+            return (shapes[0][0], any(sh[1] for sh in shapes))
+        return None
+    if name == "abs" and value.args:
+        operand = _shape(fn, value.args[0], seen, cls, chain)
+        return operand if operand and operand[0] in ("int", "float") else None
+    if name == "round" and value.args:
+        operand = _shape(fn, value.args[0], seen, cls, chain)
+        if operand and operand[0] in ("int", "float"):
+            # round(x) -> int; round(x, n) keeps x's family.
+            return ("int", False) if len(value.args) == 1 else operand
+        return None
+    # A public class constructor returns that class (namedtuple /
+    # wrapper / collection types). Interface-style casts (`ITsString`)
+    # and private factories are not evident this way.
+    if name[:1].isupper() and not (name.startswith("I") and name[1:2].isupper()):
+        return (name, False)
+    return None
+
+
 def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
     """Statically evident return shape, or None when not evident.
 
@@ -377,6 +535,15 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
         return ("set", False)
     if isinstance(value, ast.DictComp):
         return ("dict", False)
+    if isinstance(value, ast.GeneratorExp):
+        return ("Iterator", False)
+    if isinstance(value, ast.Await):
+        return _shape(fn, value.value, seen, cls, chain)
+    if isinstance(value, ast.Subscript) and isinstance(value.slice, ast.Slice):
+        container = _shape(fn, value.value, seen, cls, chain)
+        if container and container[0] in ("str", "list", "tuple", "bytes"):
+            return container
+        return None
     if isinstance(value, ast.Constant):
         if isinstance(value.value, bool):
             return ("bool", False)
@@ -398,23 +565,55 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
     ):
         operand = _shape(fn, value.operand, seen, cls, chain)
         return operand if operand and operand[0] in ("int", "float") else None
+    if isinstance(value, ast.UnaryOp) and isinstance(value.op, ast.Invert):
+        operand = _shape(fn, value.operand, seen, cls, chain)
+        return ("int", False) if operand and operand[0] == "int" else None
     if isinstance(value, ast.Attribute) and value.attr == "Count":
         # LCM collection count (SensesOS.Count, RowsOS.Count, ...):
         # an int by the LCM contract, like len() on a Python container.
         return ("int", False)
     if isinstance(value, ast.BinOp) and isinstance(
-        value.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod)
+        value.op,
+        (
+            ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod,
+            ast.Pow, ast.BitOr, ast.BitAnd, ast.BitXor, ast.LShift,
+            ast.RShift,
+        ),
     ):
         left = _shape(fn, value.left, seen, cls, chain)
         right = _shape(fn, value.right, seen, cls, chain)
         if left and left[0] == "str" and isinstance(value.op, ast.Mod):
             return ("str", False)
         if left and right:
-            if left[0] == "str" and right[0] == "str" and isinstance(
-                value.op, ast.Add
+            if left[0] == right[0] and isinstance(value.op, ast.Add) and (
+                left[0] in ("str", "list", "tuple", "bytes")
             ):
-                return ("str", False)
+                return (left[0], False)
+            if isinstance(value.op, ast.Mult) and {left[0], right[0]} in (
+                {"str", "int"}, {"list", "int"}, {"tuple", "int"},
+            ):
+                return (left[0] if right[0] == "int" else right[0], False)
+            if left[0] == right[0] == "set" and isinstance(
+                value.op, (ast.BitOr, ast.BitAnd, ast.BitXor, ast.Sub)
+            ):
+                return ("set", False)
             if left[0] in ("int", "float") and right[0] in ("int", "float"):
+                if isinstance(
+                    value.op, (ast.BitOr, ast.BitAnd, ast.BitXor,
+                               ast.LShift, ast.RShift)
+                ):
+                    return ("int", False) if left[0] == right[0] == "int" else None
+                if isinstance(value.op, ast.Pow):
+                    # int ** negative int is float; only a non-negative
+                    # literal exponent keeps an int base int.
+                    if "float" in (left[0], right[0]):
+                        return ("float", False)
+                    exp = value.right
+                    if isinstance(exp, ast.Constant) and isinstance(
+                        exp.value, int
+                    ) and exp.value >= 0:
+                        return ("int", False)
+                    return None
                 if "float" in (left[0], right[0]) or isinstance(
                     value.op, ast.Div
                 ):
@@ -422,8 +621,7 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
                 return ("int", False)
         return None
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
-        shape = _BUILTIN_SHAPES.get(value.func.id)
-        return (shape, False) if shape else None
+        return _builtin_call_shape(fn, value, seen, cls, chain)
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
         func = value.func
         # str.join always returns str, whatever the receiver expression.
@@ -447,8 +645,19 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
         target_cls = _resolve_receiver(func.value, cls)
         if target_cls is not None:
             return _method_shape(target_cls, func.attr, chain)
+        # Method on an evident receiver: `''.join`-style, the
+        # receiver family fixes the result family.
+        receiver = _shape(fn, func.value, seen, cls, chain)
+        if receiver:
+            result = _RECEIVER_METHOD_SHAPES.get(receiver[0], {}).get(func.attr)
+            if result:
+                return (result, False)
         return None
     if isinstance(value, ast.IfExp):
+        if _is_none(value.body) or _is_none(value.orelse):
+            branch = value.orelse if _is_none(value.body) else value.body
+            shape = _shape(fn, branch, seen, cls, chain)
+            return (shape[0], True) if shape else None
         body = _shape(fn, value.body, seen, cls, chain)
         orelse = _shape(fn, value.orelse, seen, cls, chain)
         if body is not None and orelse is not None and body[0] == orelse[0]:
@@ -558,6 +767,14 @@ def test_stub_annotation_matches_runtime(module, class_name, method_name):
         )
         for v in value_returns
     ]
+    if any("wrap_enumerable" in d for d in decorators):
+        # @wrap_enumerable (GetAll contract) wraps a raw iterator
+        # result in EnumerableWrapper at call time; lists and
+        # SmartCollections pass through untouched.
+        shapes = [
+            ("EnumerableWrapper", sh[1]) if sh and sh[0] == "Iterator" else sh
+            for sh in shapes
+        ]
     if shapes and all(sh == ("None", False) for sh in shapes):
         # Every return delegates to a -> None method: that is a
         # None return wearing a call, not a value return, and the
