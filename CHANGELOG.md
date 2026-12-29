@@ -15,6 +15,10 @@ Targets 4.14.0.
 
 ### Added
 
+- **`SemanticDomainOperations.SetNumber` (#1642).** Symmetric write helper
+  for `GetNumber`; stores the hierarchical number on `Abbreviation` with the
+  usual write guards and uniqueness check.
+
 - **Custom-field creation and full type matrix (#1274, #1275).**
   ``CustomFields.CreateField`` now creates every field type the FLEx
   dialog can -- String, MultiString/MultiUnicode, Integer, GenDate,

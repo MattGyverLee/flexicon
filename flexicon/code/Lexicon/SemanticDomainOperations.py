@@ -557,7 +557,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
             - Returns empty string if domain has no number
 
         See Also:
-            GetAbbreviation, Find, GetDepth
+            GetAbbreviation, SetNumber, Find, GetDepth
         """
         self._ValidateParam(domain_or_hvo, "domain_or_hvo")
 
@@ -569,6 +569,55 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         # English (e.g., Sena 3, where DefaultAnalWs is Portuguese).
         number = best_analysis_text(domain.Abbreviation)
         return number or ""
+
+    @OperationsMethod
+    def SetNumber(self, domain_or_hvo, number, wsHandle=None):
+        """
+        Set the domain number of a semantic domain.
+
+        The number is stored in the ``Abbreviation`` multistring (same
+        field ``GetNumber`` reads and ``Create`` writes).
+
+        Args:
+            domain_or_hvo: The ICmSemanticDomain object or HVO.
+            number (str): The new domain number (e.g., ``"900.2"``).
+            wsHandle: Optional writing system handle. Writes target one explicit
+                alternative; when omitted, the default analysis WS.
+
+        Raises:
+            FP_ReadOnlyError: If the project is not opened with write enabled.
+            FP_NullParameterError: If domain_or_hvo or number is None.
+            FP_ParameterError: If number is empty/whitespace-only, or another
+                domain already owns the number.
+
+        Example:
+            >>> dup = project.SemanticDomains.Duplicate(domain)
+            >>> project.SemanticDomains.SetNumber(dup, "900.2")
+            >>> print(project.SemanticDomains.GetNumber(dup))
+            900.2
+
+        See Also:
+            GetNumber, GetAbbreviation, Create
+        """
+        self._EnsureWriteEnabled()
+        self._ValidateParam(domain_or_hvo, "domain_or_hvo")
+        self._ValidateParam(number, "number")
+
+        if not number or not number.strip():
+            raise FP_ParameterError("Number cannot be empty")
+
+        number = number.strip()
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
+        wsHandle = self.__WSHandle(wsHandle)
+
+        existing = self.Find(number)
+        if existing is not None and int(existing.Hvo) != int(domain.Hvo):
+            raise FP_ParameterError(f"Semantic domain '{number}' already exists")
+
+        mkstr = TsStringUtils.MakeString(number, wsHandle)
+
+        with self._TransactionCM(f"Set semantic domain number '{number}'"):
+            domain.Abbreviation.set_String(wsHandle, mkstr)
 
     @OperationsMethod
     def GetQuestions(self, domain_or_hvo, wsHandle=None):
