@@ -222,7 +222,7 @@ class AgentOperations(PossibilityItemOperations):
         Overrides PossibilityItemOperations.Duplicate, which calls
         list_obj.PossibilitiesOS.Add/Insert -- not available on the OC.
         This override adds directly to AnalyzingAgentsOC and copies the
-        Name and Human flag from the source.
+        Name, Human flag, and Version from the source.
 
         Args:
             agent_or_hvo: Either an ICmAgent object or its HVO to duplicate.
@@ -258,6 +258,10 @@ class AgentOperations(PossibilityItemOperations):
 
             # Copy Human flag (True = human analyst)
             duplicate.Human = source.Human
+
+            # Copy Version (plain Unicode string; GetSyncableProperties
+            # exports it, so Duplicate must not drop it)
+            duplicate.Version = source.Version or ""
 
             return duplicate
 

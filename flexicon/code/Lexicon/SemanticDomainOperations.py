@@ -665,6 +665,40 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         ocm = domain.OcmCodes or ""
         return ocm
 
+    @OperationsMethod
+    def GetLouwNidaCodes(self, domain_or_hvo):
+        """
+        Get Louw-Nida classification codes for a semantic domain.
+
+        Args:
+            domain_or_hvo: The ICmSemanticDomain object or HVO.
+
+        Returns:
+            str: The Louw-Nida codes, or empty string if not set.
+
+        Raises:
+            FP_NullParameterError: If domain_or_hvo is None.
+
+        Example:
+            >>> domain = project.SemanticDomains.Find("33")
+            >>> codes = project.SemanticDomains.GetLouwNidaCodes(domain)
+            >>> print(codes)
+
+        Notes:
+            - Louw-Nida codes link to the Greek-English lexicon classification
+            - LouwNidaCodes is a scalar String property on
+              ICmSemanticDomain, not a MultiUnicode field (sibling of
+              OcmCodes; see GetOcmCodes).
+
+        See Also:
+            GetOcmCodes, GetNumber, GetDescription
+        """
+        self._ValidateParam(domain_or_hvo, "domain_or_hvo")
+
+        domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
+
+        return domain.LouwNidaCodes or ""
+
     # --- Hierarchy Operations ---
 
     @OperationsMethod
@@ -1146,7 +1180,8 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         Notes:
             - Factory.Create() automatically generates a new GUID
             - insert_after=True preserves the original domain's position
-            - Simple properties copied: Name, Description, Abbreviation, OcmCodes
+            - Simple properties copied: Name, Description, Abbreviation, OcmCodes,
+              LouwNidaCodes
             - Questions (QuestionsOS, an owning sequence) and subdomains are copied
               when deep=True; shallow duplicates (deep=False) drop them
             - Owned objects (deep=True): SubPossibilitiesOS (subdomains)
@@ -1197,8 +1232,10 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
             duplicate.Description.CopyAlternatives(source.Description)
             duplicate.Abbreviation.CopyAlternatives(source.Abbreviation)
 
-            # OcmCodes is a scalar String property, not a multistring - assign directly
+            # OcmCodes/LouwNidaCodes are scalar String properties, not
+            # multistrings - assign directly
             duplicate.OcmCodes = source.OcmCodes or ""
+            duplicate.LouwNidaCodes = source.LouwNidaCodes or ""
 
             # Questions is an owning sequence of ICmDomainQ objects (QuestionsOS),
             # each with a MultiUnicode Question field - duplicate them explicitly
@@ -1352,6 +1389,9 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         # OcmCodes - OCM codes (scalar String property, not a multistring)
         props["OcmCodes"] = item.OcmCodes or ""
+
+        # LouwNidaCodes - Louw-Nida codes (scalar String, like OcmCodes)
+        props["LouwNidaCodes"] = item.LouwNidaCodes or ""
 
         # Note: SubPossibilitiesOS is an Owning Sequence (OS) - not included
         # Note: ICmSemanticDomain has no Occurrences reference sequence

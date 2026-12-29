@@ -1474,6 +1474,8 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
             - insert_after=True preserves the original POS's position
             - Simple properties copied: Name, Abbreviation, Description (MultiString)
             - String property copied: CatalogSourceId
+            - Owned feature structures cloned when present:
+              DefaultFeaturesOA, InherFeatValOA
             - deep=True recursively duplicates SubPossibilitiesOS hierarchy
             - Inflection classes and affix slots are NOT copied (references)
             - Use after copying to create variants of existing categories
@@ -1530,6 +1532,8 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
             if source.CatalogSourceId:
                 duplicate.CatalogSourceId = source.CatalogSourceId
 
+            self.__CloneFeatureStructs(source, duplicate)
+
             # Deep copy: recursively duplicate subcategories
             if deep and source.SubPossibilitiesOS.Count > 0:
                 for sub_pos in source.SubPossibilitiesOS:
@@ -1568,12 +1572,39 @@ class POSOperations(BaseOperations, CatalogBackedMixin):
             if source_sub.CatalogSourceId:
                 sub_duplicate.CatalogSourceId = source_sub.CatalogSourceId
 
+            self.__CloneFeatureStructs(source_sub, sub_duplicate)
+
             # Recursively duplicate nested subcategories
             if source_sub.SubPossibilitiesOS.Count > 0:
                 for nested_sub in source_sub.SubPossibilitiesOS:
                     self.__DuplicateSubcategory(nested_sub, sub_duplicate)
 
             return sub_duplicate
+
+    def __CloneFeatureStructs(self, source, duplicate):
+        """Clone DefaultFeaturesOA/InherFeatValOA onto a duplicate POS.
+
+        Both are owned atomic feature structures (OA), not references:
+        assigning either would transfer ownership from the source.
+        Each is cloned into a fresh struct (the Phoneme FeaturesOA
+        pattern), so the duplicate carries the feature values
+        GetSyncableProperties exports as DefaultFeatures/InherFeatVal.
+        Reached only from inside Duplicate's bracket, so this
+        transaction joins that one (nesting-aware per B1).
+        """
+        with self._TransactionCM("Clone POS feature structures"):
+            for field in ("DefaultFeaturesOA", "InherFeatValOA"):
+                struct = getattr(source, field, None)
+                if struct is None:
+                    continue
+                from ..lcm_casting import clone_properties
+
+                new_struct = (
+                    self.project.project.ServiceLocator.ObjectRepository
+                    .NewObject(struct.ClassID)
+                )
+                setattr(duplicate, field, new_struct)
+                clone_properties(struct, new_struct, self.project)
 
     # ========== CATALOG (GOLDEtic) IMPORT METHODS ==========
     #

@@ -197,6 +197,57 @@ Targets 4.14.0.
   ``CustomFields.GetFieldType`` ``-> CellarPropertyType``,
   ``ObjectsIn`` ``-> Iterator[Any]``, ``DataNotebook.GetAll``
   ``-> EnumerableWrapper[Any]`` via ``@wrap_enumerable``).
+- **R5 member-classification extension (#1628).** The stub-parity
+  fence no longer trusts a hand-kept member table to be complete:
+  every attribute leaf a paired method returns (direct,
+  ``or``-coalesce operands, conditional branches, locals bound to
+  such, ``getattr``/``ReflectionHelper.GetProperty`` literals) must
+  now be classified -- a verified scalar in the member table, an
+  LCM ``*Count``/``*RA``/``*OA``/``*OS``/``*RC`` member, a
+  per-method contract pin, or a reasoned residual (``Guid``,
+  dates, writing-system objects, multiString members) -- so an
+  unclassified member behind a wrong stub fails the ratchet
+  instead of passing silently. ``getattr(obj, "<literal>",
+  default)`` and reflection literals route through the same table
+  (a ``None`` default makes the shape ``Optional[...]``). Stub
+  corrections: ``SemanticDomains.GetOcmCodes`` ``List[str]`` ->
+  ``str``, ``PhonRules.GetDirection`` /
+  ``Wordforms.GetSpellingStatus`` / ``AnnotationDefs.
+  GetAnnotationType`` ``Any`` -> ``int``, ``Agents.GetHuman``
+  ``Optional[Any]`` -> ``bool``, ``InflectionFeatures.
+  GetFeatureType`` ``Any`` -> ``Optional[str]``, and the
+  ``ProjectSettings`` writing-system tag getters ``List[Any]`` ->
+  ``List[str]``.
+- **Sync-completeness exhaust (#1628).** ``GetSyncableProperties``
+  and ``Duplicate`` hand-maintain the same field list per class, and
+  the lists had drifted in both directions. Clear omissions are now
+  copied/exported on the missing side: ``SemanticDomain``
+  LouwNidaCodes; ``LexSense`` AnthroNote/UsageNote/DoNotPublishInRC
+  (Duplicate) and SemanticDomainsRC/AnthroCodesRC/DomainTypesRC/
+  UsageTypesRC (Get, GUID frozensets); ``Example`` Reference and
+  DoNotPublishInRC (both); ``Pronunciation`` CVPattern/Tone;
+  ``Etymology`` Note/PrecComment/LanguageRS; ``Allomorph``
+  MsEnvFeaturesOA (cloned, not assigned) and PhoneEnvRC (Get);
+  ``Agent`` Version; shallow ``PhonologicalRule`` Disabled/
+  StrucChange; ``POS`` DefaultFeaturesOA/InherFeatValOA (cloned);
+  ``LexEntry`` DoNotUseForParsing/ExcludeAsHeadword (Get), with its
+  nested allomorph/pronunciation/etymology copies no longer thinner
+  than the owning Duplicate; ``Text`` Abbreviation (Get) and
+  IsTranslated (both); ``AnnotationDef`` CopyCutPastable (Get);
+  ``Environment`` LeftContextRA/RightContextRA, ``Discourse``
+  BasedOnRA, ``Overlay`` PossItemsRC (Get); ``WfiMorphBundle``
+  InflTypeRA, ``Media`` OriginalPath/Copyright, ``PossibilityItem``
+  and ``Check`` Abbreviation, ``Person`` DateOfDeath/IsResearcher
+  (both). Generic ``ApplySyncableProperties`` now rebuilds ``*RC``
+  reference collections from GUID frozensets/lists (previously
+  silently dropped; subclass-intercepted publication fields keep
+  their semantics), so the newly exported collections round-trip.
+  New ``tests/test_ratchet_sync_completeness.py`` fences the pair
+  per class: AST-extracted Get keys vs Duplicate fields must agree
+  modulo a reasoned, stale-checked allowlist (owning collections,
+  GUID identity, alias keys generic Apply drops, Get-only classes,
+  deliberate/design residuals); unenumerable dynamic shapes fail
+  closed naming the site.
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from

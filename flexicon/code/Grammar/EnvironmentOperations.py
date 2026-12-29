@@ -686,8 +686,9 @@ class EnvironmentOperations(BaseOperations):
 
         Notes:
             - Returns all MultiString properties (all writing systems)
-            - Does not include context references (LeftContextRA,
-              RightContextRA -- see specs/_archive/closed/lcm-member-truth-sweep/spec.md C7)
+            - Returns LeftContextRA/RightContextRA as GUID strings (the
+              references Duplicate copies; see
+              specs/_archive/closed/lcm-member-truth-sweep/spec.md C7)
             - Does not include GUID or HVO
         """
         env = self._Resolve(item, "PhEnvironment")
@@ -717,6 +718,13 @@ class EnvironmentOperations(BaseOperations):
                 text = ITsString(prop_obj).Text
                 if text:
                     props[prop_name] = text
+
+        # LeftContextRA / RightContextRA - atomic references Duplicate
+        # copies by reference, exported as GUID strings under their
+        # real *RA names so the base Apply resolves and assigns them.
+        for prop_name in ("LeftContextRA", "RightContextRA"):
+            context = getattr(env, prop_name, None)
+            props[prop_name] = str(context.Guid) if context is not None else None
 
         return props
 

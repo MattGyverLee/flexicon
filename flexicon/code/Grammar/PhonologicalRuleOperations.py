@@ -1874,7 +1874,8 @@ class PhonologicalRuleOperations(BaseOperations):
               source produces a PhMetathesisRule duplicate. Dispatches on
               source.ClassName to pick the matching factory. (issue #126)
             - insert_after=True preserves the original rule's position
-            - Copies all simple properties: Name, Description, Direction, StratumRA
+            - Copies all simple properties: Name, Description, Direction, StratumRA,
+              Disabled, and StrucChange (metathesis rules)
             - Copies all owned objects when deep=True:
               - StrucDescOS (structural description / input)
               - RightHandSidesOS (output specifications)
@@ -1946,6 +1947,15 @@ class PhonologicalRuleOperations(BaseOperations):
                 # Copy integer properties
                 if hasattr(source, "Direction"):
                     duplicate.Direction = source.Direction
+
+                # Disabled is a plain bool on the base rule and
+                # StrucChange a single-WS ITsString on metathesis rules;
+                # GetSyncableProperties exports both, so the shallow
+                # copy carries both (deep copies get them via
+                # clone_properties).
+                duplicate.Disabled = bool(source.Disabled)
+                if hasattr(source, "StrucChange"):
+                    duplicate.StrucChange = source.StrucChange
 
             return duplicate
 

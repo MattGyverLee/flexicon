@@ -83,6 +83,25 @@
 #   getters are pinned by verified contract, see
 #   `_CONTRACT_SHAPES`).
 #
+#   Member-classification extension (#1628): the next slice
+#   named one more scalar member (`OcmCodes`) the hand-kept
+#   `_LCM_MEMBER_SHAPES` table did not classify, and an
+#   unclassified member silently passed even behind a wrong
+#   stub (`GetOcmCodes -> List[str]` on a str return). The
+#   table now carries every verified scalar member the audit
+#   found, `getattr(obj, "<literal>", default)` and
+#   `ReflectionHelper.GetProperty` literals route through it
+#   (a None default makes the shape may-be-None), verified
+#   per-method contracts pin the members whose name is not
+#   sound in general (`.Id` is a str tag on a writing system
+#   and an int field id on a FieldDescription), and the
+#   classification fence below collects the attribute leaves
+#   of paired-method returns: each must be table-classified,
+#   contract-pinned for its method, or a reasoned residual
+#   (`_RESIDUAL_MEMBERS`). A new unclassified member in a
+#   return now fails here instead of becoming next hour's
+#   slice.
+#
 #   Copyright 2026
 #
 
@@ -330,14 +349,20 @@ def _name_shape(fn, var, seen, cls=None, chain=frozenset(), ctx=None, params=Non
 def _reflection_shape(prop_name):
     """Evident shape of ReflectionHelper.GetProperty(obj, "<literal>").
 
-    LCM `*Count` members are int, same contract as a `.Count` read.
-    `SenseNumber` is the verified str member (hierarchical numbering
-    like "2.1", per LexSenseOperations.GetSenseNumber). Any other
-    literal member is not evident from its name alone.
+    A literal naming a verified scalar member routes through
+    `_LCM_MEMBER_SHAPES` (so `SenseNumber`, the hierarchical
+    numbering string like "2.1" per LexSenseOperations.
+    GetSenseNumber, fences exactly like a direct `.SenseNumber`
+    read); LCM `*Count` members are int, same contract as a
+    `.Count` read. Any other literal member is not evident from
+    its name alone.
     """
+    member = _LCM_MEMBER_SHAPES.get(prop_name)
+    if member is not None:
+        return member
     if prop_name.endswith("Count"):
-        return "int"
-    return {"SenseNumber": "str"}.get(prop_name)
+        return ("int", False)
+    return None
 
 
 _DELEGATE_MAPS = None
@@ -568,6 +593,40 @@ _LCM_MEMBER_SHAPES = {
     "CanonicalNum": ("int", True),
     "DefaultFont": ("str", True),
     "DefaultFontName": ("str", True),
+    # Member-classification extension (#1628), each verified
+    # against the reflected types in
+    # tests/contract/snapshots/liblcm_baseline.json where the
+    # member is present there (String/Int32/Boolean as below;
+    # `Direction` and `ExtLinkRootDir` are absent from the
+    # baseline subset and rest on their Operations bodies:
+    # direction is the 0/1 left-to-right code, the external-link
+    # root is a filesystem path string). A String member the
+    # body coalesces (`domain.OcmCodes or ""`,
+    # `index.WritingSystem or ""`) may be None; the rest are
+    # value types / always-set strings.
+    "OcmCodes": ("str", True),
+    "LouwNidaCodes": ("str", True),
+    "Direction": ("int", False),
+    "SpellingStatus": ("int", False),
+    "Human": ("bool", False),
+    "ClassName": ("str", False),
+    "CurVernWss": ("str", False),
+    "CurAnalysisWss": ("str", False),
+    "AnalysisWss": ("str", False),
+    "BeginOffset": ("int", False),
+    "EndOffset": ("int", False),
+    "Checksum": ("int", False),
+    "Gender": ("int", False),
+    "SortSpec": ("int", False),
+    "CurrentDepth": ("int", False),
+    "Disabled": ("bool", False),
+    "IsLabel": ("bool", False),
+    "Preposed": ("bool", False),
+    "ExtLinkRootDir": ("str", False),
+    "ShortName": ("str", False),
+    "Version": ("str", True),
+    "WritingSystem": ("str", True),
+    "SenseNumber": ("str", False),
 }
 
 # Verified per-method contracts the shape analysis cannot derive
@@ -595,6 +654,88 @@ _CONTRACT_SHAPES = {
         "IMultiString Description elsewhere (issue #352); body "
         "coalesces None to ''",
     ),
+    # Member-classification extension (#1628): members whose
+    # name is not sound in general, pinned per method.
+    ("WritingSystemOperations", "GetLanguageTag"): (
+        "str", False,
+        "WritingSystemDefinition.Id is the BCP 47 tag String "
+        "(baseline reflected type); `.Id` is an int field id "
+        "elsewhere (FieldDescription.Id), so no name rule",
+    ),
+    ("WritingSystemOperations", "GetDisplayName"): (
+        "str", True,
+        "WritingSystemDefinition.DisplayLabel/Id are Strings "
+        "(baseline reflected types) and either may be unset, "
+        "hence the Optional[str] stub; `.Id` is not str in "
+        "general",
+    ),
+    ("CustomFieldOperations", "CreateField"): (
+        "int", False,
+        "FieldDescription.Id is the int field id CreateField "
+        "installs and refuses to return when falsy; `.Id` is a "
+        "str tag on WritingSystemDefinition, so no name rule",
+    ),
+    ("ScrTxtParaOperations", "GetStyleName"): (
+        "str", False,
+        "StyleRules.Name is the paragraph style name string, "
+        "coalesced to '' when unset; `.Name` is IMultiUnicode "
+        "on most LCM classes, so no name rule",
+    ),
+    ("FLExProject", "GetDefaultVernacularWSHandle"): (
+        "int", False,
+        "the default vernacular writing system's Handle is "
+        "the int WS handle (docstring contract); `.Handle` "
+        "is not int in general (baseline: IntPtr/String)",
+    ),
+    ("FLExProject", "GetDefaultAnalysisWSHandle"): (
+        "int", False,
+        "the default analysis writing system's Handle is "
+        "the int WS handle (docstring contract); `.Handle` "
+        "is not int in general (baseline: IntPtr/String)",
+    ),
+    ("AnnotationDefOperations", "GetAnnotationType"): (
+        "int", False,
+        "ICmAnnotationDefn.AnnotationType is the "
+        "CmAnnotationType code, exposed to callers as a plain "
+        "int (enum not exposed via pythonnet; 0 when unset)",
+    ),
+    ("PhonologicalRuleOperations", "IsDisabled"): (
+        "bool", False,
+        "delegates to PhonologicalRule.is_disabled, which is "
+        "bool(IPhSegmentRule.Disabled); the wrapper property "
+        "is not a resolvable helper call from here",
+    ),
+}
+
+# Members a paired-method return may hand back without a Python
+# family classification, each with its reason. The classification
+# fence at the end of this file collects the attribute leaves of
+# paired-method returns (direct, `or`-coalesce operands, IfExp
+# branches, locals bound to such, and getattr/GetProperty
+# literals): every leaf must be in `_LCM_MEMBER_SHAPES`, an LCM
+# `*Count` member (int, the reflection contract), an object /
+# collection member by LCM suffix (`*RA`/`*OA`/`*OS`/`*RC` --
+# reference/owning atom/sequence/collection, no Python family),
+# contract-pinned for its method in `_CONTRACT_SHAPES`, or listed
+# here. `self.<attr>` leaves (own properties/operations wiring)
+# and `SomeClass.CONSTANT` leaves are Python, not LCM members,
+# and are not collected. The stale check below fails if an entry
+# stops being collected or enters the table.
+_RESIDUAL_MEMBERS = {
+    "Guid": "System.Guid object, no Python family; -> Any is "
+    "the honest stub",
+    "DateCreated": "System.DateTime member, no Python family",
+    "DateModified": "System.DateTime member, no Python family",
+    "DateOfEvent": "GenDate member, no Python family",
+    "DefaultAnalysisWritingSystem": "writing-system object, "
+    "not a scalar; callers resolve tag/handle from it",
+    "DefaultVernacularWritingSystem": "writing-system object, "
+    "not a scalar; callers resolve tag/handle from it",
+    "UserWs": "writing-system object stored as the interface "
+    "language, not a scalar",
+    "Bibliography": "IMultiString member; GetBibliography "
+    "returns it only under an isinstance(bib, str) guard, "
+    "otherwise via .Text normalization",
 }
 
 _PACKAGE_INDEX = None
@@ -981,6 +1122,35 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset(), ctx=None, p
                 return ("int", False)
         return None
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
+        if (
+            value.func.id == "getattr"
+            and not _shadowed(fn, "getattr")
+            and len(value.args) >= 2
+            and isinstance(value.args[1], ast.Constant)
+            and isinstance(value.args[1].value, str)
+        ):
+            # getattr(obj, "<literal>", default) reads the same
+            # member as obj.<literal>, so it routes through the
+            # same table. A None default makes the shape
+            # may-be-None (`getattr(feature, "ClassName", None)`
+            # is Optional[str], which is what fences
+            # GetFeatureType); a same-family default leaves the
+            # member's own may-be-None (the default only fires
+            # when the member is absent, not when it is None);
+            # any other default is not evident.
+            member = _LCM_MEMBER_SHAPES.get(value.args[1].value)
+            if member is None:
+                return None
+            if len(value.args) == 2:
+                return member
+            if _is_none(value.args[2]):
+                return (member[0], True)
+            default = _shape(
+                fn, value.args[2], seen, cls, chain, ctx, params
+            )
+            if default is not None and default[0] == member[0]:
+                return (member[0], member[1] or default[1])
+            return None
         helper = _helper_call_shape(fn, value, seen, cls, chain, ctx, params)
         if helper is not None:
             return helper
@@ -1000,8 +1170,7 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset(), ctx=None, p
             and isinstance(value.args[1], ast.Constant)
             and isinstance(value.args[1].value, str)
         ):
-            shape = _reflection_shape(value.args[1].value)
-            return (shape, False) if shape else None
+            return _reflection_shape(value.args[1].value)
         # Pure delegate: `return self.Senses.GetSenseNumber(...)`
         # returns exactly what the target returns, so it inherits
         # the target's family (see _method_shape).
@@ -1269,8 +1438,165 @@ def test_contract_shape_entry_is_not_stale(class_name, method_name):
     for prefix in ("Optional[", "Union["):
         if inner.startswith(prefix):
             inner = inner[len(prefix) :].rstrip("]")
-    assert _head(inner) == family and ("None" in annotation) == may_none, (
+    # Optional[X] spells may-be-None without naming None.
+    annotation_may_none = annotation.startswith("Optional[") or (
+        "None" in annotation
+    )
+    assert _head(inner) == family and annotation_may_none == may_none, (
         f"contract entry {class_name}.{method_name} expects "
         f"{'Optional[' + family + ']' if may_none else family} but stub "
         f"annotates -> {annotation}; fix the truthful side"
+    )
+
+
+_MEMBER_LEAF_CACHE = None
+
+
+def _return_member_leaves(fn, expr, seen=frozenset()):
+    """LCM member names a return expression hands back directly.
+
+    Scope: a direct attribute leaf (`return rule.Disabled`, the
+    outermost attribute only), `or`-coalesce operands
+    (`return domain.OcmCodes or ""`), IfExp branches, a local
+    bound to any of those (`ocm = domain.OcmCodes or ""; return
+    ocm`, every binding collected), and `getattr(obj, "<literal>",
+    ...)` / `ReflectionHelper.GetProperty(obj, "<literal>")`
+    literals. Anything else (calls, containers, subscripts,
+    arithmetic) is not a member leaf: its shape is the shape
+    analysis's business, not the classification fence's.
+    `self.<attr>` (own property / operations wiring) and
+    `SomeClass.CONSTANT` leaves are Python, not LCM members.
+    """
+    if isinstance(expr, ast.Attribute):
+        if isinstance(expr.value, ast.Name):
+            if expr.value.id == "self":
+                return []
+            classes, _, _, _, _ = _package_index()
+            if expr.value.id in classes:
+                return []
+        return [expr.attr]
+    if isinstance(expr, ast.BoolOp) and isinstance(expr.op, ast.Or):
+        leaves = []
+        for operand in expr.values:
+            leaves.extend(_return_member_leaves(fn, operand, seen))
+        return leaves
+    if isinstance(expr, ast.IfExp):
+        return _return_member_leaves(fn, expr.body, seen) + (
+            _return_member_leaves(fn, expr.orelse, seen)
+        )
+    if isinstance(expr, ast.Name):
+        if expr.id in seen:
+            return []
+        leaves = []
+        for node in _own_nodes(fn):
+            bound = None
+            if isinstance(node, ast.Assign) and any(
+                isinstance(target, ast.Name) and target.id == expr.id
+                for target in node.targets
+            ):
+                bound = node.value
+            elif (
+                isinstance(node, ast.AnnAssign)
+                and isinstance(node.target, ast.Name)
+                and node.target.id == expr.id
+                and node.value is not None
+            ):
+                bound = node.value
+            if bound is not None:
+                leaves.extend(
+                    _return_member_leaves(fn, bound, seen | {expr.id})
+                )
+        return leaves
+    if isinstance(expr, ast.Call):
+        func = expr.func
+        if (
+            isinstance(func, ast.Name)
+            and func.id == "getattr"
+            and len(expr.args) >= 2
+            and isinstance(expr.args[1], ast.Constant)
+            and isinstance(expr.args[1].value, str)
+        ):
+            return [expr.args[1].value]
+        if (
+            isinstance(func, ast.Attribute)
+            and func.attr == "GetProperty"
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "ReflectionHelper"
+            and len(expr.args) >= 2
+            and isinstance(expr.args[1], ast.Constant)
+            and isinstance(expr.args[1].value, str)
+        ):
+            return [expr.args[1].value]
+    return []
+
+
+def _collected_member_leaves():
+    """{(class, method): {member, ...}} over every paired row."""
+    global _MEMBER_LEAF_CACHE
+    if _MEMBER_LEAF_CACHE is None:
+        collected = {}
+        for module, class_name, method_name in _ROWS:
+            runtime_fn, _ = _pair(module, class_name, method_name)
+            members = set()
+            for value in _own_returns(runtime_fn):
+                if value is not None:
+                    members.update(_return_member_leaves(runtime_fn, value))
+            if members:
+                collected[(class_name, method_name)] = members
+        _MEMBER_LEAF_CACHE = collected
+    return _MEMBER_LEAF_CACHE
+
+
+def _member_is_classified(class_name, method_name, member):
+    if member in _LCM_MEMBER_SHAPES or member in _RESIDUAL_MEMBERS:
+        return True
+    if (class_name, method_name) in _CONTRACT_SHAPES:
+        return True
+    # LCM `*Count` members are int (the reflection contract);
+    # `*RA`/`*OA`/`*OS`/`*RC` members are reference/owning
+    # atoms, sequences and collections -- LCM objects with no
+    # Python family, honestly `-> Any`.
+    if member.endswith("Count"):
+        return True
+    return len(member) > 2 and member[-2:] in ("RA", "OA", "OS", "RC")
+
+
+def test_every_returned_member_is_classified():
+    unclassified = sorted(
+        f"{class_name}.{method_name} returns .{member}"
+        for (class_name, method_name), members in (
+            _collected_member_leaves().items()
+        )
+        for member in members
+        if not _member_is_classified(class_name, method_name, member)
+    )
+    assert not unclassified, (
+        "unclassified LCM member(s) in paired-method returns; "
+        "classify each in _LCM_MEMBER_SHAPES (verified scalar), "
+        "_CONTRACT_SHAPES (per-method contract), or "
+        "_RESIDUAL_MEMBERS (reasoned residual) in "
+        "tests/test_ratchet_stub_annotation_parity.py:\n"
+        + "\n".join(unclassified)
+    )
+
+
+@pytest.mark.parametrize("member", sorted(_RESIDUAL_MEMBERS))
+def test_residual_member_entry_is_not_stale(member):
+    assert _RESIDUAL_MEMBERS[member].strip(), (
+        f"residual entry {member} needs a reason"
+    )
+    assert member not in _LCM_MEMBER_SHAPES, (
+        f"residual entry {member} is now classified in "
+        "_LCM_MEMBER_SHAPES; remove it from _RESIDUAL_MEMBERS in "
+        "tests/test_ratchet_stub_annotation_parity.py"
+    )
+    collected = {
+        name
+        for members in _collected_member_leaves().values()
+        for name in members
+    }
+    assert member in collected, (
+        f"residual entry {member} is no longer collected from any "
+        "paired-method return; remove it from _RESIDUAL_MEMBERS in "
+        "tests/test_ratchet_stub_annotation_parity.py"
     )

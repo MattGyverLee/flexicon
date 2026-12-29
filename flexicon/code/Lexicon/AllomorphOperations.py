@@ -468,6 +468,8 @@ class AllomorphOperations(BaseOperations):
             - insert_after=True preserves the original allomorph's position/priority
             - Simple properties copied: Form (MultiString), IsAbstract (bool)
             - Reference properties copied: MorphTypeRA, PhoneEnvRC
+            - Owned feature structure cloned when present: MsEnvFeaturesOA
+              (MoAffixAllomorph only)
             - Allomorphs have no owned objects, so deep parameter has no effect
             - Only duplicates alternate forms, not lexeme forms
 
@@ -542,6 +544,22 @@ class AllomorphOperations(BaseOperations):
             # Copy Reference Collection (RC) properties
             for env in concrete_source.PhoneEnvRC:
                 duplicate.PhoneEnvRC.Add(env)
+
+            # MsEnvFeaturesOA is an owned atomic feature structure (OA), not a
+            # reference: assigning it would transfer ownership from the
+            # source. Clone it into a fresh struct (the Phoneme
+            # FeaturesOA pattern), so the duplicate carries the same
+            # feature values GetSyncableProperties exports.
+            if hasattr(source, "MsEnvFeaturesOA") and source.MsEnvFeaturesOA:
+                from ..lcm_casting import clone_properties
+
+                source_struct = source.MsEnvFeaturesOA
+                new_struct = (
+                    self.project.project.ServiceLocator.ObjectRepository
+                    .NewObject(source_struct.ClassID)
+                )
+                duplicate.MsEnvFeaturesOA = new_struct
+                clone_properties(source_struct, new_struct, self.project)
 
             return duplicate
 
@@ -780,6 +798,20 @@ class AllomorphOperations(BaseOperations):
         # through emitting no feature key and never reaching the resolver.
         if allomorph.ClassName == "MoAffixAllomorph":
             self.__CaptureFeatureStrucProp(props, allomorph, None, "MsEnvFeatures")
+
+        # PhoneEnvRC - phonological environment reference collection
+        # Duplicate copies, exported as a frozenset of GUID strings
+        # (the DoNotPublishInRC shape). ApplySyncableProperties leaves
+        # the key in the base-class pass-through, whose generic *RC
+        # handling rebuilds the collection by GUID. PhoneEnvRC lives
+        # on the concrete allomorph interfaces; _Resolve casts, and
+        # the hasattr guard covers any other MoForm subtype.
+        if hasattr(allomorph, "PhoneEnvRC"):
+            props["PhoneEnvRC"] = frozenset(
+                str(env.Guid) for env in allomorph.PhoneEnvRC
+            )
+        else:
+            props["PhoneEnvRC"] = frozenset()
 
         return props
 

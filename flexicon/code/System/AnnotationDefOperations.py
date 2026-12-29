@@ -1212,6 +1212,7 @@ class AnnotationDefOperations(BaseOperations):
         props["AllowsInstanceOf"] = bool(anno_def.AllowsInstanceOf)
         props["UserCanCreate"] = bool(anno_def.UserCanCreate)
         props["AllowsMultiple"] = bool(anno_def.Multi)
+        props["CopyCutPastable"] = bool(anno_def.CopyCutPastable)
 
         return props
 

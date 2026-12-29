@@ -450,10 +450,28 @@ class LexEntryOperations(BaseOperations):
                     new_allomorph = allomorph_factory.Create()
                     new_entry.AlternateFormsOS.Add(new_allomorph)
                     new_allomorph.Form.CopyAlternatives(allomorph.Form)
+                    # IsAbstract is copied by AllomorphOperations.Duplicate;
+                    # the nested copy must not be thinner.
+                    new_allomorph.IsAbstract = bool(allomorph.IsAbstract)
                     if hasattr(allomorph, "MorphTypeRA"):
                         new_allomorph.MorphTypeRA = allomorph.MorphTypeRA
                     for env in allomorph.PhoneEnvRC:
                         new_allomorph.PhoneEnvRC.Add(env)
+                    # MsEnvFeaturesOA (affix allomorphs) is an owned
+                    # feature structure: clone it into a fresh struct
+                    # (the Phoneme FeaturesOA pattern), never assign it.
+                    if getattr(allomorph, "MsEnvFeaturesOA", None):
+                        from ..lcm_casting import clone_properties
+
+                        source_struct = allomorph.MsEnvFeaturesOA
+                        new_struct = (
+                            self.project.project.ServiceLocator
+                            .ObjectRepository.NewObject(source_struct.ClassID)
+                        )
+                        new_allomorph.MsEnvFeaturesOA = new_struct
+                        clone_properties(
+                            source_struct, new_struct, self.project
+                        )
 
                 # Duplicate pronunciations (with media files)
                 for pronunciation in source_entry.PronunciationsOS:
@@ -461,6 +479,13 @@ class LexEntryOperations(BaseOperations):
                     new_pron = pron_factory.Create()
                     new_entry.PronunciationsOS.Add(new_pron)
                     new_pron.Form.CopyAlternatives(pronunciation.Form)
+                    # CVPattern/Tone are copied by
+                    # PronunciationOperations.Duplicate; the nested copy
+                    # must not be thinner.
+                    if hasattr(pronunciation, "CVPattern"):
+                        new_pron.CVPattern = pronunciation.CVPattern
+                    if hasattr(pronunciation, "Tone"):
+                        new_pron.Tone = pronunciation.Tone
                     if hasattr(pronunciation, "LocationRA"):
                         new_pron.LocationRA = pronunciation.LocationRA
                     # Copy media files
@@ -486,6 +511,18 @@ class LexEntryOperations(BaseOperations):
                     new_etym.Gloss.CopyAlternatives(etymology.Gloss)
                     new_etym.Comment.CopyAlternatives(etymology.Comment)
                     new_etym.Bibliography.CopyAlternatives(etymology.Bibliography)
+                    # Note/PrecComment/LanguageRS are copied by
+                    # EtymologyOperations.Duplicate; the nested copy
+                    # must not be thinner.
+                    if hasattr(etymology, "Note"):
+                        new_etym.Note.CopyAlternatives(etymology.Note)
+                    if hasattr(etymology, "PrecComment"):
+                        new_etym.PrecComment.CopyAlternatives(
+                            etymology.PrecComment
+                        )
+                    if hasattr(etymology, "LanguageRS"):
+                        for lang in etymology.LanguageRS:
+                            new_etym.LanguageRS.Add(lang)
 
                 # Note: EntryRefsOS (variant/complex form references) are NOT copied.
                 # These describe relationships between entries (variant-of, complex-form-of)
@@ -580,6 +617,14 @@ class LexEntryOperations(BaseOperations):
         # HomographNumber - homograph number
         if hasattr(item, "HomographNumber"):
             props["HomographNumber"] = item.HomographNumber
+
+        # DoNotUseForParsing / ExcludeAsHeadword - bool flags Duplicate
+        # copies, so sync exports them too (base Apply loop handles
+        # bool scalars). ExcludeAsHeadword is not on every ILexEntry
+        # surface, hence the hasattr guard Duplicate also uses.
+        props["DoNotUseForParsing"] = bool(item.DoNotUseForParsing)
+        if hasattr(item, "ExcludeAsHeadword"):
+            props["ExcludeAsHeadword"] = bool(item.ExcludeAsHeadword)
 
         # DoNotPublishInRC - publication exclusion reference collection.
         # ILexEntry.DoNotPublishInRC is a reference collection of ICmPossibility

@@ -1138,6 +1138,12 @@ class DiscourseOperations(BaseOperations):
         if hasattr(item, "Name") and item.Name:
             props["Name"] = self.project.GetMultiStringDict(item.Name, include_stored_inactive=include_stored_inactive)
 
+        # BasedOnRA - the text the chart is based on; Duplicate keeps
+        # the link, so sync exports it as a GUID string under its real
+        # *RA name for the base Apply to resolve and assign.
+        based_on = getattr(item, "BasedOnRA", None)
+        props["BasedOnRA"] = str(based_on.Guid) if based_on is not None else None
+
         return props
 
     @OperationsMethod

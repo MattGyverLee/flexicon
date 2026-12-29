@@ -75,7 +75,16 @@ _ALLOWLIST: dict[tuple[str, str, str], str] = {
     # current code.  This entry is a placeholder for if MediaOperations grows
     # a media-container GetSyncableProperties in the future.
     # (No current hit; retained for documentation purposes only.)
-
+    # ExcludeAsHeadword is absent from the ILexEntry baseline snapshot
+    # but is a real entry flag in the shipped surface: Duplicate
+    # copies it behind the same hasattr guard, and
+    # GetExcludeAsHeadword/SetExcludeAsHeadword access it unguarded
+    # on the resolved entry. GetSyncableProperties exports it (behind
+    # the guard) so sync and Duplicate agree; if the guard is dead
+    # on some LCM build the key is simply absent, never wrong.
+    ("LexEntryOperations.py", "ILexEntry", "ExcludeAsHeadword"):
+        "real flag copied by Duplicate and accessed unguarded by "
+        "Get/SetExcludeAsHeadword; absent only from baseline snapshot",
 }
 
 # ---------------------------------------------------------------------------

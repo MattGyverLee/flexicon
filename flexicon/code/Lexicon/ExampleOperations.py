@@ -342,7 +342,8 @@ class ExampleOperations(BaseOperations):
         Notes:
             - Factory.Create() automatically generates a new GUID
             - insert_after=True preserves the original example's position/priority
-            - Simple properties copied: Example (MultiString), Reference
+            - Simple properties copied: Example (MultiString), Reference,
+              DoNotPublishInRC
             - Owned objects (deep=True): TranslationsOC
             - LiftResidue is not copied (import-specific data)
             - No media-collection handling (ILexExampleSentence has none; issue #831)
@@ -381,9 +382,14 @@ class ExampleOperations(BaseOperations):
             # Copy simple MultiString properties (AFTER adding to parent)
             duplicate.Example.CopyAlternatives(source.Example)
 
-            # Skip copying Reference - it's complex and often empty
-            # Reference is an ITsString pointing to the source text location
-            # For duplicates, this reference doesn't make sense to copy
+            # Reference is a single-WS ITsString (immutable, so sharing
+            # the reference is safe -- same pattern as the sense copy in
+            # LexSenseOperations.__copy_sense_content). The docstring
+            # has always claimed it is copied; it was not.
+            duplicate.Reference = source.Reference
+
+            for pub in source.DoNotPublishInRC:
+                duplicate.DoNotPublishInRC.Add(pub)
 
             # Handle owned objects if deep=True
             if deep:
@@ -476,6 +482,18 @@ class ExampleOperations(BaseOperations):
                     row_out["TypeAbbrev"] = type_abbrev
                 translations_list.append(row_out)
         props["TranslationsOC"] = translations_list
+
+        # DoNotPublishInRC - publication exclusion reference collection,
+        # serialized as a frozenset of GUID strings (same pattern as
+        # LexSense/LexEntry). ApplySyncableProperties leaves the key in
+        # the base-class pass-through, whose generic *RC handling
+        # rebuilds the collection by GUID.
+        if hasattr(item, "DoNotPublishInRC"):
+            props["DoNotPublishInRC"] = frozenset(
+                str(pub.Guid) for pub in item.DoNotPublishInRC
+            )
+        else:
+            props["DoNotPublishInRC"] = frozenset()
 
         return props
 
