@@ -62,7 +62,10 @@
 #   name shadowed by a parameter or local assignment is not
 #   treated as the builtin. Private-helper delegates
 #   (`self._NormalizeMultiString(...)`, whose None-passthrough
-#   makes the shape argument-sensitive) stay non-evident.
+#   makes the shape argument-sensitive; `_ReadTsString`,
+#   `_ReadRecordContent`, bare `read_text`, addressed in #1606/#1608/#1610)
+#   stay non-evident until extended. `_GetTypedElements` always
+#   returns a plain list (#1612).
 #
 #   Copyright 2026
 #
@@ -627,6 +630,14 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
         # str.join always returns str, whatever the receiver expression.
         if func.attr == "join":
             return ("str", False)
+        # BaseOperations._GetTypedElements always materialises a list
+        # (issue #270 / #1612).
+        if (
+            func.attr == "_GetTypedElements"
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "self"
+        ):
+            return ("list", False)
         # ReflectionHelper.GetProperty(obj, "<literal>") reads an LCM
         # member whose type the literal name can make evident.
         if (

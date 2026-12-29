@@ -187,6 +187,13 @@ Targets 4.14.0.
   ``CustomFields.GetFieldType`` ``-> CellarPropertyType``,
   ``ObjectsIn`` ``-> Iterator[Any]``, ``DataNotebook.GetAll``
   ``-> EnumerableWrapper[Any]`` via ``@wrap_enumerable``).
+- **R5 ``_GetTypedElements`` extension (#1612).** ``self._GetTypedElements(...)``
+  is evidently ``list``; five list-returning getters still stubbed ``-> Any``
+  now ``-> List[Any]`` (``LexReferences.GetTargets``,
+  ``Variants.GetComponentLexemes``, ``DataNotebook.GetAllRecordTypes`` /
+  ``GetAllStatuses``, ``Discourse.GetCells``, and three constituent-chart
+  ``GetAll`` getters that materialise via ``_GetTypedElements`` but were
+  stubbed ``EnumerableWrapper[Any]``).
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
