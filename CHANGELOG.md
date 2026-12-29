@@ -127,6 +127,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **Semantic domain Louw-Nida sync (#1629).** ``GetSyncableProperties`` and
+  ``Duplicate`` now include the scalar ``LouwNidaCodes`` field alongside
+  ``OcmCodes`` so compare/sync and deep copy no longer drop Louw-Nida data.
 - **Class-wide stub annotation parity (R5).** Every ``.pyi`` return
   annotation now matches the statically evident runtime behaviour:
   ``-> None`` stubs that returned values (``ValidateSegments`` dict,

@@ -1199,6 +1199,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
             # OcmCodes is a scalar String property, not a multistring - assign directly
             duplicate.OcmCodes = source.OcmCodes or ""
+            duplicate.LouwNidaCodes = source.LouwNidaCodes or ""
 
             # Questions is an owning sequence of ICmDomainQ objects (QuestionsOS),
             # each with a MultiUnicode Question field - duplicate them explicitly
@@ -1352,6 +1353,8 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         # OcmCodes - OCM codes (scalar String property, not a multistring)
         props["OcmCodes"] = item.OcmCodes or ""
+        # LouwNidaCodes - Louw-Nida domain codes (scalar String, same shape as OcmCodes)
+        props["LouwNidaCodes"] = item.LouwNidaCodes or ""
 
         # Note: SubPossibilitiesOS is an Owning Sequence (OS) - not included
         # Note: ICmSemanticDomain has no Occurrences reference sequence
