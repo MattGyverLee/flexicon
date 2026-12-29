@@ -64,6 +64,10 @@
 #   (`self._NormalizeMultiString(...)`, whose None-passthrough
 #   makes the shape argument-sensitive) stay non-evident.
 #
+#   ITsString.Text extension (#1622): ``ITsString(<expr>).Text`` reads
+#   the LCM single-string payload as Python ``str`` (same contract as
+#   ``_ReadTsString``); eight direct-cast getters are pinned.
+#
 #   Copyright 2026
 #
 
@@ -572,6 +576,15 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
         # LCM collection count (SensesOS.Count, RowsOS.Count, ...):
         # an int by the LCM contract, like len() on a Python container.
         return ("int", False)
+    if isinstance(value, ast.Attribute) and value.attr == "Text":
+        recv = value.value
+        if (
+            isinstance(recv, ast.Call)
+            and isinstance(recv.func, ast.Name)
+            and recv.func.id == "ITsString"
+            and not _shadowed(fn, "ITsString")
+        ):
+            return ("str", False)
     if isinstance(value, ast.BinOp) and isinstance(
         value.op,
         (

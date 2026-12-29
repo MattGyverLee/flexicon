@@ -187,6 +187,9 @@ Targets 4.14.0.
   ``CustomFields.GetFieldType`` ``-> CellarPropertyType``,
   ``ObjectsIn`` ``-> Iterator[Any]``, ``DataNotebook.GetAll``
   ``-> EnumerableWrapper[Any]`` via ``@wrap_enumerable``).
+- **R5 ITsString.Text extension (#1622).** ``ITsString(...).Text`` is
+  evidently ``str``; eight getter stubs pinned (facade, relation/
+  variant type names, discourse chart name).
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
