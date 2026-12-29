@@ -62,7 +62,10 @@
 #   name shadowed by a parameter or local assignment is not
 #   treated as the builtin. Private-helper delegates
 #   (`self._NormalizeMultiString(...)`, whose None-passthrough
-#   makes the shape argument-sensitive) stay non-evident.
+#   makes the shape argument-sensitive) stay non-evident until
+#   extended (#1604+). Verified LCM scalar members with fixed types
+#   (`.Count`, `HomographNumber`, `DoNotUseForParsing`,
+#   `ExcludeAsHeadword`, #1614) are evident like builtins.
 #
 #   Copyright 2026
 #
@@ -168,6 +171,13 @@ _HEAD_FAMILIES = {
     "Set": "set",
     "FrozenSet": "set",
 }
+
+# LCM scalar members whose Python type is fixed by the LCM contract
+# (live-verified naming table; same discipline as `.Count`).
+_LCM_SCALAR_INT_ATTRS = frozenset({"Count", "HomographNumber"})
+_LCM_SCALAR_BOOL_ATTRS = frozenset(
+    {"DoNotUseForParsing", "ExcludeAsHeadword"}
+)
 
 
 def _classes(path):
@@ -568,10 +578,12 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
     if isinstance(value, ast.UnaryOp) and isinstance(value.op, ast.Invert):
         operand = _shape(fn, value.operand, seen, cls, chain)
         return ("int", False) if operand and operand[0] == "int" else None
-    if isinstance(value, ast.Attribute) and value.attr == "Count":
-        # LCM collection count (SensesOS.Count, RowsOS.Count, ...):
-        # an int by the LCM contract, like len() on a Python container.
+    if isinstance(value, ast.Attribute) and value.attr in _LCM_SCALAR_INT_ATTRS:
+        # LCM scalar int members (collection `.Count`, entry
+        # `HomographNumber`, issue #1614).
         return ("int", False)
+    if isinstance(value, ast.Attribute) and value.attr in _LCM_SCALAR_BOOL_ATTRS:
+        return ("bool", False)
     if isinstance(value, ast.BinOp) and isinstance(
         value.op,
         (

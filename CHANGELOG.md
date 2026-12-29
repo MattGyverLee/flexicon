@@ -187,6 +187,10 @@ Targets 4.14.0.
   ``CustomFields.GetFieldType`` ``-> CellarPropertyType``,
   ``ObjectsIn`` ``-> Iterator[Any]``, ``DataNotebook.GetAll``
   ``-> EnumerableWrapper[Any]`` via ``@wrap_enumerable``).
+- **R5 LCM scalar-member extension (#1614).** Verified ``ILexEntry``
+  scalar reads ``HomographNumber`` / ``DoNotUseForParsing`` /
+  ``ExcludeAsHeadword`` are evidently ``int`` / ``bool``; three
+  ``LexEntryOperations`` getter stubs pinned.
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from
