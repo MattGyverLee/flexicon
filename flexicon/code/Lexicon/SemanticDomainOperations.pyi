@@ -52,6 +52,9 @@ class SemanticDomainOperations(BaseOperations[Any]):
     def GetSyncableProperties(
         self, item: Any, include_stored_inactive: bool = False
     ) -> dict: ...
+    def ApplySyncableProperties(
+        self, item: Any, props: Any, ws_map: Any = None, fill_gaps: bool = False
+    ) -> None: ...
     def CompareTo(
         self, item1: Any, item2: Any, ops1: Any = None, ops2: Any = None
     ) -> Tuple[bool, dict]: ...

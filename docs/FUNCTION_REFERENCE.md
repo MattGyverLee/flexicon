@@ -2094,6 +2094,9 @@ Methods for managing semantic domain hierarchies:
 #### `project.SemanticDomains.GetSubdomains(domain_or_hvo)`
 **Replaces:** `ICmSemanticDomain.SubPossibilitiesOS` list conversion
 
+#### `project.SemanticDomains.ApplySyncableProperties(item, props, ws_map=None, fill_gaps=False)`
+**Replaces:** Sync-engine import of a `GetSyncableProperties` dict (#1638). Rebuilds `QuestionsOS` from the aggregated `Questions` key; other fields use `BaseOperations.ApplySyncableProperties`.
+
 ### PossibilityListOperations
 
 Generic possibility lists (`ICmPossibilityList`) and their items, across every list in the project. Access via `project.PossibilityLists`.
