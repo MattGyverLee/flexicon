@@ -171,6 +171,9 @@ Targets 4.14.0.
   ``-> EnumerableWrapper[Any]``, and delegate-to-``None`` facades
   (``ImportLocalizedLists``, ``LexiconSetExample``) ``-> None``
   (#1590, #1592, #1594, #1596).
+- **#1601 R5 ``sum(1 for …)`` counts.** Iterator ``sum`` over evidently
+  ``int`` elements is fenced as ``-> int``; ``TextsNumberOfTexts`` stub
+  pinned (was ``-> Any``).
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from

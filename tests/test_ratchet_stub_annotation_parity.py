@@ -31,6 +31,8 @@
 #   returns are all one evident shape fails here instead of becoming
 #   next hour's slice. Genuinely opaque returns (LCM objects, `.Guid`,
 #   dates, dict `.get` values) stay non-evident and may keep `-> Any`.
+#   Issue #1601: `sum(1 for _ in iterable)` iterator counts are
+#   evidently `int`, same contract as `len()`/`sum` over int elements.
 #
 #   Reflection/facade extension (#1590/#1592/#1594/#1596): the next
 #   slices each named one delegate `_shape` could not see --
@@ -422,6 +424,12 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
                 return ("int", False)
         return None
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
+        if value.func.id == "sum" and value.args:
+            arg = value.args[0]
+            if isinstance(arg, (ast.GeneratorExp, ast.ListComp, ast.SetComp)):
+                elt = _shape(fn, arg.elt, seen, cls, chain)
+                if elt and elt[0] == "int" and not elt[1]:
+                    return ("int", False)
         shape = _BUILTIN_SHAPES.get(value.func.id)
         return (shape, False) if shape else None
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
