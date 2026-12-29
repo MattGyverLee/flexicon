@@ -60,9 +60,12 @@
 #   (`''.join`-style: split/strip/startswith/copy/...), and a
 #   public class constructor call returning that class. A builtin
 #   name shadowed by a parameter or local assignment is not
-#   treated as the builtin. Private-helper delegates
-#   (`self._NormalizeMultiString(...)`, whose None-passthrough
-#   makes the shape argument-sensitive) stay non-evident.
+#   treated as the builtin.
+#
+#   ReadTsString extension (#1606): `self._ReadTsString(...)` is
+#   evidently `str` (always a normalized Python str per
+#   BaseOperations). `_NormalizeMultiString(...)` stays non-evident
+#   (None-passthrough is argument-sensitive; see text-helper #1604).
 #
 #   Copyright 2026
 #
@@ -626,6 +629,12 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
         func = value.func
         # str.join always returns str, whatever the receiver expression.
         if func.attr == "join":
+            return ("str", False)
+        if (
+            func.attr == "_ReadTsString"
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "self"
+        ):
             return ("str", False)
         # ReflectionHelper.GetProperty(obj, "<literal>") reads an LCM
         # member whose type the literal name can make evident.
