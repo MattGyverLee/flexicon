@@ -187,6 +187,11 @@ Targets 4.14.0.
   ``CustomFields.GetFieldType`` ``-> CellarPropertyType``,
   ``ObjectsIn`` ``-> Iterator[Any]``, ``DataNotebook.GetAll``
   ``-> EnumerableWrapper[Any]`` via ``@wrap_enumerable``).
+- **R5 LCM scalar-string member extension (#1624).** Verified
+  ``InternalPath`` / ``CatalogSourceId`` / scalar ``Description`` reads
+  and ``evident_str or ""`` coalescing are evidently ``str``;
+  ``GetInternalPath`` / ``GetExternalPath`` / ``GetCatalogSourceId`` /
+  ``GetDescription`` stubs pinned ``-> str``.
 - **#1530 `StStyleOperations` top-level export.** `from flexicon import StStyleOperations`
   works like other #257 operations exports (`project.StStyles` runtime unchanged).
 - **#1528 `VirtualOrderingOperations` top-level export.** Re-export from

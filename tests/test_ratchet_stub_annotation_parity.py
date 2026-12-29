@@ -64,6 +64,11 @@
 #   (`self._NormalizeMultiString(...)`, whose None-passthrough
 #   makes the shape argument-sensitive) stay non-evident.
 #
+#   LCM scalar-string member extension (#1624): verified
+#   ``InternalPath``, ``CatalogSourceId``, and scalar ``Description``
+#   reads are evidently ``str``; ``evident_str or ""`` coalescing is
+#   too; three getter stubs are pinned.
+#
 #   Copyright 2026
 #
 
@@ -572,6 +577,21 @@ def _shape(fn, value, seen=frozenset(), cls=None, chain=frozenset()):
         # LCM collection count (SensesOS.Count, RowsOS.Count, ...):
         # an int by the LCM contract, like len() on a Python container.
         return ("int", False)
+    if isinstance(value, ast.Attribute) and value.attr in (
+        "InternalPath",
+        "CatalogSourceId",
+        "Description",
+    ):
+        # Scalar String LCM members (ICmFile.InternalPath, IPartOfSpeech.
+        # CatalogSourceId, IScrDraft.Description; issue #352).
+        return ("str", False)
+    if isinstance(value, ast.BoolOp) and isinstance(value.op, ast.Or):
+        if len(value.values) == 2 and isinstance(
+            value.values[1], ast.Constant
+        ) and value.values[1].value == "":
+            left = _shape(fn, value.values[0], seen, cls, chain)
+            if left and left[0] == "str":
+                return ("str", False)
     if isinstance(value, ast.BinOp) and isinstance(
         value.op,
         (
