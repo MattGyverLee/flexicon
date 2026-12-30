@@ -191,6 +191,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1685 DataNotebook GetContent wsHandle.** ``GetContent`` resolves ``wsHandle``
+  and filters ``DescriptionOA`` paragraph ``Contents`` runs by tagged WS, matching
+  ``SetContent`` / ``#1681`` ``GetTitle`` (umbrella ``#352``).
 - **MakeString write ratchet.** ``tests/test_ratchet_makestring_setters.py``
   fences every ``set_String`` write, bare-``ITsString`` dispatch, and
   raw assignment to a multistring-named attribute: user text must reach

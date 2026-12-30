@@ -142,20 +142,36 @@ class DataNotebookOperations(BaseOperations):
             return self.project.project.DefaultAnalWs
         return self.project._FLExProject__WSHandle(wsHandle, self.project.project.DefaultAnalWs)
 
-    def _ReadRecordContent(self, record):
+    def _ReadRecordContent(self, record, wsHandle=None):
         """Read a record's body content as plain text.
 
         Body content lives in ``DescriptionOA`` (an owned ``IStText``);
         there is no ``Text`` member on ``IRnGenericRec`` (live-proven:
         ``hasattr(record, "Text")`` is False, issue #352). Paragraph
         contents are joined with newlines.
+
+        When ``wsHandle`` is not ``None``, only paragraphs whose bare
+        ``ITsString`` ``Contents`` run is tagged with that handle
+        contribute text (#1685; same contract as ``GetTitle`` / #1681).
         """
         sttext = record.DescriptionOA
         if sttext is None:
             return ""
         texts = []
         for para in sttext.ParagraphsOS:
-            para_text = ITsString(concrete(para).Contents).Text
+            contents = concrete(para).Contents
+            if not contents:
+                continue
+            if wsHandle is not None:
+                tss = ITsString(contents)
+                try:
+                    if tss.Length > 0:
+                        run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                        if run_ws != wsHandle:
+                            continue
+                except Exception:
+                    continue
+            para_text = ITsString(contents).Text
             if para_text:
                 texts.append(para_text)
         return normalize_text("\n".join(texts)) or ""
@@ -659,6 +675,9 @@ class DataNotebookOperations(BaseOperations):
             - Content can be lengthy (multiple paragraphs)
             - Content is stored as DescriptionOA paragraphs; paragraphs
               are joined with newlines on read
+            - When ``wsHandle`` is set, text is returned only from
+              paragraphs whose run WS matches (otherwise ``""``).
+              Issue #1685.
             - May contain structured text markup
 
         See Also:
@@ -666,10 +685,11 @@ class DataNotebookOperations(BaseOperations):
         """
         self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
+        wsHandle = self.__WSHandle(wsHandle)
 
         # Body content lives in DescriptionOA (no Text member on
         # IRnGenericRec, issue #352).
-        return self._ReadRecordContent(record)
+        return self._ReadRecordContent(record, wsHandle)
 
     @OperationsMethod
     def SetContent(self, record_or_hvo, content, wsHandle=None):
