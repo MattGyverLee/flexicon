@@ -319,9 +319,25 @@ class ScrTxtParaOperations(BaseOperations):
         self._ValidateParam(para_or_hvo, "para_or_hvo")
 
         para = self._Resolve(para_or_hvo, "ScrTxtPara")
-        # Note: Contents is ITsString, not IMultiUnicode
-        text = para.Contents.Text if para.Contents else ""
-        return text or ""
+        wsHandle = self.__WSHandle(wsHandle)
+
+        if not para.Contents:
+            return ""
+
+        # Paragraph Contents is a bare ITsString (single run).
+        # Honor explicit wsHandle by comparing against the run WS (#1671).
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        tss = ITsString(para.Contents)
+        try:
+            if tss.Length > 0:
+                run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                if run_ws != wsHandle:
+                    return ""
+        except Exception:
+            pass
+
+        return self._ReadTsString(para.Contents)
 
     @OperationsMethod
     def SetText(self, para_or_hvo, text, wsHandle=None):

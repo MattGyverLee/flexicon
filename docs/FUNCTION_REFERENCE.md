@@ -2767,7 +2767,9 @@ Find a Scripture paragraph by index within a section.
 Get all Scripture paragraphs in a section.
 
 #### `project.ScrTxtParas.GetText(para_or_hvo, wsHandle=None)`
-Get the text content of a Scripture paragraph.
+Get the text content of a Scripture paragraph. ``Contents`` is a bare ``ITsString``;
+when ``wsHandle`` is set, returns text only if that run's WS matches (otherwise ``""``).
+Omit ``wsHandle`` for default vernacular WS (#1671).
 
 #### `project.ScrTxtParas.SetText(para_or_hvo, text, wsHandle=None)`
 Set the text content of a Scripture paragraph.
