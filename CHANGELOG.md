@@ -202,6 +202,9 @@ Targets 4.14.0.
   slots cleared when shortening a question list now call
   ``TsStringUtils.MakeString`` before ``set_String``, matching the populate
   loop (#352).
+- **#1654 Discourse cell Comment shape.** ``SetCellContent`` /
+  ``GetCellContent`` handle bare ``ITsString`` ``Comment`` like ``Label``
+  (issue #352).
 - **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``
   rebuilds ``QuestionsOS`` from the ``Questions`` dict that
   ``GetSyncableProperties`` exports instead of silently dropping it.
