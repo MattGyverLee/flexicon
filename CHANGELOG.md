@@ -188,6 +188,10 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1650 Lex sense gloss/definition writes.** ``SetGloss`` and
+  ``SetDefinition`` wrap user text with ``TsStringUtils.MakeString``
+  before ``IMultiString.set_String``, matching ``Create`` on the same
+  class and the #348 multistring write standard.
 - **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``
   rebuilds ``QuestionsOS`` from the ``Questions`` dict that
   ``GetSyncableProperties`` exports instead of silently dropping it.

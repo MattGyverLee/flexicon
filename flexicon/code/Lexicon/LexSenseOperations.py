@@ -1059,9 +1059,9 @@ class LexSenseOperations(BaseOperations):
         sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
-        # set_String handles building a tss for us
+        mkstr = TsStringUtils.MakeString(text, wsHandle)
         with self._TransactionCM("Set sense gloss"):
-            sense.Gloss.set_String(wsHandle, text)
+            sense.Gloss.set_String(wsHandle, mkstr)
 
     @OperationsMethod
     def GetDefinition(self, sense_or_hvo, wsHandle=None):
@@ -1145,9 +1145,9 @@ class LexSenseOperations(BaseOperations):
         sense = self._Resolve(sense_or_hvo, "LexSense")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
-        # Definition is a MultiString - set_String handles building tss
+        mkstr = TsStringUtils.MakeString(text, wsHandle)
         with self._TransactionCM("Set sense definition"):
-            sense.Definition.set_String(wsHandle, text)
+            sense.Definition.set_String(wsHandle, mkstr)
 
     @OperationsMethod
     def GetDefinitionOrGloss(self, sense_or_hvo, wsHandle=None):

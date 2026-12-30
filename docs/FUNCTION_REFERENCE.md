@@ -965,13 +965,13 @@ including subsenses depth-first; `recursive=False` yields only top-level senses 
 **Replaces:** `ILexSense.Gloss.get_String()`, `ITsString.Text`
 
 #### `project.Senses.SetGloss(sense_or_hvo, text, wsHandle=None)`
-**Replaces:** `ILexSense.Gloss.set_String()` (handles TsString creation internally)
+**Replaces:** `TsStringUtils.MakeString()`, `ILexSense.Gloss.set_String()`
 
 #### `project.Senses.GetDefinition(sense_or_hvo, wsHandle=None)`
 **Replaces:** `ILexSense.Definition.get_String()`, `ITsString.Text`
 
 #### `project.Senses.SetDefinition(sense_or_hvo, text, wsHandle=None)`
-**Replaces:** `ILexSense.Definition.set_String()`
+**Replaces:** `TsStringUtils.MakeString()`, `ILexSense.Definition.set_String()`
 
 #### `project.Senses.GetDefinitionOrGloss(sense_or_hvo, wsHandle=None)`
 **Replaces:** FLEx display pattern: `ILexSense.Definition.get_String()` when non-empty, otherwise
