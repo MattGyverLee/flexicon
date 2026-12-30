@@ -1534,7 +1534,7 @@ Methods for **constituent and discourse charts** linked to a text's StText conte
 **Replaces:** `IConstChartRow.CellsOS` with concrete casting for all cell-part subtypes (issue **#270**)
 
 #### `project.Discourse.GetCellContent(cell, wsHandle=None)` / `SetCellContent(cell, content, wsHandle=None)`
-**Replaces:** Reading/writing cell label, comment, or word-group baseline text on chart cells. ``Label`` and ``Comment`` accept either multistring (``.set_String``) or bare ``ITsString`` shapes (#352 / #1654).
+**Replaces:** Reading/writing cell label, comment, or word-group baseline text on chart cells. ``Label`` and ``Comment`` accept either multistring (``.set_String``) or bare ``ITsString`` shapes (#352 / #1654). Bare reads honor ``wsHandle`` against the stored run WS (#1683).
 
 #### `project.Discourse.GetOwningText(chart_or_hvo)`
 **Replaces:** Navigation `BasedOnRA` (StText) → owning `IText` (issue **#515**)
