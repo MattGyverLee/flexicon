@@ -154,6 +154,10 @@ class ScrNoteOperations(BaseOperations):
             # Add to annotations container
             annotations.NotesOS.Add(new_note)
 
+            # Anchor the note to the target paragraph (LCM BeginObjectRA).
+            if hasattr(new_note, "BeginObjectRA"):
+                new_note.BeginObjectRA = paragraph
+
             # Set the note text
             wsHandle = self.project.project.DefaultAnalWs
             mkstr = TsStringUtils.MakeString(text, wsHandle)
@@ -182,11 +186,6 @@ class ScrNoteOperations(BaseOperations):
                 para_obj = para_factory.Create()
                 new_note.DiscussionOA.ParagraphsOS.Add(para_obj)
                 para_obj.Contents = mkstr
-
-            # Set beginning reference to the paragraph
-            # Note: This is a simplified approach - full implementation would set
-            # BeginRef and EndRef properly with BCVRef references
-            # For now, we just create the note without precise reference
 
             return new_note
 

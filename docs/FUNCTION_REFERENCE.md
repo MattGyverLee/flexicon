@@ -2783,7 +2783,7 @@ Set the style name of a Scripture paragraph.
 Scripture notes attached to a paragraph in a book (translator notes, consultant notes, checking questions). Access via `project.ScrNotes`.
 
 #### `project.ScrNotes.Create(book_or_hvo, paragraph_or_hvo, text, type='translator_note')`
-Create a new Scripture note attached to a paragraph.
+Create a new Scripture note attached to a paragraph (`BeginObjectRA` set to the resolved paragraph).
 
 #### `project.ScrNotes.Delete(note_or_hvo)`
 Delete a Scripture note from the FLEx project.
