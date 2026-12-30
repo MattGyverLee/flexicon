@@ -29,7 +29,6 @@ class TestIssue1681DataNotebookGetTitleWsHandle:
                 other_ws = ws_def.Handle
                 break
 
-        original = op.GetTitle(rec, ws_anal)
         try:
             op.SetTitle(rec, marker, ws_anal)
             assert op.GetTitle(rec, ws_anal) == marker
