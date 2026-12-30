@@ -25,7 +25,7 @@ _REQUIRED_FRAGMENTS = (
     "project.Senses.GetBibliography(sense_or_hvo, wsHandle=None)",
     "project.Senses.SetGeneralNote(sense_or_hvo, text, wsHandle=None)",
     "project.Senses.GetRestrictions(sense_or_hvo, wsHandle=None)",
-    "project.Senses.GetSource(sense_or_hvo)",
+    "project.Senses.GetSource(sense_or_hvo, wsHandle=None)",
     "issue **#43**",
     "project.Senses.SetScientificName(sense_or_hvo, text, wsHandle=None)",
     "issue **#41**",

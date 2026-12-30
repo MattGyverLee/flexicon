@@ -191,6 +191,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1687 LexSense GetSource wsHandle.** ``GetSource`` honors explicit
+  ``wsHandle`` for bare ``ITsString`` ``Source`` (run WS match); mismatched
+  WS returns ``""`` instead of ignoring the parameter (#43 / #352).
 - **MakeString write ratchet.** ``tests/test_ratchet_makestring_setters.py``
   fences every ``set_String`` write, bare-``ITsString`` dispatch, and
   raw assignment to a multistring-named attribute: user text must reach
