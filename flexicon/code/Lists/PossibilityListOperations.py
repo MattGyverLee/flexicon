@@ -1137,8 +1137,8 @@ class PossibilityListOperations(BaseOperations):
         wsHandle = self.__WSHandle(wsHandle)
 
         with self._TransactionCM("Set list item description"):
-            # Description is a MultiString
-            item.Description.set_String(wsHandle, description)
+            mkstr = TsStringUtils.MakeString(description or "", wsHandle)
+            item.Description.set_String(wsHandle, mkstr)
 
     # --- Hierarchy Operations ---
 
