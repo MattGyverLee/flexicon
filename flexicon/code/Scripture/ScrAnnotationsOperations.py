@@ -112,17 +112,14 @@ class ScrAnnotationsOperations(BaseOperations):
         # Resolve to book object
         book = self._Resolve(book_or_hvo, "ScrBook")
 
-        # Check if annotations already exist
-        if book.FootnotesOS.Count > 0:
+        if self.__GetBookAnnotations(book) is not None:
             raise FP_ParameterError("Book already has annotations container. Use GetForBook() instead.")
 
         with self._TransactionCM("Create annotations"):
-            # Create the new annotations using the factory
             factory = self.project.project.ServiceLocator.GetService(IScrBookAnnotationsFactory)
             new_annotations = factory.Create()
-
-            # Add to book's footnotes (annotations are stored in FootnotesOS)
-            book.FootnotesOS.Add(new_annotations)
+            new_annotations.CanonicalNum = book.CanonicalNum
+            self.__GetScripture().BookAnnotationsOS.Add(new_annotations)
 
             return new_annotations
 
@@ -200,11 +197,7 @@ class ScrAnnotationsOperations(BaseOperations):
         # Resolve to book object
         book = self._Resolve(book_or_hvo, "ScrBook")
 
-        # Get first annotations (typically there's only one per book)
-        if book.FootnotesOS.Count > 0:
-            return book.FootnotesOS[0]
-
-        return None
+        return self.__GetBookAnnotations(book)
 
     # --- Annotations Properties ---
 
@@ -244,4 +237,21 @@ class ScrAnnotationsOperations(BaseOperations):
         return list(annotations.NotesOS)
 
     # --- Private Helper Methods ---
+
+    def __GetScripture(self):
+        scripture = self.project.lp.TranslatedScriptureOA
+        if scripture is None:
+            raise FP_ParameterError(
+                "Project has no Scripture (TranslatedScriptureOA is not set)"
+            )
+        return scripture
+
+    def __GetBookAnnotations(self, book):
+        """Return this book's IScrBookAnnotations from Scripture.BookAnnotationsOS."""
+        scripture = self.__GetScripture()
+        canon = book.CanonicalNum
+        for annotations in scripture.BookAnnotationsOS:
+            if annotations.CanonicalNum == canon:
+                return annotations
+        return None
 
