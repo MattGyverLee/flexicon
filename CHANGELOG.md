@@ -210,6 +210,9 @@ Targets 4.14.0.
 - **#1654 Discourse cell Comment shape.** ``SetCellContent`` /
   ``GetCellContent`` handle bare ``ITsString`` ``Comment`` like ``Label``
   (issue #352).
+- **#1679 ConstChart row ``GetNotes`` writing system.** Honors explicit
+  ``ws`` for bare ``ITsString`` ``Notes`` (run WS match); mismatched WS
+  returns ``""`` instead of ignoring the parameter (#290).
 - **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``
   rebuilds ``QuestionsOS`` from the ``Questions`` dict that
   ``GetSyncableProperties`` exports instead of silently dropping it.
