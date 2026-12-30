@@ -70,6 +70,9 @@ Targets 4.14.0.
 - **`SemanticDomainOperations.SetNumber` (#1642).** Symmetric write helper
   for `GetNumber`; stores the hierarchical number on `Abbreviation` with the
   usual write guards and uniqueness check.
+- **#1646 SemanticDomain multistring setters.** ``SetAbbreviation`` and
+  ``SetDescription`` now call ``TsStringUtils.MakeString`` before
+  ``set_String``, matching ``SetName`` / ``SetNumber``.
 
 - **Custom-field creation and full type matrix (#1274, #1275).**
   ``CustomFields.CreateField`` now creates every field type the FLEx
