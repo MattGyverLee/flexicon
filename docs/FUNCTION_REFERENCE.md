@@ -2526,7 +2526,8 @@ Notebook record **media** (`GetMediaFiles`, `AddMediaFile`, `RemoveMediaFile`) u
 **Replaces:** Record existence check via search
 
 #### `project.DataNotebook.GetTitle(record_or_hvo, wsHandle=None)`
-**Replaces:** `IRnGenericRec.Title.get_String()`, `ITsString.Text`
+**Replaces:** `IRnGenericRec.Title.get_String()`, `ITsString.Text` (bare ITsString:
+honors ``wsHandle`` against the stored run WS, #1681)
 
 #### `project.DataNotebook.SetTitle(record_or_hvo, title, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `IRnGenericRec.Title.set_String()`
