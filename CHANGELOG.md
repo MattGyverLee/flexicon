@@ -191,6 +191,11 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **MakeString write ratchet.** ``tests/test_ratchet_makestring_setters.py``
+  fences every ``set_String`` write, bare-``ITsString`` dispatch, and
+  raw assignment to a multistring-named attribute: user text must reach
+  LCM as ``TsStringUtils.MakeString`` output for the written WS
+  (#1646/#1648/#1650/#1652/#1654 class-wide).
 - **#1648 PossibilityListOperations.SetItemDescription.** Wraps description
   text with ``TsStringUtils.MakeString`` before ``set_String``, matching
   ``SetItemAbbreviation`` and ``PossibilityItemOperations.SetDescription``.
