@@ -2739,7 +2739,9 @@ Find a Scripture section by index within a book.
 Get all Scripture sections in a book.
 
 #### `project.ScrSections.GetHeading(section_or_hvo, wsHandle=None)`
-Get the heading of a Scripture section.
+Get the heading of a Scripture section. The heading paragraph ``Contents`` is a bare ``ITsString``;
+when ``wsHandle`` is set, returns text only if that run's WS matches (otherwise ``""``).
+Omit ``wsHandle`` for default vernacular WS (#1675).
 
 #### `project.ScrSections.SetHeading(section_or_hvo, text, wsHandle=None)`
 Set the heading of a Scripture section.
