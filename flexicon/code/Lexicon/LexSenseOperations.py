@@ -957,7 +957,7 @@ class LexSenseOperations(BaseOperations):
         if not gloss or not gloss.strip():
             return None
 
-        wsHandle = self.__WSHandle(wsHandle)
+        wsHandle = self.__WSHandleAnalysis(wsHandle)
         target = normalize_match_key(gloss, casefold=False)
         for sense in self.GetAll():
             current = ITsString(sense.Gloss.get_String(wsHandle)).Text

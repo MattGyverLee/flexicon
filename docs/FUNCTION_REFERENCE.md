@@ -1101,7 +1101,7 @@ LinkedFiles/Pictures)
 **Replaces:** Project-wide walk of every `ILexSense` (including subsenses) comparing
 `ILexSense.Gloss` in one writing system (defaults to analysis WS). Exact match after
 `normalize_match_key`; returns the first hit or `None`. Whitespace-only gloss returns
-`None`.
+`None`. Writing-system resolution matches `GetGloss` (#1659).
 
 #### `project.Senses.Duplicate(item_or_hvo, insert_after=True, deep=True)`
 **Replaces:** `ILexSenseFactory.Create()` plus property copy from the source sense and

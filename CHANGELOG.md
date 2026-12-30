@@ -191,6 +191,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1659 Lex sense Find.** ``Senses.Find`` resolves the gloss writing system
+  via ``__WSHandleAnalysis`` instead of the undefined ``__WSHandle`` helper,
+  so lookups no longer raise ``AttributeError`` before reaching LCM.
 - **MakeString write ratchet.** ``tests/test_ratchet_makestring_setters.py``
   fences every ``set_String`` write, bare-``ITsString`` dispatch, and
   raw assignment to a multistring-named attribute: user text must reach
