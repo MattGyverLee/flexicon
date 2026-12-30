@@ -2795,7 +2795,9 @@ Find a Scripture note by index within a book.
 Get all Scripture notes in a book.
 
 #### `project.ScrNotes.GetText(note_or_hvo, wsHandle=None)`
-Get the text content of a Scripture note.
+Get the text content of a Scripture note. Discussion paragraph ``Contents`` is a
+bare ``ITsString``; when ``wsHandle`` is set, returns text only if that run's WS
+matches (otherwise ``""``). Omit ``wsHandle`` for default analysis WS (#1669).
 
 #### `project.ScrNotes.SetText(note_or_hvo, text, wsHandle=None)`
 Set the text content of a Scripture note.
