@@ -827,10 +827,14 @@ class DiscourseOperations(BaseOperations):
                 else:
                     cell.Label = self._MakeTsString(content, wsHandle)
         elif hasattr(cell, "Comment"):
-            # Some cells have a Comment property
+            # Some cells have a Comment property. Mirror the Label branch:
+            # bare ITsString values have no set_String (issue #352 / #1654).
             with self._TransactionCM("Set chart cell content"):
                 content_str = TsStringUtils.MakeString(content, wsHandle)
-                cell.Comment.set_String(wsHandle, content_str)
+                if hasattr(cell.Comment, "set_String"):
+                    cell.Comment.set_String(wsHandle, content_str)
+                else:
+                    cell.Comment = self._MakeTsString(content, wsHandle)
         else:
             raise FP_ParameterError("Cell does not support editable content (no Label or Comment property)")
 
@@ -901,14 +905,19 @@ class DiscourseOperations(BaseOperations):
                 except (AttributeError, System.NullReferenceException, TypeError):
                     pass
 
-        # Try Comment property
+        # Try Comment property (bare ITsString fallback mirrors Label above).
         if not content and hasattr(cell, "Comment"):
             try:
                 comment_str = ITsString(cell.Comment.get_String(wsHandle)).Text
                 if comment_str:
                     content = comment_str
-            except (AttributeError, System.NullReferenceException, TypeError) as e:
-                pass
+            except (AttributeError, System.NullReferenceException, TypeError):
+                try:
+                    comment_str = self._ReadTsString(cell.Comment)
+                    if comment_str:
+                        content = comment_str
+                except (AttributeError, System.NullReferenceException, TypeError):
+                    pass
 
         # For word groups, get the baseline text
         if not content and hasattr(cell, "BeginSegment"):

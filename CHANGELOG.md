@@ -70,6 +70,9 @@ Targets 4.14.0.
 - **`SemanticDomainOperations.SetNumber` (#1642).** Symmetric write helper
   for `GetNumber`; stores the hierarchical number on `Abbreviation` with the
   usual write guards and uniqueness check.
+- **#1646 SemanticDomain multistring setters.** ``SetAbbreviation`` and
+  ``SetDescription`` now call ``TsStringUtils.MakeString`` before
+  ``set_String``, matching ``SetName`` / ``SetNumber``.
 
 - **Custom-field creation and full type matrix (#1274, #1275).**
   ``CustomFields.CreateField`` now creates every field type the FLEx
@@ -188,6 +191,25 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **MakeString write ratchet.** ``tests/test_ratchet_makestring_setters.py``
+  fences every ``set_String`` write, bare-``ITsString`` dispatch, and
+  raw assignment to a multistring-named attribute: user text must reach
+  LCM as ``TsStringUtils.MakeString`` output for the written WS
+  (#1646/#1648/#1650/#1652/#1654 class-wide).
+- **#1648 PossibilityListOperations.SetItemDescription.** Wraps description
+  text with ``TsStringUtils.MakeString`` before ``set_String``, matching
+  ``SetItemAbbreviation`` and ``PossibilityItemOperations.SetDescription``.
+- **#1650 Lex sense gloss/definition writes.** ``SetGloss`` and
+  ``SetDefinition`` wrap user text with ``TsStringUtils.MakeString``
+  before ``IMultiString.set_String``, matching ``Create`` on the same
+  class and the #348 multistring write standard.
+- **#1652 Semantic domain SetQuestions clear path.** Trailing ``QuestionsOS``
+  slots cleared when shortening a question list now call
+  ``TsStringUtils.MakeString`` before ``set_String``, matching the populate
+  loop (#352).
+- **#1654 Discourse cell Comment shape.** ``SetCellContent`` /
+  ``GetCellContent`` handle bare ``ITsString`` ``Comment`` like ``Label``
+  (issue #352).
 - **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``
   rebuilds ``QuestionsOS`` from the ``Questions`` dict that
   ``GetSyncableProperties`` exports instead of silently dropping it.

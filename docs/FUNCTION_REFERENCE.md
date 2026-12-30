@@ -965,13 +965,13 @@ including subsenses depth-first; `recursive=False` yields only top-level senses 
 **Replaces:** `ILexSense.Gloss.get_String()`, `ITsString.Text`
 
 #### `project.Senses.SetGloss(sense_or_hvo, text, wsHandle=None)`
-**Replaces:** `ILexSense.Gloss.set_String()` (handles TsString creation internally)
+**Replaces:** `TsStringUtils.MakeString()`, `ILexSense.Gloss.set_String()`
 
 #### `project.Senses.GetDefinition(sense_or_hvo, wsHandle=None)`
 **Replaces:** `ILexSense.Definition.get_String()`, `ITsString.Text`
 
 #### `project.Senses.SetDefinition(sense_or_hvo, text, wsHandle=None)`
-**Replaces:** `ILexSense.Definition.set_String()`
+**Replaces:** `TsStringUtils.MakeString()`, `ILexSense.Definition.set_String()`
 
 #### `project.Senses.GetDefinitionOrGloss(sense_or_hvo, wsHandle=None)`
 **Replaces:** FLEx display pattern: `ILexSense.Definition.get_String()` when non-empty, otherwise
@@ -1534,7 +1534,7 @@ Methods for **constituent and discourse charts** linked to a text's StText conte
 **Replaces:** `IConstChartRow.CellsOS` with concrete casting for all cell-part subtypes (issue **#270**)
 
 #### `project.Discourse.GetCellContent(cell, wsHandle=None)` / `SetCellContent(cell, content, wsHandle=None)`
-**Replaces:** Reading/writing cell label, comment, or word-group baseline text on chart cells
+**Replaces:** Reading/writing cell label, comment, or word-group baseline text on chart cells. ``Label`` and ``Comment`` accept either multistring (``.set_String``) or bare ``ITsString`` shapes (#352 / #1654).
 
 #### `project.Discourse.GetOwningText(chart_or_hvo)`
 **Replaces:** Navigation `BasedOnRA` (StText) → owning `IText` (issue **#515**)
@@ -2189,9 +2189,9 @@ Methods for managing semantic domain hierarchies:
 #### `project.SemanticDomains.SetLouwNidaCodes(domain_or_hvo, codes)`
 **Replaces:** direct assignment to `ICmSemanticDomain.LouwNidaCodes`
 #### `project.SemanticDomains.SetAbbreviation(domain_or_hvo, abbreviation, wsHandle=None)`
-**Replaces:** `ICmSemanticDomain.Abbreviation.set_String()`
+**Replaces:** `TsStringUtils.MakeString()` + `ICmSemanticDomain.Abbreviation.set_String()`
 #### `project.SemanticDomains.GetQuestions(domain_or_hvo, wsHandle=None)` / `SetQuestions(domain_or_hvo, questions, wsHandle=None)`
-**Replaces:** `ICmSemanticDomain.QuestionsOS` / `ICmDomainQFactory` (#1640)
+**Replaces:** `ICmSemanticDomain.QuestionsOS` / `ICmDomainQFactory` (#1640). Clearing trailing slots uses `TsStringUtils.MakeString()` before `set_String` (#1652).
 #### `project.SemanticDomains.GetNumber(domain_or_hvo)` / `SetNumber(domain_or_hvo, number, wsHandle=None)`
 **Replaces:** Domain number read/write on `ICmSemanticDomain.Abbreviation` (`get_String` / `TsStringUtils.MakeString()` + `set_String()`). Rejects assigning a number already held by another domain.
 
@@ -2263,7 +2263,7 @@ Set the abbreviation of a possibility item.
 Get the description of a possibility item.
 
 #### `project.PossibilityLists.SetItemDescription(item_or_hvo, description, wsHandle=None)`
-Set the description of a possibility item.
+Set the description of a possibility item. Persists via ``TsStringUtils.MakeString`` before ``set_String`` (#1648).
 
 #### `project.PossibilityLists.GetSubitems(item_or_hvo, recursive=True, **kwargs)`
 Get the subitems of a possibility item.

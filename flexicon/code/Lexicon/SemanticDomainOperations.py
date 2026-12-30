@@ -478,9 +478,11 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
         wsHandle = self.__WSHandle(wsHandle)
 
+        mkstr = TsStringUtils.MakeString(description, wsHandle)
+
         # Description is a MultiString
         with self._TransactionCM("Set semantic domain description"):
-            domain.Description.set_String(wsHandle, description)
+            domain.Description.set_String(wsHandle, mkstr)
 
     @OperationsMethod
     def GetAbbreviation(self, domain_or_hvo, wsHandle=None):
@@ -562,8 +564,10 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
         domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
         wsHandle = self.__WSHandle(wsHandle)
 
+        mkstr = TsStringUtils.MakeString(abbreviation, wsHandle)
+
         with self._TransactionCM("Set semantic domain abbreviation"):
-            domain.Abbreviation.set_String(wsHandle, abbreviation)
+            domain.Abbreviation.set_String(wsHandle, mkstr)
 
     @OperationsMethod
     def GetNumber(self, domain_or_hvo):
@@ -768,7 +772,8 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
                 mkstr = TsStringUtils.MakeString(line, wsHandle)
                 domain.QuestionsOS[idx].Question.set_String(wsHandle, mkstr)
             for idx in range(len(lines), domain.QuestionsOS.Count):
-                domain.QuestionsOS[idx].Question.set_String(wsHandle, "")
+                mkstr = TsStringUtils.MakeString("", wsHandle)
+                domain.QuestionsOS[idx].Question.set_String(wsHandle, mkstr)
 
     @OperationsMethod
     def GetOcmCodes(self, domain_or_hvo):

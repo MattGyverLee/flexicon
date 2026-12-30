@@ -46,6 +46,7 @@ def test_setabbreviation_method_present_and_writes_abbreviation_field():
     block = text[block_start:block_end]
     assert "_EnsureWriteEnabled()" in block
     assert "Abbreviation.set_String" in block
+    assert "TsStringUtils.MakeString" in block
     assert "_TransactionCM" in block
 
 
