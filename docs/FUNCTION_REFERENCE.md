@@ -2191,7 +2191,7 @@ Methods for managing semantic domain hierarchies:
 #### `project.SemanticDomains.SetAbbreviation(domain_or_hvo, abbreviation, wsHandle=None)`
 **Replaces:** `ICmSemanticDomain.Abbreviation.set_String()`
 #### `project.SemanticDomains.GetQuestions(domain_or_hvo, wsHandle=None)` / `SetQuestions(domain_or_hvo, questions, wsHandle=None)`
-**Replaces:** `ICmSemanticDomain.QuestionsOS` / `ICmDomainQFactory` (#1640)
+**Replaces:** `ICmSemanticDomain.QuestionsOS` / `ICmDomainQFactory` (#1640). Clearing trailing slots uses `TsStringUtils.MakeString()` before `set_String` (#1652).
 #### `project.SemanticDomains.GetNumber(domain_or_hvo)` / `SetNumber(domain_or_hvo, number, wsHandle=None)`
 **Replaces:** Domain number read/write on `ICmSemanticDomain.Abbreviation` (`get_String` / `TsStringUtils.MakeString()` + `set_String()`). Rejects assigning a number already held by another domain.
 
