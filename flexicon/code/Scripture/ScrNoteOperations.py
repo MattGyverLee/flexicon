@@ -137,15 +137,7 @@ class ScrNoteOperations(BaseOperations):
         paragraph = self._Resolve(paragraph_or_hvo, "ScrTxtPara")
 
         with self._TransactionCM("Create note"):
-            # Ensure book has annotations container
-            if book.FootnotesOS.Count == 0:
-                from SIL.LCModel import IScrBookAnnotationsFactory
-
-                annotations_factory = self.project.project.ServiceLocator.GetService(IScrBookAnnotationsFactory)
-                annotations = annotations_factory.Create()
-                book.FootnotesOS.Add(annotations)
-            else:
-                annotations = book.FootnotesOS[0]
+            annotations = self.__GetOrCreateBookAnnotations(book)
 
             # Create the new note using the factory
             factory = self.project.project.ServiceLocator.GetService(IScrScriptureNoteFactory)
@@ -269,11 +261,9 @@ class ScrNoteOperations(BaseOperations):
         # Resolve to book object
         book = self._Resolve(book_or_hvo, "ScrBook")
 
-        # Get annotations container
-        if book.FootnotesOS.Count == 0:
+        annotations = self.__GetBookAnnotations(book)
+        if annotations is None:
             return None
-
-        annotations = book.FootnotesOS[0]
 
         # Check if index is valid
         if index < 0 or index >= annotations.NotesOS.Count:
@@ -318,11 +308,10 @@ class ScrNoteOperations(BaseOperations):
         # Resolve to book object
         book = self._Resolve(book_or_hvo, "ScrBook")
 
-        # Get annotations container
-        if book.FootnotesOS.Count == 0:
+        annotations = self.__GetBookAnnotations(book)
+        if annotations is None:
             return []
 
-        annotations = book.FootnotesOS[0]
         return list(annotations.NotesOS)
 
     # --- Note Properties ---
@@ -559,6 +548,38 @@ class ScrNoteOperations(BaseOperations):
         return False
 
     # --- Private Helper Methods ---
+
+    def __GetScripture(self):
+        scripture = self.project.lp.TranslatedScriptureOA
+        if scripture is None:
+            raise FP_ParameterError(
+                "Project has no Scripture (TranslatedScriptureOA is not set)"
+            )
+        return scripture
+
+    def __GetBookAnnotations(self, book):
+        """Return this book's IScrBookAnnotations from Scripture.BookAnnotationsOS."""
+        scripture = self.__GetScripture()
+        canon = book.CanonicalNum
+        for annotations in scripture.BookAnnotationsOS:
+            if annotations.CanonicalNum == canon:
+                return annotations
+        return None
+
+    def __GetOrCreateBookAnnotations(self, book):
+        annotations = self.__GetBookAnnotations(book)
+        if annotations is not None:
+            return annotations
+
+        from SIL.LCModel import IScrBookAnnotationsFactory
+
+        factory = self.project.project.ServiceLocator.GetService(
+            IScrBookAnnotationsFactory
+        )
+        annotations = factory.Create()
+        annotations.CanonicalNum = book.CanonicalNum
+        self.__GetScripture().BookAnnotationsOS.Add(annotations)
+        return annotations
 
     def __WSHandle(self, wsHandle):
         """
