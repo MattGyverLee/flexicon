@@ -191,6 +191,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1667 ScrNoteOperations.Unresolve.** Adds the missing reopen helper
+  paired with ``Resolve`` / ``IsResolved`` (sets ``ResolutionStatus`` back
+  to open).
 - **MakeString write ratchet.** ``tests/test_ratchet_makestring_setters.py``
   fences every ``set_String`` write, bare-``ITsString`` dispatch, and
   raw assignment to a multistring-named attribute: user text must reach

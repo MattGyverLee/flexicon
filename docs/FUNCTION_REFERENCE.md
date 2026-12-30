@@ -2806,6 +2806,9 @@ Get the type of a Scripture note.
 #### `project.ScrNotes.Resolve(note_or_hvo)`
 Mark a Scripture note as resolved.
 
+#### `project.ScrNotes.Unresolve(note_or_hvo)`
+Mark a Scripture note as unresolved (reopen).
+
 #### `project.ScrNotes.IsResolved(note_or_hvo)`
 Check if a Scripture note is marked as resolved.
 
