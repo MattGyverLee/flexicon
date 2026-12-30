@@ -262,17 +262,6 @@ class TestExampleBrackets:
         finally:
             target_sandbox.LexEntry.Delete(entry)
 
-    @pytest.mark.xfail(
-        reason="PRE-EXISTING (not B2): ExampleOperations.SetLiteralTranslation "
-        "and GetLiteralTranslation call self.__WSHandleAnalysis(), which does "
-        "not exist on this class (it defines only __WSHandle and __WSHandleVern), "
-        "so both raise AttributeError on any live project. Present at HEAD "
-        "lines 1491/1520, before batch 11 -- the failure happens BEFORE the "
-        "bracket is entered, so the bracket itself is unexercised here. Left "
-        "unfixed to keep batch 11 mechanical; see .spec-context.json concerns.",
-        raises=AttributeError,
-        strict=True,
-    )
     @pytest.mark.live_phase("ExampleOperations", "modify")
     def test_setliteraltranslation_round_trips_through_lcm(self, target_sandbox):
         ops = target_sandbox.Examples

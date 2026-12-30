@@ -882,6 +882,12 @@ prohibitions (issue **#874**).
 #### `project.Examples.SetReference(example_or_hvo, reference_text)`
 **Replaces:** `TsStringUtils.MakeString()`, `ILexExampleSentence.Reference` assignment
 
+#### `project.Examples.GetLiteralTranslation(example_or_hvo, wsHandle=None)`
+**Replaces:** `ILexExampleSentence.LiteralTranslation.get_String()`, `ITsString.Text` (analysis WS default via `__WSHandle`)
+
+#### `project.Examples.SetLiteralTranslation(example_or_hvo, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `ILexExampleSentence.LiteralTranslation.set_String()`
+
 #### `project.Examples.GetMediaFiles(example_or_hvo)`
 **Deprecated (4.13.1, removal in 5.0):** always returns `[]`; `ILexExampleSentence` has no `MediaFilesOS`. Example audio appears to be a file name in the audio writing-system alternative (observed in surveyed projects; not yet exercised by flexicon tests).
 
