@@ -198,6 +198,10 @@ Targets 4.14.0.
   ``SetDefinition`` wrap user text with ``TsStringUtils.MakeString``
   before ``IMultiString.set_String``, matching ``Create`` on the same
   class and the #348 multistring write standard.
+- **#1652 Semantic domain SetQuestions clear path.** Trailing ``QuestionsOS``
+  slots cleared when shortening a question list now call
+  ``TsStringUtils.MakeString`` before ``set_String``, matching the populate
+  loop (#352).
 - **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``
   rebuilds ``QuestionsOS`` from the ``Questions`` dict that
   ``GetSyncableProperties`` exports instead of silently dropping it.

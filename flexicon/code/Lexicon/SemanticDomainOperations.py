@@ -772,7 +772,8 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
                 mkstr = TsStringUtils.MakeString(line, wsHandle)
                 domain.QuestionsOS[idx].Question.set_String(wsHandle, mkstr)
             for idx in range(len(lines), domain.QuestionsOS.Count):
-                domain.QuestionsOS[idx].Question.set_String(wsHandle, "")
+                mkstr = TsStringUtils.MakeString("", wsHandle)
+                domain.QuestionsOS[idx].Question.set_String(wsHandle, mkstr)
 
     @OperationsMethod
     def GetOcmCodes(self, domain_or_hvo):
