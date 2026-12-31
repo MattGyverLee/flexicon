@@ -244,6 +244,9 @@ Targets 4.14.0.
 - **#1681 DataNotebook ``GetTitle`` writing system.** Honors explicit
   ``wsHandle`` for bare ``ITsString`` ``Title`` (run WS match); mismatched WS
   returns ``""`` instead of ignoring the parameter (#352).
+- **#1683 Discourse ``GetCellContent`` writing system.** Bare ``ITsString``
+  ``Label`` / ``Comment`` fallbacks honor explicit ``wsHandle`` (run WS match);
+  mismatched WS returns ``""`` (#352).
 - **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``
   rebuilds ``QuestionsOS`` from the ``Questions`` dict that
   ``GetSyncableProperties`` exports instead of silently dropping it.

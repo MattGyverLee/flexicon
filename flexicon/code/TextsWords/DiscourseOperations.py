@@ -838,6 +838,24 @@ class DiscourseOperations(BaseOperations):
         else:
             raise FP_ParameterError("Cell does not support editable content (no Label or Comment property)")
 
+    def _BareTsStringTextForWs(self, tss, wsHandle):
+        """
+        Return bare ITsString text only when the stored run WS matches wsHandle.
+
+        Used by GetCellContent when Label/Comment lack multistring APIs (#1683).
+        """
+        if tss is None:
+            return ""
+        try:
+            wrapped = ITsString(tss)
+            if wrapped.Length > 0:
+                run_ws = wrapped.get_Properties(0).GetIntPropValues(1, 0)[0]
+                if run_ws != wsHandle:
+                    return ""
+        except Exception:
+            pass
+        return self._ReadTsString(tss)
+
     @OperationsMethod
     def GetCellContent(self, cell, wsHandle=None):
         """
@@ -877,6 +895,9 @@ class DiscourseOperations(BaseOperations):
             - Marker cells may have labels or comments
             - Returns empty string if no content is available
             - Content type depends on cell type
+            - Bare ``ITsString`` ``Label`` / ``Comment`` (no ``.get_String``):
+              text is returned only when ``wsHandle`` matches the stored run WS
+              (#1683; same contract as #1677 / #1681)
 
         See Also:
             SetCellContent, GetCells
@@ -899,7 +920,7 @@ class DiscourseOperations(BaseOperations):
                     content = label_str
             except (AttributeError, System.NullReferenceException, TypeError):
                 try:
-                    label_str = self._ReadTsString(cell.Label)
+                    label_str = self._BareTsStringTextForWs(cell.Label, wsHandle)
                     if label_str:
                         content = label_str
                 except (AttributeError, System.NullReferenceException, TypeError):
@@ -913,7 +934,7 @@ class DiscourseOperations(BaseOperations):
                     content = comment_str
             except (AttributeError, System.NullReferenceException, TypeError):
                 try:
-                    comment_str = self._ReadTsString(cell.Comment)
+                    comment_str = self._BareTsStringTextForWs(cell.Comment, wsHandle)
                     if comment_str:
                         content = comment_str
                 except (AttributeError, System.NullReferenceException, TypeError):
