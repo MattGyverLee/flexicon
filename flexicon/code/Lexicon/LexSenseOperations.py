@@ -3427,10 +3427,31 @@ class LexSenseOperations(BaseOperations):
             sense.Restrictions.set_String(wsHandle, mkstr)
 
     @OperationsMethod
-    def GetSource(self, sense_or_hvo):
-        """Get the source of a sense."""
+    def GetSource(self, sense_or_hvo, wsHandle=None):
+        """Get the source of a sense.
+
+        ``ILexSense.Source`` is a bare ``ITsString`` (one run). When
+        ``wsHandle`` is set, text is returned only if that run's WS
+        matches (otherwise ``""``). Issue #1687.
+        """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         sense = self._Resolve(sense_or_hvo, "LexSense")
+        wsHandle = self.__WSHandleAnalysis(wsHandle)
+
+        if not sense.Source:
+            return ""
+
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        tss = ITsString(sense.Source)
+        try:
+            if tss.Length > 0:
+                run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                if run_ws != wsHandle:
+                    return ""
+        except Exception:
+            pass
+
         return self._ReadTsString(sense.Source)
 
     @OperationsMethod

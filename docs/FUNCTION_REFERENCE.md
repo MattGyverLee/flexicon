@@ -1204,8 +1204,9 @@ an empty set means "publish everywhere"). Other multistring fields flow through
 #### `project.Senses.SetRestrictions(sense_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexSense.Restrictions.set_String()`
 
-#### `project.Senses.GetSource(sense_or_hvo)`
-**Replaces:** `ILexSense.Source` as a single `ITsString` (not per-WS `IMultiString`; issue **#43**)
+#### `project.Senses.GetSource(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.Source` as a single `ITsString` (not per-WS `IMultiString`; issue **#43**)  
+**Note (#1687):** Honors explicit `wsHandle` against the run's tagged WS; mismatched WS returns `""`.
 
 #### `project.Senses.SetSource(sense_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexSense.Source` assignment; `wsHandle` tags WS metadata on the lone run only (**#43**,
