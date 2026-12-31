@@ -3475,11 +3475,18 @@ class LexSenseOperations(BaseOperations):
             sense.Source = self._MakeTsString(text, wsHandle)
 
     @OperationsMethod
-    def GetScientificName(self, sense_or_hvo):
-        """Get the scientific name of a sense."""
+    def GetScientificName(self, sense_or_hvo, wsHandle=None):
+        """Get the scientific name of a sense.
+
+        Bare ITsString: when ``wsHandle`` is set, text is returned
+        only if that run's WS matches (otherwise ""). Defaults to
+        vernacular, matching SetScientificName (WS-honoring ratchet).
+        """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         sense = self._Resolve(sense_or_hvo, "LexSense")
-        return self._ReadTsString(sense.ScientificName)
+        return self._ReadTsStringForWs(
+            sense.ScientificName, self.__WSHandleVernacular(wsHandle)
+        )
 
     @OperationsMethod
     def SetScientificName(self, sense_or_hvo, text, wsHandle=None):

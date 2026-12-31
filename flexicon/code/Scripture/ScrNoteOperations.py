@@ -21,6 +21,9 @@ from SIL.LCModel import (
 from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions
+from ..FLExProject import (
+    FP_ParameterError,
+)
 
 
 class ScrNoteOperations(BaseOperations):

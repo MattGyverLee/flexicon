@@ -272,7 +272,7 @@ class SegmentOperations(BaseOperations):
         return ""
 
     @OperationsMethod
-    def GetBaselineText(self, segment_or_hvo):
+    def GetBaselineText(self, segment_or_hvo, wsHandle=None):
         """
         Get the baseline text of a segment (the original text in the vernacular language).
 
@@ -297,10 +297,12 @@ class SegmentOperations(BaseOperations):
         self._ValidateParam(segment_or_hvo, "segment_or_hvo")
 
         segment_obj = self._Resolve(segment_or_hvo, "Segment")
-        # ISegment.BaselineText is ITsString (WS already resolved by LCM),
-        # not ITsMultiString.  Calling .get_String(ws) on it raises
-        # AttributeError at runtime.  See issue #170.
-        return segment_obj.BaselineText.Text or ""
+        # ISegment.BaselineText is a bare ITsString, not ITsMultiString
+        # (#170): honor wsHandle against the run WS instead of calling
+        # .get_String(ws). Defaults to vernacular (WS-honoring ratchet).
+        return self._ReadTsStringForWs(
+            segment_obj.BaselineText, self.__WSHandleVern(wsHandle)
+        )
 
     @OperationsMethod
     def SetBaselineText(self, segment_or_hvo, text, wsHandle=None):

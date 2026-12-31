@@ -634,7 +634,7 @@ class PronunciationOperations(BaseOperations):
 
 
     @OperationsMethod
-    def GetCVPattern(self, pronunciation_or_hvo):
+    def GetCVPattern(self, pronunciation_or_hvo, wsHandle=None):
         """
         Get the CV pattern of a pronunciation.
 
@@ -667,7 +667,9 @@ class PronunciationOperations(BaseOperations):
         pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
 
         if hasattr(pronunciation, "CVPattern"):
-            return self._ReadTsString(pronunciation.CVPattern)
+            return self._ReadTsStringForWs(
+                pronunciation.CVPattern, self.__WSHandleVern(wsHandle)
+        )
         return ""
 
     @OperationsMethod
@@ -714,7 +716,7 @@ class PronunciationOperations(BaseOperations):
             pronunciation.CVPattern = mkstr
 
     @OperationsMethod
-    def GetTone(self, pronunciation_or_hvo):
+    def GetTone(self, pronunciation_or_hvo, wsHandle=None):
         """
         Get the tone of a pronunciation.
 
@@ -746,7 +748,9 @@ class PronunciationOperations(BaseOperations):
         pronunciation = self._Resolve(pronunciation_or_hvo, "LexPronunciation")
 
         if hasattr(pronunciation, "Tone"):
-            return self._ReadTsString(pronunciation.Tone)
+            return self._ReadTsStringForWs(
+                pronunciation.Tone, self.__WSHandleVern(wsHandle)
+        )
         return ""
 
     @OperationsMethod

@@ -226,7 +226,7 @@ Sentence and segment editing on `IStTxtPara.SegmentsOS` (wordform analyses remai
 #### `project.Segments.Delete(segment_or_hvo)`
 **Replaces:** `IStTxtPara.SegmentsOS.Remove()` with paragraph membership checks
 
-#### `project.Segments.GetBaselineText(segment_or_hvo)` / `SetBaselineText(...)`
+#### `project.Segments.GetBaselineText(segment_or_hvo, wsHandle=None)` / `SetBaselineText(...)`
 **Replaces:** Read/write of computed `ISegment.BaselineText` (`ITsString`) against the owning paragraph contents
 
 #### `project.Segments.GetFreeTranslation(...)` / `SetFreeTranslation(...)` and literal pair
@@ -407,7 +407,7 @@ tuples for any differing `Form` or `SpellingStatus`.
 #### `project.LexEntry.GetGuid(entry_or_hvo)`
 **Replaces:** `ILexEntry.Guid` property access
 
-#### `project.LexEntry.GetImportResidue(entry_or_hvo)`
+#### `project.LexEntry.GetImportResidue(entry_or_hvo, wsHandle=None)`
 **Replaces:** `ILexEntry.ImportResidue` property access
 
 #### `project.LexEntry.SetImportResidue(entry_or_hvo, residue)`
@@ -1212,7 +1212,7 @@ an empty set means "publish everywhere"). Other multistring fields flow through
 **Replaces:** `ILexSense.Source` assignment; `wsHandle` tags WS metadata on the lone run only (**#43**,
 analysis WS default)
 
-#### `project.Senses.GetScientificName(sense_or_hvo)`
+#### `project.Senses.GetScientificName(sense_or_hvo, wsHandle=None)`
 **Replaces:** `ILexSense.ScientificName` `ITsString` read (**#43**)
 
 #### `project.Senses.SetScientificName(sense_or_hvo, text, wsHandle=None)`
@@ -1257,10 +1257,10 @@ LinkedFiles file through `MediaFileRA`. See `docs/MIGRATION_GUIDE.md`
 **Replaces:** `TsStringUtils.MakeString()`, `ILexPronunciation.Form.set_String()`
 
 
-#### `project.Pronunciations.GetCVPattern(pronunciation_or_hvo)` / `SetCVPattern(pronunciation_or_hvo, text, wsHandle=None)`
+#### `project.Pronunciations.GetCVPattern(pronunciation_or_hvo, wsHandle=None)` / `SetCVPattern(pronunciation_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexPronunciation.CVPattern` ITsString access / `TsStringUtils.MakeString()` assignment (vernacular WS by default)
 
-#### `project.Pronunciations.GetTone(pronunciation_or_hvo)` / `SetTone(pronunciation_or_hvo, text, wsHandle=None)`
+#### `project.Pronunciations.GetTone(pronunciation_or_hvo, wsHandle=None)` / `SetTone(pronunciation_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexPronunciation.Tone` ITsString access / `TsStringUtils.MakeString()` assignment (vernacular WS by default)
 
 #### `project.Pronunciations.GetMediaFiles(pronunciation_or_hvo)`
@@ -2202,7 +2202,7 @@ Methods for managing semantic domain hierarchies:
 **Replaces:** `TsStringUtils.MakeString()` + `ICmSemanticDomain.Abbreviation.set_String()`
 #### `project.SemanticDomains.GetQuestions(domain_or_hvo, wsHandle=None)` / `SetQuestions(domain_or_hvo, questions, wsHandle=None)`
 **Replaces:** `ICmSemanticDomain.QuestionsOS` / `ICmDomainQFactory` (#1640). Clearing trailing slots uses `TsStringUtils.MakeString()` before `set_String` (#1652).
-#### `project.SemanticDomains.GetNumber(domain_or_hvo)` / `SetNumber(domain_or_hvo, number, wsHandle=None)`
+#### `project.SemanticDomains.GetNumber(domain_or_hvo, wsHandle=None)` / `SetNumber(domain_or_hvo, number, wsHandle=None)`
 **Replaces:** Domain number read/write on `ICmSemanticDomain.Abbreviation` (`get_String` / `TsStringUtils.MakeString()` + `set_String()`). Rejects assigning a number already held by another domain.
 
 #### `project.SemanticDomains.GetSubdomains(domain_or_hvo)`
@@ -2504,7 +2504,7 @@ Methods for phonological rule management:
 **Replaces:** `IPhPhonRule.StrucDescOS[0].RightContextOA` assignment
 
 
-#### `project.PhonRules.GetStrucChange(rule_or_hvo)` / `SetStrucChange(rule_or_hvo, text, wsHandle=None)`
+#### `project.PhonRules.GetStrucChange(rule_or_hvo, wsHandle=None)` / `SetStrucChange(rule_or_hvo, text, wsHandle=None)`
 **Replaces:** `IPhMetathesisRule.StrucChange` ITsString access / `TsStringUtils.MakeString()` assignment (metathesis rules only)
 
 ---

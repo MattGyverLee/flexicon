@@ -4394,6 +4394,32 @@ class BaseOperations:
             return ""
         return self._NormalizeMultiString(text)
 
+    def _ReadTsStringForWs(self, tss, wsHandle):
+        """
+        Read a bare ITsString only if its run WS matches ``wsHandle``.
+
+        Bare ITsString fields carry one run tagged with one writing
+        system; there is no per-WS slot to select. Honoring an
+        explicit (already-resolved) handle therefore means returning
+        "" when the stored run is in a different WS, rather than
+        silently returning text in the wrong language. An unreadable
+        run WS falls through to the plain read (the pre-ratchet
+        behavior), matching the #1677-#1689 slice contract.
+        """
+        if not tss:
+            return ""
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        tss = ITsString(tss)
+        try:
+            if tss.Length > 0:
+                run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                if run_ws != wsHandle:
+                    return ""
+        except Exception:
+            pass
+        return self._ReadTsString(tss)
+
     def _WritingSystemsForSyncExport(self, include_stored_inactive=False):
         """
         Writing systems to enumerate when reading syncable multilingual text.

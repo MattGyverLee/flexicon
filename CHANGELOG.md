@@ -15,6 +15,17 @@ Targets 4.14.0.
 
 ### Added
 
+- **WS-honoring getters class-wide + ratchet.** Union of slices
+  #1657-#1689 (WS-honoring reads, BookAnnotationsOS container,
+  ScrNote Create BeginObjectRA, ScrNote Unresolve) plus the
+  remaining bare-ITsString getters the audit found
+  (GetScientificName, LexEntry GetImportResidue, GetCVPattern,
+  GetTone, GetStrucChange, GetBaselineText, GetNumber explicit WS,
+  GetShortName, Environment GetStringRepresentation) via a shared
+  ``_ReadTsStringForWs`` run-WS filter. New
+  ``test_ratchet_ws_honoring_getters.py`` fences every ws/wsHandle
+  parameter, bare-getter/setter parity, Scripture FootnotesOS
+  misuse, and Resolve/Unresolve parity, per-row from source.
 - **Remaining getter/setter parity setters.** Public write helpers
   (with matching getters where none existed) for gettable fields
   callers could only reach via raw LCM: POS ``SetStemNameText`` /
