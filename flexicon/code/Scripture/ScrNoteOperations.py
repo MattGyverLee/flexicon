@@ -21,6 +21,9 @@ from SIL.LCModel import (
 from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions
+from ..FLExProject import (
+    FP_ParameterError,
+)
 
 
 class ScrNoteOperations(BaseOperations):
@@ -137,15 +140,7 @@ class ScrNoteOperations(BaseOperations):
         paragraph = self._Resolve(paragraph_or_hvo, "ScrTxtPara")
 
         with self._TransactionCM("Create note"):
-            # Ensure book has annotations container
-            if book.FootnotesOS.Count == 0:
-                from SIL.LCModel import IScrBookAnnotationsFactory
-
-                annotations_factory = self.project.project.ServiceLocator.GetService(IScrBookAnnotationsFactory)
-                annotations = annotations_factory.Create()
-                book.FootnotesOS.Add(annotations)
-            else:
-                annotations = book.FootnotesOS[0]
+            annotations = self.__GetOrCreateBookAnnotations(book)
 
             # Create the new note using the factory
             factory = self.project.project.ServiceLocator.GetService(IScrScriptureNoteFactory)
@@ -153,6 +148,10 @@ class ScrNoteOperations(BaseOperations):
 
             # Add to annotations container
             annotations.NotesOS.Add(new_note)
+
+            # Anchor the note to the target paragraph (LCM BeginObjectRA).
+            if hasattr(new_note, "BeginObjectRA"):
+                new_note.BeginObjectRA = paragraph
 
             # Set the note text
             wsHandle = self.project.project.DefaultAnalWs
@@ -182,11 +181,6 @@ class ScrNoteOperations(BaseOperations):
                 para_obj = para_factory.Create()
                 new_note.DiscussionOA.ParagraphsOS.Add(para_obj)
                 para_obj.Contents = mkstr
-
-            # Set beginning reference to the paragraph
-            # Note: This is a simplified approach - full implementation would set
-            # BeginRef and EndRef properly with BCVRef references
-            # For now, we just create the note without precise reference
 
             return new_note
 
@@ -269,11 +263,9 @@ class ScrNoteOperations(BaseOperations):
         # Resolve to book object
         book = self._Resolve(book_or_hvo, "ScrBook")
 
-        # Get annotations container
-        if book.FootnotesOS.Count == 0:
+        annotations = self.__GetBookAnnotations(book)
+        if annotations is None:
             return None
-
-        annotations = book.FootnotesOS[0]
 
         # Check if index is valid
         if index < 0 or index >= annotations.NotesOS.Count:
@@ -318,11 +310,10 @@ class ScrNoteOperations(BaseOperations):
         # Resolve to book object
         book = self._Resolve(book_or_hvo, "ScrBook")
 
-        # Get annotations container
-        if book.FootnotesOS.Count == 0:
+        annotations = self.__GetBookAnnotations(book)
+        if annotations is None:
             return []
 
-        annotations = book.FootnotesOS[0]
         return list(annotations.NotesOS)
 
     # --- Note Properties ---
@@ -372,9 +363,23 @@ class ScrNoteOperations(BaseOperations):
             return ""
 
         para = note.DiscussionOA.ParagraphsOS[0]
-        # Note: Contents is ITsString, not IMultiUnicode
-        text = para.Contents.Text if para.Contents else ""
-        return text or ""
+        if not para.Contents:
+            return ""
+
+        # Discussion paragraph Contents is a bare ITsString (single run).
+        # Honor explicit wsHandle by comparing against the run WS (#1669).
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        tss = ITsString(para.Contents)
+        try:
+            if tss.Length > 0:
+                run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                if run_ws != wsHandle:
+                    return ""
+        except Exception:
+            pass
+
+        return self._ReadTsString(para.Contents)
 
     @OperationsMethod
     def SetText(self, note_or_hvo, text, wsHandle=None):
@@ -521,6 +526,41 @@ class ScrNoteOperations(BaseOperations):
                 note.ResolutionStatus = 1  # Resolved
 
     @OperationsMethod
+    def Unresolve(self, note_or_hvo):
+        """
+        Mark a Scripture note as unresolved (reopen).
+
+        Args:
+            note_or_hvo: Either an IScrScriptureNote object or its HVO
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled
+            FP_NullParameterError: If note_or_hvo is None
+
+        Example:
+            >>> note = project.ScrNotes.Find(genesis, 0)
+            >>> if project.ScrNotes.IsResolved(note):
+            ...     project.ScrNotes.Unresolve(note)
+            ...     print("Note reopened")
+
+        Notes:
+            - Clears the resolved flag set by Resolve()
+            - Notes without ResolutionStatus are a no-op
+
+        See Also:
+            Resolve, IsResolved
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(note_or_hvo, "note_or_hvo")
+
+        note = self._Resolve(note_or_hvo, "ScrScriptureNote")
+
+        if hasattr(note, "ResolutionStatus"):
+            with self._TransactionCM("Unresolve scripture note"):
+                note.ResolutionStatus = 0
+
+    @OperationsMethod
     def IsResolved(self, note_or_hvo):
         """
         Check if a Scripture note is marked as resolved.
@@ -559,6 +599,38 @@ class ScrNoteOperations(BaseOperations):
         return False
 
     # --- Private Helper Methods ---
+
+    def __GetScripture(self):
+        scripture = self.project.lp.TranslatedScriptureOA
+        if scripture is None:
+            raise FP_ParameterError(
+                "Project has no Scripture (TranslatedScriptureOA is not set)"
+            )
+        return scripture
+
+    def __GetBookAnnotations(self, book):
+        """Return this book's IScrBookAnnotations from Scripture.BookAnnotationsOS."""
+        scripture = self.__GetScripture()
+        canon = book.CanonicalNum
+        for annotations in scripture.BookAnnotationsOS:
+            if annotations.CanonicalNum == canon:
+                return annotations
+        return None
+
+    def __GetOrCreateBookAnnotations(self, book):
+        annotations = self.__GetBookAnnotations(book)
+        if annotations is not None:
+            return annotations
+
+        from SIL.LCModel import IScrBookAnnotationsFactory
+
+        factory = self.project.project.ServiceLocator.GetService(
+            IScrBookAnnotationsFactory
+        )
+        annotations = factory.Create()
+        annotations.CanonicalNum = book.CanonicalNum
+        self.__GetScripture().BookAnnotationsOS.Add(annotations)
+        return annotations
 
     def __WSHandle(self, wsHandle):
         """

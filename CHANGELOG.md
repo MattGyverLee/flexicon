@@ -15,6 +15,17 @@ Targets 4.14.0.
 
 ### Added
 
+- **WS-honoring getters class-wide + ratchet.** Union of slices
+  #1657-#1689 (WS-honoring reads, BookAnnotationsOS container,
+  ScrNote Create BeginObjectRA, ScrNote Unresolve) plus the
+  remaining bare-ITsString getters the audit found
+  (GetScientificName, LexEntry GetImportResidue, GetCVPattern,
+  GetTone, GetStrucChange, GetBaselineText, GetNumber explicit WS,
+  GetShortName, Environment GetStringRepresentation) via a shared
+  ``_ReadTsStringForWs`` run-WS filter. New
+  ``test_ratchet_ws_honoring_getters.py`` fences every ws/wsHandle
+  parameter, bare-getter/setter parity, Scripture FootnotesOS
+  misuse, and Resolve/Unresolve parity, per-row from source.
 - **Remaining getter/setter parity setters.** Public write helpers
   (with matching getters where none existed) for gettable fields
   callers could only reach via raw LCM: POS ``SetStemNameText`` /
@@ -191,6 +202,32 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1657 Example literal translation API.** ``GetLiteralTranslation`` and
+  ``SetLiteralTranslation`` resolve the analysis writing system via
+  ``__WSHandle`` instead of calling the nonexistent ``__WSHandleAnalysis``.
+- **#1659 Lex sense Find.** ``Senses.Find`` resolves the gloss writing system
+  via ``__WSHandleAnalysis`` instead of the undefined ``__WSHandle`` helper,
+  so lookups no longer raise ``AttributeError`` before reaching LCM.
+- **#1661 ScrNote book annotations container.** ``ScrNoteOperations.Create``,
+  ``Find``, and ``GetAll`` use ``TranslatedScriptureOA.BookAnnotationsOS``
+  (per ``CanonicalNum``) instead of ``book.FootnotesOS`` (footnote sequence).
+- **#1663 ScrAnnotations book annotations container.** ``ScrAnnotationsOperations.Create``
+  and ``GetForBook`` use ``TranslatedScriptureOA.BookAnnotationsOS`` (per
+  ``CanonicalNum``) instead of ``book.FootnotesOS`` (#1661 sibling).
+- **#1665 ScrNotes.Create paragraph anchor.** Sets ``BeginObjectRA`` to the
+  resolved ``IScrTxtPara`` after the note is added to the book annotations
+  container (docstring already promised paragraph attachment).
+- **#1667 ScrNoteOperations.Unresolve.** Adds the missing reopen helper
+  paired with ``Resolve`` / ``IsResolved`` (sets ``ResolutionStatus`` back
+  to open).
+- **#1685 DataNotebook GetContent wsHandle.** ``GetContent`` resolves ``wsHandle``
+  and filters ``DescriptionOA`` paragraph ``Contents`` runs by tagged WS, matching
+  ``SetContent`` / ``#1681`` ``GetTitle`` (umbrella ``#352``).
+- **#1687 LexSense GetSource wsHandle.** ``GetSource`` honors explicit
+  ``wsHandle`` for bare ``ITsString`` ``Source`` (run WS match); mismatched
+- **#1689 LexSense GetImportResidue wsHandle.** ``GetImportResidue`` honors explicit
+  ``wsHandle`` for bare ``ITsString`` ``ImportResidue`` (run WS match); mismatched
+  WS returns ``""`` instead of ignoring the parameter (#43 / #352).
 - **MakeString write ratchet.** ``tests/test_ratchet_makestring_setters.py``
   fences every ``set_String`` write, bare-``ITsString`` dispatch, and
   raw assignment to a multistring-named attribute: user text must reach
@@ -210,6 +247,25 @@ Targets 4.14.0.
 - **#1654 Discourse cell Comment shape.** ``SetCellContent`` /
   ``GetCellContent`` handle bare ``ITsString`` ``Comment`` like ``Label``
   (issue #352).
+- **#1669 ScrNote ``GetText`` writing system.** Honors explicit
+  ``wsHandle`` for discussion ``ITsString`` contents (run WS match);
+- **#1671 ScrTxtPara ``GetText`` writing system.** Honors explicit
+- **#1673 Paragraph ``GetText`` writing system.** Honors explicit
+  ``wsHandle`` for paragraph ``ITsString`` contents (run WS match);
+- **#1675 ScrSection ``GetHeading`` writing system.** Honors explicit
+  ``wsHandle`` for heading paragraph ``ITsString`` contents (run WS match);
+  mismatched WS returns ``""`` instead of ignoring the parameter.
+- **#1677 ConstChart row ``GetLabel`` writing system.** Honors explicit
+  ``ws`` for bare ``ITsString`` ``Label`` (run WS match); mismatched WS
+- **#1679 ConstChart row ``GetNotes`` writing system.** Honors explicit
+  ``ws`` for bare ``ITsString`` ``Notes`` (run WS match); mismatched WS
+  returns ``""`` instead of ignoring the parameter (#290).
+- **#1681 DataNotebook ``GetTitle`` writing system.** Honors explicit
+  ``wsHandle`` for bare ``ITsString`` ``Title`` (run WS match); mismatched WS
+  returns ``""`` instead of ignoring the parameter (#352).
+- **#1683 Discourse ``GetCellContent`` writing system.** Bare ``ITsString``
+  ``Label`` / ``Comment`` fallbacks honor explicit ``wsHandle`` (run WS match);
+  mismatched WS returns ``""`` (#352).
 - **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``
   rebuilds ``QuestionsOS`` from the ``Questions`` dict that
   ``GetSyncableProperties`` exports instead of silently dropping it.
@@ -2413,8 +2469,6 @@ Pre-existing (present in 4.9.0 and earlier), not regressions:
 - `InflectionFeatures.InflectionClassCreate` adds the class to the
   production-restrictions list instead of a part of speech's
   `InflectionClassesOC`, and fails on every call.
-- `ScrNotes.Create` adds the annotations container to `book.FootnotesOS`
-  instead of `Scripture.BookAnnotationsOS`, and fails on every call.
 
 ---
 

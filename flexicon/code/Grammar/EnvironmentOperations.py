@@ -453,10 +453,11 @@ class EnvironmentOperations(BaseOperations):
         self._ValidateParam(env_or_hvo, "env_or_hvo")
 
         env = self._Resolve(env_or_hvo, "PhEnvironment")
-        # Note: StringRepresentation is ITsString, not IMultiUnicode
-        # so we access .Text directly (wsHandle is unused for this property)
-        notation = env.StringRepresentation.Text if env.StringRepresentation else ""
-        return notation or ""
+        # StringRepresentation is a bare ITsString: honor wsHandle by
+        # comparing against the run WS (WS-honoring ratchet).
+        return self._ReadTsStringForWs(
+            env.StringRepresentation, self.__WSHandle(wsHandle)
+        )
 
     @OperationsMethod
     def SetStringRepresentation(self, env_or_hvo, notation, wsHandle=None):

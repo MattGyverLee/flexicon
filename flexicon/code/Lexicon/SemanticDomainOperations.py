@@ -570,7 +570,7 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
             domain.Abbreviation.set_String(wsHandle, mkstr)
 
     @OperationsMethod
-    def GetNumber(self, domain_or_hvo):
+    def GetNumber(self, domain_or_hvo, wsHandle=None):
         """
         Get the domain number of a semantic domain.
 
@@ -611,6 +611,11 @@ class SemanticDomainOperations(BaseOperations, _LCMNativeCatalogImportMixin):
 
         domain = self._Resolve(domain_or_hvo, "CmSemanticDomain")
 
+        if wsHandle is not None:
+            # Explicit WS: exactly that alternative, no best-analysis
+            # fallback (WS-honoring ratchet).
+            wsHandle = self.__WSHandle(wsHandle)
+            return ITsString(domain.Abbreviation.get_String(wsHandle)).Text or ""
         # Domain number is stored in the abbreviation. SemDom.xml only
         # populates the English alternative, so BestAnalysisAlternative
         # is required for projects whose default analysis WS is not

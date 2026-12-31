@@ -515,9 +515,23 @@ class ParagraphOperations(BaseOperations):
         para_obj = self._Resolve(paragraph_or_hvo, "StTxtPara")
         wsHandle = self.__WSHandle(wsHandle)
 
-        # Get the text content
-        text = para_obj.Contents.Text if para_obj.Contents else ""
-        return text or ""
+        if not para_obj.Contents:
+            return ""
+
+        # Paragraph Contents is a bare ITsString (single run).
+        # Honor explicit wsHandle by comparing against the run WS (#1673).
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        tss = ITsString(para_obj.Contents)
+        try:
+            if tss.Length > 0:
+                run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                if run_ws != wsHandle:
+                    return ""
+        except Exception:
+            pass
+
+        return self._ReadTsString(para_obj.Contents)
 
     @OperationsMethod
     def SetText(self, paragraph_or_hvo, content, wsHandle=None):

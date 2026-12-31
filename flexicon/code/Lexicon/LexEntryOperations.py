@@ -1271,8 +1271,12 @@ class LexEntryOperations(BaseOperations):
 
         entry = self._Resolve(entry_or_hvo, "LexEntry")
 
-        # Short name is typically the headword
-        return self.GetHeadword(entry)
+        if wsHandle is None:
+            # Short name is typically the headword (vernacular).
+            return self.GetHeadword(entry)
+        # Explicit WS: read that alternative of the lexeme form
+        # instead of silently returning the vernacular headword.
+        return self.GetLexemeForm(entry, wsHandle)
 
     @OperationsMethod
     def GetLongName(self, entry_or_hvo, wsHandle=None):
@@ -2086,7 +2090,7 @@ class LexEntryOperations(BaseOperations):
         return entry.Guid
 
     @OperationsMethod
-    def GetImportResidue(self, entry_or_hvo):
+    def GetImportResidue(self, entry_or_hvo, wsHandle=None):
         """
         Get the import residue of a lexical entry.
 
@@ -2121,10 +2125,12 @@ class LexEntryOperations(BaseOperations):
 
         entry = self._Resolve(entry_or_hvo, "LexEntry")
 
-        # ILexEntry.ImportResidue is ITsString (single-string), not a plain
-        # Python str -- it must be unwrapped via _ReadTsString, not passed
-        # through _NormalizeMultiString. (Issue #115.)
-        return self._ReadTsString(entry.ImportResidue)
+        # ILexEntry.ImportResidue is a bare ITsString (single-string).
+        # Honor wsHandle against the run WS (WS-honoring ratchet);
+        # default analysis, matching SetImportResidue's _MakeTsString.
+        return self._ReadTsStringForWs(
+            entry.ImportResidue, self.__WSHandleAnalysis(wsHandle)
+        )
 
     @OperationsMethod
     def SetImportResidue(self, entry_or_hvo, residue):

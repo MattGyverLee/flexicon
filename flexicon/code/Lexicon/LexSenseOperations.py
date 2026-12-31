@@ -957,7 +957,7 @@ class LexSenseOperations(BaseOperations):
         if not gloss or not gloss.strip():
             return None
 
-        wsHandle = self.__WSHandle(wsHandle)
+        wsHandle = self.__WSHandleAnalysis(wsHandle)
         target = normalize_match_key(gloss, casefold=False)
         for sense in self.GetAll():
             current = ITsString(sense.Gloss.get_String(wsHandle)).Text
@@ -3427,10 +3427,31 @@ class LexSenseOperations(BaseOperations):
             sense.Restrictions.set_String(wsHandle, mkstr)
 
     @OperationsMethod
-    def GetSource(self, sense_or_hvo):
-        """Get the source of a sense."""
+    def GetSource(self, sense_or_hvo, wsHandle=None):
+        """Get the source of a sense.
+
+        ``ILexSense.Source`` is a bare ``ITsString`` (one run). When
+        ``wsHandle`` is set, text is returned only if that run's WS
+        matches (otherwise ``""``). Issue #1687.
+        """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         sense = self._Resolve(sense_or_hvo, "LexSense")
+        wsHandle = self.__WSHandleAnalysis(wsHandle)
+
+        if not sense.Source:
+            return ""
+
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        tss = ITsString(sense.Source)
+        try:
+            if tss.Length > 0:
+                run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                if run_ws != wsHandle:
+                    return ""
+        except Exception:
+            pass
+
         return self._ReadTsString(sense.Source)
 
     @OperationsMethod
@@ -3454,11 +3475,18 @@ class LexSenseOperations(BaseOperations):
             sense.Source = self._MakeTsString(text, wsHandle)
 
     @OperationsMethod
-    def GetScientificName(self, sense_or_hvo):
-        """Get the scientific name of a sense."""
+    def GetScientificName(self, sense_or_hvo, wsHandle=None):
+        """Get the scientific name of a sense.
+
+        Bare ITsString: when ``wsHandle`` is set, text is returned
+        only if that run's WS matches (otherwise ""). Defaults to
+        vernacular, matching SetScientificName (WS-honoring ratchet).
+        """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         sense = self._Resolve(sense_or_hvo, "LexSense")
-        return self._ReadTsString(sense.ScientificName)
+        return self._ReadTsStringForWs(
+            sense.ScientificName, self.__WSHandleVernacular(wsHandle)
+        )
 
     @OperationsMethod
     def SetScientificName(self, sense_or_hvo, text, wsHandle=None):
@@ -3491,10 +3519,31 @@ class LexSenseOperations(BaseOperations):
             sense.ScientificName = self._MakeTsString(text, wsHandle)
 
     @OperationsMethod
-    def GetImportResidue(self, sense_or_hvo):
-        """Get the import residue of a sense."""
+    def GetImportResidue(self, sense_or_hvo, wsHandle=None):
+        """Get the import residue of a sense.
+
+        ``ILexSense.ImportResidue`` is a bare ``ITsString`` (one run). When
+        ``wsHandle`` is set, text is returned only if that run's WS
+        matches (otherwise ``""``). Issue #1689.
+        """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         sense = self._Resolve(sense_or_hvo, "LexSense")
+        wsHandle = self.__WSHandleAnalysis(wsHandle)
+
+        if not sense.ImportResidue:
+            return ""
+
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        tss = ITsString(sense.ImportResidue)
+        try:
+            if tss.Length > 0:
+                run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                if run_ws != wsHandle:
+                    return ""
+        except Exception:
+            pass
+
         return self._ReadTsString(sense.ImportResidue)
 
     @OperationsMethod

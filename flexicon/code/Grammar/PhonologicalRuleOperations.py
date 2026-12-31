@@ -1034,7 +1034,7 @@ class PhonologicalRuleOperations(BaseOperations):
 
 
     @OperationsMethod
-    def GetStrucChange(self, rule_or_hvo):
+    def GetStrucChange(self, rule_or_hvo, wsHandle=None):
         """
         Get the structural change of a metathesis rule.
 
@@ -1067,7 +1067,9 @@ class PhonologicalRuleOperations(BaseOperations):
         rule = self._Resolve(rule_or_hvo, "PhSegmentRule")
 
         if hasattr(rule, "StrucChange"):
-            return self._ReadTsString(rule.StrucChange)
+            return self._ReadTsStringForWs(
+                rule.StrucChange, self.__WSHandle(wsHandle)
+            )
         return ""
 
     @OperationsMethod

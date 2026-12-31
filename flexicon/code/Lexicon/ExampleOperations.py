@@ -1818,7 +1818,7 @@ class ExampleOperations(BaseOperations):
         self._ValidateParam(example_or_hvo, "example_or_hvo")
 
         example = self._Resolve(example_or_hvo, "LexExampleSentence")
-        wsHandle = self.__WSHandleAnalysis(wsHandle)
+        wsHandle = self.__WSHandle(wsHandle)
 
         return self._NormalizeMultiString(ITsString(example.LiteralTranslation.get_String(wsHandle)).Text)
 
@@ -1847,7 +1847,7 @@ class ExampleOperations(BaseOperations):
         self._ValidateParam(text, "text")
 
         example = self._Resolve(example_or_hvo, "LexExampleSentence")
-        wsHandle = self.__WSHandleAnalysis(wsHandle)
+        wsHandle = self.__WSHandle(wsHandle)
 
         mkstr = TsStringUtils.MakeString(text, wsHandle)
 

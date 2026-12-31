@@ -198,6 +198,8 @@ Paragraph-level CRUD on `IText.ContentsOA.ParagraphsOS`. Segment children are ed
 #### `project.Paragraphs.GetText(paragraph_or_hvo, wsHandle=None)` / `SetText(...)`
 **Replaces:** `IStTxtPara.Contents.get_String()` / `set_String()` via `TsStringUtils.MakeString()`
 
+`GetText` compares the bare ``ITsString`` run WS to the resolved ``wsHandle`` (#1673); mismatched explicit WS returns ``""``.
+
 #### `project.Paragraphs.GetSegments(paragraph_or_hvo)` / `GetSegmentCount(...)`
 **Replaces:** `IStTxtPara.SegmentsOS` list / `.Count`
 
@@ -224,7 +226,7 @@ Sentence and segment editing on `IStTxtPara.SegmentsOS` (wordform analyses remai
 #### `project.Segments.Delete(segment_or_hvo)`
 **Replaces:** `IStTxtPara.SegmentsOS.Remove()` with paragraph membership checks
 
-#### `project.Segments.GetBaselineText(segment_or_hvo)` / `SetBaselineText(...)`
+#### `project.Segments.GetBaselineText(segment_or_hvo, wsHandle=None)` / `SetBaselineText(...)`
 **Replaces:** Read/write of computed `ISegment.BaselineText` (`ITsString`) against the owning paragraph contents
 
 #### `project.Segments.GetFreeTranslation(...)` / `SetFreeTranslation(...)` and literal pair
@@ -405,7 +407,7 @@ tuples for any differing `Form` or `SpellingStatus`.
 #### `project.LexEntry.GetGuid(entry_or_hvo)`
 **Replaces:** `ILexEntry.Guid` property access
 
-#### `project.LexEntry.GetImportResidue(entry_or_hvo)`
+#### `project.LexEntry.GetImportResidue(entry_or_hvo, wsHandle=None)`
 **Replaces:** `ILexEntry.ImportResidue` property access
 
 #### `project.LexEntry.SetImportResidue(entry_or_hvo, residue)`
@@ -882,6 +884,12 @@ prohibitions (issue **#874**).
 #### `project.Examples.SetReference(example_or_hvo, reference_text)`
 **Replaces:** `TsStringUtils.MakeString()`, `ILexExampleSentence.Reference` assignment
 
+#### `project.Examples.GetLiteralTranslation(example_or_hvo, wsHandle=None)`
+**Replaces:** `ILexExampleSentence.LiteralTranslation.get_String()`, `ITsString.Text` (analysis WS default via `__WSHandle`)
+
+#### `project.Examples.SetLiteralTranslation(example_or_hvo, text, wsHandle=None)`
+**Replaces:** `TsStringUtils.MakeString()`, `ILexExampleSentence.LiteralTranslation.set_String()`
+
 #### `project.Examples.GetMediaFiles(example_or_hvo)`
 **Deprecated (4.13.1, removal in 5.0):** always returns `[]`; `ILexExampleSentence` has no `MediaFilesOS`. Example audio appears to be a file name in the audio writing-system alternative (observed in surveyed projects; not yet exercised by flexicon tests).
 
@@ -1101,7 +1109,7 @@ LinkedFiles/Pictures)
 **Replaces:** Project-wide walk of every `ILexSense` (including subsenses) comparing
 `ILexSense.Gloss` in one writing system (defaults to analysis WS). Exact match after
 `normalize_match_key`; returns the first hit or `None`. Whitespace-only gloss returns
-`None`.
+`None`. Writing-system resolution matches `GetGloss` (#1659).
 
 #### `project.Senses.Duplicate(item_or_hvo, insert_after=True, deep=True)`
 **Replaces:** `ILexSenseFactory.Create()` plus property copy from the source sense and
@@ -1196,22 +1204,24 @@ an empty set means "publish everywhere"). Other multistring fields flow through
 #### `project.Senses.SetRestrictions(sense_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexSense.Restrictions.set_String()`
 
-#### `project.Senses.GetSource(sense_or_hvo)`
-**Replaces:** `ILexSense.Source` as a single `ITsString` (not per-WS `IMultiString`; issue **#43**)
+#### `project.Senses.GetSource(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.Source` as a single `ITsString` (not per-WS `IMultiString`; issue **#43**)  
+**Note (#1687):** Honors explicit `wsHandle` against the run's tagged WS; mismatched WS returns `""`.
 
 #### `project.Senses.SetSource(sense_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexSense.Source` assignment; `wsHandle` tags WS metadata on the lone run only (**#43**,
 analysis WS default)
 
-#### `project.Senses.GetScientificName(sense_or_hvo)`
+#### `project.Senses.GetScientificName(sense_or_hvo, wsHandle=None)`
 **Replaces:** `ILexSense.ScientificName` `ITsString` read (**#43**)
 
 #### `project.Senses.SetScientificName(sense_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexSense.ScientificName` assignment; defaults to **vernacular** WS when `wsHandle` omitted
 (issue **#41**); `wsHandle` tags metadata only (**#43**)
 
-#### `project.Senses.GetImportResidue(sense_or_hvo)`
-**Replaces:** `ILexSense.ImportResidue` `ITsString` read (**#43**)
+#### `project.Senses.GetImportResidue(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.ImportResidue` `ITsString` read (**#43**)  
+**Note (#1689):** Honors explicit `wsHandle` against the run's tagged WS; mismatched WS returns `""`.
 
 #### `project.Senses.SetImportResidue(sense_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexSense.ImportResidue` assignment; `wsHandle` tags metadata only (**#43**, analysis WS default)
@@ -1247,10 +1257,10 @@ LinkedFiles file through `MediaFileRA`. See `docs/MIGRATION_GUIDE.md`
 **Replaces:** `TsStringUtils.MakeString()`, `ILexPronunciation.Form.set_String()`
 
 
-#### `project.Pronunciations.GetCVPattern(pronunciation_or_hvo)` / `SetCVPattern(pronunciation_or_hvo, text, wsHandle=None)`
+#### `project.Pronunciations.GetCVPattern(pronunciation_or_hvo, wsHandle=None)` / `SetCVPattern(pronunciation_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexPronunciation.CVPattern` ITsString access / `TsStringUtils.MakeString()` assignment (vernacular WS by default)
 
-#### `project.Pronunciations.GetTone(pronunciation_or_hvo)` / `SetTone(pronunciation_or_hvo, text, wsHandle=None)`
+#### `project.Pronunciations.GetTone(pronunciation_or_hvo, wsHandle=None)` / `SetTone(pronunciation_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexPronunciation.Tone` ITsString access / `TsStringUtils.MakeString()` assignment (vernacular WS by default)
 
 #### `project.Pronunciations.GetMediaFiles(pronunciation_or_hvo)`
@@ -1534,7 +1544,7 @@ Methods for **constituent and discourse charts** linked to a text's StText conte
 **Replaces:** `IConstChartRow.CellsOS` with concrete casting for all cell-part subtypes (issue **#270**)
 
 #### `project.Discourse.GetCellContent(cell, wsHandle=None)` / `SetCellContent(cell, content, wsHandle=None)`
-**Replaces:** Reading/writing cell label, comment, or word-group baseline text on chart cells. ``Label`` and ``Comment`` accept either multistring (``.set_String``) or bare ``ITsString`` shapes (#352 / #1654).
+**Replaces:** Reading/writing cell label, comment, or word-group baseline text on chart cells. ``Label`` and ``Comment`` accept either multistring (``.set_String``) or bare ``ITsString`` shapes (#352 / #1654). Bare reads honor ``wsHandle`` against the stored run WS (#1683).
 
 #### `project.Discourse.GetOwningText(chart_or_hvo)`
 **Replaces:** Navigation `BasedOnRA` (StText) → owning `IText` (issue **#515**)
@@ -2192,7 +2202,7 @@ Methods for managing semantic domain hierarchies:
 **Replaces:** `TsStringUtils.MakeString()` + `ICmSemanticDomain.Abbreviation.set_String()`
 #### `project.SemanticDomains.GetQuestions(domain_or_hvo, wsHandle=None)` / `SetQuestions(domain_or_hvo, questions, wsHandle=None)`
 **Replaces:** `ICmSemanticDomain.QuestionsOS` / `ICmDomainQFactory` (#1640). Clearing trailing slots uses `TsStringUtils.MakeString()` before `set_String` (#1652).
-#### `project.SemanticDomains.GetNumber(domain_or_hvo)` / `SetNumber(domain_or_hvo, number, wsHandle=None)`
+#### `project.SemanticDomains.GetNumber(domain_or_hvo, wsHandle=None)` / `SetNumber(domain_or_hvo, number, wsHandle=None)`
 **Replaces:** Domain number read/write on `ICmSemanticDomain.Abbreviation` (`get_String` / `TsStringUtils.MakeString()` + `set_String()`). Rejects assigning a number already held by another domain.
 
 #### `project.SemanticDomains.GetSubdomains(domain_or_hvo)`
@@ -2494,7 +2504,7 @@ Methods for phonological rule management:
 **Replaces:** `IPhPhonRule.StrucDescOS[0].RightContextOA` assignment
 
 
-#### `project.PhonRules.GetStrucChange(rule_or_hvo)` / `SetStrucChange(rule_or_hvo, text, wsHandle=None)`
+#### `project.PhonRules.GetStrucChange(rule_or_hvo, wsHandle=None)` / `SetStrucChange(rule_or_hvo, text, wsHandle=None)`
 **Replaces:** `IPhMetathesisRule.StrucChange` ITsString access / `TsStringUtils.MakeString()` assignment (metathesis rules only)
 
 ---
@@ -2526,13 +2536,15 @@ Notebook record **media** (`GetMediaFiles`, `AddMediaFile`, `RemoveMediaFile`) u
 **Replaces:** Record existence check via search
 
 #### `project.DataNotebook.GetTitle(record_or_hvo, wsHandle=None)`
-**Replaces:** `IRnGenericRec.Title.get_String()`, `ITsString.Text`
+**Replaces:** `IRnGenericRec.Title.get_String()`, `ITsString.Text` (bare ITsString:
+honors ``wsHandle`` against the stored run WS, #1681)
 
 #### `project.DataNotebook.SetTitle(record_or_hvo, title, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `IRnGenericRec.Title.set_String()`
 
 #### `project.DataNotebook.GetContent(record_or_hvo, wsHandle=None)`
-**Replaces:** `IRnGenericRec.Text.get_String()`, `ITsString.Text`
+**Replaces:** `IRnGenericRec.Text.get_String()`, `ITsString.Text`  
+**Note (#1685):** Honors explicit `wsHandle` against each paragraph run's tagged WS (bare `ITsString` `Contents`); mismatched WS returns `""`.
 
 #### `project.DataNotebook.SetContent(record_or_hvo, content, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `IRnGenericRec.Text.set_String()`
@@ -2739,7 +2751,9 @@ Find a Scripture section by index within a book.
 Get all Scripture sections in a book.
 
 #### `project.ScrSections.GetHeading(section_or_hvo, wsHandle=None)`
-Get the heading of a Scripture section.
+Get the heading of a Scripture section. The heading paragraph ``Contents`` is a bare ``ITsString``;
+when ``wsHandle`` is set, returns text only if that run's WS matches (otherwise ``""``).
+Omit ``wsHandle`` for default vernacular WS (#1675).
 
 #### `project.ScrSections.SetHeading(section_or_hvo, text, wsHandle=None)`
 Set the heading of a Scripture section.
@@ -2767,7 +2781,9 @@ Find a Scripture paragraph by index within a section.
 Get all Scripture paragraphs in a section.
 
 #### `project.ScrTxtParas.GetText(para_or_hvo, wsHandle=None)`
-Get the text content of a Scripture paragraph.
+Get the text content of a Scripture paragraph. ``Contents`` is a bare ``ITsString``;
+when ``wsHandle`` is set, returns text only if that run's WS matches (otherwise ``""``).
+Omit ``wsHandle`` for default vernacular WS (#1671).
 
 #### `project.ScrTxtParas.SetText(para_or_hvo, text, wsHandle=None)`
 Set the text content of a Scripture paragraph.
@@ -2783,7 +2799,10 @@ Set the style name of a Scripture paragraph.
 Scripture notes attached to a paragraph in a book (translator notes, consultant notes, checking questions). Access via `project.ScrNotes`.
 
 #### `project.ScrNotes.Create(book_or_hvo, paragraph_or_hvo, text, type='translator_note')`
-Create a new Scripture note attached to a paragraph.
+Create a new Scripture note attached to a paragraph. Notes are stored on the
+book's ``IScrBookAnnotations`` entry in ``TranslatedScriptureOA.BookAnnotationsOS``
+(#1661), not in ``book.FootnotesOS``.
+Create a new Scripture note attached to a paragraph (`BeginObjectRA` set to the resolved paragraph).
 
 #### `project.ScrNotes.Delete(note_or_hvo)`
 Delete a Scripture note from the FLEx project.
@@ -2795,7 +2814,9 @@ Find a Scripture note by index within a book.
 Get all Scripture notes in a book.
 
 #### `project.ScrNotes.GetText(note_or_hvo, wsHandle=None)`
-Get the text content of a Scripture note.
+Get the text content of a Scripture note. Discussion paragraph ``Contents`` is a
+bare ``ITsString``; when ``wsHandle`` is set, returns text only if that run's WS
+matches (otherwise ``""``). Omit ``wsHandle`` for default analysis WS (#1669).
 
 #### `project.ScrNotes.SetText(note_or_hvo, text, wsHandle=None)`
 Set the text content of a Scripture note.
@@ -2806,6 +2827,9 @@ Get the type of a Scripture note.
 #### `project.ScrNotes.Resolve(note_or_hvo)`
 Mark a Scripture note as resolved.
 
+#### `project.ScrNotes.Unresolve(note_or_hvo)`
+Mark a Scripture note as unresolved (reopen).
+
 #### `project.ScrNotes.IsResolved(note_or_hvo)`
 Check if a Scripture note is marked as resolved.
 
@@ -2814,13 +2838,16 @@ Check if a Scripture note is marked as resolved.
 Scripture book annotation containers (`IScrBookAnnotations`) holding a book's notes. Access via `project.ScrAnnotations`.
 
 #### `project.ScrAnnotations.Create(book_or_hvo, type='note')`
-Create a new Scripture book annotations container.
+Create a new Scripture book annotations container on
+``TranslatedScriptureOA.BookAnnotationsOS`` for the book's ``CanonicalNum``
+(#1663), not in ``book.FootnotesOS``.
 
 #### `project.ScrAnnotations.Delete(annotations_or_hvo)`
 Delete a Scripture book annotations container from the FLEx project.
 
 #### `project.ScrAnnotations.GetForBook(book_or_hvo)`
-Get the annotations container for a Scripture book.
+Get the annotations container for a Scripture book from
+``BookAnnotationsOS`` (#1663).
 
 #### `project.ScrAnnotations.GetNotes(annotations_or_hvo)`
 Get all notes in a Scripture book annotations container.
@@ -2876,13 +2903,17 @@ Find a row in a chart by its index position.
 Get all rows in a constituent chart.
 
 #### `project.ConstChartRows.GetLabel(row_or_hvo, ws=None)`
-Get the label of a chart row.
+Get the label of a chart row. ``Label`` is a bare ``ITsString``;
+when ``ws`` is set, returns text only if that run's WS matches (otherwise ``""``).
+Omit ``ws`` for default analysis WS (#1677).
 
 #### `project.ConstChartRows.SetLabel(row_or_hvo, text, ws=None)`
 Set the label of a chart row.
 
 #### `project.ConstChartRows.GetNotes(row_or_hvo, ws=None)`
-Get the notes of a chart row.
+Get the notes of a chart row. ``Notes`` is a bare ``ITsString``;
+when ``ws`` is set, returns text only if that run's WS matches (otherwise ``""``).
+Omit ``ws`` for default analysis WS (#1679).
 
 #### `project.ConstChartRows.SetNotes(row_or_hvo, text, ws=None)`
 Set the notes of a chart row.
