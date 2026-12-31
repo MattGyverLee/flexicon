@@ -197,6 +197,9 @@ Targets 4.14.0.
 - **#1659 Lex sense Find.** ``Senses.Find`` resolves the gloss writing system
   via ``__WSHandleAnalysis`` instead of the undefined ``__WSHandle`` helper,
   so lookups no longer raise ``AttributeError`` before reaching LCM.
+- **#1661 ScrNote book annotations container.** ``ScrNoteOperations.Create``,
+  ``Find``, and ``GetAll`` use ``TranslatedScriptureOA.BookAnnotationsOS``
+  (per ``CanonicalNum``) instead of ``book.FootnotesOS`` (footnote sequence).
 - **MakeString write ratchet.** ``tests/test_ratchet_makestring_setters.py``
   fences every ``set_String`` write, bare-``ITsString`` dispatch, and
   raw assignment to a multistring-named attribute: user text must reach
@@ -2419,8 +2422,6 @@ Pre-existing (present in 4.9.0 and earlier), not regressions:
 - `InflectionFeatures.InflectionClassCreate` adds the class to the
   production-restrictions list instead of a part of speech's
   `InflectionClassesOC`, and fails on every call.
-- `ScrNotes.Create` adds the annotations container to `book.FootnotesOS`
-  instead of `Scripture.BookAnnotationsOS`, and fails on every call.
 
 ---
 
