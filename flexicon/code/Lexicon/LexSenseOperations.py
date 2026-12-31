@@ -3512,10 +3512,31 @@ class LexSenseOperations(BaseOperations):
             sense.ScientificName = self._MakeTsString(text, wsHandle)
 
     @OperationsMethod
-    def GetImportResidue(self, sense_or_hvo):
-        """Get the import residue of a sense."""
+    def GetImportResidue(self, sense_or_hvo, wsHandle=None):
+        """Get the import residue of a sense.
+
+        ``ILexSense.ImportResidue`` is a bare ``ITsString`` (one run). When
+        ``wsHandle`` is set, text is returned only if that run's WS
+        matches (otherwise ``""``). Issue #1689.
+        """
         self._ValidateParam(sense_or_hvo, "sense_or_hvo")
         sense = self._Resolve(sense_or_hvo, "LexSense")
+        wsHandle = self.__WSHandleAnalysis(wsHandle)
+
+        if not sense.ImportResidue:
+            return ""
+
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        tss = ITsString(sense.ImportResidue)
+        try:
+            if tss.Length > 0:
+                run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                if run_ws != wsHandle:
+                    return ""
+        except Exception:
+            pass
+
         return self._ReadTsString(sense.ImportResidue)
 
     @OperationsMethod

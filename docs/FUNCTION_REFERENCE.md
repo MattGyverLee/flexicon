@@ -1219,8 +1219,9 @@ analysis WS default)
 **Replaces:** `ILexSense.ScientificName` assignment; defaults to **vernacular** WS when `wsHandle` omitted
 (issue **#41**); `wsHandle` tags metadata only (**#43**)
 
-#### `project.Senses.GetImportResidue(sense_or_hvo)`
-**Replaces:** `ILexSense.ImportResidue` `ITsString` read (**#43**)
+#### `project.Senses.GetImportResidue(sense_or_hvo, wsHandle=None)`
+**Replaces:** `ILexSense.ImportResidue` `ITsString` read (**#43**)  
+**Note (#1689):** Honors explicit `wsHandle` against the run's tagged WS; mismatched WS returns `""`.
 
 #### `project.Senses.SetImportResidue(sense_or_hvo, text, wsHandle=None)`
 **Replaces:** `ILexSense.ImportResidue` assignment; `wsHandle` tags metadata only (**#43**, analysis WS default)
