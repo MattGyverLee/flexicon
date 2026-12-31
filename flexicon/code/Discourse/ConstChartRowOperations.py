@@ -381,11 +381,10 @@ class ConstChartRowOperations(BaseOperations):
 
         Args:
             row_or_hvo: Either an IConstChartRow object or its HVO
-            ws: Currently ignored. ``IConstChartRow.Notes`` is a bare
-                ITsString, not an IMultiString, so there is no per-WS
-                slot to select (issue #290). Retained only for
-                backward-compatible call signatures; see the API note
-                below.
+            ws: Optional writing system handle. Defaults to analysis WS.
+                ``Notes`` is a bare ITsString (one run); when ``ws`` is
+                set, text is returned only if that run's WS matches
+                (otherwise ``""``). Issue #1679.
 
         Returns:
             str: The row notes (empty string if not set)
@@ -408,20 +407,29 @@ class ConstChartRowOperations(BaseOperations):
               reads the way it does for true multistring fields.
             - Notes can contain detailed analysis information
 
-        API note (issue #290):
-            The ``ws`` parameter predates the discovery that Notes is
-            a bare ITsString. It is accepted for backward compatibility
-            but has no effect on what is read. Whether ``ws`` should be
-            removed, or repurposed to filter/assert against the WS tag
-            already carried by the stored run, is an open API question
-            for the domain expert -- not resolved in this fix.
-
         See Also:
             SetNotes, GetLabel
         """
         self._ValidateParam(row_or_hvo, "row_or_hvo")
 
         row = self._Resolve(row_or_hvo, "ConstChartRow")
+        wsHandle = self.__WSHandle(ws)
+
+        if not row.Notes:
+            return ""
+
+        # IConstChartRow.Notes is a bare ITsString (single run). Honor explicit
+        # ws by comparing against the run WS (#1679; same contract as #1677).
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        tss = ITsString(row.Notes)
+        try:
+            if tss.Length > 0:
+                run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                if run_ws != wsHandle:
+                    return ""
+        except Exception:
+            pass
 
         return self._ReadTsString(row.Notes)
 

@@ -2907,7 +2907,9 @@ Omit ``ws`` for default analysis WS (#1677).
 Set the label of a chart row.
 
 #### `project.ConstChartRows.GetNotes(row_or_hvo, ws=None)`
-Get the notes of a chart row.
+Get the notes of a chart row. ``Notes`` is a bare ``ITsString``;
+when ``ws`` is set, returns text only if that run's WS matches (otherwise ``""``).
+Omit ``ws`` for default analysis WS (#1679).
 
 #### `project.ConstChartRows.SetNotes(row_or_hvo, text, ws=None)`
 Set the notes of a chart row.
