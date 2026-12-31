@@ -2899,7 +2899,9 @@ Find a row in a chart by its index position.
 Get all rows in a constituent chart.
 
 #### `project.ConstChartRows.GetLabel(row_or_hvo, ws=None)`
-Get the label of a chart row.
+Get the label of a chart row. ``Label`` is a bare ``ITsString``;
+when ``ws`` is set, returns text only if that run's WS matches (otherwise ``""``).
+Omit ``ws`` for default analysis WS (#1677).
 
 #### `project.ConstChartRows.SetLabel(row_or_hvo, text, ws=None)`
 Set the label of a chart row.

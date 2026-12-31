@@ -236,6 +236,9 @@ Targets 4.14.0.
 - **#1675 ScrSection ``GetHeading`` writing system.** Honors explicit
   ``wsHandle`` for heading paragraph ``ITsString`` contents (run WS match);
   mismatched WS returns ``""`` instead of ignoring the parameter.
+- **#1677 ConstChart row ``GetLabel`` writing system.** Honors explicit
+  ``ws`` for bare ``ITsString`` ``Label`` (run WS match); mismatched WS
+  returns ``""`` instead of ignoring the parameter (#290).
 - **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``
   rebuilds ``QuestionsOS`` from the ``Questions`` dict that
   ``GetSyncableProperties`` exports instead of silently dropping it.
