@@ -509,6 +509,41 @@ class ScrNoteOperations(BaseOperations):
                 note.ResolutionStatus = 1  # Resolved
 
     @OperationsMethod
+    def Unresolve(self, note_or_hvo):
+        """
+        Mark a Scripture note as unresolved (reopen).
+
+        Args:
+            note_or_hvo: Either an IScrScriptureNote object or its HVO
+
+        Raises:
+            FP_ReadOnlyError: If project is not opened with write enabled
+            FP_NullParameterError: If note_or_hvo is None
+
+        Example:
+            >>> note = project.ScrNotes.Find(genesis, 0)
+            >>> if project.ScrNotes.IsResolved(note):
+            ...     project.ScrNotes.Unresolve(note)
+            ...     print("Note reopened")
+
+        Notes:
+            - Clears the resolved flag set by Resolve()
+            - Notes without ResolutionStatus are a no-op
+
+        See Also:
+            Resolve, IsResolved
+        """
+        self._EnsureWriteEnabled()
+
+        self._ValidateParam(note_or_hvo, "note_or_hvo")
+
+        note = self._Resolve(note_or_hvo, "ScrScriptureNote")
+
+        if hasattr(note, "ResolutionStatus"):
+            with self._TransactionCM("Unresolve scripture note"):
+                note.ResolutionStatus = 0
+
+    @OperationsMethod
     def IsResolved(self, note_or_hvo):
         """
         Check if a Scripture note is marked as resolved.
