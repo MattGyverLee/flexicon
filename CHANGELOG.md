@@ -241,6 +241,9 @@ Targets 4.14.0.
 - **#1679 ConstChart row ``GetNotes`` writing system.** Honors explicit
   ``ws`` for bare ``ITsString`` ``Notes`` (run WS match); mismatched WS
   returns ``""`` instead of ignoring the parameter (#290).
+- **#1681 DataNotebook ``GetTitle`` writing system.** Honors explicit
+  ``wsHandle`` for bare ``ITsString`` ``Title`` (run WS match); mismatched WS
+  returns ``""`` instead of ignoring the parameter (#352).
 - **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``
   rebuilds ``QuestionsOS`` from the ``Questions`` dict that
   ``GetSyncableProperties`` exports instead of silently dropping it.

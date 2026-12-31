@@ -566,7 +566,9 @@ class DataNotebookOperations(BaseOperations):
         Notes:
             - Returns empty string if title not set
             - Title is a single bare ITsString (one value, tagged with
-              the analysis WS at write time -- not per-WS variants)
+              the analysis WS at write time -- not per-WS variants).
+              When ``wsHandle`` is set, text is returned only if that
+              run's WS matches (otherwise ``""``). Issue #1681.
             - Use SetTitle() to modify
 
         See Also:
@@ -574,8 +576,24 @@ class DataNotebookOperations(BaseOperations):
         """
         self._ValidateParam(record_or_hvo, "record_or_hvo")
         record = self._Resolve(record_or_hvo, "RnGenericRec")
+        wsHandle = self.__WSHandle(wsHandle)
 
-        # Title is a bare ITsString (no per-WS variants, issue #352).
+        if not record.Title:
+            return ""
+
+        # IRnGenericRec.Title is a bare ITsString (single run). Honor explicit
+        # wsHandle by comparing against the run WS (#1681; same contract as #1677).
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        tss = ITsString(record.Title)
+        try:
+            if tss.Length > 0:
+                run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                if run_ws != wsHandle:
+                    return ""
+        except Exception:
+            pass
+
         return self._ReadTsString(record.Title)
 
     @OperationsMethod
