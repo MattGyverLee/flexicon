@@ -505,11 +505,11 @@ class DataNotebookOperations(BaseOperations):
 
         Searches for the first record that exactly matches the given title.
         Title is a single bare ITsString (no per-WS variants, issue #352);
-        the wsHandle argument is accepted for compatibility but ignored.
+        wsHandle filters on the title run's WS, as in GetTitle.
 
         Args:
             title (str): The title to search for (case-sensitive).
-            wsHandle: Accepted but ignored (titles have no WS variants).
+            wsHandle: Optional writing system handle. Defaults to analysis WS.
 
         Returns:
             IRnGenericRec: The matching notebook record object, or None if not found.
@@ -547,9 +547,7 @@ class DataNotebookOperations(BaseOperations):
 
         target = normalize_match_key(title, casefold=False)
         for record in self.GetAll():
-            # Title is a single bare ITsString (no per-WS variants,
-            # issue #352); the wsHandle dimension does not apply.
-            record_title = self._ReadTsString(record.Title)
+            record_title = self._ReadTsStringForWs(record.Title, wsHandle)
             if normalize_match_key(record_title, casefold=False) == target:
                 return record
 

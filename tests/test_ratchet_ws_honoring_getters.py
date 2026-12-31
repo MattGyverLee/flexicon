@@ -143,6 +143,48 @@ def test_ws_parameter_is_honored(rel, func, param, used):
         )
 
 
+def _resolved_unused_rows():
+    # Param resolved (wsHandle = self.__WSHandle(wsHandle)) then
+    # never loaded again: the DataNotebook.Find shape, where the
+    # resolver call made seam 1 pass while the read ignored WS.
+    rows = []
+    for rel, _path, node in _functions():
+        args = [a.arg for a in node.args.args + node.args.kwonlyargs]
+        for param in args:
+            if param not in _WS_PARAMS:
+                continue
+            loads = [
+                n for n in ast.walk(node)
+                if isinstance(n, ast.Name) and n.id == param
+                and isinstance(n.ctx, ast.Load)
+            ]
+            assigns = [
+                n for n in ast.walk(node)
+                if isinstance(n, ast.Assign)
+                and any(
+                    isinstance(t, ast.Name) and t.id == param
+                    for t in n.targets
+                )
+            ]
+            for assign in assigns:
+                rows.append((
+                    rel, node.name, param,
+                    any(n.lineno > assign.lineno for n in loads),
+                ))
+    return rows
+
+
+@pytest.mark.parametrize(
+    "rel,func,param,used_after", _resolved_unused_rows(),
+    ids=[f"{r[0]}:{r[1]}:{r[2]}" for r in _resolved_unused_rows()],
+)
+def test_resolved_ws_is_used(rel, func, param, used_after):
+    assert used_after, (
+        f"{rel}:{func} resolves {param} then never uses it: the "
+        "read/write that follows silently uses another WS"
+    )
+
+
 def test_ws_ignored_entries_are_not_stale():
     live = {(r[0], r[1], r[2]) for r in _ws_rows() if not r[3]}
     assert set(_WS_IGNORED) == live
