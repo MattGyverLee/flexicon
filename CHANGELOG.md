@@ -191,6 +191,9 @@ Targets 4.14.0.
 
 ### Fixed
 
+- **#1657 Example literal translation API.** ``GetLiteralTranslation`` and
+  ``SetLiteralTranslation`` resolve the analysis writing system via
+  ``__WSHandle`` instead of calling the nonexistent ``__WSHandleAnalysis``.
 - **MakeString write ratchet.** ``tests/test_ratchet_makestring_setters.py``
   fences every ``set_String`` write, bare-``ITsString`` dispatch, and
   raw assignment to a multistring-named attribute: user text must reach
