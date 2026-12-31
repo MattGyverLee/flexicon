@@ -231,6 +231,7 @@ Targets 4.14.0.
 - **#1669 ScrNote ``GetText`` writing system.** Honors explicit
   ``wsHandle`` for discussion ``ITsString`` contents (run WS match);
 - **#1671 ScrTxtPara ``GetText`` writing system.** Honors explicit
+- **#1673 Paragraph ``GetText`` writing system.** Honors explicit
   ``wsHandle`` for paragraph ``ITsString`` contents (run WS match);
   mismatched WS returns ``""`` instead of ignoring the parameter.
 - **#1638 Semantic domain Questions sync apply.** ``ApplySyncableProperties``

@@ -198,6 +198,8 @@ Paragraph-level CRUD on `IText.ContentsOA.ParagraphsOS`. Segment children are ed
 #### `project.Paragraphs.GetText(paragraph_or_hvo, wsHandle=None)` / `SetText(...)`
 **Replaces:** `IStTxtPara.Contents.get_String()` / `set_String()` via `TsStringUtils.MakeString()`
 
+`GetText` compares the bare ``ITsString`` run WS to the resolved ``wsHandle`` (#1673); mismatched explicit WS returns ``""``.
+
 #### `project.Paragraphs.GetSegments(paragraph_or_hvo)` / `GetSegmentCount(...)`
 **Replaces:** `IStTxtPara.SegmentsOS` list / `.Count`
 
