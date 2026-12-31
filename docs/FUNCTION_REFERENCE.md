@@ -2792,6 +2792,7 @@ Scripture notes attached to a paragraph in a book (translator notes, consultant 
 Create a new Scripture note attached to a paragraph. Notes are stored on the
 book's ``IScrBookAnnotations`` entry in ``TranslatedScriptureOA.BookAnnotationsOS``
 (#1661), not in ``book.FootnotesOS``.
+Create a new Scripture note attached to a paragraph (`BeginObjectRA` set to the resolved paragraph).
 
 #### `project.ScrNotes.Delete(note_or_hvo)`
 Delete a Scripture note from the FLEx project.

@@ -203,6 +203,9 @@ Targets 4.14.0.
 - **#1663 ScrAnnotations book annotations container.** ``ScrAnnotationsOperations.Create``
   and ``GetForBook`` use ``TranslatedScriptureOA.BookAnnotationsOS`` (per
   ``CanonicalNum``) instead of ``book.FootnotesOS`` (#1661 sibling).
+- **#1665 ScrNotes.Create paragraph anchor.** Sets ``BeginObjectRA`` to the
+  resolved ``IScrTxtPara`` after the note is added to the book annotations
+  container (docstring already promised paragraph attachment).
 - **MakeString write ratchet.** ``tests/test_ratchet_makestring_setters.py``
   fences every ``set_String`` write, bare-``ITsString`` dispatch, and
   raw assignment to a multistring-named attribute: user text must reach
