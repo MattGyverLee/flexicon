@@ -360,9 +360,23 @@ class ScrNoteOperations(BaseOperations):
             return ""
 
         para = note.DiscussionOA.ParagraphsOS[0]
-        # Note: Contents is ITsString, not IMultiUnicode
-        text = para.Contents.Text if para.Contents else ""
-        return text or ""
+        if not para.Contents:
+            return ""
+
+        # Discussion paragraph Contents is a bare ITsString (single run).
+        # Honor explicit wsHandle by comparing against the run WS (#1669).
+        from SIL.LCModel.Core.KernelInterfaces import ITsString
+
+        tss = ITsString(para.Contents)
+        try:
+            if tss.Length > 0:
+                run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                if run_ws != wsHandle:
+                    return ""
+        except Exception:
+            pass
+
+        return self._ReadTsString(para.Contents)
 
     @OperationsMethod
     def SetText(self, note_or_hvo, text, wsHandle=None):
