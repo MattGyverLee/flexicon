@@ -946,7 +946,9 @@ class DiscourseOperations(BaseOperations):
                 # Word groups reference segments
                 segment = cell.BeginSegment
                 if segment and hasattr(segment, "BaselineText"):
-                    baseline = ITsString(segment.BaselineText).Text
+                    baseline = self._BareTsStringTextForWs(
+                        segment.BaselineText, wsHandle
+                    )
                     if baseline:
                         content = baseline
             except (AttributeError, System.NullReferenceException, TypeError) as e:

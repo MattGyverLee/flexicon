@@ -4843,10 +4843,11 @@ class FLExProject(object):
         Raises `FP_ParameterError` for other field types.
 
         For OwningAtomic ``StText`` fields the return value is a ``list`` of
-        paragraph plain texts (one string per paragraph). ``languageTagOrHandle``
-        is ignored for that shape.
+        paragraph plain texts (one string per paragraph). With an explicit
+        ``languageTagOrHandle``, only paragraphs whose run WS matches
+        contribute text (others yield ""); same for String fields.
 
-        `languageTagOrHandle` only applies to MultiStrings; if `None` the
+        For MultiStrings, if `languageTagOrHandle` is `None` the
         best analysis or venacular string is returned.
 
         Note: if the field is a vernacular WS field, then the
@@ -4860,7 +4861,18 @@ class FLExProject(object):
         fieldType = CellarPropertyType(mdc.GetFieldType(fieldID))
 
         if fieldType in FLExLCM.CellarStringTypes:
-            return ITsString(self.project.DomainDataByFlid.get_StringProp(hvo, fieldID))
+            tss = ITsString(self.project.DomainDataByFlid.get_StringProp(hvo, fieldID))
+            if languageTagOrHandle:
+                # Bare ITsString: honor explicit WS against the run WS.
+                ws = self.__WSHandle(languageTagOrHandle, None)
+                try:
+                    if tss.Length > 0:
+                        run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                        if run_ws != ws:
+                            return TsStringUtils.MakeString("", ws)
+                except Exception:
+                    pass
+            return tss
 
         elif fieldType in FLExLCM.CellarMultiStringTypes:
             mua = self.project.DomainDataByFlid.get_MultiStringProp(hvo, fieldID)
@@ -4950,14 +4962,29 @@ class FLExProject(object):
                 raise FP_ParameterError(
                     "GetCustomFieldValue: OwningAtomic field is not multiparagraph StText"
                 )
+            ws = (
+                self.__WSHandle(languageTagOrHandle, None)
+                if languageTagOrHandle
+                else None
+            )
             paragraphs = []
             for para in sttext.ParagraphsOS:
                 para_obj = concrete(para)
                 contents = para_obj.Contents
-                if contents:
-                    paragraphs.append(ITsString(contents).Text or "")
-                else:
+                if not contents:
                     paragraphs.append("")
+                    continue
+                tss = ITsString(contents)
+                if ws is not None:
+                    try:
+                        if tss.Length > 0:
+                            run_ws = tss.get_Properties(0).GetIntPropValues(1, 0)[0]
+                            if run_ws != ws:
+                                paragraphs.append("")
+                                continue
+                    except Exception:
+                        pass
+                paragraphs.append(tss.Text or "")
             return paragraphs
 
         raise FP_ParameterError("GetCustomFieldValue: field is not a supported type")

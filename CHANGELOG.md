@@ -15,6 +15,11 @@ Targets 4.14.0.
 
 ### Added
 
+- **WS-honoring partials.** GetCellContent baseline fallback,
+  GetCustomFieldValue String/StText branches, and name-lookup
+  duplicate checks (AnnotationDef.Create,
+  PossibilityList.CreateItemInListByName) now honor explicit WS;
+  Discourse .pyi wsHandle stubs restored.
 - **WS-honoring getters class-wide + ratchet.** Union of slices
   #1657-#1689 (WS-honoring reads, BookAnnotationsOS container,
   ScrNote Create BeginObjectRA, ScrNote Unresolve) plus the

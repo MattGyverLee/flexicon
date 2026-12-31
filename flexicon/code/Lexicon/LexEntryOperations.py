@@ -1313,7 +1313,8 @@ class LexEntryOperations(BaseOperations):
         entry = self._Resolve(entry_or_hvo, "LexEntry")
         wsHandle = self.__WSHandleAnalysis(wsHandle)
 
-        # Start with headword
+        # Headword is the vernacular computed display form; wsHandle
+        # governs the gloss alternative only (documented partial).
         long_name = self.GetHeadword(entry)
 
         # Add first sense gloss if available

@@ -381,7 +381,7 @@ class PossibilityListOperations(BaseOperations):
         self._ValidateParam(list_name, "list_name")
         self._ValidateParam(item_name, "item_name")
 
-        poss_list = self.FindList(list_name)
+        poss_list = self.FindList(list_name, wsHandle)
         if poss_list is None:
             raise FP_ParameterError(
                 f"Possibility list {list_name!r} not found"

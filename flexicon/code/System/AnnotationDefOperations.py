@@ -194,7 +194,7 @@ class AnnotationDefOperations(BaseOperations):
             raise FP_ParameterError("Name cannot be empty")
 
         # Check if annotation definition with this name already exists
-        if self.Find(name):
+        if self.Find(name, wsHandle):
             raise FP_ParameterError(f"Annotation definition '{name}' already exists")
 
         wsHandle = self.__WSHandle(wsHandle)
