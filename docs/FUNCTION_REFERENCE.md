@@ -2541,7 +2541,8 @@ honors ``wsHandle`` against the stored run WS, #1681)
 **Replaces:** `TsStringUtils.MakeString()`, `IRnGenericRec.Title.set_String()`
 
 #### `project.DataNotebook.GetContent(record_or_hvo, wsHandle=None)`
-**Replaces:** `IRnGenericRec.Text.get_String()`, `ITsString.Text`
+**Replaces:** `IRnGenericRec.Text.get_String()`, `ITsString.Text`  
+**Note (#1685):** Honors explicit `wsHandle` against each paragraph run's tagged WS (bare `ITsString` `Contents`); mismatched WS returns `""`.
 
 #### `project.DataNotebook.SetContent(record_or_hvo, content, wsHandle=None)`
 **Replaces:** `TsStringUtils.MakeString()`, `IRnGenericRec.Text.set_String()`
