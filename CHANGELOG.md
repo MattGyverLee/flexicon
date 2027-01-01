@@ -18,6 +18,9 @@ Targets 4.14.0.
 - **ScrNote type round-trip (#1693).** ``ScrNotes.Create`` now assigns
   ``AnnotationTypeRA`` from the ``type`` token; ``GetType`` returns the
   normalized slug from that definition instead of hardcoding ``"note"``.
+  ``None``/``""``/legacy ``"note"`` create an untyped note; unknown tokens
+  raise before anything is created. ``ScrAnnotations.Create``'s ``type``
+  (no LCM slot on the container) is deprecated and warns.
 
 ### Added
 

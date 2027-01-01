@@ -2837,10 +2837,12 @@ Check if a Scripture note is marked as resolved.
 
 Scripture book annotation containers (`IScrBookAnnotations`) holding a book's notes. Access via `project.ScrAnnotations`.
 
-#### `project.ScrAnnotations.Create(book_or_hvo, type='note')`
+#### `project.ScrAnnotations.Create(book_or_hvo, type=None)`
 Create a new Scripture book annotations container on
 ``TranslatedScriptureOA.BookAnnotationsOS`` for the book's ``CanonicalNum``
-(#1663), not in ``book.FootnotesOS``.
+(#1663), not in ``book.FootnotesOS``. ``type`` is deprecated and ignored
+(no ``AnnotationTypeRA`` on the container; set note types via
+``ScrNotes.Create(type=...)``; issue **#1693**).
 
 #### `project.ScrAnnotations.Delete(annotations_or_hvo)`
 Delete a Scripture book annotations container from the FLEx project.

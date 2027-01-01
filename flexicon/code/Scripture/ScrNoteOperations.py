@@ -95,7 +95,10 @@ class ScrNoteOperations(BaseOperations):
             paragraph_or_hvo: Either an IScrTxtPara object or its HVO
             text (str): The note text content
             type (str, optional): Note type. Defaults to "translator_note".
-                Types: "translator_note", "consultant_note", "checking_question"
+                Types: "translator_note", "consultant_note", "checking_question",
+                or any annotation-definition name / normalized slug.
+                ``None``, ``""`` and the legacy ``"note"`` token (the old
+                hardcoded ``GetType`` return) create an untyped note.
 
         Returns:
             IScrScriptureNote: The newly created note object
@@ -103,7 +106,8 @@ class ScrNoteOperations(BaseOperations):
         Raises:
             FP_ReadOnlyError: If project is not opened with write enabled
             FP_NullParameterError: If any parameter is None
-            FP_ParameterError: If book or paragraph doesn't exist
+            FP_ParameterError: If book or paragraph doesn't exist, or
+                ``type`` names no annotation definition in the project
 
         Example:
             >>> genesis = project.ScrBooks.Find(1)
@@ -141,6 +145,17 @@ class ScrNoteOperations(BaseOperations):
         # Resolve to book and paragraph objects
         book = self._Resolve(book_or_hvo, "ScrBook")
         paragraph = self._Resolve(paragraph_or_hvo, "ScrTxtPara")
+
+        # Resolve the type before creating anything: an unknown token
+        # must fail without leaving a half-created note behind. Legacy
+        # untyped tokens (None / "" / "note") skip assignment entirely.
+        anno_defn = None
+        if type is not None and str(type).strip() and self.__TypeSlug(str(type)) != "note":
+            anno_defn = self.__FindAnnotationDefnForType(type)
+            if anno_defn is None:
+                raise FP_ParameterError(
+                    f"Note type '{type}' not found in annotation definitions"
+                )
 
         with self._TransactionCM("Create note"):
             annotations = self.__GetOrCreateBookAnnotations(book)
@@ -185,12 +200,7 @@ class ScrNoteOperations(BaseOperations):
                 new_note.DiscussionOA.ParagraphsOS.Add(para_obj)
                 para_obj.Contents = mkstr
 
-            if hasattr(new_note, "AnnotationTypeRA"):
-                anno_defn = self.__FindAnnotationDefnForType(type)
-                if anno_defn is None:
-                    raise FP_ParameterError(
-                        f"Note type '{type}' not found in annotation definitions"
-                    )
+            if anno_defn is not None and hasattr(new_note, "AnnotationTypeRA"):
                 new_note.AnnotationTypeRA = anno_defn
 
             return new_note
@@ -492,9 +502,7 @@ class ScrNoteOperations(BaseOperations):
         if not hasattr(note, "AnnotationTypeRA") or note.AnnotationTypeRA is None:
             return ""
 
-        ws = self.project.project.DefaultAnalWs
-        defn_name = ITsString(note.AnnotationTypeRA.Name.get_String(ws)).Text
-        return self.__TypeSlug(defn_name)
+        return self.__TypeSlug(self.__DefnName(note.AnnotationTypeRA))
 
     @OperationsMethod
     def Resolve(self, note_or_hvo):
@@ -666,6 +674,25 @@ class ScrNoteOperations(BaseOperations):
         slug = text.lower().replace(" ", "_")
         return re.sub(r"[^a-z0-9_]", "", slug)
 
+    def __DefnName(self, defn):
+        """Analysis-WS name of an annotation definition (best-alt fallback)."""
+        ws = self.project.project.DefaultAnalWs
+        name = ITsString(defn.Name.get_String(ws)).Text
+        if not name:
+            # Name may exist only in another analysis WS; the slug must
+            # not read as unset just because the default WS is empty.
+            best = defn.Name.BestAnalysisAlternative
+            name = best.Text if best is not None else ""
+        return name or ""
+
+    def __AllAnnotationDefns(self, possibilities):
+        """Yield annotation definitions incl. nested sub-possibilities."""
+        for defn in possibilities:
+            yield defn
+            subs = getattr(defn, "SubPossibilitiesOS", None)
+            if subs is not None and subs.Count > 0:
+                yield from self.__AllAnnotationDefns(subs)
+
     def __FindAnnotationDefnForType(self, type_token):
         """
         Resolve a Create ``type`` token to an ``ICmAnnotationDefn``.
@@ -680,11 +707,11 @@ class ScrNoteOperations(BaseOperations):
         if not anno_defn_list:
             return None
 
-        ws = self.project.project.DefaultAnalWs
         want_slug = self.__TypeSlug(type_token)
+        defns = list(self.__AllAnnotationDefns(anno_defn_list.PossibilitiesOS))
 
-        for defn in anno_defn_list.PossibilitiesOS:
-            defn_name = ITsString(defn.Name.get_String(ws)).Text
+        for defn in defns:
+            defn_name = self.__DefnName(defn)
             if defn_name == type_token:
                 return defn
             if self.__TypeSlug(defn_name) == want_slug:
@@ -697,8 +724,8 @@ class ScrNoteOperations(BaseOperations):
         }
         keyword = keyword_by_slug.get(want_slug)
         if keyword:
-            for defn in anno_defn_list.PossibilitiesOS:
-                defn_name = ITsString(defn.Name.get_String(ws)).Text
+            for defn in defns:
+                defn_name = self.__DefnName(defn)
                 if keyword in defn_name.lower():
                     return defn
 
