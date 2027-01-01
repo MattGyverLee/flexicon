@@ -35,10 +35,10 @@
 #      ScrNoteOperations (.py and .pyi) -- #1667 was a docstring-
 #      promised pair with one side missing.
 #
-#   Named residuals: ScrNote.Create's ``type`` parameter and
-#   ScrAnnotations.Create's ``type`` parameter are still dropped
-#   (no verified AnnotationTypeRA mapping; needs a live ruling),
-#   and BeginRef/EndRef BCV refs remain unset. Whether a new
+#   Named residual: BeginRef/EndRef BCV refs remain unset.
+#   (ScrNote.Create's ``type`` now assigns AnnotationTypeRA and
+#   ScrAnnotations.Create's ``type`` is deprecated-and-warned,
+#   issue #1693.) Whether a new
 #   same-named field is scalar or multistring is not statically
 #   decidable; seam 1 forces that decision into _WS_IGNORED.
 #

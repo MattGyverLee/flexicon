@@ -2802,7 +2802,7 @@ Scripture notes attached to a paragraph in a book (translator notes, consultant 
 Create a new Scripture note attached to a paragraph. Notes are stored on the
 book's ``IScrBookAnnotations`` entry in ``TranslatedScriptureOA.BookAnnotationsOS``
 (#1661), not in ``book.FootnotesOS``.
-Create a new Scripture note attached to a paragraph (`BeginObjectRA` set to the resolved paragraph).
+Create a new Scripture note attached to a paragraph (`BeginObjectRA` set to the resolved paragraph). Sets ``AnnotationTypeRA`` from ``type`` (annotation-definition name or normalized slug; issue **#1693**).
 
 #### `project.ScrNotes.Delete(note_or_hvo)`
 Delete a Scripture note from the FLEx project.
@@ -2822,7 +2822,7 @@ matches (otherwise ``""``). Omit ``wsHandle`` for default analysis WS (#1669).
 Set the text content of a Scripture note.
 
 #### `project.ScrNotes.GetType(note_or_hvo)`
-Get the type of a Scripture note.
+Return the normalized type slug from ``AnnotationTypeRA`` (``""`` if unset; issue **#1693**).
 
 #### `project.ScrNotes.Resolve(note_or_hvo)`
 Mark a Scripture note as resolved.
@@ -2837,10 +2837,12 @@ Check if a Scripture note is marked as resolved.
 
 Scripture book annotation containers (`IScrBookAnnotations`) holding a book's notes. Access via `project.ScrAnnotations`.
 
-#### `project.ScrAnnotations.Create(book_or_hvo, type='note')`
+#### `project.ScrAnnotations.Create(book_or_hvo, type=None)`
 Create a new Scripture book annotations container on
 ``TranslatedScriptureOA.BookAnnotationsOS`` for the book's ``CanonicalNum``
-(#1663), not in ``book.FootnotesOS``.
+(#1663), not in ``book.FootnotesOS``. ``type`` is deprecated and ignored
+(no ``AnnotationTypeRA`` on the container; set note types via
+``ScrNotes.Create(type=...)``; issue **#1693**).
 
 #### `project.ScrAnnotations.Delete(annotations_or_hvo)`
 Delete a Scripture book annotations container from the FLEx project.

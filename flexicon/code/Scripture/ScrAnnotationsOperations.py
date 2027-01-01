@@ -11,6 +11,8 @@
 #   Copyright 2025
 #
 
+import warnings
+
 # Import BaseOperations parent class
 from ..BaseOperations import BaseOperations, OperationsMethod
 
@@ -46,7 +48,7 @@ class ScrAnnotationsOperations(BaseOperations):
         genesis = project.ScrBooks.Find(1)
 
         # Create annotations container
-        annotations = project.ScrAnnotations.Create(genesis, "note")
+        annotations = project.ScrAnnotations.Create(genesis)
 
         # Get annotations for a book
         annotations = project.ScrAnnotations.GetForBook(genesis)
@@ -69,14 +71,18 @@ class ScrAnnotationsOperations(BaseOperations):
     # --- Core CRUD Operations ---
 
     @OperationsMethod
-    def Create(self, book_or_hvo, type="note"):
+    def Create(self, book_or_hvo, type=None):
         """
         Create a new Scripture book annotations container.
 
         Args:
             book_or_hvo: Either an IScrBook object or its HVO
-            type (str, optional): Annotation type. Defaults to "note".
-                Types: "note", "translator_note", "consultant_note"
+            type (str, optional): Deprecated, ignored. The
+                ``IScrBookAnnotations`` container has no
+                ``AnnotationTypeRA`` slot in LCM (it is one container
+                per book, keyed by ``CanonicalNum``); note types live
+                on the notes themselves (``ScrNotes.Create(type=...)``).
+                Passing a value emits ``DeprecationWarning``.
 
         Returns:
             IScrBookAnnotations: The newly created annotations object
@@ -90,22 +96,31 @@ class ScrAnnotationsOperations(BaseOperations):
             >>> genesis = project.ScrBooks.Find(1)
             >>> annotations = project.ScrAnnotations.Create(genesis)
 
-            >>> # Create consultant notes container
-            >>> annotations = project.ScrAnnotations.Create(
-            ...     genesis,
-            ...     "consultant_note"
+            >>> # Note types are set per note, not on the container:
+            >>> note = project.ScrNotes.Create(
+            ...     genesis, para, "Check this", "consultant_note"
             ... )
 
         Notes:
             - Annotations container is created per book
             - Each book can have one annotations container
             - Container holds all notes for the book
-            - Type parameter is for categorization
+            - ``type`` is accepted only for backward compatibility and
+              has no effect (issue #1693 class audit)
 
         See Also:
             Delete, GetForBook
         """
         self._EnsureWriteEnabled()
+
+        if type is not None:
+            warnings.warn(
+                "ScrAnnotations.Create type parameter is deprecated and "
+                "ignored: IScrBookAnnotations has no AnnotationTypeRA; "
+                "set the type per note via ScrNotes.Create(type=...)",
+                DeprecationWarning,
+                stacklevel=2,
+            )
 
         self._ValidateParam(book_or_hvo, "book_or_hvo")
 
