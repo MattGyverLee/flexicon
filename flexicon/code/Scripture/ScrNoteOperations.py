@@ -11,6 +11,8 @@
 #   Copyright 2025
 #
 
+import re
+
 # Import BaseOperations parent class
 from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 
@@ -18,6 +20,7 @@ from ..BaseOperations import BaseOperations, OperationsMethod, wrap_enumerable
 from SIL.LCModel import (
     IScrScriptureNoteFactory,
 )
+from SIL.LCModel.Core.KernelInterfaces import ITsString
 from SIL.LCModel.Core.Text import TsStringUtils
 
 # Import flexlibs exceptions
@@ -181,6 +184,14 @@ class ScrNoteOperations(BaseOperations):
                 para_obj = para_factory.Create()
                 new_note.DiscussionOA.ParagraphsOS.Add(para_obj)
                 para_obj.Contents = mkstr
+
+            if hasattr(new_note, "AnnotationTypeRA"):
+                anno_defn = self.__FindAnnotationDefnForType(type)
+                if anno_defn is None:
+                    raise FP_ParameterError(
+                        f"Note type '{type}' not found in annotation definitions"
+                    )
+                new_note.AnnotationTypeRA = anno_defn
 
             return new_note
 
@@ -455,7 +466,7 @@ class ScrNoteOperations(BaseOperations):
             note_or_hvo: Either an IScrScriptureNote object or its HVO
 
         Returns:
-            str: The note type (empty string if not determinable)
+            str: Normalized type slug from ``AnnotationTypeRA`` (empty string if unset)
 
         Raises:
             FP_NullParameterError: If note_or_hvo is None
@@ -467,9 +478,9 @@ class ScrNoteOperations(BaseOperations):
             translator_note
 
         Notes:
-            - Type is inferred from note properties
-            - May return empty string if type cannot be determined
-            - Common types: translator_note, consultant_note, checking_question
+            - Reads ``IScrScriptureNote.AnnotationTypeRA`` (issue #1693)
+            - Slug is lower-case with spaces/punctuation folded to underscores
+            - Common tokens: translator_note, consultant_note, checking_question
 
         See Also:
             Create
@@ -478,10 +489,12 @@ class ScrNoteOperations(BaseOperations):
 
         note = self._Resolve(note_or_hvo, "ScrScriptureNote")
 
-        # Note type is typically stored in annotation definition
-        # For simplicity, return generic "note" type
-        # A full implementation would check note.AnnotationTypeRA
-        return "note"
+        if not hasattr(note, "AnnotationTypeRA") or note.AnnotationTypeRA is None:
+            return ""
+
+        ws = self.project.project.DefaultAnalWs
+        defn_name = ITsString(note.AnnotationTypeRA.Name.get_String(ws)).Text
+        return self.__TypeSlug(defn_name)
 
     @OperationsMethod
     def Resolve(self, note_or_hvo):
@@ -645,3 +658,48 @@ class ScrNoteOperations(BaseOperations):
         if wsHandle is None:
             return self.project.project.DefaultAnalWs
         return self.project._FLExProject__WSHandle(wsHandle, self.project.project.DefaultAnalWs)
+
+    def __TypeSlug(self, text):
+        """Fold an annotation definition name to the Create/GetType token shape."""
+        if not text:
+            return ""
+        slug = text.lower().replace(" ", "_")
+        return re.sub(r"[^a-z0-9_]", "", slug)
+
+    def __FindAnnotationDefnForType(self, type_token):
+        """
+        Resolve a Create ``type`` token to an ``ICmAnnotationDefn``.
+
+        Matches the analysis-WS ``Name`` exactly or by normalized slug
+        (same rules as ``GetType`` returns).
+        """
+        if type_token is None or type_token == "":
+            return None
+
+        anno_defn_list = self.project.project.LangProject.AnnotationDefsOA
+        if not anno_defn_list:
+            return None
+
+        ws = self.project.project.DefaultAnalWs
+        want_slug = self.__TypeSlug(type_token)
+
+        for defn in anno_defn_list.PossibilitiesOS:
+            defn_name = ITsString(defn.Name.get_String(ws)).Text
+            if defn_name == type_token:
+                return defn
+            if self.__TypeSlug(defn_name) == want_slug:
+                return defn
+
+        keyword_by_slug = {
+            "translator_note": "translator",
+            "consultant_note": "consultant",
+            "checking_question": "question",
+        }
+        keyword = keyword_by_slug.get(want_slug)
+        if keyword:
+            for defn in anno_defn_list.PossibilitiesOS:
+                defn_name = ITsString(defn.Name.get_String(ws)).Text
+                if keyword in defn_name.lower():
+                    return defn
+
+        return None
